@@ -295,6 +295,7 @@ export function EventFilesPanel({
             <FileGroup title="Escritos" count={docs.length}>
               {docs.map((d) => {
                 const open = openDoc?.id === d.id;
+                const toggle = () => setOpenDoc(open ? null : d);
                 return (
                   <FileItem
                     key={d.id}
@@ -303,11 +304,8 @@ export function EventFilesPanel({
                     name={d.title}
                     meta={[`v${d.version}`, d.updatedBy?.fullName].filter(Boolean).join(' · ')}
                     open={open}
-                    actions={
-                      <button className="btn-quiet" type="button" aria-expanded={open} onClick={() => setOpenDoc(open ? null : d)}>
-                        {open ? 'Cerrar' : canEdit ? 'Escribir' : 'Ver'}
-                      </button>
-                    }
+                    acts={[{ label: open ? 'Cerrar' : canEdit ? 'Escribir' : 'Ver', expanded: open, onClick: toggle }]}
+                    onOpen={toggle}
                     menu={
                       d.pdfUrl
                         ? [{ label: 'Descargar PDF', onSelect: () => window.open(d.pdfUrl!, '_blank', 'noopener') }]
@@ -351,6 +349,26 @@ export function EventFilesPanel({
                   { label: 'Descargar', onSelect: () => window.open(f.url, '_blank', 'noopener') },
                   ...(canEdit ? [{ label: 'Mover a la papelera', danger: true, onSelect: () => void onDeleteFile(f.id) }] : []),
                 ];
+                const ver = {
+                  label: previewing && !isEditing ? 'Ocultar' : 'Ver',
+                  expanded: previewing && !isEditing,
+                  onClick: () => {
+                    setEditing(null);
+                    setPreviewFile(previewing ? null : f);
+                  },
+                };
+                // En el teléfono queda a la vista la edición de la hoja; «Escribir encima» del PDF va a «⋯».
+                const edit = editable
+                  ? {
+                      label: isEditing ? 'Cerrar' : isSheet(f) ? 'Editar' : 'Escribir encima',
+                      expanded: isEditing,
+                      phone: isSheet(f),
+                      onClick: () => {
+                        setPreviewFile(null);
+                        setEditing(isEditing ? null : f);
+                      },
+                    }
+                  : null;
                 return (
                   <FileItem
                     key={f.id}
@@ -359,34 +377,8 @@ export function EventFilesPanel({
                     name={f.fileName}
                     meta={[label, fileDay(f.createdAt)].filter(Boolean).join(' · ')}
                     open={previewing || isEditing}
-                    actions={
-                      <>
-                        <button
-                          className="btn-quiet"
-                          type="button"
-                          aria-expanded={previewing && !isEditing}
-                          onClick={() => {
-                            setEditing(null);
-                            setPreviewFile(previewing ? null : f);
-                          }}
-                        >
-                          {previewing && !isEditing ? 'Ocultar' : 'Ver'}
-                        </button>
-                        {editable ? (
-                          <button
-                            className="btn-quiet"
-                            type="button"
-                            aria-expanded={isEditing}
-                            onClick={() => {
-                              setPreviewFile(null);
-                              setEditing(isEditing ? null : f);
-                            }}
-                          >
-                            {isEditing ? 'Cerrar' : isSheet(f) ? 'Editar' : 'Escribir encima'}
-                          </button>
-                        ) : null}
-                      </>
-                    }
+                    acts={[ver, edit]}
+                    onOpen={ver.onClick}
                     menu={menu}
                   >
                     {isEditing ? (

@@ -44,6 +44,7 @@ import {
   poPaymentLabel,
   poQtyLabel,
   poSavedTotals,
+  poSectionOf,
   poSectionOptions,
   poSectionStats,
   poStateChips,
@@ -207,6 +208,21 @@ function rubroText(rubro?: string | null): string {
   const key = label.trim().toLowerCase();
   if (RUBRO_FIX[key]) return RUBRO_FIX[key];
   return label ? label.charAt(0).toLocaleUpperCase('es-MX') + label.slice(1) : 'Sin rubro';
+}
+
+/**
+ * «Autorizada · sin comprobante»: en el teléfono, junto al botón que ya nombra lo que falta
+ * («Comprobante»), basta la primera parte; el resto queda para lector y escritorio.
+ */
+function pillText(label: string): ReactNode {
+  const at = label.indexOf(' · ');
+  if (at < 0) return label;
+  return (
+    <>
+      {label.slice(0, at)}
+      <span className="oc-pill__rest">{label.slice(at)}</span>
+    </>
+  );
 }
 
 /** Rechazada o cancelada no está vencida: píldora neutra (el rojo es solo para lo vencido). */
@@ -851,7 +867,10 @@ export function EventPurchaseOrdersPanel({
   const blocked = payBlockedLabel(win);
   const editable = canCreate && !closed;
 
-  const [section, setSection] = useState<PoSection>(() => (stats.auth.count > 0 ? 'auth' : 'all'));
+  // Abre en lo que toca hacer: autorizar, luego pagar; «Todas» solo si no hay nada pendiente.
+  const [section, setSection] = useState<PoSection>(() =>
+    stats.auth.count > 0 ? 'auth' : stats.pay.count > 0 ? 'pay' : 'all',
+  );
   // Desde Campaña o Adendum: «Crear OC» deja las partidas listas y abre el formulario.
   const [handoff] = useState<Partial<PoDraft> | null>(() =>
     editable ? readDraft<Partial<PoDraft>>(poHandoffKey(event.id)) : null,
@@ -884,14 +903,25 @@ export function EventPurchaseOrdersPanel({
     return () => window.clearTimeout(t);
   }, [focusPo, orders]);
   const inSection = orders.filter((po) => poInSection(po.status, section));
-  const chips = poStateChips(inSection.map((po) => poStateView(po)));
+  // En «Todas» la lista va agrupada por sección: una segunda tira de chips repetiría el segmentado.
+  const chips = section === 'all' ? [] : poStateChips(inSection.map((po) => poStateView(po)));
   const visible = inSection.filter((po) => !stateFilter || poStateView(po).key === stateFilter);
+  const groups: Array<{ key: string; label: string; list: Po[] }> =
+    section === 'all'
+      ? [
+          { key: 'auth', label: 'Por autorizar', list: visible.filter((po) => poSectionOf(po.status) === 'auth') },
+          { key: 'pay', label: 'Por pagar', list: visible.filter((po) => poSectionOf(po.status) === 'pay') },
+          { key: 'paid', label: 'Pagadas', list: visible.filter((po) => poSectionOf(po.status) === 'paid') },
+          { key: 'closed', label: 'Rechazadas', list: visible.filter((po) => poSectionOf(po.status) === null) },
+        ].filter((g) => g.list.length)
+      : [{ key: section, label: '', list: visible }];
   const editingPo = editingId ? orders.find((o) => o.id === editingId && poIsPending(o.status)) ?? null : null;
 
   /** Por pagar = autorizadas sin pagar (lo mismo que en Finanzas); a cuántas les falta el comprobante. */
   const payNoProof = orders.filter(
     (po) => po.status === 'AUTHORIZED' && poNeedsProof(po.paymentMethod || 'TRANSFERENCIA') && !po.proofs?.length,
   ).length;
+  const payAdendum = orders.filter((po) => po.status === 'AUTHORIZED' && po.paymentMethod === 'ADENDUM').length;
 
   async function run(key: string, work: () => Promise<unknown>, ok: string, action: string) {
     setBusy(key);
@@ -1063,6 +1093,77 @@ export function EventPurchaseOrdersPanel({
     return items;
   }
 
+  function renderRow(po: Po): ReactNode {
+    const open = openId === po.id;
+    const pending = poIsPending(po.status);
+    const state = poStateView(po);
+    const pill = poStatePill(state);
+    const method = po.paymentMethod || 'TRANSFERENCIA';
+    const { paymentOther } = splitPoDescription(po.description);
+    const rowBusy = busy === po.id;
+    // Un solo relleno por fila: si hay botón de acción, el estado va en contorno.
+    const act = primaryAction(po);
+    const tone = stateTone(state.key, act ? quietTone(pill.tone) : pill.tone);
+    return (
+      <Fragment key={po.id}>
+        <tr id={`po-${po.id}`} className={`oc-row ${open ? 'is-open' : ''}`} onClick={() => toggle(po.id)}>
+          <td className="oc-cell-vendor">
+            <button
+              type="button"
+              className="oc-vendor"
+              aria-expanded={open}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggle(po.id);
+              }}
+            >
+              <span className="oc-vendor__name">{po.vendorName || 'Sin proveedor'}</span>
+              <span className="oc-vendor__sub">
+                {rubroText(po.rubro)}
+                <span className="oc-vendor__when"> · {poDateShort(po.createdAt)}</span>
+              </span>
+            </button>
+          </td>
+          <td className="oc-hide-sm t-muted t-small">{poDateShort(po.createdAt)}</td>
+          <td className="oc-hide-sm t-small">{poPaymentLabel(method, paymentOther)}</td>
+          <td className="num t-money oc-amount">{mxn(Number(po.amount))}</td>
+          <td className={`oc-cell-state ${act ? 'has-act' : ''}`} title={state.hint || undefined}>
+            <Pill tone={tone}>{pillText(pill.label)}</Pill>
+          </td>
+          <td className="col-act" onClick={(e) => e.stopPropagation()}>
+            <div className="oc-actions">
+              {act}
+              <TaskMenu label={`Más acciones de la orden de ${po.vendorName || 'este proveedor'}`} items={menuOf(po)} />
+            </div>
+          </td>
+        </tr>
+        {open ? (
+          <tr className="oc-detail-row">
+            <td className="dtable__detail" colSpan={6}>
+              <PoDetail po={po} eventId={event.id} closed={closed} onProofsChange={onChanged}>
+                {!closed && canAuthorize && pending ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn ghost oc-reject"
+                      disabled={rowBusy}
+                      onClick={() => rejectPo(po)}
+                    >
+                      Rechazar
+                    </button>
+                    <button type="button" className="btn" disabled={rowBusy} onClick={() => setStatus(po, 'AUTHORIZED')}>
+                      Autorizar {mxn(Number(po.amount))}
+                    </button>
+                  </>
+                ) : null}
+              </PoDetail>
+            </td>
+          </tr>
+        ) : null}
+      </Fragment>
+    );
+  }
+
   const newButton = (big: boolean) => (
     <button type="button" className={`${big ? 'btn' : 'btn btn-sm'} oc-new`} aria-label="Nueva orden de compra" onClick={openCreate}>
       <span className="oc-new__long">Nueva orden de compra</span>
@@ -1133,10 +1234,11 @@ export function EventPurchaseOrdersPanel({
               {
                 label: 'Por pagar',
                 value: moneyKpi(stats.pay.amount),
+                // Rótulo exacto: autorizadas sin pagar, con los adendums (son OC); igual que en Finanzas.
                 sub: stats.pay.count
                   ? `${stats.pay.count} ${stats.pay.count === 1 ? 'autorizada' : 'autorizadas'} sin pagar${
-                      payNoProof ? ` · ${payNoProof} sin comprobante` : ''
-                    }`
+                      payAdendum ? `, ${payAdendum === 1 ? 'incluye 1 adendum' : `incluye ${payAdendum} adendums`}` : ''
+                    }${payNoProof ? ` · ${payNoProof} sin comprobante` : ''}`
                   : 'Nada autorizado pendiente',
               },
               {
@@ -1164,7 +1266,7 @@ export function EventPurchaseOrdersPanel({
             <PoStateChips chips={chips} value={stateFilter} onChange={setStateFilter} />
           ) : null}
           <div className="dtable-wrap oc-list">
-            <table className="dtable oc-table dtable--cards oc-table--event">
+            <table className={`dtable oc-table dtable--cards oc-table--event oc-table--${section}`}>
               <thead>
                 <tr>
                   <th>Proveedor</th>
@@ -1178,76 +1280,21 @@ export function EventPurchaseOrdersPanel({
                 </tr>
               </thead>
               <tbody>
-                {visible.map((po) => {
-                  const open = openId === po.id;
-                  const pending = poIsPending(po.status);
-                  const state = poStateView(po);
-                  const pill = poStatePill(state);
-                  const method = po.paymentMethod || 'TRANSFERENCIA';
-                  const { paymentOther } = splitPoDescription(po.description);
-                  const rowBusy = busy === po.id;
-                  // Un solo relleno por fila: si hay botón de acción, el estado va en contorno.
-                  const act = primaryAction(po);
-                  const tone = stateTone(state.key, act ? quietTone(pill.tone) : pill.tone);
-                  return (
-                    <Fragment key={po.id}>
-                      <tr id={`po-${po.id}`} className={`oc-row ${open ? 'is-open' : ''}`} onClick={() => toggle(po.id)}>
-                        <td className="oc-cell-vendor">
-                          <button
-                            type="button"
-                            className="oc-vendor"
-                            aria-expanded={open}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggle(po.id);
-                            }}
-                          >
-                            <span className="oc-vendor__name">{po.vendorName || 'Sin proveedor'}</span>
-                            <span className="oc-vendor__sub">
-                              {rubroText(po.rubro)}
-                              <span className="oc-vendor__when"> · {poDateShort(po.createdAt)}</span>
-                            </span>
-                          </button>
-                        </td>
-                        <td className="oc-hide-sm t-muted t-small">{poDateShort(po.createdAt)}</td>
-                        <td className="oc-hide-sm t-small">{poPaymentLabel(method, paymentOther)}</td>
-                        <td className="num t-money oc-amount">{mxn(Number(po.amount))}</td>
-                        <td className="oc-cell-state" title={state.hint || undefined}>
-                          <Pill tone={tone}>{pill.label}</Pill>
-                        </td>
-                        <td className="col-act" onClick={(e) => e.stopPropagation()}>
-                          <div className="oc-actions">
-                            {act}
-                            <TaskMenu label={`Más acciones de la orden de ${po.vendorName || 'este proveedor'}`} items={menuOf(po)} />
-                          </div>
+                {groups.map((g) => (
+                  <Fragment key={g.key}>
+                    {g.label ? (
+                      <tr className="grp-row oc-grp">
+                        <td colSpan={6}>
+                          <span className="grp-row__name">{g.label}</span>
+                          <span className="grp-row__meta">
+                            {g.list.length} · {moneyKpi(g.list.reduce((sum, po) => sum + Number(po.amount || 0), 0))}
+                          </span>
                         </td>
                       </tr>
-                      {open ? (
-                        <tr className="oc-detail-row">
-                          <td className="dtable__detail" colSpan={6}>
-                            <PoDetail po={po} eventId={event.id} closed={closed} onProofsChange={onChanged}>
-                              {!closed && canAuthorize && pending ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="btn ghost oc-reject"
-                                    disabled={rowBusy}
-                                    onClick={() => rejectPo(po)}
-                                  >
-                                    Rechazar
-                                  </button>
-                                  <button type="button" className="btn" disabled={rowBusy} onClick={() => setStatus(po, 'AUTHORIZED')}>
-                                    Autorizar {mxn(Number(po.amount))}
-                                  </button>
-                                </>
-                              ) : null}
-                            </PoDetail>
-                          </td>
-                        </tr>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
+                    ) : null}
+                    {g.list.map((po) => renderRow(po))}
+                  </Fragment>
+                ))}
                 {!visible.length ? (
                   <tr>
                     <td colSpan={6} className="oc-empty-row">

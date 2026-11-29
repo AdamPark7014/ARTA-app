@@ -2,7 +2,7 @@
 
 import { askConfirm } from '@/components/ui/AskDialog';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { openGeneratedTab } from '@/lib/open-tab';
 import { ExpandBox } from '@/components/ui/ExpandBox';
 import { RevisionHistory } from '@/components/ui/RevisionHistory';
@@ -181,8 +181,31 @@ export function DocEditor({ doc, canEdit, onSaved, onDeleted, onClose }: Props) 
     setError('');
   }
 
+  /**
+   * Llave estable por bloque (no se guarda en el archivo): al subir, bajar o insertar, React
+   * movía el DOM por posición y el foco saltaba al bloque equivocado (rendimiento-37).
+   */
+  const blockIds = useRef(new WeakMap<DocBlock, string>());
+  const blockSeq = useRef(0);
+  function keyOf(b: DocBlock) {
+    let id = blockIds.current.get(b);
+    if (!id) {
+      blockSeq.current += 1;
+      id = `b${blockSeq.current}`;
+      blockIds.current.set(b, id);
+    }
+    return id;
+  }
+
   function setBlock(i: number, patch: Partial<DocBlock>) {
-    setBlocks((prev) => prev.map((b, idx) => (idx === i ? ({ ...b, ...patch } as DocBlock) : b)));
+    setBlocks((prev) =>
+      prev.map((b, idx) => {
+        if (idx !== i) return b;
+        const next = { ...b, ...patch } as DocBlock;
+        blockIds.current.set(next, keyOf(b));
+        return next;
+      }),
+    );
     touch();
   }
 
@@ -252,7 +275,7 @@ export function DocEditor({ doc, canEdit, onSaved, onDeleted, onClose }: Props) 
       lastSavedAtRef.current = Date.now();
       setSaveStatus('Guardado ahora');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar el documento');
+      setError(userMessage(e, 'guardar el documento'));
     } finally {
       setSaving(false);
     }
@@ -277,7 +300,7 @@ export function DocEditor({ doc, canEdit, onSaved, onDeleted, onClose }: Props) 
       const refreshed = await api<EventDocumentRow>(`/documents/${doc.id}`);
       onSaved(refreshed);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo generar el PDF');
+      setError(userMessage(e, 'generar el PDF'));
     } finally {
       setExporting(false);
     }
@@ -289,7 +312,7 @@ export function DocEditor({ doc, canEdit, onSaved, onDeleted, onClose }: Props) 
       await api(`/documents/${doc.id}`, { method: 'DELETE' });
       onDeleted(doc.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo eliminar');
+      setError(userMessage(e, 'eliminar el documento'));
     }
   }
 
@@ -303,7 +326,7 @@ export function DocEditor({ doc, canEdit, onSaved, onDeleted, onClose }: Props) 
         'Generando el historial en PDF…',
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo generar el historial en PDF');
+      setError(userMessage(e, 'generar el historial en PDF'));
     } finally {
       setHistoryPdf(false);
     }
@@ -445,7 +468,7 @@ export function DocEditor({ doc, canEdit, onSaved, onDeleted, onClose }: Props) 
 
             <div className="docedit__body">
               {blocks.map((block, i) => (
-                <div key={i} className={`docedit__block docedit__block--${block.type}`}>
+                <div key={keyOf(block)} className={`docedit__block docedit__block--${block.type}`}>
                   {canEdit ? (
                     <div className="docedit__gutter" role="toolbar" aria-label={`Bloque ${i + 1}`}>
                       <div className="docedit__chips" role="group" aria-label="Tipo de bloque">

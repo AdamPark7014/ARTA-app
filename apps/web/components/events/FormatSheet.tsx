@@ -4,6 +4,8 @@ import { useEffect, useRef, useMemo, useState } from 'react';
 import { AttachmentField, TableField } from '@/components/events/ChecklistFieldControls';
 import { SignaturePad } from '@/components/ui/SignaturePad';
 import { checklistProgress } from '@/components/events/checklist-progress';
+import { DOC_STATUS_LABEL } from '@/components/ui/DocStatusControl';
+import { shortDateTime } from '@/lib/format';
 import {
   NO_LABEL,
   YES_LABEL,
@@ -65,18 +67,9 @@ type Props = {
 
 const ALL_CAN_SIGN: SignPermissions = { delivered: true, authorized: true };
 
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: 'Borrador',
-  REVIEW: 'En revisión',
-  APPROVED: 'Aprobado',
-  SEALED: 'Sellado',
-};
-
+/** «22 nov, 16:09» en 24 h, igual que el resto del panel. */
 function fmtDateTime(iso?: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+  return shortDateTime(iso);
 }
 
 function isHeader(section: ChecklistSection): boolean {
@@ -105,12 +98,12 @@ export function FormatSheet({
   // Misma cuenta que el servidor: mandado = 100 %; si no, lo capturado.
   const fallback = useMemo(() => checklistProgress(checklist, sections), [checklist, sections]);
   const completion = progress ?? fallback;
-  const entityLabel = event.entity === 'EXPLANADA' ? 'AUDITORIO AREMA · EXPLANADA' : 'ARTA PRODUCCIONES';
+  const entityLabel = event.entity === 'EXPLANADA' ? 'Auditorio Arema · Explanada' : 'Arta Producciones';
   const sub = [event.name, event.artist, event.venue, event.city]
     .map((v) => (v ?? '').trim())
     .filter((v, i, all) => v && all.indexOf(v) === i)
     .join(' · ');
-  const status = STATUS_LABEL[checklist.status || 'DRAFT'] || 'Borrador';
+  const status = DOC_STATUS_LABEL[checklist.status || 'DRAFT'] || DOC_STATUS_LABEL.DRAFT;
 
   const patch = (section: ChecklistSection, item: ChecklistItem) => (p: Partial<ChecklistItem>) =>
     onUpdateItem(section.id, item.id, p);
@@ -143,24 +136,26 @@ export function FormatSheet({
           <img className="fsheet__logo" src="/brand/arta-logo-ink.png" alt="Arta Producciones" />
           <div className="fsheet__meta">
             <span className="fsheet__entity">{entityLabel}</span>
-            <span>{status.toUpperCase()}</span>
-            {checklist.revision ? <span>Rev. {checklist.revision}</span> : null}
+            <span>
+              {status}
+              {checklist.revision ? `, versión ${checklist.revision}` : ''}
+            </span>
             {checklist.lastEditedBy ? (
               <span>
                 Última edición: {checklist.lastEditedBy.fullName}
-                {checklist.lastEditedAt ? ` · ${fmtDateTime(checklist.lastEditedAt)}` : ''}
+                {checklist.lastEditedAt ? `, ${fmtDateTime(checklist.lastEditedAt)}` : ''}
               </span>
             ) : null}
           </div>
         </header>
 
-        <h1 className="fsheet__title">{checklist.title}</h1>
+        <h3 className="fsheet__title">{checklist.title}</h3>
         <p className="fsheet__sub">{sub || ' '}</p>
         <div className="fsheet__rule" aria-hidden />
 
         {sections.map((section) =>
           isHeader(section) ? (
-            <div key={section.id} className="fsheet__grid" role="group" aria-label={section.title}>
+            <div key={section.id} id={`sec-${section.id}`} className="fsheet__grid" role="group" aria-label={section.title}>
               {section.items.map((item) => (
                 <label
                   key={item.id}
@@ -174,7 +169,7 @@ export function FormatSheet({
             </div>
           ) : (
             <section key={section.id} className="fsheet__sec" aria-label={section.title} id={`sec-${section.id}`}>
-              <h2 className="fsheet__sec-title">{section.title}</h2>
+              <h4 className="fsheet__sec-title">{section.title}</h4>
               {twoColumns(section) ? (
                 <div className="fsheet__checks fsheet__checks--cols">
                   {section.items.map((item) => (
@@ -199,7 +194,7 @@ export function FormatSheet({
                     const showLabel = section.items.length > 1 || section.title !== item.label;
                     return (
                       <div key={item.id} className="fsheet__block fsheet__block--table">
-                        {showLabel ? <span className="fsheet__lbl">{item.label}:</span> : null}
+                        {showLabel ? <span className="fsheet__lbl">{item.label}</span> : null}
                         <TableField item={item} readOnly={readOnly} onPatch={patch(section, item)} />
                       </div>
                     );
@@ -207,7 +202,7 @@ export function FormatSheet({
                   if (item.type === 'longtext') {
                     return (
                       <label key={item.id} className="fsheet__block">
-                        <span className="fsheet__lbl">{item.label}:</span>
+                        <span className="fsheet__lbl">{item.label}</span>
                         <textarea
                           className="fsheet__area"
                           rows={3}
@@ -230,7 +225,7 @@ export function FormatSheet({
                     const isNo = v === NO_LABEL;
                     return (
                       <div key={item.id} className="fsheet__line" role="group" aria-label={item.label}>
-                        <span className="fsheet__lbl">{item.label}:</span>
+                        <span className="fsheet__lbl">{item.label}</span>
                         <span className="fsheet__yesno">
                           <label className="fsheet__check fsheet__check--inline">
                             <input
@@ -240,7 +235,7 @@ export function FormatSheet({
                               aria-label={`${item.label}: Sí`}
                               onChange={() => onUpdateItem(section.id, item.id, { value: isYes ? null : YES_LABEL })}
                             />
-                            <span>SÍ</span>
+                            <span>Sí</span>
                           </label>
                           <label className="fsheet__check fsheet__check--inline">
                             <input
@@ -250,7 +245,7 @@ export function FormatSheet({
                               aria-label={`${item.label}: No`}
                               onChange={() => onUpdateItem(section.id, item.id, { value: isNo ? null : NO_LABEL })}
                             />
-                            <span>NO</span>
+                            <span>No</span>
                           </label>
                         </span>
                       </div>
@@ -260,7 +255,7 @@ export function FormatSheet({
                     // Galería (fotos y videos del recorrido): bloque a lo ancho, como en el PDF.
                     return (
                       <div key={item.id} className="fsheet__block fsheet__block--gallery">
-                        <span className="fsheet__lbl">{item.label}:</span>
+                        <span className="fsheet__lbl">{item.label}</span>
                         <AttachmentField
                           item={item}
                           readOnly={readOnly}
@@ -274,7 +269,7 @@ export function FormatSheet({
                   if (item.type === 'attachment') {
                     return (
                       <div key={item.id} className="fsheet__line fsheet__line--attach">
-                        <span className="fsheet__lbl">{item.label}:</span>
+                        <span className="fsheet__lbl">{item.label}</span>
                         <AttachmentField
                           item={item}
                           readOnly={readOnly}
@@ -287,7 +282,7 @@ export function FormatSheet({
                   }
                   return (
                     <label key={item.id} className="fsheet__line">
-                      <span className="fsheet__lbl">{item.label}:</span>
+                      <span className="fsheet__lbl">{item.label}</span>
                       <ValueInput item={item} readOnly={readOnly} onPatch={patch(section, item)} ariaLabel={item.label} />
                     </label>
                   );
@@ -303,6 +298,7 @@ export function FormatSheet({
           delivered={checklist.deliveredSignature}
           authorized={checklist.authorizedSignature}
           readOnly={readOnly}
+          sealed={checklist.status === 'SEALED'}
           signerName={signerName}
           canSign={canSign}
           onSign={onSign}
@@ -311,7 +307,7 @@ export function FormatSheet({
         <footer className="fsheet__foot">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="fsheet__band" src="/brand/arta-footer.png" alt="" />
-          <span className="fsheet__foot-note">Formato del sistema ARTA · sale en PDF al guardar</span>
+          <span className="fsheet__foot-note">Formato del sistema ARTA. Su PDF se actualiza cada vez que se guarda.</span>
         </footer>
       </article>
     </div>
@@ -386,6 +382,7 @@ function ValueInput({
 
 /** Textarea de una línea que crece sola con el contenido (y encoge al borrar). */
 export function GrowingText({
+  id,
   className,
   value,
   disabled,
@@ -394,6 +391,7 @@ export function GrowingText({
   onChange,
   minRows = 1,
 }: {
+  id?: string;
   className?: string;
   value: string;
   disabled?: boolean;
@@ -412,6 +410,7 @@ export function GrowingText({
   return (
     <textarea
       ref={ref}
+      id={id}
       className={className}
       rows={minRows}
       disabled={disabled}
@@ -471,6 +470,7 @@ export function FormatSignatures({
   delivered,
   authorized,
   readOnly,
+  sealed = false,
   signerName = '',
   canSign = ALL_CAN_SIGN,
   onSign,
@@ -480,6 +480,8 @@ export function FormatSignatures({
   delivered?: SigPayload | null;
   authorized?: SigPayload | null;
   readOnly: boolean;
+  /** Sellado: una firma que falta ya no está «pendiente», se selló sin ella. */
+  sealed?: boolean;
   signerName?: string;
   canSign?: SignPermissions;
   onSign?: SignHandler;
@@ -492,6 +494,8 @@ export function FormatSignatures({
           label={labels?.delivered || 'Entregado'}
           sig={delivered}
           editable={!readOnly && !!onSign && canSign.delivered}
+          hint={sealed ? 'Se selló sin esta firma' : undefined}
+          warn={sealed}
           signerName={signerName}
           onSign={onSign}
         />
@@ -500,7 +504,8 @@ export function FormatSignatures({
           label={labels?.authorized || 'Autorizado'}
           sig={authorized}
           editable={!readOnly && !!onSign && canSign.authorized}
-          hint={!readOnly && !canSign.authorized ? 'Firma gerencia o dirección' : undefined}
+          hint={sealed ? 'Se selló sin esta firma' : !readOnly && !canSign.authorized ? 'Firma gerencia o dirección' : undefined}
+          warn={sealed}
           signerName={signerName}
           onSign={onSign}
         />
@@ -515,6 +520,7 @@ function SignatureLine({
   sig,
   editable,
   hint,
+  warn = false,
   signerName,
   onSign,
 }: {
@@ -524,6 +530,8 @@ function SignatureLine({
   editable: boolean;
   /** Por qué no se puede firmar aquí (en vez de «Pendiente de firma»). */
   hint?: string;
+  /** La falta de firma es un aviso (formato sellado sin ella). */
+  warn?: boolean;
   signerName: string;
   onSign?: SignHandler;
 }) {
@@ -559,7 +567,7 @@ function SignatureLine({
             Firmar aquí
           </button>
         ) : (
-          <span className="fsign__pending">{hint || 'Pendiente de firma'}</span>
+          <span className={`fsign__pending ${warn ? 'is-warn' : ''}`}>{hint || 'Pendiente de firma'}</span>
         )}
       </div>
       <span className={`fsign__name ${sig?.signerName ? '' : 'is-blank'}`}>{sig?.signerName || 'Nombre y firma'}</span>

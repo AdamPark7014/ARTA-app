@@ -7,7 +7,7 @@ export default function HospitalityPage() {
     <ModuleChecklistIndex
       title="Hospedaje"
       description="Hotel, habitaciones y partidas A/B por evento."
-      hint="Hotel y habitaciones deben quedar confirmados antes del rider. Prioriza eventos con hospitality incompleto y show cercano."
+      hint="Hotel y habitaciones deben quedar confirmados antes del rider. Prioriza los eventos con hospedaje incompleto y fecha cercana."
       templateKeys={['HOSPEDAJE']}
       titleMatch={new RegExp('hospedaje|hospitality', 'i')}
       fields={[

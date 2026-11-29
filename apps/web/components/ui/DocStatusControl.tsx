@@ -1,137 +1,176 @@
 'use client';
 
-import { useState } from 'react';
+import { askPrompt } from '@/components/ui/AskDialog';
 import type { DocStatus } from '@/components/events/event-detail.types';
 
+/**
+ * Un solo nombre por estado, el mismo en la píldora, el filtro, la hoja y los avisos
+ * (glosario: el formato se entrega, se autoriza y se sella). Lo leen la lista de
+ * formatos, la hoja y la cabecera del formato abierto.
+ */
 export const DOC_STATUS_LABEL: Record<DocStatus, string> = {
   DRAFT: 'Borrador',
-  REVIEW: 'En revisión',
-  APPROVED: 'Aprobado',
+  REVIEW: 'Por autorizar',
+  APPROVED: 'Autorizado',
   SEALED: 'Sellado',
 };
 
-const TONE: Record<DocStatus, string> = {
-  DRAFT: 'muted-tone',
-  REVIEW: 'warn',
-  APPROVED: 'ok',
-  SEALED: 'arta',
-};
-
-/** Píldora de estado. Se ve en todas partes, aunque no se pueda cambiar. */
+/** Píldora de estado: punto de color + texto (ámbar por autorizar, verde autorizado o sellado). */
 export function DocStatusBadge({ status }: { status?: DocStatus | null }) {
   if (!status) return null;
-  return <span className={`badge ${TONE[status]}`}>{DOC_STATUS_LABEL[status]}</span>;
+  return <span className={`pill doc-pill doc-pill--${status.toLowerCase()}`}>{DOC_STATUS_LABEL[status]}</span>;
 }
 
-/** Roles que pueden aprobar y sellar — misma regla que el API. */
+/** Roles que pueden autorizar y sellar — misma regla que el API. */
 const APPROVERS = new Set(['dir_general', 'dir_adjunta', 'super_admin', 'gerente_arta', 'dir_auditorio']);
 const UNSEALERS = new Set(['dir_general', 'dir_adjunta', 'super_admin']);
+
+/** ¿Quien mira puede reabrir un formato sellado? (dirección, con motivo). */
+export function canUnsealDoc(roleKey: string, canApproveHere?: boolean) {
+  return (canApproveHere ?? true) && UNSEALERS.has(roleKey);
+}
 
 type Props = {
   status: DocStatus;
   roleKey: string;
   /** Regla por formato (`canApproveFormat`); sin ella, la del rol. */
   canApprove?: boolean;
+  /** Quien mira llena este formato: puede entregarlo y retirarlo. */
+  canEdit?: boolean;
   disabled?: boolean;
   busy?: boolean;
   onChange: (next: DocStatus, reason?: string) => Promise<void> | void;
 };
 
+/** Pide el motivo en la ventana del sistema; con menos de 5 letras vuelve a pedirlo. */
+async function askReason(title: string, confirmLabel: string, body: string): Promise<string | null> {
+  let hint = body;
+  for (;;) {
+    const value = await askPrompt({ title, body: hint, label: 'Motivo', confirmLabel, required: true });
+    if (value === null) return null;
+    if (value.trim().length >= 5) return value.trim();
+    hint = 'Escribe el motivo con al menos 5 letras: queda en el historial del formato.';
+  }
+}
+
 /**
- * Botones de transición del documento.
+ * Botones de estado del formato: **un solo relleno**, el paso que sigue según el
+ * estado y quién mira.
  *
- * Reglas de la casa, para que el flujo no estorbe:
- * - **Pedir revisión es autoservicio**: nadie tiene que pedir permiso para
- *   pedir que le revisen. Y `REVIEW` no bloquea la edición: es una bandera.
- * - Aprobar y sellar solo los ve quien puede hacerlo, así que no aparecen
- *   botones que van a dar 403.
- * - Reabrir algo sellado pide motivo por escrito, porque queda en el historial.
+ * - Borrador → «Entregar para autorizar» (quien llena). Entregar es autoservicio y
+ *   no bloquea la edición: es una bandera.
+ * - Por autorizar → «Autorizar» (quien autoriza) y «Regresar con comentarios», que
+ *   pide el motivo para que quien llena sepa qué corregir.
+ * - Autorizado → «Sellar»; regresar a borrador también pide motivo.
+ * - Sellado → reabrir solo dirección, con motivo (queda en el historial).
+ *
+ * Autorizar y sellar solo los ve quien puede hacerlo: nada de botones que dan 403.
  */
-export function DocStatusControl({ status, roleKey, canApprove: canApproveHere, disabled, busy, onChange }: Props) {
-  const [reopening, setReopening] = useState(false);
-  const [reason, setReason] = useState('');
-
+export function DocStatusControl({
+  status,
+  roleKey,
+  canApprove: canApproveHere,
+  canEdit = true,
+  disabled,
+  busy,
+  onChange,
+}: Props) {
   const canApprove = canApproveHere ?? APPROVERS.has(roleKey);
-  // Reabrir un sellado también pide dirección: gerencia aprueba, pero no reabre.
-  const canUnseal = (canApproveHere ?? true) && UNSEALERS.has(roleKey);
+  const canUnseal = canUnsealDoc(roleKey, canApproveHere);
+  const off = disabled || busy;
 
-  async function go(next: DocStatus, why?: string) {
-    await onChange(next, why);
-    setReopening(false);
-    setReason('');
+  async function back(title: string, confirmLabel: string, body: string, next: DocStatus = 'DRAFT') {
+    const reason = await askReason(title, confirmLabel, body);
+    if (reason) await onChange(next, reason);
   }
 
   if (status === 'SEALED') {
-    if (!canUnseal) {
-      return (
-        <span className="muted kpi-sub">Sellado. Solo dirección puede reabrirlo.</span>
-      );
-    }
-    return reopening ? (
-      <div className="status-reopen">
-        <input
-          className="field"
-          aria-label="Motivo para reabrir"
-          placeholder="Motivo (queda en el historial)"
-          value={reason}
-          autoFocus
-          onChange={(e) => setReason(e.target.value)}
-        />
-        <button
-          className="btn btn-sm"
-          type="button"
-          disabled={busy || reason.trim().length < 5}
-          onClick={() => go('DRAFT', reason.trim())}
-        >
-          Reabrir
-        </button>
-        <button className="btn ghost btn-sm" type="button" onClick={() => setReopening(false)}>
-          Cancelar
-        </button>
-      </div>
-    ) : (
-      <button className="btn ghost btn-sm" type="button" disabled={busy} onClick={() => setReopening(true)}>
+    return canUnseal ? (
+      <button
+        className="btn ghost btn-sm"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void back(
+            '¿Reabrir el formato sellado?',
+            'Reabrir',
+            'Vuelve a borrador y se puede editar. El motivo queda en el historial.',
+          )
+        }
+      >
         Reabrir con motivo
       </button>
+    ) : null;
+  }
+
+  if (status === 'DRAFT') {
+    return (
+      <>
+        {canApprove && canEdit ? (
+          <button className="btn ghost btn-sm" type="button" disabled={off} onClick={() => void onChange('APPROVED')}>
+            Autorizar sin entregar
+          </button>
+        ) : null}
+        {canEdit ? (
+          <button className="btn btn-sm" type="button" disabled={off} onClick={() => void onChange('REVIEW')}>
+            Entregar para autorizar
+          </button>
+        ) : canApprove ? (
+          <button className="btn btn-sm" type="button" disabled={off} onClick={() => void onChange('APPROVED')}>
+            Autorizar
+          </button>
+        ) : null}
+      </>
     );
   }
 
-  return (
-    <div className="row row--tight">
-      {status === 'DRAFT' ? (
-        <button className="btn ghost btn-sm" type="button" disabled={disabled || busy} onClick={() => go('REVIEW')}>
-          Mandar a revisión
-        </button>
-      ) : null}
-
-      {status === 'REVIEW' ? (
-        <button className="btn ghost btn-sm" type="button" disabled={disabled || busy} onClick={() => go('DRAFT')}>
-          Volver a borrador
-        </button>
-      ) : null}
-
-      {canApprove && (status === 'DRAFT' || status === 'REVIEW') ? (
-        <button className="btn btn-sm" type="button" disabled={disabled || busy} onClick={() => go('APPROVED')}>
-          Aprobar
-        </button>
-      ) : null}
-
-      {status === 'APPROVED' ? (
+  if (status === 'REVIEW') {
+    if (canApprove) {
+      return (
         <>
-          {canApprove ? (
-            <button className="btn btn-sm" type="button" disabled={busy} onClick={() => go('SEALED')}>
-              Sellar
-            </button>
-          ) : null}
-          {canApprove ? (
-            <button className="btn ghost btn-sm" type="button" disabled={busy} onClick={() => go('DRAFT')}>
-              Devolver a borrador
-            </button>
-          ) : (
-            <span className="muted kpi-sub">Aprobado — pide a dirección devolverlo a borrador</span>
-          )}
+          <button
+            className="btn ghost btn-sm"
+            type="button"
+            disabled={off}
+            onClick={() =>
+              void back(
+                'Regresar con comentarios',
+                'Regresar',
+                'Dile a quien lo llenó qué falta o qué corregir. Vuelve a borrador.',
+              )
+            }
+          >
+            Regresar con comentarios
+          </button>
+          <button className="btn btn-sm" type="button" disabled={off} onClick={() => void onChange('APPROVED')}>
+            Autorizar
+          </button>
         </>
-      ) : null}
-    </div>
-  );
+      );
+    }
+    return canEdit ? (
+      <button className="btn-quiet" type="button" disabled={off} onClick={() => void onChange('DRAFT')}>
+        Regresar a borrador
+      </button>
+    ) : null;
+  }
+
+  // APPROVED
+  return canApprove ? (
+    <>
+      <button
+        className="btn ghost btn-sm"
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          void back('¿Regresar a borrador?', 'Regresar', 'Se podrá editar otra vez y habrá que autorizarlo de nuevo.')
+        }
+      >
+        Regresar a borrador
+      </button>
+      <button className="btn btn-sm" type="button" disabled={busy} onClick={() => void onChange('SEALED')}>
+        Sellar
+      </button>
+    </>
+  ) : null;
 }

@@ -31,7 +31,86 @@ test.describe('Calendario de eventos', () => {
     for (let i = 0; i < Math.abs(months); i += 1) await step.click();
 
     await expect(page.getByRole('heading', { name: /septiembre de 2026/i })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Noche de Bandas' })).toHaveAttribute('href', '/events/evt-e2e-1');
+    // La barra del mes es el atajo del ratón (el lector y el teclado llegan por la agenda del día).
+    await expect(page.locator('.mcal__bar', { hasText: 'Noche de Bandas' })).toHaveAttribute('href', '/events/evt-e2e-1');
+
+    // Elegir el día abre su agenda al lado: el show con su hora y el enlace al evento.
+    // El día local del show depende del huso del navegador (19 en Puebla, 20 en UTC).
+    const local = await page.evaluate(() => {
+      const d = new Date('2026-09-20T02:00:00Z');
+      return { key: `2026-09-${String(d.getDate()).padStart(2, '0')}`, day: d.getDate() };
+    });
+    // En la esquina del número: el centro de la casilla lo ocupa la barra del show (abre el evento).
+    await page.locator(`[data-day="${local.key}"]`).click({ position: { x: 12, y: 12 } });
+    const agenda = page.getByRole('region', { name: new RegExp(` ${local.day} de septiembre`, 'i') });
+    await expect(agenda.getByRole('link', { name: /Noche de Bandas/ })).toHaveAttribute('href', '/events/evt-e2e-1');
+  });
+
+  test('una nota se escribe en una ventana, se confirma y se quita solo si el servidor la borró', async ({ page, baseURL }) => {
+    const day = '2030-03-14';
+    const notes: Array<{ id: string; date: string; text: string; createdAt: string; updatedAt: string }> = [];
+    let failDelete = true;
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/events': [],
+      '/calendar/notes': async (route: Route) => {
+        if (route.request().method() === 'POST') {
+          const body = route.request().postDataJSON() as { date: string; text: string };
+          const note = { id: 'n1', date: body.date, text: body.text, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+          notes.push(note);
+          return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(note) });
+        }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(notes) });
+      },
+      '/calendar/notes/n1': async (route: Route) => {
+        if (failDelete) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        return route.fulfill({ status: 204, body: '' });
+      },
+    });
+    await page.goto(`/calendar?date=${day}`);
+
+    const agenda = page.getByRole('region', { name: /jueves 14 de marzo/i });
+    await agenda.getByRole('button', { name: 'Agregar nota' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nueva nota' });
+    // Nada se escribe dentro de la casilla del día.
+    await expect(page.locator(`[data-day="${day}"] textarea`)).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Guardar nota' }).click();
+    await expect(dialog.getByText('Escribe la nota antes de guardar.')).toBeVisible();
+    await dialog.getByLabel('Nota').fill('Corte de taquilla 12:00');
+    await dialog.getByRole('button', { name: 'Guardar nota' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/Nota guardada en el jue 14 mar/)).toBeVisible();
+    await expect(agenda.getByText('Corte de taquilla 12:00')).toBeVisible();
+
+    // Si el servidor no la borra, la nota sigue y se dice por qué.
+    await agenda.getByRole('button', { name: /Editar nota: Corte de taquilla/ }).click();
+    const edit = page.getByRole('dialog', { name: 'Editar nota' });
+    await edit.getByRole('button', { name: 'Quitar nota' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Quitar nota' }).click();
+    await expect(edit.getByText(/No pudimos quitar la nota/)).toBeVisible();
+    failDelete = false;
+    await edit.getByRole('button', { name: 'Quitar nota' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Quitar nota' }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(agenda.getByText('Corte de taquilla 12:00')).toHaveCount(0);
+  });
+
+  test('si los shows no cargan lo dice y deja reintentar, sin pintar un mes vacío como si no hubiera nada', async ({ page, baseURL }) => {
+    let fail = true;
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/events': async (route: Route) =>
+        fail
+          ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+          : route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      '/calendar/notes': [],
+    });
+    await page.goto('/calendar');
+    await expect(page.getByText('No pudimos cargar los shows de este mes.')).toBeVisible();
+    await expect(page.locator('.mcal__grid')).toBeVisible();
+    fail = false;
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(page.getByText('No pudimos cargar los shows de este mes.')).toHaveCount(0);
   });
 });
 

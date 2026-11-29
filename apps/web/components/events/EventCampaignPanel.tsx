@@ -3,10 +3,16 @@
 import { askConfirm, askPrompt } from '@/components/ui/AskDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { FileViewer, SheetEditor } from '@/components/files/lazy';
-import { EmptyLite, FileRow, Pill, ReviewFlow, SectionHead, Seg } from '@/components/ui/Lite';
-import { api } from '@/lib/api';
+import { ActionMenu, type ActionMenuItem } from '@/components/ticketing/ActionMenu';
+import { MoneyInput, PautaCell, priceLabel, rangeLabel } from '@/components/ticketing/CampaignCells';
+import { InkSummary, reviewSteps } from '@/components/ticketing/InkSummary';
+import { EmptyLite, FileRow, Seg } from '@/components/ui/Lite';
+import { Field } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { api, userMessage } from '@/lib/api';
+import { moneyKpi, shortDateTime } from '@/lib/format';
+import { useUser } from '@/lib/user-context';
 import {
-  campaignExpensesFileName,
   campaignRowsFrom,
   campaignTotals,
   cleanCampaignRows,
@@ -106,6 +112,12 @@ export function EventCampaignPanel({
   const [picker, setPicker] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sheetMode, setSheetMode] = useState<'view' | 'edit' | null>(null);
+  /** Concepto que se edita en la hoja del teléfono. */
+  const [editRow, setEditRow] = useState<number | null>(null);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const { user } = useUser();
+  // El historial lo contesta el API solo a dirección (`users.manage`): a los demás ni se les pide.
+  const canAudit = !!user && userHasPermission(user.roleKey, user.permissions, ['users.manage', 'everything']);
 
   useEffect(() => {
     if (!dirty) {
@@ -131,7 +143,9 @@ export function EventCampaignPanel({
   // El Excel de campaña abre ya en el editor (Adam, 24-09: «les falta
   // accesibilidad a la edición»); antes había que pedir «Ver / Editar».
   useEffect(() => {
-    if (sheet && sheetMode === null) setSheetMode(canEdit && !closed ? 'edit' : 'view');
+    // En el teléfono queda plegado: la hoja no cabe y repetía los conceptos de la lista (critica-2-16).
+    const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches;
+    if (sheet && sheetMode === null && !phone) setSheetMode(canEdit && !closed ? 'edit' : 'view');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheet?.id]);
   const others = campaignFiles.filter((f) => f.id !== sheet?.id);
@@ -196,7 +210,7 @@ export function EventCampaignPanel({
       await onChanged();
       return true;
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo guardar la campaña', 'error');
+      flash(userMessage(e, 'guardar la campaña'), 'error');
       return false;
     } finally {
       setBusy(false);
@@ -214,7 +228,7 @@ export function EventCampaignPanel({
       flash(STEP_OK[next]);
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo cambiar el estado', 'error');
+      flash(userMessage(e, 'cambiar el estado de la campaña'), 'error');
     } finally {
       setBusy(false);
     }
@@ -236,11 +250,11 @@ export function EventCampaignPanel({
         method: 'POST',
         body: JSON.stringify({ rows: cleanCampaignRows(rows) }),
       });
-      flash('Archivo de campaña generado');
+      flash('Archivo de campaña generado · ábrelo abajo, en «Archivo de campaña»', 'success');
       setSheetMode('view');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo generar el archivo', 'error');
+      flash(userMessage(e, 'generar el archivo de campaña'), 'error');
     } finally {
       setBusy(false);
     }
@@ -262,7 +276,7 @@ export function EventCampaignPanel({
       flash('Campaña reemplazada por documento externo', 'success');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo reemplazar', 'error');
+      flash(userMessage(e, 'reemplazar la campaña'), 'error');
     }
   }
   async function restoreInternal() {
@@ -276,7 +290,7 @@ export function EventCampaignPanel({
       flash('Campaña interna reactivada', 'success');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo reactivar', 'error');
+      flash(userMessage(e, 'reactivar la campaña interna'), 'error');
     }
   }
 
@@ -321,7 +335,7 @@ export function EventCampaignPanel({
       setView('conceptos');
       flash(`${parsed.length} conceptos traídos del Excel · revisa y guarda`, 'info');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo leer el Excel', 'error');
+      flash(userMessage(e, 'leer el Excel'), 'error');
     } finally {
       setBusy(false);
     }
@@ -333,77 +347,100 @@ export function EventCampaignPanel({
       const blob = await buildCampaignPdf({ event, rows, kind, finalNotes: notes });
       downloadBlob(blob, campaignPdfName(event.name, kind));
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo generar el PDF', 'error');
+      flash(userMessage(e, 'generar el PDF'), 'error');
     }
   }
 
-  const priceCell = (i: number, field: 'precioInterno' | 'precioExterno') => {
-    const value = rows[i][field];
-    return editable ? (
-      <input
-        className="cell num"
-        type="number"
-        min={0}
-        step="any"
-        inputMode="decimal"
-        value={value ?? ''}
-        placeholder="—"
-        aria-label={field === 'precioInterno' ? 'Precio interno' : 'Precio externo'}
-        onChange={(e) => patch(i, { [field]: numOrNull(e.target.value) })}
-      />
-    ) : value == null ? (
-      <span className="is-muted">—</span>
-    ) : (
-      mxn(value)
-    );
-  };
+  function removeRow(i: number) {
+    setRows((prev) => prev.filter((_, idx) => idx !== i));
+    setDirty(true);
+  }
+
+  /** En el teléfono, «+ Concepto» agrega el renglón y abre su hoja. */
+  function addAndEdit() {
+    const at = filled.length;
+    addRows([blankRow()]);
+    setEditRow(at);
+  }
+
+  const canGenerate = canEdit && !closed && !replaced;
+  const pdfItems: ActionMenuItem[] = [
+    { label: 'Interna', hint: 'Con precio interno, al cliente y ahorro', disabled: !filled.length, onSelect: () => void pdf('interna') },
+    { label: 'Externa', hint: 'Para el cliente: sin costos internos', disabled: !filled.length, onSelect: () => void pdf('externa') },
+  ];
+  // En el teléfono los PDF viven en «⋯» (no cabe un botón más junto a Conceptos · Calendario).
+  const moreItems: ActionMenuItem[] = [
+    ...pdfItems.map((it) => ({ ...it, label: `PDF ${it.label.toLowerCase()}`, phoneOnly: true })),
+    ...(canGenerate ? [{ label: 'Generar Excel de campaña', disabled: busy || !filled.length, phoneOnly: true, onSelect: () => void generate() }] : []),
+  ];
+  if (sheet && editable) {
+    moreItems.push({
+      label: 'Actualizar tabla desde Excel',
+      hint: 'Trae los conceptos del archivo de campaña',
+      disabled: busy,
+      separatorBefore: true,
+      onSelect: () => void importFromSheet(),
+    });
+  }
+  if (editable && !picker) {
+    moreItems.push({ label: 'Agregar desde lista de precios', onSelect: () => setPicker(true) });
+  }
+  if (!closed && !replaced) {
+    moreItems.push({
+      label: 'Reemplazar por externo',
+      hint: 'Sube un Excel hecho fuera del panel',
+      separatorBefore: moreItems.length > 0,
+      file: { accept: '.xlsx,.xls', onPick: (f) => void replaceExternal(f) },
+    });
+  }
+  if (!closed && replaced) {
+    moreItems.push({ label: 'Revertir a interno', separatorBefore: moreItems.length > 0, onSelect: () => void restoreInternal() });
+  }
+  const canPo = !!onCreatePo && !closed && (step === 'AUTHORIZED' || step === 'PAID');
+  const sub = filled.length
+    ? `${filled.length} ${filled.length === 1 ? 'concepto' : 'conceptos'}${onePrice ? ` · ${onePrice} con un solo precio` : ''}${replaced ? ' · reemplazada por documento externo' : ''}`
+    : replaced
+      ? 'Reemplazada por documento externo'
+      : 'Aún sin conceptos';
+  const editing = editRow !== null && rows[editRow] ? rows[editRow] : null;
 
   return (
     <div className="sx-stack campaign">
-      <SectionHead
-        title="Campaña"
-        sub={
+      <InkSummary
+        label="Costo interno de la campaña"
+        value={filled.length ? moneyKpi(totals.interno) : null}
+        sub={sub}
+        aside={
+          filled.length
+            ? [
+                { label: 'Se cobra al cliente', value: moneyKpi(totals.externo) },
+                { label: 'Ahorro (cliente − interno)', value: moneyKpi(totals.ahorro) },
+              ]
+            : undefined
+        }
+        steps={reviewSteps('campaign', step)}
+        actions={
           <>
-            <ReviewFlow step={step} />{' '}
-            {slot ? <Pill tone={replaced ? 'warn' : 'ok'}>{replaced ? 'Reemplazado por externo' : 'Interno'}</Pill> : null}
+            <ReviewActions
+              step={step}
+              closed={closed}
+              canEdit={canEdit}
+              canApprove={canApprove}
+              canMarkPaid={canMarkPaid}
+              canSubmit={filled.length > 0}
+              busy={busy}
+              onMove={move}
+            />
+            {canPo ? (
+              <button className="btn ghost btn-sm" type="button" disabled={!filled.length} onClick={createPo}>
+                Crear OC
+              </button>
+            ) : null}
           </>
         }
-      >
-        <ReviewActions
-          step={step}
-          closed={closed}
-          canEdit={canEdit}
-          canApprove={canApprove}
-          canMarkPaid={canMarkPaid}
-          canSubmit={filled.length > 0}
-          busy={busy}
-          onMove={move}
-        />
-        <div className="sx-actions">
-          {!closed && !replaced ? (
-            <label className="btn ghost btn-sm hub-upload">
-              Reemplazar por externo
-              <input
-                type="file"
-                hidden
-                accept=".xlsx,.xls"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) void replaceExternal(f);
-                }}
-              />
-            </label>
-          ) : null}
-          {!closed && replaced ? (
-            <button className="btn ghost btn-sm" type="button" onClick={restoreInternal}>
-              Revertir a interno
-            </button>
-          ) : null}
-        </div>
-      </SectionHead>
+      />
 
-      <div className="toolbar-row">
+      <div className="toolbar-row cmp-toolbar">
         <Seg
           label="Vista de la campaña"
           value={view}
@@ -414,73 +451,77 @@ export function EventCampaignPanel({
           ]}
         />
         <div className="sx-actions">
-          {onCreatePo && !closed && (step === 'AUTHORIZED' || step === 'PAID') ? (
-            <button className="btn ghost btn-sm" type="button" disabled={!filled.length} onClick={createPo}>
-              Crear OC
+          {canGenerate ? (
+            <button className="btn ghost btn-sm cmp-toolbar__gen" type="button" disabled={busy || !filled.length} onClick={generate}>
+              Generar Excel
             </button>
           ) : null}
-          <button className="btn ghost btn-sm" type="button" disabled={!filled.length} onClick={() => pdf('interna')}>
-            PDF interna
-          </button>
-          <button className="btn ghost btn-sm" type="button" disabled={!filled.length} onClick={() => pdf('externa')}>
-            PDF externa
-          </button>
-          {canEdit && !closed && !replaced ? (
-            <button className="btn btn-sm" type="button" disabled={busy || !filled.length} onClick={generate}>
-              Generar campaña
-            </button>
-          ) : null}
+          <ActionMenu label="PDF" title="Descargar PDF" items={pdfItems} className="amenu--desk" />
+          <ActionMenu title="Más acciones de la campaña" items={moreItems} />
         </div>
       </div>
 
-      {picker && editable ? (
-        <div className="surface price-picker">
-          <div className="surface__head">
-            <h3 className="surface__title">Lista de precios</h3>
-            <div className="sx-actions">
-              <button className="btn ghost btn-sm" type="button" onClick={() => setPicker(false)}>
-                Cerrar
+      <Modal
+        open={picker && editable}
+        title="Lista de precios"
+        description="Elige los conceptos; entran con su precio interno y al cliente."
+        size="lg"
+        onClose={() => {
+          setPicked(new Set());
+          setPicker(false);
+        }}
+        footer={
+          <>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => {
+                setPicked(new Set());
+                setPicker(false);
+              }}
+            >
+              Cancelar
+            </button>
+            <button className="btn" type="button" disabled={!picked.size} onClick={addFromList}>
+              {picked.size ? `Agregar ${picked.size} ${picked.size === 1 ? 'concepto' : 'conceptos'}` : 'Agregar'}
+            </button>
+          </>
+        }
+      >
+        <div className="price-picker__grid">
+          {PRICE_LIST.map((p) => {
+            const on = picked.has(p.concept);
+            return (
+              <button
+                key={p.concept}
+                type="button"
+                className={`price-picker__item ${on ? 'is-on' : ''}`}
+                aria-pressed={on}
+                onClick={() =>
+                  setPicked((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(p.concept)) next.delete(p.concept);
+                    else next.add(p.concept);
+                    return next;
+                  })
+                }
+              >
+                <span className="price-picker__name">{p.concept}</span>
+                <span className="price-picker__prices">
+                  {p.interno == null ? '—' : priceLabel(p.interno)} interno · {p.externo == null ? '—' : priceLabel(p.externo)} al cliente
+                </span>
               </button>
-              <button className="btn btn-sm" type="button" disabled={!picked.size} onClick={addFromList}>
-                Agregar{picked.size ? ` (${picked.size})` : ''}
-              </button>
-            </div>
-          </div>
-          <div className="price-picker__grid">
-            {PRICE_LIST.map((p) => {
-              const on = picked.has(p.concept);
-              return (
-                <button
-                  key={p.concept}
-                  type="button"
-                  className={`price-picker__item ${on ? 'is-on' : ''}`}
-                  aria-pressed={on}
-                  onClick={() =>
-                    setPicked((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(p.concept)) next.delete(p.concept);
-                      else next.add(p.concept);
-                      return next;
-                    })
-                  }
-                >
-                  <span className="price-picker__name">{p.concept}</span>
-                  <span className="price-picker__prices">
-                    {p.interno == null ? '—' : mxn(p.interno)} · {p.externo == null ? '—' : mxn(p.externo)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+            );
+          })}
         </div>
-      ) : null}
+      </Modal>
 
       {view === 'calendario' ? (
         <CampaignTimeline
           rows={filled.map((r, i) => ({
             key: `${i}-${r.concept}`,
             label: r.concept,
-            sub: r.qty && r.qty > 1 ? `${r.qty} piezas` : undefined,
+            sub: r.qty && r.qty > 1 ? `${r.qty.toLocaleString('es-MX')} piezas` : undefined,
             from: r.from,
             to: r.to,
           }))}
@@ -490,13 +531,17 @@ export function EventCampaignPanel({
         <div className="surface">
           <EmptyLite
             icon="✦"
-            title="Arma la campaña"
-            text={editable ? 'Elige conceptos de la lista de precios o agrégalos a mano.' : 'Aún no hay conceptos.'}
+            title={editable ? 'Arma la campaña' : 'Aún no hay conceptos'}
+            text={
+              editable
+                ? 'Elige conceptos de la lista de precios o agrégalos a mano. Después la envías a autorizar.'
+                : 'Cuando producción agregue conceptos, aquí verás su costo y su pauta.'
+            }
           >
             {editable ? (
               <>
                 <button className="btn btn-sm" type="button" onClick={() => setPicker(true)}>
-                  Desde lista de precios
+                  Elegir de la lista de precios
                 </button>
                 <button className="btn ghost btn-sm" type="button" onClick={() => addRows([blankRow()])}>
                   Concepto a mano
@@ -506,161 +551,271 @@ export function EventCampaignPanel({
           </EmptyLite>
         </div>
       ) : (
-        <div className="dtable-wrap">
-          <datalist id="campaign-price-list">
-            {PRICE_LIST.map((p) => (
-              <option key={p.concept} value={p.concept} />
-            ))}
-          </datalist>
-          <table className="dtable campaign-table">
-            <thead>
-              <tr>
-                <th>Concepto</th>
-                <th className="num">Cant.</th>
-                <th>Desde</th>
-                <th>Hasta</th>
-                <th className="num">P. interno</th>
-                <th className="num">P. externo</th>
-                <th className="num">Total interno</th>
-                <th className="num">Total externo</th>
-                {editable ? <th className="col-act" /> : null}
-              </tr>
-            </thead>
-            <tbody>
+        <>
+          <div className="dtable-wrap cmp-table-wrap">
+            <datalist id="campaign-price-list">
+              {PRICE_LIST.map((p) => (
+                <option key={p.concept} value={p.concept} />
+              ))}
+            </datalist>
+            <table className="dtable campaign-table" aria-label="Conceptos de la campaña">
+              <thead>
+                <tr>
+                  <th scope="col">Concepto</th>
+                  <th scope="col" className="num">
+                    Cantidad
+                  </th>
+                  <th scope="col">Pauta</th>
+                  <th scope="col" className="num">
+                    Precio interno
+                  </th>
+                  <th scope="col" className="num">
+                    Precio al cliente
+                  </th>
+                  <th scope="col" className="num">
+                    Total interno
+                  </th>
+                  <th scope="col" className="num">
+                    Total al cliente
+                  </th>
+                  {editable ? (
+                    <th scope="col" className="col-act">
+                      <span className="sr-only">Quitar</span>
+                    </th>
+                  ) : null}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const ti = conceptLineTotal(r, 'interno');
+                  const te = conceptLineTotal(r, 'externo');
+                  const name = r.concept.trim() || `concepto ${i + 1}`;
+                  return (
+                    <tr key={i}>
+                      <td className="c-concept">
+                        {editable ? (
+                          <input
+                            className="cell"
+                            list="campaign-price-list"
+                            value={r.concept}
+                            placeholder="Concepto"
+                            aria-label={`Concepto ${i + 1}`}
+                            title={r.concept}
+                            onChange={(e) => setConcept(i, e.target.value)}
+                          />
+                        ) : (
+                          <span className="c-concept__name" title={r.concept}>
+                            {r.concept}
+                          </span>
+                        )}
+                      </td>
+                      <td className="num c-qty">
+                        {editable ? (
+                          <input
+                            className="cell num"
+                            type="number"
+                            min={0}
+                            step="any"
+                            inputMode="decimal"
+                            value={r.qty ?? ''}
+                            aria-label={`Cantidad de ${name}`}
+                            onChange={(e) => patch(i, { qty: numOrNull(e.target.value) })}
+                          />
+                        ) : (
+                          (r.qty ?? 1).toLocaleString('es-MX')
+                        )}
+                      </td>
+                      <td className="c-date">
+                        {editable ? (
+                          <PautaCell from={r.from ?? null} to={r.to ?? null} name={name} onChange={(next) => patch(i, next)} />
+                        ) : (
+                          rangeLabel(r.from, r.to) || <span className="is-muted">Sin fechas</span>
+                        )}
+                      </td>
+                      <td className="num c-price">
+                        {editable ? (
+                          <MoneyInput value={r.precioInterno} label={`Precio interno de ${name}`} onChange={(v) => patch(i, { precioInterno: v })} />
+                        ) : r.precioInterno == null ? (
+                          <span className="is-muted">—</span>
+                        ) : (
+                          priceLabel(r.precioInterno)
+                        )}
+                      </td>
+                      <td className="num c-price">
+                        {editable ? (
+                          <MoneyInput value={r.precioExterno} label={`Precio al cliente de ${name}`} onChange={(v) => patch(i, { precioExterno: v })} />
+                        ) : r.precioExterno == null ? (
+                          <span className="is-muted">—</span>
+                        ) : (
+                          priceLabel(r.precioExterno)
+                        )}
+                      </td>
+                      <td className="num c-total">{ti == null ? <span className="is-muted">—</span> : mxn(ti)}</td>
+                      <td className="num c-total">{te == null ? <span className="is-muted">—</span> : mxn(te)}</td>
+                      {editable ? (
+                        <td className="col-act">
+                          <button className="icon-btn icon-btn--danger" type="button" aria-label={`Quitar ${name}`} onClick={() => removeRow(i)}>
+                            ×
+                          </button>
+                        </td>
+                      ) : null}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={5}>
+                    {editable ? (
+                      <div className="sx-actions">
+                        <button className="btn-quiet btn-quiet--accent" type="button" onClick={() => addRows([blankRow()])}>
+                          + Concepto
+                        </button>
+                        {!notes.length ? (
+                          <button className="btn-quiet" type="button" onClick={addNote}>
+                            + Nota final
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <span className="is-muted">Total</span>
+                    )}
+                  </td>
+                  <td className="num t-money">{mxn(totals.interno)}</td>
+                  <td className="num t-money">{mxn(totals.externo)}</td>
+                  {editable ? <td /> : null}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {/* Teléfono: cada concepto en dos renglones; tocarlo abre su hoja para editar. */}
+          <section className="surface cmp-rows" aria-label="Conceptos de la campaña">
+            <ul className="cmp-rows__list">
               {rows.map((r, i) => {
                 const ti = conceptLineTotal(r, 'interno');
                 const te = conceptLineTotal(r, 'externo');
+                const when = rangeLabel(r.from, r.to);
+                const meta = [
+                  r.precioInterno != null ? `${(r.qty ?? 1).toLocaleString('es-MX')} × ${priceLabel(r.precioInterno)}` : null,
+                  when || 'Sin fechas',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                const body = (
+                  <>
+                    <span className="cmp-rows__main">
+                      <span className="cmp-rows__name">{r.concept.trim() || 'Concepto sin nombre'}</span>
+                      <span className="cmp-rows__meta">{meta}</span>
+                    </span>
+                    <span className="cmp-rows__fig">
+                      <span className="cmp-rows__total">{ti == null ? '—' : moneyKpi(ti)}</span>
+                      <span className="cmp-rows__ext">{te == null ? 'sin precio al cliente' : `${moneyKpi(te)} al cliente`}</span>
+                    </span>
+                  </>
+                );
                 return (
-                  <tr key={i}>
-                    <td className="c-concept">
-                      {editable ? (
-                        <input
-                          className="cell"
-                          list="campaign-price-list"
-                          value={r.concept}
-                          placeholder="Concepto"
-                          aria-label={`Concepto ${i + 1}`}
-                          onChange={(e) => setConcept(i, e.target.value)}
-                        />
-                      ) : (
-                        <strong>{r.concept}</strong>
-                      )}
-                    </td>
-                    <td className="num c-qty">
-                      {editable ? (
-                        <input
-                          className="cell num"
-                          type="number"
-                          min={0}
-                          step="any"
-                          value={r.qty ?? ''}
-                          aria-label="Cantidad"
-                          onChange={(e) => patch(i, { qty: numOrNull(e.target.value) })}
-                        />
-                      ) : (
-                        r.qty ?? 1
-                      )}
-                    </td>
-                    <td className="c-date">
-                      {editable ? (
-                        <input
-                          className="cell"
-                          type="date"
-                          value={r.from || ''}
-                          aria-label="Desde"
-                          onChange={(e) => patch(i, { from: e.target.value || null })}
-                        />
-                      ) : (
-                        r.from || <span className="is-muted">—</span>
-                      )}
-                    </td>
-                    <td className="c-date">
-                      {editable ? (
-                        <input
-                          className="cell"
-                          type="date"
-                          min={r.from || undefined}
-                          value={r.to || ''}
-                          aria-label="Hasta"
-                          onChange={(e) => patch(i, { to: e.target.value || null })}
-                        />
-                      ) : (
-                        r.to || <span className="is-muted">—</span>
-                      )}
-                    </td>
-                    <td className="num c-price">{priceCell(i, 'precioInterno')}</td>
-                    <td className="num c-price">{priceCell(i, 'precioExterno')}</td>
-                    <td className="num">{ti == null ? <span className="is-muted">—</span> : mxn(ti)}</td>
-                    <td className="num">{te == null ? <span className="is-muted">—</span> : mxn(te)}</td>
+                  <li key={i}>
                     {editable ? (
-                      <td className="col-act">
-                        <button
-                          className="icon-btn icon-btn--danger"
-                          type="button"
-                          aria-label={`Quitar ${r.concept || 'concepto'}`}
-                          onClick={() => {
-                            setRows((prev) => prev.filter((_, idx) => idx !== i));
-                            setDirty(true);
-                          }}
-                        >
-                          ×
-                        </button>
-                      </td>
-                    ) : null}
-                  </tr>
+                      <button type="button" className="cmp-rows__row" onClick={() => setEditRow(i)}>
+                        {body}
+                      </button>
+                    ) : (
+                      <div className="cmp-rows__row">{body}</div>
+                    )}
+                  </li>
                 );
               })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={6}>
-                  {editable ? (
-                    <div className="sx-actions">
-                      <button className="btn-quiet btn-quiet--accent" type="button" onClick={() => addRows([blankRow()])}>
-                        + Concepto
-                      </button>
-                      <button className="btn-quiet" type="button" onClick={() => setPicker(true)}>
-                        Desde lista de precios
-                      </button>
-                      {!notes.length ? (
-                        <button className="btn-quiet" type="button" onClick={addNote}>
-                          + Nota final
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <span className="is-muted t-small">Total</span>
-                  )}
-                </td>
-                <td className="num t-money">{mxn(totals.interno)}</td>
-                <td className="num t-money">{mxn(totals.externo)}</td>
-                {editable ? <td /> : null}
-              </tr>
-              {/* Junta 23-10-2026: el ahorro es la diferencia del total externo contra el interno. */}
-              <tr className="campaign-savings">
-                <td colSpan={6}>
-                  <span className="campaign-savings__label">Ahorro · externo − interno</span>
-                  {onePrice ? (
-                    <span className="campaign-savings__note">
-                      {onePrice} {onePrice === 1 ? 'concepto lleva' : 'conceptos llevan'} un solo precio
-                    </span>
-                  ) : null}
-                </td>
-                <td className="num t-money" colSpan={2} aria-label="Ahorro">
-                  {mxn(totals.ahorro)}
-                </td>
-                {editable ? <td /> : null}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+            </ul>
+            {editable ? (
+              <div className="cmp-rows__foot">
+                <button className="btn-quiet btn-quiet--accent" type="button" onClick={addAndEdit}>
+                  + Concepto
+                </button>
+                {!notes.length ? (
+                  <button className="btn-quiet" type="button" onClick={addNote}>
+                    + Nota final
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+        </>
       )}
 
+      <Modal
+        open={!!editing && editable}
+        title={editing?.concept.trim() || 'Nuevo concepto'}
+        onClose={() => setEditRow(null)}
+        footer={
+          <>
+            <button
+              className="btn-quiet btn-danger"
+              type="button"
+              onClick={() => {
+                if (editRow !== null) removeRow(editRow);
+                setEditRow(null);
+              }}
+            >
+              Quitar concepto
+            </button>
+            <button className="btn" type="button" onClick={() => setEditRow(null)}>
+              Listo
+            </button>
+          </>
+        }
+      >
+        {editing && editRow !== null ? (
+          <div className="cmp-sheet">
+            <Field label="Concepto">
+              <input className="field" list="campaign-price-list" value={editing.concept} onChange={(e) => setConcept(editRow, e.target.value)} />
+            </Field>
+            <div className="cmp-sheet__pair">
+              <Field label="Cantidad">
+                <input
+                  className="field"
+                  type="number"
+                  min={0}
+                  step="any"
+                  inputMode="decimal"
+                  value={editing.qty ?? ''}
+                  onChange={(e) => patch(editRow, { qty: numOrNull(e.target.value) })}
+                />
+              </Field>
+              <span />
+              <Field label="Desde">
+                <input className="field" type="date" value={editing.from || ''} onChange={(e) => patch(editRow, { from: e.target.value || null })} />
+              </Field>
+              <Field label="Hasta" optional>
+                <input
+                  className="field"
+                  type="date"
+                  min={editing.from || undefined}
+                  value={editing.to || ''}
+                  onChange={(e) => patch(editRow, { to: e.target.value || null })}
+                />
+              </Field>
+              <Field label="Precio interno">
+                <MoneyInput className="field num" value={editing.precioInterno} onChange={(v) => patch(editRow, { precioInterno: v })} />
+              </Field>
+              <Field label="Precio al cliente">
+                <MoneyInput className="field num" value={editing.precioExterno} onChange={(v) => patch(editRow, { precioExterno: v })} />
+              </Field>
+            </div>
+            <p className="cmp-sheet__total">
+              Total interno <strong>{mxn(conceptLineTotal(editing, 'interno') ?? 0)}</strong>
+            </p>
+          </div>
+        ) : null}
+      </Modal>
+
       {view === 'conceptos' && (notes.length > 0 || (!editable && shownNotes.length > 0)) ? (
-        <section className="surface" aria-label="Notas finales">
+        <section className="surface" aria-labelledby="cmp-notes-title">
           <div className="surface__head">
-            <h3 className="surface__title">Notas finales</h3>
-            <span className="is-muted t-small">Opcional · van al final de los PDF interna y externa</span>
+            <h3 className="surface__title" id="cmp-notes-title">
+              Notas finales
+            </h3>
+            <span className="is-muted t-small">Van al final de los PDF interna y externa</span>
           </div>
           <div className="surface__body final-notes">
             {editable ? (
@@ -687,12 +842,7 @@ export function EventCampaignPanel({
                       aria-label={`Nota ${i + 1}`}
                       onChange={(e) => patchNote(i, { text: e.target.value })}
                     />
-                    <button
-                      className="icon-btn icon-btn--danger"
-                      type="button"
-                      aria-label={`Quitar nota ${i + 1}`}
-                      onClick={() => removeNote(i)}
-                    >
+                    <button className="icon-btn icon-btn--danger" type="button" aria-label={`Quitar nota ${i + 1}`} onClick={() => removeNote(i)}>
                       ×
                     </button>
                   </div>
@@ -742,26 +892,19 @@ export function EventCampaignPanel({
           <FileRow
             kind="xlsx"
             name={sheet.fileName}
-            meta={`Archivo de campaña · ${new Date(sheet.updatedAt || sheet.createdAt || Date.now()).toLocaleDateString('es-MX', {
-              day: 'numeric',
-              month: 'short',
-            })}`}
+            meta={`Archivo de campaña · ${shortDateTime(sheet.updatedAt || sheet.createdAt || new Date())}`}
           >
             <button
               className="btn-quiet"
               type="button"
+              aria-expanded={!!sheetMode}
               onClick={() => setSheetMode(sheetMode ? null : canEdit && !closed ? 'edit' : 'view')}
             >
-              {sheetMode ? 'Cerrar' : canEdit && !closed ? 'Ver / Editar' : 'Ver'}
+              {sheetMode ? 'Cerrar' : 'Abrir'}
             </button>
             <a className="btn-quiet" href={sheet.url} download={sheet.fileName}>
               Descargar
             </a>
-            {editable ? (
-              <button className="btn-quiet btn-quiet--accent" type="button" disabled={busy} onClick={importFromSheet}>
-                Actualizar tabla desde Excel
-              </button>
-            ) : null}
           </FileRow>
           {sheetMode ? (
             <div className="surface finance-viewer">
@@ -793,11 +936,10 @@ export function EventCampaignPanel({
         </div>
       ) : null}
 
-      {others.length ? (
-        <details className="disclose">
-          <summary>Otros archivos de campaña ({others.length})</summary>
+      {others.length || canAudit ? (
+        <details className="disclose" onToggle={(e) => setOthersOpen(e.currentTarget.open)}>
+          <summary>{others.length ? `Otros archivos e historial (${others.length})` : 'Historial de la campaña'}</summary>
           <div className="sx-stack">
-            <AuditBlock eventId={event.id} campaignId={event.campaign?.id ?? null} />
             {others.map((f) => (
               <FileRow key={f.id} kind={isSheet(f) ? 'xlsx' : /\.pdf$/i.test(f.fileName) ? 'pdf' : 'file'} name={f.fileName}>
                 <a className="btn-quiet" href={f.url} target="_blank" rel="noreferrer">
@@ -805,6 +947,7 @@ export function EventCampaignPanel({
                 </a>
               </FileRow>
             ))}
+            {canAudit && othersOpen ? <AuditBlock eventId={event.id} campaignId={event.campaign?.id ?? null} /> : null}
           </div>
         </details>
       ) : null}

@@ -85,15 +85,27 @@ test.describe('Usuarios · alta con permiso extra', () => {
     await expect(page.getByRole('button', { name: 'Eliminar' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Invitar por correo' })).toHaveCount(0);
 
+    // El alta se abre en la ventana del sistema, sin rol elegido de antemano (flujos-37).
+    await page.getByRole('button', { name: 'Nueva persona' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Nueva persona' });
+    await sheet.getByLabel('Nombre completo', { exact: true }).fill('Ana Nueva');
+    await sheet.getByLabel('Correo', { exact: true }).fill('ana.nueva@arta.test');
+    await sheet.getByRole('button', { name: 'Crear usuario' }).click();
+    await expect(sheet.getByText('Elige qué hace en el equipo.')).toBeVisible();
+    expect(posted).toHaveLength(0);
+
+    await sheet.getByText('Otros roles').click();
+    await sheet.getByRole('radio', { name: 'Logística' }).check();
+
     // Solo reparte Arta (la suya), aunque el rol traiga Arta + Auditorio por defecto.
-    await expect(page.getByRole('checkbox', { name: 'Arta', exact: true })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Auditorio', exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole('checkbox', { name: 'Arta', exact: true })).toBeChecked();
+    await expect(sheet.getByRole('checkbox', { name: 'Auditorio', exact: true })).toHaveCount(0);
 
-    await page.getByLabel('Nombre completo', { exact: true }).fill('Ana Nueva');
-    await page.getByLabel('Correo', { exact: true }).fill('ana.nueva@arta.test');
-    await page.getByRole('button', { name: 'Crear usuario' }).click();
+    await sheet.getByRole('button', { name: 'Crear usuario' }).click();
 
-    await expect(page.getByText('Usuario creado: entrégale su correo y contraseña')).toBeVisible();
+    // Confirmación en la misma ventana, con el acceso para entregar.
+    await expect(page.getByRole('dialog', { name: 'Ana Nueva ya tiene acceso' })).toBeVisible();
+    await expect(page.getByText('Entrégale su correo y contraseña. Puedes copiarlo todo junto.')).toBeVisible();
     expect(posted).toHaveLength(1);
     expect(posted[0]).toMatchObject({
       fullName: 'Ana Nueva',

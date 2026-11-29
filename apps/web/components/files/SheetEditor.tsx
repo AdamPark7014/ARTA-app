@@ -20,7 +20,7 @@ import FastFormulaParser from 'fast-formula-parser';
 import { hasCoarsePointer } from '@/lib/platform';
 import { createEvaluator } from '@/lib/sheet-evaluator';
 import type { SaveFile } from '@/lib/file-save';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { openGeneratedTab } from '@/lib/open-tab';
 import { ExpandBox } from '@/components/ui/ExpandBox';
 import { RevisionHistory } from '@/components/ui/RevisionHistory';
@@ -81,7 +81,24 @@ type Props = {
 type Pos = { r: number; c: number };
 type Area = { r1: number; c1: number; r2: number; c2: number };
 /** `touch`: abierto con el dedo; sale como hoja desde abajo y no se cierra si baja el teclado. */
-type Menu = { x: number; y: number; target: 'cell' | 'row' | 'col'; touch?: boolean };
+type Menu = {
+  x: number;
+  y: number;
+  target: 'cell' | 'row' | 'col';
+  touch?: boolean;
+  /** Se abrió desde «Filas y columnas»: el foco entra al menú y Esc lo regresa al botón. */
+  fromButton?: boolean;
+};
+
+/** Iconos de trazo de la barra de la hoja (24 px de caja, 1.5 de trazo, como el resto del sistema). */
+function SheetIcon({ d, small = false }: { d: string; small?: boolean }) {
+  const size = small ? 14 : 18;
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden focusable="false">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 type Snapshot =
   | { kind: 'grid'; grid: Grid }
   | {
@@ -265,6 +282,11 @@ export function SheetEditor({
   const caretEndRef = useRef<Pos | null>(null);
   const [showCoach, setShowCoach] = useState(false);
   const [coarse, setCoarse] = useState(false);
+  /**
+   * Teléfono: tope del ancho de la columna A (el concepto) para que la columna del importe se vea
+   * sin desplazar (telefono-11). 0 en escritorio. Si la persona arrastra la columna, manda su ancho.
+   */
+  const [firstColCap, setFirstColCap] = useState(0);
   const campaign = variant === 'campaign';
   const finance = variant === 'finance';
   const [colPx, setColPx] = useState<number[]>([]);
@@ -277,6 +299,7 @@ export function SheetEditor({
   const futureRef = useRef<Snapshot[]>([]);
   const [, setHistoryTick] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
+  const rowsBtnRef = useRef<HTMLButtonElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   /** Arrastre para seleccionar: celdas, filas o columnas. */
   const dragRef = useRef<null | 'cell' | 'row' | 'col'>(null);
@@ -523,6 +546,14 @@ export function SheetEditor({
   }, [grid, activeSheet]);
 
   useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const sync = () => setFirstColCap(mq.matches ? Math.max(140, Math.round(window.innerWidth * 0.55) - 38) : 0);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
     setCoarse(hasCoarsePointer());
     try {
       if (sessionStorage.getItem('arta-sheet-coach-2') !== '1') setShowCoach(true);
@@ -651,7 +682,10 @@ export function SheetEditor({
         loadSheet(wb, first);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Error al leer la hoja');
+        if (!cancelled) {
+          console.warn('[SheetEditor] no se pudo abrir la hoja', e);
+          setError('No pudimos abrir esta hoja. Recarga la página; si sigue igual, descárgala desde «⋯».');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -712,7 +746,10 @@ export function SheetEditor({
     return out;
   }, [colPx, sheetLayout, colOverride]);
 
-  const widthOf = (c: number) => effectiveColPx[c] || DEFAULT_COL_PX;
+  const widthOf = (c: number) => {
+    const w = effectiveColPx[c] || DEFAULT_COL_PX;
+    return c === 0 && firstColCap && colOverride[0] == null ? Math.min(w, firstColCap) : w;
+  };
   const rowsCount = displayGrid.length;
   const cols = displayGrid[0]?.length || MIN_COLS;
   const area: Area | null = sel ? areaOf(sel, extent ?? sel) : null;
@@ -1164,7 +1201,7 @@ export function SheetEditor({
       setRevKey((k) => k + 1);
       await onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar');
+      setError(userMessage(e, 'guardar la hoja'));
     } finally {
       setSaving(false);
     }
@@ -1191,7 +1228,7 @@ export function SheetEditor({
       }, 'Generando el PDF…');
       await onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo generar el PDF');
+      setError(userMessage(e, 'generar el PDF'));
     } finally {
       setExporting(false);
     }
@@ -1208,7 +1245,7 @@ export function SheetEditor({
         'Generando el historial en PDF…',
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo generar el historial en PDF');
+      setError(userMessage(e, 'generar el historial en PDF'));
     } finally {
       setHistoryPdf(false);
     }
@@ -1581,16 +1618,28 @@ export function SheetEditor({
     if (!menu) return;
     function onDown(e: MouseEvent) {
       if (menuRef.current?.contains(e.target as Node)) return;
+      // El botón «Filas y columnas» se cierra a sí mismo en su clic.
+      if (menu?.fromButton && rowsBtnRef.current?.contains(e.target as Node)) return;
       setMenu(null);
+    }
+    if (menu.fromButton) {
+      window.requestAnimationFrame(() =>
+        menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus(),
+      );
     }
     function onScroll() {
       setMenu(null);
     }
     document.addEventListener('mousedown', onDown);
     if (menu.touch) return () => document.removeEventListener('mousedown', onDown);
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onScroll);
+    // El desplazamiento que el propio clic provoca (llevar el botón a la vista) llega un cuadro
+    // después: no debe cerrar el menú recién abierto.
+    const arm = window.setTimeout(() => {
+      window.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', onScroll);
+    }, 150);
     return () => {
+      window.clearTimeout(arm);
       document.removeEventListener('mousedown', onDown);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onScroll);
@@ -1674,9 +1723,7 @@ export function SheetEditor({
   if (error && !grid.length) {
     return (
       <div className="sheet-state sheet-state--error" role="alert">
-        <p className="sheet-state__title">No se pudo abrir</p>
-        <p className="sheet-state__hint">{error}</p>
-        <p className="sheet-state__hint">Prueba de nuevo o pide a quien subió el archivo que lo vuelva a cargar.</p>
+        <p className="sheet-state__title">{error}</p>
       </div>
     );
   }
@@ -1743,6 +1790,11 @@ export function SheetEditor({
         ) : null}
 
         <div className="sheet-chrome">
+          {/*
+           * Una sola barra (megapasada 17): hojas a la izquierda; a la derecha deshacer/rehacer,
+           * «Filas y columnas ▾» (lo mismo que el clic derecho), «Concepto», el historial, Guardar y
+           * el único principal «Salir en PDF». Antes eran dos cintas con 8 botones apagados a la vista.
+           */}
           <div className="sheet-toolbar">
             <div className="sheet-tabs" role="tablist" aria-label="Hojas del libro">
               {sheetNames.map((n) => (
@@ -1760,140 +1812,122 @@ export function SheetEditor({
                 </button>
               ))}
               {canEdit ? (
-                <button className="btn ghost btn-sm" type="button" onClick={addSheet} title="Agregar hoja">
-                  + Hoja
+                <button
+                  className="sheet-tool sheet-tool--icon"
+                  type="button"
+                  onClick={addSheet}
+                  aria-label="Agregar hoja"
+                  title="Agregar hoja"
+                >
+                  <SheetIcon d="M12 5v14M5 12h14" />
                 </button>
               ) : null}
               {canEdit && coarse ? (
-                <>
-                  {/* Con el dedo no hay doble clic fiable ni clic derecho: lo mismo, a la vista. */}
-                  <button className="btn ghost btn-sm" type="button" onClick={renameActiveSheet}>
-                    Renombrar
+                /* Con el dedo no hay doble clic fiable: renombrar, a la vista. */
+                <button className="sheet-tool" type="button" onClick={renameActiveSheet}>
+                  Renombrar
+                </button>
+              ) : null}
+            </div>
+
+            <div className="sheet-toolbar__actions">
+              {canEdit ? (
+                <div className="sheet-toolbar__group" role="toolbar" aria-label="Herramientas de hoja">
+                  <button
+                    className="sheet-tool sheet-tool--icon"
+                    type="button"
+                    disabled={!canUndo}
+                    onClick={undo}
+                    title="Deshacer (Ctrl+Z)"
+                    aria-label="Deshacer"
+                  >
+                    <SheetIcon d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" />
                   </button>
                   <button
-                    className="btn ghost btn-sm"
+                    className="sheet-tool sheet-tool--icon"
+                    type="button"
+                    disabled={!canRedo}
+                    onClick={redo}
+                    title="Rehacer (Ctrl+Y)"
+                    aria-label="Rehacer"
+                  >
+                    <SheetIcon d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 000 11H13" />
+                  </button>
+                  <button
+                    ref={rowsBtnRef}
+                    className="sheet-tool"
                     type="button"
                     disabled={!sel}
-                    onClick={() => setMenu({ x: 0, y: 0, target: 'cell', touch: true })}
+                    aria-haspopup="menu"
+                    aria-expanded={Boolean(menu?.fromButton)}
+                    title={sel ? 'Insertar, duplicar o eliminar donde estás' : 'Elige una celda primero'}
+                    onClick={() => {
+                      if (menu?.fromButton) {
+                        setMenu(null);
+                        return;
+                      }
+                      if (coarse) {
+                        setMenu({ x: 0, y: 0, target: 'cell', touch: true, fromButton: true });
+                        return;
+                      }
+                      const r = rowsBtnRef.current?.getBoundingClientRect();
+                      setMenu({ x: r ? r.left : 0, y: r ? r.bottom + 6 : 0, target: 'cell', fromButton: true });
+                    }}
                   >
                     Filas y columnas
+                    <SheetIcon d="M6 9l6 6 6-6" small />
                   </button>
-                </>
-              ) : null}
-            </div>
-
-            <div className="row row--tight sheet-toolbar__actions">
-              {fileId ? (
-                <button
-                  className="btn btn-sm sheet-toolbar__primary"
-                  type="button"
-                  disabled={exporting || saving}
-                  onClick={() => void exitAsPdf()}
-                  title="Genera el PDF oficial. El Excel no sale del sistema."
-                >
-                  {exporting ? 'Generando PDF…' : 'Salir en PDF'}
-                </button>
-              ) : null}
-              {canEdit ? (
-                <button
-                  className="btn ghost btn-sm"
-                  type="button"
-                  disabled={!dirty || saving}
-                  onClick={save}
-                  title="Ctrl+S / ⌘S — guarda la copia de trabajo (auditoría)"
-                >
-                  {saving ? 'Guardando…' : dirty ? 'Guardar' : 'Sin cambios'}
-                </button>
+                  {campaign || finance ? (
+                    <button
+                      className="sheet-tool"
+                      type="button"
+                      onClick={insertConcept}
+                      title="Renglón nuevo debajo de la selección, con el mismo formato y las mismas fórmulas"
+                    >
+                      <SheetIcon d="M12 5v14M5 12h14" small />
+                      <span className="sheet-tool__label">Concepto</span>
+                    </button>
+                  ) : null}
+                </div>
               ) : (
-                <span className="muted kpi-sub sheet-toolbar__readonly">
-                  {panelEditable ? 'Solo lectura' : 'No editable aquí'}
-                </span>
+                <span className="sheet-toolbar__readonly">{panelEditable ? 'Solo lectura' : 'No editable aquí'}</span>
               )}
-              {fileId ? (
-                <button
-                  className="btn ghost btn-sm sheet-toolbar__tertiary"
-                  type="button"
-                  onClick={() => setShowHistory((v) => !v)}
-                  aria-expanded={showHistory}
-                >
-                  {showHistory ? 'Ocultar historial' : 'Quién editó'}
-                </button>
-              ) : null}
+              <div className="sheet-toolbar__group">
+                {fileId ? (
+                  <button
+                    className="sheet-tool sheet-toolbar__tertiary"
+                    type="button"
+                    onClick={() => setShowHistory((v) => !v)}
+                    aria-expanded={showHistory}
+                  >
+                    {showHistory ? 'Ocultar historial' : 'Quién editó'}
+                  </button>
+                ) : null}
+                {canEdit ? (
+                  <button
+                    className={`sheet-tool sheet-tool--save${dirty ? ' is-dirty' : saving ? '' : ' is-idle'}`}
+                    type="button"
+                    disabled={!dirty || saving}
+                    onClick={save}
+                    title="Ctrl+S / ⌘S — guarda la copia de trabajo (auditoría)"
+                  >
+                    {saving ? 'Guardando…' : dirty ? 'Guardar' : 'Sin cambios'}
+                  </button>
+                ) : null}
+                {fileId ? (
+                  <button
+                    className="sheet-tool sheet-tool--primary sheet-toolbar__primary"
+                    type="button"
+                    disabled={exporting || saving}
+                    onClick={() => void exitAsPdf()}
+                    title="Genera el PDF oficial. El Excel no sale del sistema."
+                  >
+                    {exporting ? 'Generando PDF…' : 'Salir en PDF'}
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
-
-          {canEdit ? (
-            <div className="sheet-ribbon" role="toolbar" aria-label="Herramientas de hoja">
-              <div className="sheet-ribbon__group">
-                <button
-                  className="sheet-ribbon__btn"
-                  type="button"
-                  disabled={!canUndo}
-                  onClick={undo}
-                  title="Deshacer (Ctrl+Z)"
-                  aria-label="Deshacer"
-                >
-                  ↶
-                </button>
-                <button
-                  className="sheet-ribbon__btn"
-                  type="button"
-                  disabled={!canRedo}
-                  onClick={redo}
-                  title="Rehacer (Ctrl+Y)"
-                  aria-label="Rehacer"
-                >
-                  ↷
-                </button>
-              </div>
-              <div className="sheet-ribbon__group" aria-label="Filas">
-                <span className="sheet-ribbon__label">Filas</span>
-                <button className="sheet-ribbon__btn" type="button" disabled={!area} onClick={insertRowsAbove}>
-                  Insertar arriba
-                </button>
-                <button className="sheet-ribbon__btn" type="button" disabled={!area} onClick={insertRowsBelow}>
-                  Insertar abajo
-                </button>
-                <button
-                  className="sheet-ribbon__btn sheet-ribbon__btn--danger"
-                  type="button"
-                  disabled={!area}
-                  onClick={deleteRows}
-                >
-                  Eliminar
-                </button>
-              </div>
-              <div className="sheet-ribbon__group" aria-label="Columnas">
-                <span className="sheet-ribbon__label">Columnas</span>
-                <button className="sheet-ribbon__btn" type="button" disabled={!area} onClick={insertColsLeft}>
-                  ← Insertar
-                </button>
-                <button className="sheet-ribbon__btn" type="button" disabled={!area} onClick={insertColsRight}>
-                  Insertar →
-                </button>
-                <button
-                  className="sheet-ribbon__btn sheet-ribbon__btn--danger"
-                  type="button"
-                  disabled={!area}
-                  onClick={deleteCols}
-                >
-                  Eliminar
-                </button>
-              </div>
-              {campaign || finance ? (
-                <div className="sheet-ribbon__group">
-                  <button
-                    className="sheet-ribbon__btn sheet-ribbon__btn--primary"
-                    type="button"
-                    onClick={insertConcept}
-                    title="Renglón nuevo debajo de la selección, con el mismo formato y las mismas fórmulas"
-                  >
-                    + Concepto
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
 
           <div className="sheet-fxbar" role="group" aria-label="Barra de fórmulas">
             <span className="sheet-fxbar__ref" title="Celda activa">
@@ -2201,6 +2235,27 @@ export function SheetEditor({
               className={`sheet-menu${menu.touch ? ' sheet-menu--touch' : ''}`}
               role="menu"
               aria-label="Opciones de la hoja"
+              onKeyDown={(e) => {
+                const items = Array.from(
+                  menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+                );
+                const i = items.indexOf(document.activeElement as HTMLButtonElement);
+                let next = -1;
+                if (e.key === 'ArrowDown') next = i >= items.length - 1 ? 0 : i + 1;
+                else if (e.key === 'ArrowUp') next = i <= 0 ? items.length - 1 : i - 1;
+                else if (e.key === 'Home') next = 0;
+                else if (e.key === 'End') next = items.length - 1;
+                else if (e.key === 'Escape' || e.key === 'Tab') {
+                  e.preventDefault();
+                  const back = menu.fromButton;
+                  setMenu(null);
+                  if (back) rowsBtnRef.current?.focus();
+                  return;
+                }
+                if (next < 0) return;
+                e.preventDefault();
+                items[next]?.focus();
+              }}
               style={
                 menu.touch
                   ? undefined

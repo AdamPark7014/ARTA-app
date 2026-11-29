@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
+import { EmptyLite, Pill } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { initials } from '@/components/ui/UserChip';
 import { api } from '@/lib/api';
 import { openNoticeLink } from '@/lib/notice-open';
 import { noticeAge } from '@/lib/notification-kinds';
@@ -24,11 +26,6 @@ type SentNotice = {
   recipients: Recipient[];
 };
 
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
-}
-
 /** Lo que manda el resumen de la fila: «Visto por 2 de 3», o que nadie lo ha visto. */
 function summary(recipients: Recipient[]) {
   const seen = recipients.filter((r) => r.seenAt || r.readAt).length;
@@ -45,7 +42,7 @@ export function SentNotices({ entity }: { entity: string }) {
   const router = useRouter();
   const { user, setEntity } = useUser();
   const [rows, setRows] = useState<SentNotice[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   /**
    * Abre lo que mandaste en su unidad y en su punto exacto (`lib/notice-open.ts`): el `Link` solo
@@ -58,77 +55,77 @@ export function SentNotices({ entity }: { entity: string }) {
     openNoticeLink(row, { entity, entities: user?.entities, setEntity, push: router.push });
   }
 
-  const load = useCallback(() => {
-    api<SentNotice[]>(`/notifications/sent?entity=${entity}`)
-      .then((res) => {
-        setRows(Array.isArray(res) ? res : []);
-        setError('');
-      })
-      .catch((e) => {
-        setRows([]);
-        setError(e instanceof Error ? e.message : 'No se pudo cargar lo enviado');
-      });
-  }, [entity]);
+  const load = useCallback(
+    () =>
+      api<SentNotice[]>(`/notifications/sent?entity=${entity}`)
+        .then((res) => {
+          setRows(Array.isArray(res) ? res : []);
+          setError(null);
+        })
+        .catch((e) => setError(e)),
+    [entity],
+  );
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
   // Alguien acaba de abrir su campana: la fila cambia sin recargar.
-  useRealtime('notification:seen', load);
+  useRealtime('notification:seen', () => void load());
 
-  if (!rows) return <LoadingBlock rows={5} label="Cargando lo enviado…" />;
-  if (error) {
-    return (
-      <p className="hub-error" role="alert">
-        {error}
-      </p>
-    );
-  }
+  // La falla nunca se pinta como «todavía no mandas nada».
+  if (error && !rows) return <ErrorState title="No pudimos cargar lo que enviaste" error={error} onRetry={load} />;
+  if (!rows) return <Skeleton shape="list" count={4} label="Cargando lo enviado" />;
   if (!rows.length) {
     return (
-      <div className="surface nt-empty nt-empty--page">
-        <strong>Todavía no mandas nada</strong>
-        <span>Cuando asignes una tarea, arrobes a alguien o pidas una autorización, aquí verás si ya lo vio.</span>
+      <div className="surface nt-page__list nt-page__empty">
+        <EmptyLite
+          icon="⇄"
+          title="Todavía no mandas nada"
+          text="Cuando asignes una tarea, arrobes a alguien o pidas una autorización, aquí verás si ya lo vio."
+        />
       </div>
     );
   }
   return (
-    <div className="surface nt-page__list sent-list">
-      <p className="sent-list__help">
-        Así les llegó. Visto: abrió su campana con ese aviso a la vista; no quiere decir que ya lo resolvió.
-      </p>
-      {rows.map((row) => {
-        const pending = row.recipients.filter((r) => !r.seenAt && !r.readAt).length;
-        return (
-          <article key={row.key} className={`sent-row ${pending ? 'is-pending' : ''}`}>
-            <div className="sent-row__head">
-              {row.linkUrl ? (
-                <Link href={row.linkUrl} className="sent-row__title" onClick={(e) => openRow(e, row)}>
-                  {row.title}
-                </Link>
-              ) : (
-                <span className="sent-row__title">{row.title}</span>
-              )}
-              <span className={`sent-row__state ${pending ? 'is-pending' : 'is-seen'}`}>{summary(row.recipients)}</span>
-            </div>
-            <ul className="sent-row__people">
-              {row.recipients.map((r) => {
-                const at = r.seenAt || r.readAt;
-                return (
-                  <li key={r.id} className={at ? 'is-seen' : ''}>
-                    <span className="sent-row__face" aria-hidden>
-                      {initials(r.fullName)}
-                    </span>
-                    <span className="sent-row__name">{r.fullName}</span>
-                    <span className="sent-row__when">{at ? `Visto ${noticeAge(at)}` : 'Sin ver'}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            <time className="sent-row__time" dateTime={row.createdAt}>
-              Mandado {noticeAge(row.createdAt)}
-            </time>
-          </article>
-        );
-      })}
-    </div>
+    <>
+      <p className="sent-help">«Visto» quiere decir que lo abrió, no que ya lo resolvió.</p>
+      {error ? <ErrorState compact title="No se pudo actualizar" error={error} onRetry={load} /> : null}
+      <div className="surface nt-page__list sent-list">
+        {rows.map((row) => {
+          const pending = row.recipients.filter((r) => !r.seenAt && !r.readAt).length;
+          return (
+            <article key={row.key} className={`sent-row ${pending ? 'is-pending' : ''}`}>
+              <div className="sent-row__head">
+                {row.linkUrl ? (
+                  <Link href={row.linkUrl} className="sent-row__title" onClick={(e) => openRow(e, row)}>
+                    {row.title}
+                  </Link>
+                ) : (
+                  <span className="sent-row__title">{row.title}</span>
+                )}
+                <Pill tone={pending ? 'draft' : 'ok'}>{summary(row.recipients)}</Pill>
+              </div>
+              <ul className="sent-row__people">
+                {row.recipients.map((r) => {
+                  const at = r.seenAt || r.readAt;
+                  return (
+                    <li key={r.id} className={at ? 'is-seen' : 'is-unseen'}>
+                      <span className="sent-row__face" aria-hidden>
+                        {initials(r.fullName)}
+                      </span>
+                      <span className="sent-row__name">{r.fullName}</span>
+                      <span className="sent-row__when">{at ? `Visto ${noticeAge(at)}` : 'Sin ver'}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <time className="sent-row__time" dateTime={row.createdAt}>
+                Enviado {noticeAge(row.createdAt)}
+              </time>
+            </article>
+          );
+        })}
+      </div>
+    </>
   );
 }

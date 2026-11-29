@@ -39,7 +39,7 @@ test.describe('Safari · login y 2FA', () => {
     await expect(enter).toBeEnabled();
     await enter.click();
 
-    await expect(page.getByRole('heading', { name: 'Verificación 2FA' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible();
     expect(sent).toEqual({ email: 'e2e@arta.test', password: 'contrasena-e2e' });
   });
 
@@ -63,7 +63,7 @@ test.describe('Safari · login y 2FA', () => {
     await page.locator('input[name="password"]').fill('contrasena-e2e');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 
-    await page.getByPlaceholder('000000').fill('123 456');
+    await page.getByLabel('Código de verificación').fill('123 456');
     await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
 
     await page.waitForURL('**/dashboard');

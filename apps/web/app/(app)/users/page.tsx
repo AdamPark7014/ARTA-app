@@ -1,32 +1,24 @@
 'use client';
 
-import { askConfirm } from '@/components/ui/AskDialog';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
+import { askConfirm } from '@/components/ui/AskDialog';
 import { FigureStrip, type Figure } from '@/components/ui/FigureStrip';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
-import {
-  FieldCheck,
-  FieldSearch,
-  FieldSelect,
-  FilterBar,
-  FlashMessage,
-  FormGrid,
-  PageHeader,
-} from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { NoAccess } from '@/components/ui/EmptyState';
+import { Field, focusFirstInvalid } from '@/components/ui/Field';
+import { EmptyLite, Pill, Seg } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { Modal } from '@/components/ui/Modal';
+import { FieldCheck, FieldSearch, FieldSelect, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
+import { api, userMessage } from '@/lib/api';
 import { fullDateTime, shortDate, shortDateTime } from '@/lib/format';
 import { useUser } from '@/lib/user-context';
 import { userHasPermission } from '@/lib/access-matrix';
 import { panelLoginUrl } from '@/lib/domains';
 import { RoleAccessPreview, RolePicker } from '@/components/users/RolePicker';
-import {
-  ROLE_DEFAULT_ENTITIES,
-  ROLE_PERMISSIONS,
-  roleLabel,
-  type RoleKey,
-} from '@arta/rbac';
+import { ROLE_DEFAULT_ENTITIES, ROLE_PERMISSIONS, roleLabel, type RoleKey } from '@arta/rbac';
 
 type UserRow = {
   id: string;
@@ -102,25 +94,29 @@ type CreateForm = {
   email: string;
   fullName: string;
   title: string;
+  /** Vacío hasta que alguien lo elige: nunca se da un rol que nadie escogió (flujos-37). */
   roleKey: string;
   entities: string[];
   password: string;
   permissions: string[];
 };
 
-type CredsBox = {
-  email: string;
-  password: string;
-  fullName: string;
-  reactivated?: boolean;
-};
+/** Lo que queda en la ventana al terminar el alta: la confirmación y el siguiente paso. */
+type Done =
+  | { kind: 'created'; id?: string; email: string; password: string; fullName: string; reactivated?: boolean }
+  | { kind: 'invited'; email: string; url: string };
+
+type Note = { text: string; tone: 'success' | 'error' | 'warn' };
+type Status = 'loading' | 'ok' | 'error';
+type Quick = 'none' | 'attention';
+type FormErrors = Partial<Record<'fullName' | 'email' | 'roleKey' | 'entities' | 'password', string>>;
 
 const EMPTY: CreateForm = {
   email: '',
   fullName: '',
   title: '',
-  roleKey: 'logistica',
-  entities: [...(ROLE_DEFAULT_ENTITIES.logistica || ['ARTA'])],
+  roleKey: '',
+  entities: [],
   password: '',
   permissions: [],
 };
@@ -143,6 +139,7 @@ function entityLabel(e: string) {
 }
 
 const ALL_ENTITIES = ['ARTA', 'EXPLANADA'] as const;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Roles que solo reparte dirección general (el API tampoco los ofrece a quien solo da de alta). */
 const MANAGER_ONLY_ROLES = new Set(['dir_general', 'super_admin']);
@@ -177,13 +174,48 @@ function initials(name: string) {
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '·';
 }
 
+/** Necesita que alguien la vea: bloqueada, con riesgo alto o sin entrar en 30 días (solo cuentas activas). */
+function needsAttention(u: GovUser) {
+  return u.active && (u.locked || u.risk === 'high' || u.inactive30);
+}
+
+/** Estado solo cuando no es lo normal: una etiqueta, nunca dos apiladas (critica-4-23, tipografia-13). */
+function stateOf(u: GovUser): { label: string; tone: string } | null {
+  if (!u.active) return { label: 'Sin acceso', tone: 'quiet' };
+  if (u.locked) return { label: 'Bloqueado', tone: 'danger' };
+  if (u.risk === 'high') return { label: 'Riesgo alto', tone: 'warn' };
+  if (u.inactive30) return { label: 'Sin entrar en 30 días', tone: 'warn' };
+  return null;
+}
+
+/** Por qué piden revisión, con los mismos datos que cuenta el mosaico (no se suman motivos de una misma persona). */
+function attentionSub(list: GovUser[]): string {
+  if (!list.length) return 'Todo en orden';
+  const reasons = (u: GovUser) =>
+    [u.locked ? 'acceso bloqueado' : '', u.risk === 'high' ? 'riesgo alto' : '', u.inactive30 ? 'sin entrar en 30 días' : ''].filter(Boolean);
+  if (list.length === 1) {
+    const r = reasons(list[0]!);
+    const last = r.pop();
+    return `${list[0]!.fullName}: ${r.length ? `${r.join(', ')} y ${last}` : last}`;
+  }
+  const locked = list.filter((u) => u.locked).length;
+  const risk = list.filter((u) => u.risk === 'high').length;
+  const idle = list.filter((u) => u.inactive30).length;
+  return [locked ? `${locked} con acceso bloqueado` : '', risk ? `${risk} con riesgo alto` : '', idle ? `${idle} sin entrar en 30 días` : '']
+    .filter(Boolean)
+    .join(', ');
+}
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 export default function UsersPage() {
   const { user: me } = useUser();
   /** Editar, cambiar rol, dar de baja o reactivar a alguien que ya existe: solo dirección general. */
   const canManage = userHasPermission(me?.roleKey || '', me?.permissions || [], ['users.manage']);
   /** Dar de alta gente nueva: también dirección adjunta (11-10-2026, docs/entidades-arta-auditorio.md). */
-  const canCreate =
-    canManage || userHasPermission(me?.roleKey || '', me?.permissions || [], ['users.create']);
+  const canCreate = canManage || userHasPermission(me?.roleKey || '', me?.permissions || [], ['users.create']);
   /** Entidades que puede repartir: dirección general las dos; quien solo da de alta, las suyas. */
   const grantableKey = !me
     ? ''
@@ -198,29 +230,28 @@ export default function UsersPage() {
   const [roles, setRoles] = useState<RoleOpt[]>([]);
   const [permCatalog, setPermCatalog] = useState<PermOpt[]>([]);
   const [invites, setInvites] = useState<InviteRow[]>([]);
-  const [error, setError] = useState('');
-  const [msg, setMsg] = useState('');
-  const [form, setForm] = useState<CreateForm>(() => ({
-    ...EMPTY,
-    password: genPassword(),
-  }));
+  const [status, setStatus] = useState<Status>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [note, setNote] = useState<Note | null>(null);
+  const [form, setForm] = useState<CreateForm>(() => ({ ...EMPTY, password: genPassword() }));
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [createError, setCreateError] = useState('');
   const [inviteMode, setInviteMode] = useState(false);
-  const [inviteUrl, setInviteUrl] = useState('');
-  const [showPw, setShowPw] = useState(true);
-  const [showCreatePerms, setShowCreatePerms] = useState(false);
-  const [creds, setCreds] = useState<CredsBox | null>(null);
+  const [showPw, setShowPw] = useState(false);
+  const [done, setDone] = useState<Done | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [edit, setEdit] = useState<EditDraft | null>(null);
+  const [editError, setEditError] = useState('');
   const [riskFilter, setRiskFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [q, setQ] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [showInactive, setShowInactive] = useState(true);
-  /** Filtro rápido desde los KPI: quien no ha entrado en 30 días o tiene el acceso bloqueado. */
-  const [quick, setQuick] = useState<'none' | 'inactive30' | 'locked'>('none');
-  /** El formulario de alta se abre con el botón del encabezado; quien solo da altas lo ve abierto. */
+  /** Filtro rápido desde el mosaico de tinta: quienes piden atención. */
+  const [quick, setQuick] = useState<Quick>('none');
   const [formOpen, setFormOpen] = useState(false);
+  /** Correo de la persona recién dada de alta: su fila se resalta unos segundos (flujos-38). */
+  const [fresh, setFresh] = useState('');
+  const createFormRef = useRef<HTMLFormElement | null>(null);
 
   async function load() {
     if (!canManage) {
@@ -230,69 +261,65 @@ export default function UsersPage() {
         api<RoleOpt[]>('/users/roles'),
         api<PermOpt[]>('/users/permissions/catalog'),
       ]);
-      setTeam(
-        list
-          .filter((u) => !u.entities.length || u.entities.some((e) => grantable.includes(e)))
-          .map(asGovUser),
-      );
+      setTeam(list.filter((u) => !u.entities.length || u.entities.some((e) => grantable.includes(e))).map(asGovUser));
       setRoles(r.filter((x) => !MANAGER_ONLY_ROLES.has(x.key)));
       setPermCatalog(p);
       return;
     }
-    const [g, r, p, meOrg] = await Promise.all([
+    // Las invitaciones son un grupo al final de la lista: no detienen el resto de la pantalla.
+    const invitesP = api<{ id: string }>('/organizations/me')
+      .then(async (meOrg) => {
+        if (!meOrg?.id) return;
+        setOrgId(meOrg.id);
+        setInvites(await api<InviteRow[]>(`/organizations/${meOrg.id}/invites`));
+      })
+      .catch(() => setInvites([]));
+    const [g, r, p] = await Promise.all([
       api<UsersGov>('/analytics/users'),
       api<RoleOpt[]>('/users/roles'),
       api<PermOpt[]>('/users/permissions/catalog'),
-      api<{ id: string }>('/organizations/me').catch(() => null),
     ]);
     setGov(g);
     setRoles(r);
     setPermCatalog(p);
-    if (meOrg?.id) {
-      setOrgId(meOrg.id);
-      const inv = await api<InviteRow[]>(`/organizations/${meOrg.id}/invites`).catch(
-        () => [] as InviteRow[],
-      );
-      setInvites(inv);
+    await invitesP;
+  }
+
+  async function reload() {
+    try {
+      await load();
+      setStatus('ok');
+      setLoadError('');
+    } catch (e) {
+      setStatus('error');
+      setLoadError(userMessage(e));
     }
   }
 
   useEffect(() => {
-    if (!canCreate) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    load()
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+    if (!canCreate) return;
+    setStatus('loading');
+    void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, canCreate, grantableKey]);
 
-  // El alta solo ofrece las entidades que la persona puede repartir.
   useEffect(() => {
-    if (!grantable.length) return;
-    setForm((f) => {
-      const kept = f.entities.filter((e) => grantable.includes(e));
-      const next = kept.length ? kept : [...grantable];
-      return next.join('|') === f.entities.join('|') ? f : { ...f, entities: next };
-    });
-  }, [grantable]);
+    if (!fresh) return;
+    const t = window.setTimeout(() => setFresh(''), 3000);
+    return () => window.clearTimeout(t);
+  }, [fresh]);
 
   const users = canManage ? gov?.users || [] : team;
   const pendingInvites = useMemo(
-    () =>
-      invites.filter(
-        (i) => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date(),
-      ),
+    () => invites.filter((i) => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()),
     [invites],
   );
+  const attention = useMemo(() => users.filter(needsAttention), [users]);
 
+  const filtersOn = quick !== 'none' || riskFilter !== 'all' || roleFilter !== 'all' || q.trim() !== '';
   const filtered = useMemo(() => {
     let list = users;
-    if (!showInactive) list = list.filter((u) => u.active);
-    if (quick === 'inactive30') list = list.filter((u) => u.inactive30);
-    if (quick === 'locked') list = list.filter((u) => u.locked);
+    if (quick === 'attention') list = list.filter(needsAttention);
     if (riskFilter !== 'all') list = list.filter((u) => u.risk === riskFilter);
     if (roleFilter !== 'all') list = list.filter((u) => u.roleKey === roleFilter);
     if (q.trim()) {
@@ -301,18 +328,38 @@ export default function UsersPage() {
         (u) =>
           u.fullName.toLowerCase().includes(n) ||
           u.email.toLowerCase().includes(n) ||
+          (u.title || '').toLowerCase().includes(n) ||
           roleLabel(u.roleKey).toLowerCase().includes(n),
       );
     }
     return list;
-  }, [users, riskFilter, roleFilter, q, showInactive, quick]);
+  }, [users, riskFilter, roleFilter, q, quick]);
+  const activeRows = filtered.filter((u) => u.active);
+  const inactiveRows = filtered.filter((u) => !u.active);
+  const shownInvites = filtersOn ? [] : pendingInvites;
+
+  function clearFilters() {
+    setQuick('none');
+    setRiskFilter('all');
+    setRoleFilter('all');
+    setQ('');
+  }
+
+  function openCreate() {
+    setDone(null);
+    setFormErrors({});
+    setCreateError('');
+    setForm((f) => ({
+      ...EMPTY,
+      entities: f.entities.length ? f.entities : grantable.length === 1 ? [...grantable] : [],
+      password: genPassword(),
+    }));
+    setFormOpen(true);
+  }
 
   function applyRole(roleKey: string) {
     const meta = roles.find((r) => r.key === roleKey);
-    const defaults =
-      meta?.defaultEntities ||
-      ROLE_DEFAULT_ENTITIES[roleKey as RoleKey] ||
-      (['ARTA'] as string[]);
+    const defaults = meta?.defaultEntities || ROLE_DEFAULT_ENTITIES[roleKey as RoleKey] || (['ARTA'] as string[]);
     const allowed = defaults.filter((e) => grantable.includes(e));
     setForm((f) => ({
       ...f,
@@ -320,6 +367,7 @@ export default function UsersPage() {
       entities: allowed.length ? allowed : [...grantable],
       title: f.title.trim() ? f.title : meta?.label || f.title,
     }));
+    setFormErrors((e) => ({ ...e, roleKey: undefined, entities: undefined }));
   }
 
   function toggleEntityCreate(ent: string) {
@@ -333,9 +381,7 @@ export default function UsersPage() {
   function toggleCreatePerm(key: string) {
     setForm((f) => ({
       ...f,
-      permissions: f.permissions.includes(key)
-        ? f.permissions.filter((p) => p !== key)
-        : [...f.permissions, key],
+      permissions: f.permissions.includes(key) ? f.permissions.filter((p) => p !== key) : [...f.permissions, key],
     }));
   }
 
@@ -351,64 +397,63 @@ export default function UsersPage() {
       active: u.active,
       password: '',
     });
-    setMsg('');
-    setError('');
-    setCreds(null);
+    setEditError('');
   }
 
   async function copyText(text: string, okMsg: string) {
     try {
       await navigator.clipboard.writeText(text);
-      setMsg(okMsg);
+      setNote({ text: okMsg, tone: 'success' });
     } catch {
-      setMsg('No se pudo copiar — selecciónalo a mano');
+      setNote({ text: 'No se pudo copiar: selecciónalo y cópialo a mano.', tone: 'warn' });
     }
+  }
+
+  function validateCreate(): FormErrors {
+    const errs: FormErrors = {};
+    if (!inviteMode && !form.fullName.trim()) errs.fullName = 'Escribe su nombre completo.';
+    if (!form.email.trim()) errs.email = 'Escribe su correo.';
+    else if (!EMAIL_RE.test(form.email.trim())) errs.email = 'Revisa el correo: le falta algo (ej. nombre@correo.com).';
+    if (!form.roleKey) errs.roleKey = 'Elige qué hace en el equipo.';
+    if (!form.entities.length) errs.entities = 'Elige al menos Arta o Auditorio.';
+    if (!inviteMode && form.password.trim().length < 6) errs.password = 'La contraseña lleva mínimo 6 caracteres.';
+    return errs;
   }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
-    if (!form.entities.length) {
-      setMsg('Elige al menos una entidad (Arta y/o Auditorio)');
+    const errs = validateCreate();
+    setFormErrors(errs);
+    setCreateError('');
+    if (Object.values(errs).some(Boolean)) {
+      requestAnimationFrame(() => {
+        const root = createFormRef.current;
+        if (errs.roleKey && !errs.fullName && !errs.email) {
+          root?.querySelector<HTMLElement>('.role-picker input')?.focus();
+        } else focusFirstInvalid(root);
+      });
       return;
     }
     setSaving(true);
-    setMsg('');
-    setInviteUrl('');
-    setCreds(null);
     try {
       if (inviteMode) {
-        if (!orgId) throw new Error('Sin organización activa');
-        if (!form.email) throw new Error('Email requerido');
+        if (!orgId) throw new Error('No encontramos tu organización. Recarga la página y vuelve a intentar.');
         const created = await api<{ acceptUrl: string }>(`/organizations/${orgId}/invites`, {
           method: 'POST',
           body: JSON.stringify({
-            email: form.email,
+            email: form.email.trim(),
             roleKey: form.roleKey,
             entities: form.entities,
             permissions: form.permissions,
           }),
         });
-        setInviteUrl(created.acceptUrl);
-        setForm({
-          ...EMPTY,
-          roleKey: form.roleKey,
-          entities: form.entities,
-          password: genPassword(),
-        });
-        setMsg('Invitación lista: copia el enlace y envíaselo (dura 7 días)');
-        await load();
+        setDone({ kind: 'invited', email: form.email.trim(), url: created.acceptUrl });
       } else {
-        if (!form.fullName.trim()) throw new Error('Nombre requerido');
-        if (form.password.trim().length < 6) throw new Error('La contraseña lleva mínimo 6 caracteres');
-        const created = await api<{
-          email: string;
-          fullName: string;
-          reactivated?: boolean;
-        }>('/users', {
+        const created = await api<{ id?: string; email: string; fullName: string; reactivated?: boolean }>('/users', {
           method: 'POST',
           body: JSON.stringify({
-            email: form.email,
-            fullName: form.fullName,
+            email: form.email.trim(),
+            fullName: form.fullName.trim(),
             title: form.title || undefined,
             roleKey: form.roleKey,
             entities: form.entities,
@@ -416,27 +461,20 @@ export default function UsersPage() {
             permissions: form.permissions,
           }),
         });
-        setCreds({
+        setDone({
+          kind: 'created',
+          id: created.id,
           email: created.email,
           password: form.password,
           fullName: created.fullName,
           reactivated: created.reactivated,
         });
-        setForm({
-          ...EMPTY,
-          roleKey: form.roleKey,
-          entities: form.entities,
-          password: genPassword(),
-        });
-        setMsg(
-          created.reactivated
-            ? 'Usuario reactivado con datos nuevos'
-            : 'Usuario creado: entrégale su correo y contraseña',
-        );
-        await load();
+        setFresh(created.email);
       }
+      setForm((f) => ({ ...EMPTY, entities: f.entities, password: genPassword() }));
+      await reload();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Error');
+      setCreateError(userMessage(err, 'dar de alta a la persona'));
     } finally {
       setSaving(false);
     }
@@ -445,16 +483,20 @@ export default function UsersPage() {
   async function saveEdit(e: FormEvent) {
     e.preventDefault();
     if (!edit) return;
+    if (!edit.fullName.trim() || !EMAIL_RE.test(edit.email.trim())) {
+      setEditError('Revisa el nombre y el correo antes de guardar.');
+      return;
+    }
     if (!edit.entities.length) {
-      setError('Elige al menos una entidad');
+      setEditError('Elige al menos Arta o Auditorio.');
       return;
     }
     setSaving(true);
-    setError('');
+    setEditError('');
     try {
       const body: Record<string, unknown> = {
-        email: edit.email,
-        fullName: edit.fullName,
+        email: edit.email.trim(),
+        fullName: edit.fullName.trim(),
         title: edit.title || null,
         roleKey: edit.roleKey,
         entities: edit.entities,
@@ -463,11 +505,11 @@ export default function UsersPage() {
       };
       if (edit.password.trim().length >= 6) body.password = edit.password.trim();
       await api(`/users/${edit.id}`, { method: 'PATCH', body: JSON.stringify(body) });
-      setMsg('Usuario actualizado');
+      setNote({ text: `Guardamos los cambios de ${edit.fullName}.`, tone: 'success' });
       setEdit(null);
-      await load();
+      await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al guardar');
+      setEditError(userMessage(err, 'guardar'));
     } finally {
       setSaving(false);
     }
@@ -475,14 +517,14 @@ export default function UsersPage() {
 
   async function deleteUser(u: GovUser) {
     if (u.id === me?.id) {
-      setError('No puedes eliminarte a ti mismo');
+      setNote({ text: 'No puedes quitarte el acceso a ti mismo.', tone: 'warn' });
       return;
     }
     if (
       !(await askConfirm({
-        title: `¿Eliminar el acceso de ${u.fullName}?`,
-        body: 'Se desactiva la cuenta y se cierran sus sesiones. El historial se conserva.',
-        confirmLabel: 'Eliminar acceso',
+        title: `¿Quitar el acceso de ${u.fullName}?`,
+        body: 'Se desactiva su cuenta y se cierran sus sesiones. Su historial se conserva y puedes reactivarla después.',
+        confirmLabel: 'Quitar acceso',
         danger: true,
       }))
     ) {
@@ -491,57 +533,47 @@ export default function UsersPage() {
     setSaving(true);
     try {
       await api(`/users/${u.id}`, { method: 'DELETE' });
-      setMsg(`${u.fullName} eliminado (desactivado)`);
+      setNote({ text: `${u.fullName} ya no tiene acceso.`, tone: 'success' });
       if (edit?.id === u.id) setEdit(null);
-      await load();
+      await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar');
+      setNote({ text: userMessage(err, 'quitar el acceso'), tone: 'error' });
     } finally {
       setSaving(false);
     }
   }
 
-  async function reactivateUser(u: GovUser) {
+  async function patchUser(u: GovUser, body: Record<string, unknown>, ok: string, action: string) {
     setSaving(true);
     try {
-      await api(`/users/${u.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ active: true, unlock: true }),
-      });
-      setMsg(`${u.fullName} reactivado`);
-      await load();
+      await api(`/users/${u.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      setNote({ text: ok, tone: 'success' });
+      await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al reactivar');
+      setNote({ text: userMessage(err, action), tone: 'error' });
     } finally {
       setSaving(false);
     }
   }
 
-  async function unlockUser(u: GovUser) {
-    setSaving(true);
-    try {
-      await api(`/users/${u.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ unlock: true }),
-      });
-      setMsg(`Acceso desbloqueado para ${u.fullName}`);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al desbloquear');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function revokeInvite(inviteId: string) {
+  async function revokeInvite(inv: InviteRow) {
     if (!orgId) return;
+    if (
+      !(await askConfirm({
+        title: `¿Cancelar la invitación de ${inv.email}?`,
+        body: 'El enlace que le enviaste deja de funcionar.',
+        confirmLabel: 'Cancelar invitación',
+        danger: true,
+      }))
+    )
+      return;
     setSaving(true);
     try {
-      await api(`/organizations/${orgId}/invites/${inviteId}`, { method: 'DELETE' });
-      setMsg('Invitación revocada');
-      await load();
+      await api(`/organizations/${orgId}/invites/${inv.id}`, { method: 'DELETE' });
+      setNote({ text: `Cancelamos la invitación de ${inv.email}.`, tone: 'success' });
+      await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al revocar');
+      setNote({ text: userMessage(err, 'cancelar la invitación'), tone: 'error' });
     } finally {
       setSaving(false);
     }
@@ -551,74 +583,169 @@ export default function UsersPage() {
     if (!edit) return;
     setEdit({
       ...edit,
-      permissions: edit.permissions.includes(key)
-        ? edit.permissions.filter((p) => p !== key)
-        : [...edit.permissions, key],
+      permissions: edit.permissions.includes(key) ? edit.permissions.filter((p) => p !== key) : [...edit.permissions, key],
     });
   }
 
   const k = gov?.kpis;
-  const msgVariant =
-    msg.includes('Elige') || msg.includes('requerido') || msg.includes('mínimo') || msg.includes('No se pudo')
-      ? 'warn'
-      : msg.includes('creado') ||
-          msg.includes('actualizado') ||
-          msg.includes('Invitación') ||
-          msg.includes('eliminado') ||
-          msg.includes('reactivado') ||
-          msg.includes('desbloqueado') ||
-          msg.includes('copiad') ||
-          msg.includes('revocada')
-        ? 'success'
-        : 'error';
-
   const loginUrl = panelLoginUrl('ARTA');
 
   if (!canCreate) {
     return (
       <AppShell title="Usuarios">
         <div className="page-workspace">
-          <EmptyState
-            title="Solo dirección"
-            description="Arturo y José Luis (Directores Generales) gestionan altas, roles, permisos y bajas del equipo."
-          />
+          <NoAccess what="Usuarios" ask="Las altas, roles y bajas del equipo las maneja dirección general." />
         </div>
       </AppShell>
     );
   }
 
+  function rowMenu(u: GovUser): TaskMenuItem[] {
+    const items: TaskMenuItem[] = [{ label: 'Editar', onSelect: () => openEdit(u) }];
+    // En el teléfono el botón de la fila se esconde: la acción que toca también vive aquí.
+    if (u.locked && u.active)
+      items.push({ label: 'Desbloquear', onSelect: () => void patchUser(u, { unlock: true }, `${u.fullName} ya puede volver a entrar.`, 'desbloquear') });
+    if (!u.active)
+      items.push({
+        label: 'Reactivar',
+        onSelect: () => void patchUser(u, { active: true, unlock: true }, `${u.fullName} tiene acceso otra vez.`, 'reactivar'),
+      });
+    if (u.active && u.id !== me?.id) items.push({ label: 'Quitar acceso', onSelect: () => void deleteUser(u), danger: true });
+    return items;
+  }
+
+  function renderUser(u: GovUser) {
+    const st = stateOf(u);
+    const extra = extraPermissions(u);
+    const detail = [u.title ? roleLabel(u.roleKey) : '', extra ? (extra === 1 ? '+1 permiso' : `+${extra} permisos`) : '']
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <tr
+        key={u.id}
+        className={`eq-row ${!u.active ? 'is-muted' : ''} ${fresh && fresh === u.email ? 'is-fresh' : ''} ${canManage ? 'is-action' : ''}`}
+        onClick={
+          canManage
+            ? (e) => {
+                if ((e.target as HTMLElement).closest('button, a, input, [role="menu"]')) return;
+                openEdit(u);
+              }
+            : undefined
+        }
+      >
+        <td className="eq-row__who">
+          <span className="eq-who">
+          <span className="eq-av" aria-hidden>
+            {initials(u.fullName)}
+          </span>
+          <span className="eq-row__copy">
+            {canManage ? (
+              <button type="button" className="eq-row__name" onClick={() => openEdit(u)} title={u.fullName}>
+                {u.fullName}
+              </button>
+            ) : (
+              <span className="eq-row__name" title={u.fullName}>
+                {u.fullName}
+              </span>
+            )}
+            <span className="eq-row__mail" title={u.email}>
+              {u.email}
+            </span>
+            {st ? (
+              <span className={`eq-state eq-state--${st.tone} eq-only-phone`}>
+                <i aria-hidden />
+                {st.label}
+              </span>
+            ) : null}
+          </span>
+          </span>
+        </td>
+        <td className="eq-row__job">
+          <span className="eq-row__title" title={u.title || roleLabel(u.roleKey)}>
+            {u.title || roleLabel(u.roleKey)}
+          </span>
+          {detail ? <span className="eq-row__sub">{detail}</span> : null}
+        </td>
+        <td className="eq-row__ent eq-hide-phone">{u.entities.map(entityLabel).join(' y ') || '—'}</td>
+        <td className="eq-row__when eq-hide-phone">
+          {u.lastLoginAt ? (
+            <time dateTime={u.lastLoginAt} title={fullDateTime(u.lastLoginAt)}>
+              {shortDateTime(u.lastLoginAt)}
+            </time>
+          ) : (
+            'Nunca'
+          )}
+        </td>
+        <td className="eq-row__state eq-hide-phone">
+          {st ? (
+            <span className={`eq-state eq-state--${st.tone}`}>
+              <i aria-hidden />
+              {st.label}
+            </span>
+          ) : null}
+        </td>
+        {canManage ? (
+          <td className="eq-row__act">
+            <span className="eq-row__acts">
+              {u.locked && u.active ? (
+                <button
+                  className="btn ghost btn-sm"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void patchUser(u, { unlock: true }, `${u.fullName} ya puede volver a entrar.`, 'desbloquear')}
+                >
+                  Desbloquear
+                </button>
+              ) : null}
+              {!u.active ? (
+                <button
+                  className="btn ghost btn-sm"
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    void patchUser(u, { active: true, unlock: true }, `${u.fullName} tiene acceso otra vez.`, 'reactivar')
+                  }
+                >
+                  Reactivar
+                </button>
+              ) : null}
+              <TaskMenu items={rowMenu(u)} label={`Más acciones para ${u.fullName}`} />
+            </span>
+          </td>
+        ) : null}
+      </tr>
+    );
+  }
+
+  const cols = canManage ? 6 : 5;
+  const lead =
+    canManage && k ? (
+      <>
+        <strong>{plural(k.active, 'persona activa', 'personas activas')}.</strong>
+        {attention.length ? ` ${plural(attention.length, 'pide', 'piden')} que la revises.` : ' Nadie pide revisión.'}
+      </>
+    ) : (
+      `Das de alta a gente nueva en ${grantable.map(entityLabel).join(' y ') || 'tus entidades'}: le entregas su correo y contraseña.`
+    );
+
+  const roleOptions = roles.filter((r) => canManage || !MANAGER_ONLY_ROLES.has(r.key));
+  const createTitle = done
+    ? done.kind === 'created'
+      ? done.reactivated
+        ? `${done.fullName} tiene acceso otra vez`
+        : `${done.fullName} ya tiene acceso`
+      : 'Invitación lista'
+    : 'Nueva persona';
+
   return (
     <AppShell title="Usuarios">
-      <div className="page-workspace stack">
-        <PageHeader
-          title="Usuarios"
-          lead={
-            loading || !k ? (
-              canManage ? null : (
-                `Alta de gente nueva en ${grantable.map(entityLabel).join(' y ') || 'tus entidades'}: les das correo y contraseña.`
-              )
-            ) : (
-              <>
-                <strong>
-                  {k.active} {k.active === 1 ? 'persona activa' : 'personas activas'}.
-                </strong>
-                {k.inactive30d ? ` ${k.inactive30d} sin entrar en 30 días.` : ' Todas entraron en los últimos 30 días.'}
-                {k.lockedNow ? ` ${k.lockedNow} con el acceso bloqueado.` : ''}
-              </>
-            )
-          }
-        >
-          {canManage ? (
-            <button
-              className={formOpen ? 'btn ghost' : 'btn'}
-              type="button"
-              aria-expanded={formOpen}
-              onClick={() => setFormOpen((v) => !v)}
-            >
-              {formOpen ? 'Cerrar alta' : 'Nuevo integrante'}
-            </button>
-          ) : null}
+      <div className="page-workspace stack eq-page">
+        <PageHeader title="Usuarios" lead={lead} pending={canManage && status === 'loading'}>
+          <button className="btn" type="button" onClick={openCreate} disabled={status === 'loading'}>
+            Nueva persona
+          </button>
         </PageHeader>
+
         {canManage ? null : (
           /* `.page-intro__hint` está oculto en todo el panel: este aviso tiene que verse. */
           <FlashMessage variant="info">
@@ -626,661 +753,528 @@ export default function UsersPage() {
           </FlashMessage>
         )}
 
-        {error ? (
-          <FlashMessage variant="error" onDismiss={() => setError('')}>
-            {error}
-          </FlashMessage>
-        ) : null}
-        {msg ? (
-          <FlashMessage variant={msgVariant} onDismiss={() => setMsg('')}>
-            {msg}
+        {note ? (
+          <FlashMessage variant={note.tone} onDismiss={() => setNote(null)}>
+            {note.text}
           </FlashMessage>
         ) : null}
 
-        {loading ? (
+        {status === 'error' ? (
+          <ErrorState title="No pudimos cargar el equipo" detail={loadError || undefined} onRetry={reload} />
+        ) : status === 'loading' ? (
           <>
-            <LoadingKpis count={6} />
-            <LoadingBlock rows={5} label="Cargando usuarios…" />
+            {canManage ? <Skeleton shape="figs" count={3} label="Cargando cifras del equipo" /> : null}
+            <Skeleton shape="list" count={6} label="Cargando el equipo" />
           </>
-        ) : null}
+        ) : (
+          <>
+            {canManage && k ? (
+              <FigureStrip
+                label="Cifras del equipo"
+                items={
+                  [
+                    {
+                      label: 'Por atender',
+                      value: attention.length,
+                      ink: true,
+                      sub:
+                        quick === 'attention'
+                          ? 'Mostrando solo a quienes revisar · toca para ver a todos'
+                          : attentionSub(attention),
+                      onClick: attention.length || quick === 'attention' ? () => setQuick((c) => (c === 'attention' ? 'none' : 'attention')) : undefined,
+                      pressed: quick === 'attention',
+                    },
+                    {
+                      label: 'Personas activas',
+                      value: k.active,
+                      sub: `de ${k.total}`,
+                      meter: k.total ? (k.active / k.total) * 100 : undefined,
+                    },
+                    { label: 'Entraron esta semana', value: k.loggedIn7d, sub: 'en los últimos 7 días' },
+                  ] satisfies Figure[]
+                }
+              />
+            ) : null}
 
-        {!loading && k ? (
-          <FigureStrip
-            label="Cifras del equipo"
-            items={[
-              {
-                label: 'Personas activas',
-                value: k.active,
-                sub: `de ${k.total} ${k.total === 1 ? 'usuario' : 'usuarios'}`,
-                meter: k.total ? (k.active / k.total) * 100 : undefined,
-              },
-              { label: 'Entraron esta semana', value: k.loggedIn7d, sub: 'en los últimos 7 días' },
-              /* Las cifras de alerta filtran la tabla; se tocan otra vez para quitar el filtro. */
-              {
-                label: 'Sin entrar en 30 días',
-                value: k.inactive30d,
-                tone: k.inactive30d ? 'warn' : undefined,
-                sub: quick === 'inactive30' ? 'Mostrando solo estos' : k.inactive30d ? 'Ver quiénes' : 'Nadie',
-                onClick: () => setQuick((cur) => (cur === 'inactive30' ? 'none' : 'inactive30')),
-                pressed: quick === 'inactive30',
-              },
-              {
-                label: 'Bloqueados',
-                value: k.lockedNow,
-                tone: k.lockedNow ? 'danger' : undefined,
-                sub: quick === 'locked' ? 'Mostrando solo estos' : k.lockedNow ? 'Ver quiénes' : 'Nadie',
-                onClick: () => setQuick((cur) => (cur === 'locked' ? 'none' : 'locked')),
-                pressed: quick === 'locked',
-              },
-              {
-                label: 'Alto riesgo',
-                value: k.highRisk,
-                tone: k.highRisk ? 'danger' : undefined,
-                sub: riskFilter === 'high' ? 'Mostrando solo estos' : k.highRisk ? 'Ver quiénes' : 'Nadie',
-                onClick: () => setRiskFilter((cur) => (cur === 'high' ? 'all' : 'high')),
-                pressed: riskFilter === 'high',
-              },
-            ] satisfies Figure[]}
-          />
-        ) : null}
-
-        <div className="users-stack">
-          <div className="panel users-form" hidden={canManage && !formOpen}>
-            <div className="panel-head">
-              <h2>Nuevo integrante</h2>
-            </div>
-            <div className="panel-body">
-              {/* Las invitaciones por correo son de dirección general (el API las pide con users.manage). */}
-              {canManage ? (
-                <div className="row row--tight" style={{ marginBottom: '0.85rem' }}>
-                  <button
-                    className={`btn btn-sm ${!inviteMode ? '' : 'ghost'}`}
-                    type="button"
-                    onClick={() => {
-                      setInviteMode(false);
-                      setInviteUrl('');
-                      if (!form.password) setForm((f) => ({ ...f, password: genPassword() }));
-                    }}
-                  >
-                    Alta inmediata
-                  </button>
-                  <button
-                    className={`btn btn-sm ${inviteMode ? '' : 'ghost'}`}
-                    type="button"
-                    onClick={() => {
-                      setInviteMode(true);
-                      setCreds(null);
-                    }}
-                  >
-                    Invitar por correo
-                  </button>
+            <section className="eq-dir" aria-label="Equipo">
+              {users.length ? (
+                <div className="eq-tools" role="search">
+                  <FieldSearch value={q} onChange={setQ} placeholder="Buscar por nombre, correo o puesto" label="Buscar persona" maxWidth={360} />
+                  <FieldSelect
+                    value={roleFilter}
+                    onChange={setRoleFilter}
+                    label="Rol"
+                    options={[{ value: 'all', label: 'Todos los roles' }, ...roles.map((r) => ({ value: r.key, label: r.label }))]}
+                  />
+                  {canManage ? (
+                    <FieldSelect
+                      value={riskFilter}
+                      onChange={(v) => setRiskFilter(v as typeof riskFilter)}
+                      label="Riesgo"
+                      options={[
+                        { value: 'all', label: 'Cualquier riesgo' },
+                        { value: 'high', label: 'Riesgo alto' },
+                        { value: 'medium', label: 'Riesgo medio' },
+                        { value: 'low', label: 'Riesgo bajo' },
+                      ]}
+                    />
+                  ) : null}
+                  {filtersOn ? (
+                    <span className="eq-tools__meta">
+                      {filtered.length} de {users.length}
+                      <button className="btn-quiet" type="button" onClick={clearFilters}>
+                        Quitar filtros
+                      </button>
+                    </span>
+                  ) : null}
                 </div>
               ) : null}
 
-              <form className="form" onSubmit={onCreate}>
-                {!inviteMode ? (
-                  <FormGrid>
-                    <label>
-                      Nombre completo
-                      <input
-                        required
-                        value={form.fullName}
-                        onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                        placeholder="Ej. Ana López"
-                        autoComplete="off"
-                      />
-                    </label>
-                    <label>
-                      Cargo (opcional)
-                      <input
-                        value={form.title}
-                        onChange={(e) => setForm({ ...form, title: e.target.value })}
-                        placeholder="Se sugiere según el rol"
-                      />
-                    </label>
-                  </FormGrid>
-                ) : (
-                  <p className="muted kpi-sub" style={{ marginTop: 0 }}>
-                    Solo necesitas correo y rol. La persona pone su nombre y contraseña al abrir el enlace.
-                  </p>
-                )}
-
-                <label>
-                  Correo
-                  <input
-                    required
-                    type="email"
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                    placeholder="nombre@correo.com"
-                    autoComplete="off"
-                  />
-                </label>
-
-                <div className="label">¿Qué hace en el equipo?</div>
-                <RolePicker
-                  roles={roles.filter((r) => canManage || !MANAGER_ONLY_ROLES.has(r.key))}
-                  value={form.roleKey}
-                  onChange={applyRole}
-                />
-
-                <div className="label">Acceso a</div>
-                <div className="row">
-                  {grantable.map((ent) => (
-                    <FieldCheck
-                      key={ent}
-                      checked={form.entities.includes(ent)}
-                      onChange={() => toggleEntityCreate(ent)}
-                      label={entityLabel(ent)}
-                    />
-                  ))}
-                </div>
-
-                <RoleAccessPreview roleKey={form.roleKey} entities={form.entities} permissions={form.permissions} />
-
-                {!inviteMode ? (
-                  <label>
-                    Contraseña temporal
-                    <div className="row row--tight" style={{ alignItems: 'center', marginTop: 4 }}>
-                      <input
-                        required
-                        type={showPw ? 'text' : 'password'}
-                        minLength={6}
-                        autoComplete="new-password"
-                        value={form.password}
-                        onChange={(e) => setForm({ ...form, password: e.target.value })}
-                        style={{ flex: 1 }}
-                      />
-                      <button
-                        className="btn ghost btn-sm"
-                        type="button"
-                        onClick={() => setShowPw((v) => !v)}
-                      >
-                        {showPw ? 'Ocultar' : 'Ver'}
-                      </button>
-                      <button
-                        className="btn ghost btn-sm"
-                        type="button"
-                        onClick={() => setForm((f) => ({ ...f, password: genPassword() }))}
-                      >
-                        Generar
-                      </button>
-                      <button
-                        className="btn ghost btn-sm"
-                        type="button"
-                        onClick={() => void copyText(form.password, 'Contraseña copiada')}
-                      >
-                        Copiar
-                      </button>
-                    </div>
-                  </label>
-                ) : null}
-
-                <button
-                  className="btn ghost btn-sm"
-                  type="button"
-                  onClick={() => setShowCreatePerms((v) => !v)}
-                >
-                  {showCreatePerms ? 'Ocultar permisos extra' : 'Permisos extra (opcional)'}
-                </button>
-                {showCreatePerms ? (
-                  <FormGrid cols={2}>
-                    {permCatalog.map((p) => (
-                      <FieldCheck
-                        key={p.key}
-                        checked={form.permissions.includes(p.key)}
-                        onChange={() => toggleCreatePerm(p.key)}
-                        label={p.label || p.key}
-                      />
-                    ))}
-                  </FormGrid>
-                ) : null}
-
-                {inviteUrl ? (
-                  <div className="panel" style={{ margin: '0.5rem 0', padding: '0.75rem' }}>
-                    <div className="muted kpi-sub">Enlace de invitación</div>
-                    <p style={{ fontSize: 12, wordBreak: 'break-all', margin: '0.35rem 0' }}>
-                      <a href={inviteUrl}>{inviteUrl}</a>
-                    </p>
-                    <button
-                      className="btn btn-sm"
-                      type="button"
-                      onClick={() => void copyText(inviteUrl, 'Enlace copiado')}
-                    >
-                      Copiar enlace
+              <div className="eq-tile">
+                {!users.length ? (
+                  <EmptyLite icon="+" title="Aún no hay nadie en tu equipo" text="Da de alta a la primera persona y entrégale su correo y contraseña.">
+                    <button className="btn ghost" type="button" onClick={openCreate}>
+                      Nueva persona
                     </button>
-                  </div>
-                ) : null}
-
-                {creds ? (
-                  <div className="panel" style={{ margin: '0.5rem 0', padding: '0.75rem' }}>
-                    <strong>
-                      {creds.reactivated ? 'Reactivado' : 'Listo'} · {creds.fullName}
-                    </strong>
-                    <p className="muted kpi-sub" style={{ margin: '0.35rem 0' }}>
-                      Entrégales esto (también puedes copiarlo todo):
-                    </p>
-                    <pre
-                      style={{
-                        fontSize: 12,
-                        whiteSpace: 'pre-wrap',
-                        margin: '0.35rem 0 0.6rem',
-                        padding: '0.55rem',
-                        background: 'var(--bg-soft)',
-                        borderRadius: 8,
-                      }}
-                    >{`Panel: ${loginUrl}
-Correo: ${creds.email}
-Contraseña: ${creds.password}`}</pre>
-                    <div className="row row--tight">
-                      <button
-                        className="btn btn-sm"
-                        type="button"
-                        onClick={() =>
-                          void copyText(
-                            `Panel: ${loginUrl}\nCorreo: ${creds.email}\nContraseña: ${creds.password}`,
-                            'Credenciales copiadas',
-                          )
-                        }
-                      >
-                        Copiar todo
-                      </button>
-                      <button className="btn ghost btn-sm" type="button" onClick={() => setCreds(null)}>
-                        Cerrar
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-
-                <button className="btn" type="submit" disabled={saving}>
-                  {saving
-                    ? 'Guardando…'
-                    : inviteMode
-                      ? 'Crear invitación'
-                      : 'Crear usuario'}
-                </button>
-              </form>
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel-head">
-              <h2>Directorio · {filtered.length}</h2>
-            </div>
-            <div className="panel-body">
-              <FilterBar meta={`${filtered.length} de ${users.length}`}>
-                <FieldSearch
-                  value={q}
-                  onChange={setQ}
-                  placeholder="Nombre, correo o rol…"
-                  label="Buscar"
-                  maxWidth={220}
-                />
-                <FieldSelect
-                  value={roleFilter}
-                  onChange={setRoleFilter}
-                  label="Rol"
-                  options={[
-                    { value: 'all', label: 'Todos los roles' },
-                    ...roles.map((r) => ({ value: r.key, label: r.label })),
-                  ]}
-                />
-                {canManage ? (
-                  <FieldSelect
-                    value={riskFilter}
-                    onChange={(v) => setRiskFilter(v as typeof riskFilter)}
-                    label="Riesgo"
-                    options={[
-                      { value: 'all', label: 'Cualquier riesgo' },
-                      { value: 'high', label: 'Alto' },
-                      { value: 'medium', label: 'Medio' },
-                      { value: 'low', label: 'Bajo' },
-                    ]}
-                  />
-                ) : null}
-                <FieldCheck
-                  checked={showInactive}
-                  onChange={setShowInactive}
-                  label="Mostrar inactivos"
-                />
-                {quick !== 'none' ? (
-                  <button className="btn ghost btn-sm" type="button" onClick={() => setQuick('none')}>
-                    {quick === 'inactive30' ? 'Quitar «Sin entrar en 30 días»' : 'Quitar «Bloqueados»'}
-                  </button>
-                ) : null}
-              </FilterBar>
-              {!filtered.length ? (
-                <EmptyState
-                  title={users.length ? 'Sin coincidencias' : 'Sin usuarios'}
-                  description={
-                    users.length
-                      ? 'Ajusta búsqueda o filtros.'
-                      : 'Crea el primer usuario con «Nuevo integrante».'
-                  }
-                />
-              ) : (
-                <div className="dtable-wrap">
-                  <table className="dtable users-table dtable--cards">
+                  </EmptyLite>
+                ) : !filtered.length ? (
+                  <EmptyLite icon="≡" title="Nadie coincide con estos filtros" text="Prueba con otro nombre o quita los filtros.">
+                    <button className="btn ghost" type="button" onClick={clearFilters}>
+                      Quitar filtros
+                    </button>
+                  </EmptyLite>
+                ) : (
+                  <table className="eq-table">
                     <thead>
                       <tr>
-                        <th>Persona</th>
-                        <th>Puesto</th>
-                        <th className="users-hide-sm">Acceso</th>
-                        <th className="users-hide-sm">Última entrada</th>
-                        <th>Estado</th>
+                        <th scope="col">Persona</th>
+                        <th scope="col">Puesto</th>
+                        <th scope="col" className="eq-hide-phone">
+                          Acceso
+                        </th>
+                        <th scope="col" className="eq-hide-phone">
+                          Última entrada
+                        </th>
+                        <th scope="col" className="eq-hide-phone">
+                          <span className="sr-only">Estado</span>
+                        </th>
                         {canManage ? (
-                          <th className="col-act">
+                          <th scope="col" className="eq-row__act">
                             <span className="sr-only">Acciones</span>
                           </th>
                         ) : null}
                       </tr>
                     </thead>
-                    <tbody>
-                      {filtered.map((u) => (
-                        <tr key={u.id} className={!u.active ? 'is-muted' : undefined}>
-                          <td className="card-full">
-                            <div className="users-person">
-                              <span className="users-person__av" aria-hidden>
-                                {initials(u.fullName)}
-                              </span>
-                              <div className="users-person__copy">
-                                <strong>{u.fullName}</strong>
-                                <div className="t-muted t-small user-contact">{u.email}</div>
-                              </div>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="users-table__title" title={u.title || undefined}>{u.title || roleLabel(u.roleKey)}</div>
-                            <div className="t-muted t-small">
-                              {[u.title ? roleLabel(u.roleKey) : '', extraPermissions(u) ? (extraPermissions(u) === 1 ? '+1 permiso' : `+${extraPermissions(u)} permisos`) : '']
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </div>
-                          </td>
-                          <td className="t-muted users-hide-sm">{u.entities.map(entityLabel).join(' · ') || '—'}</td>
-                          <td className="t-muted t-num users-hide-sm">
-                            {u.lastLoginAt ? (
-                              <time dateTime={u.lastLoginAt} title={fullDateTime(u.lastLoginAt)}>
-                                {shortDateTime(u.lastLoginAt)}
-                              </time>
-                            ) : (
-                              'Nunca'
-                            )}
-                          </td>
-                          <td>
-                            <span className={`state-dot ${u.active ? 'is-on' : ''}`}>{u.active ? 'Activo' : 'Inactivo'}</span>
-                            {u.locked ? <div className="t-alert kpi-sub">Acceso bloqueado</div> : null}
-                          </td>
-                          {/* Editar, reactivar, desbloquear o dar de baja: solo dirección general (users.manage). */}
-                          {canManage ? (
-                            <td className="col-act">
-                              <div className="row-actions">
-                                <button
-                                  className="btn ghost btn-sm"
-                                  type="button"
-                                  onClick={() => openEdit(u)}
-                                >
-                                  Editar
-                                </button>
-                                {!u.active ? (
-                                  <button
-                                    className="btn ghost btn-sm"
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => void reactivateUser(u)}
-                                  >
-                                    Reactivar
-                                  </button>
-                                ) : null}
-                                {u.locked ? (
-                                  <button
-                                    className="btn ghost btn-sm"
-                                    type="button"
-                                    disabled={saving}
-                                    onClick={() => void unlockUser(u)}
-                                  >
-                                    Desbloquear
-                                  </button>
-                                ) : null}
-                                {u.active ? (
-                                  <button
-                                    className="icon-btn icon-btn--danger"
-                                    type="button"
-                                    disabled={saving || u.id === me?.id}
-                                    aria-label={`Eliminar acceso de ${u.fullName}`}
-                                    title={u.id === me?.id ? 'No puedes eliminarte a ti mismo' : 'Eliminar acceso'}
-                                    onClick={() => void deleteUser(u)}
-                                  >
-                                    <TrashIcon />
-                                  </button>
-                                ) : null}
-                              </div>
-                            </td>
-                          ) : null}
+                    <tbody>{activeRows.map(renderUser)}</tbody>
+                    {shownInvites.length ? (
+                      <tbody>
+                        <tr className="eq-grp">
+                          <th colSpan={cols} scope="rowgroup">
+                            Invitaciones pendientes <span>{shownInvites.length}</span>
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
+                        {shownInvites.map((inv) => (
+                          <tr key={inv.id} className="eq-row eq-row--invite">
+                            <td className="eq-row__who">
+                              <span className="eq-who">
+                              <span className="eq-av eq-av--ghost" aria-hidden>
+                                @
+                              </span>
+                              <span className="eq-row__copy">
+                                <span className="eq-row__name" title={inv.email}>
+                                  {inv.email}
+                                </span>
+                                <span className="eq-row__mail eq-hide-phone">Invitación por correo</span>
+                                <span className="eq-row__mail eq-only-phone">
+                                  {roleLabel(inv.roleKey)} · vence el{' '}
+                                  <time dateTime={inv.expiresAt} title={fullDateTime(inv.expiresAt)}>
+                                    {shortDate(inv.expiresAt)}
+                                  </time>
+                                </span>
+                              </span>
+                              </span>
+                            </td>
+                            <td className="eq-row__job eq-hide-phone">
+                              <span className="eq-row__title">{roleLabel(inv.roleKey)}</span>
+                              <span className="eq-row__sub">Aún no abre el enlace</span>
+                            </td>
+                            <td className="eq-row__ent eq-hide-phone">{(inv.entities || []).map(entityLabel).join(' y ')}</td>
+                            <td className="eq-row__when eq-hide-phone">
+                              Vence el{' '}
+                              <time dateTime={inv.expiresAt} title={fullDateTime(inv.expiresAt)}>
+                                {shortDate(inv.expiresAt)}
+                              </time>
+                            </td>
+                            <td className="eq-hide-phone" />
+                            <td className="eq-row__act">
+                              <span className="eq-row__acts">
+                                <TaskMenu
+                                  items={[{ label: 'Cancelar invitación', danger: true, onSelect: () => void revokeInvite(inv) }]}
+                                  label={`Más acciones para la invitación de ${inv.email}`}
+                                />
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    ) : null}
+                    {inactiveRows.length ? (
+                      <tbody>
+                        <tr className="eq-grp">
+                          <th colSpan={cols} scope="rowgroup">
+                            Sin acceso <span>{inactiveRows.length}</span>
+                          </th>
+                        </tr>
+                        {inactiveRows.map(renderUser)}
+                      </tbody>
+                    ) : null}
                   </table>
-                </div>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+
+        <Modal
+          open={formOpen}
+          title={createTitle}
+          description={
+            done
+              ? undefined
+              : inviteMode
+                ? 'Le llega un enlace; ella pone su nombre y contraseña al abrirlo.'
+                : 'Le das su correo y una contraseña temporal; la cambia al entrar.'
+          }
+          onClose={() => setFormOpen(false)}
+          busy={saving}
+          size="lg"
+          className="eq-sheet"
+          footer={
+            done ? (
+              <>
+                <button className="btn ghost" type="button" onClick={openCreate}>
+                  Dar de alta a otra persona
+                </button>
+                {done.kind === 'created' ? (
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        `Panel: ${loginUrl}\nCorreo: ${done.email}\nContraseña: ${done.password}`,
+                        'Copiamos el acceso: pégalo en un mensaje para la persona.',
+                      )
+                    }
+                  >
+                    Copiar acceso
+                  </button>
+                ) : (
+                  <button className="btn" type="button" onClick={() => void copyText(done.url, 'Copiamos el enlace de invitación.')}>
+                    Copiar enlace
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button className="btn ghost" type="button" onClick={() => setFormOpen(false)} disabled={saving}>
+                  Cancelar
+                </button>
+                <button className="btn" type="submit" form="eq-create" disabled={saving} aria-busy={saving || undefined}>
+                  {saving ? (inviteMode ? 'Creando invitación…' : 'Creando…') : inviteMode ? 'Crear invitación' : 'Crear usuario'}
+                </button>
+              </>
+            )
+          }
+        >
+          {done ? (
+            <div className="eq-done" role="status">
+              {done.kind === 'created' ? (
+                <>
+                  <p className="eq-done__lead">Entrégale su correo y contraseña. Puedes copiarlo todo junto.</p>
+                  <dl className="eq-creds">
+                    <div>
+                      <dt>Panel</dt>
+                      <dd>{loginUrl}</dd>
+                    </div>
+                    <div>
+                      <dt>Correo</dt>
+                      <dd>{done.email}</dd>
+                    </div>
+                    <div>
+                      <dt>Contraseña</dt>
+                      <dd className="eq-creds__pw">{done.password}</dd>
+                    </div>
+                  </dl>
+                  {done.id ? (
+                    <p className="eq-done__next">
+                      <Link className="btn-quiet" href={`/chat?with=dm:${done.id}`}>
+                        Mandarle un mensaje
+                      </Link>
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <p className="eq-done__lead">
+                    Envíale este enlace a <strong>{done.email}</strong>. Dura 7 días.
+                  </p>
+                  <Field label="Enlace de invitación">
+                    <input className="field" readOnly value={done.url} onFocus={(e) => e.currentTarget.select()} />
+                  </Field>
+                </>
               )}
             </div>
-          </div>
-        </div>
+          ) : (
+            <form id="eq-create" ref={createFormRef} className="eq-form" onSubmit={onCreate} noValidate>
+              {/* Las invitaciones por correo son de dirección general (el API las pide con users.manage). */}
+              {canManage ? (
+                <Seg<'now' | 'invite'>
+                  label="Cómo darle acceso"
+                  value={inviteMode ? 'invite' : 'now'}
+                  onChange={(v) => {
+                    setInviteMode(v === 'invite');
+                    setFormErrors({});
+                    if (v === 'now' && !form.password) setForm((f) => ({ ...f, password: genPassword() }));
+                  }}
+                  options={[
+                    { key: 'now', label: 'Alta inmediata' },
+                    { key: 'invite', label: 'Invitar por correo' },
+                  ]}
+                />
+              ) : null}
 
-        {canManage && pendingInvites.length ? (
-          <div className="panel">
-            <div className="panel-head">
-              <h2>Invitaciones pendientes · {pendingInvites.length}</h2>
-            </div>
-            <div className="panel-body">
-              <div className="table-wrap">
-                <table className="table table-sticky">
-                  <thead>
-                    <tr>
-                      <th>Correo</th>
-                      <th>Rol</th>
-                      <th>Entidades</th>
-                      <th>Expira</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendingInvites.map((inv) => (
-                      <tr key={inv.id}>
-                        <td>{inv.email}</td>
-                        <td className="muted">
-                          {roleLabel(inv.roleKey)}
-                        </td>
-                        <td className="muted kpi-sub">
-                          {(inv.entities || []).map(entityLabel).join(' · ')}
-                        </td>
-                        <td className="muted kpi-sub t-num">
-                          <time dateTime={inv.expiresAt} title={fullDateTime(inv.expiresAt)}>
-                            {shortDate(inv.expiresAt)}
-                          </time>
-                        </td>
-                        <td>
-                          <button
-                            className="btn-quiet btn-quiet--danger"
-                            type="button"
-                            disabled={saving}
-                            onClick={async () => {
-                              if (await askConfirm({ title: `¿Revocar la invitación de ${inv.email}?`, confirmLabel: 'Revocar', danger: true })) void revokeInvite(inv.id);
-                            }}
-                          >
-                            Revocar
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="eq-form__grid">
+                {!inviteMode ? (
+                  <Field label="Nombre completo" error={formErrors.fullName}>
+                    <input
+                      className="field"
+                      value={form.fullName}
+                      onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                      placeholder="Ej. Ana López"
+                      autoComplete="off"
+                    />
+                  </Field>
+                ) : null}
+                <Field label="Correo" error={formErrors.email}>
+                  <input
+                    className="field"
+                    type="email"
+                    inputMode="email"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    placeholder="nombre@correo.com"
+                    autoComplete="off"
+                  />
+                </Field>
               </div>
-            </div>
-          </div>
-        ) : null}
 
-        {edit && canManage ? (
-          <div className="panel">
-            <div className="panel-head">
-              <h2>Editar usuario · {edit.fullName}</h2>
-              <button className="btn ghost btn-sm" type="button" onClick={() => setEdit(null)}>
-                Cerrar
-              </button>
-            </div>
-            <div className="panel-body">
-              <form className="form" onSubmit={saveEdit}>
-                <FormGrid>
-                  <label>
-                    Nombre completo
-                    <input
-                      required
-                      value={edit.fullName}
-                      onChange={(e) => setEdit({ ...edit, fullName: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Correo
-                    <input
-                      required
-                      type="email"
-                      value={edit.email}
-                      onChange={(e) => setEdit({ ...edit, email: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Cargo
-                    <input
-                      value={edit.title}
-                      onChange={(e) => setEdit({ ...edit, title: e.target.value })}
-                    />
-                  </label>
-                </FormGrid>
+              <fieldset className={`eq-form__set ${formErrors.roleKey ? 'is-invalid' : ''}`}>
+                <legend>¿Qué hace en el equipo?</legend>
+                <RolePicker roles={roleOptions} value={form.roleKey} onChange={applyRole} />
+                {formErrors.roleKey ? (
+                  <p className="fieldx__error" role="alert">
+                    {formErrors.roleKey}
+                  </p>
+                ) : null}
+              </fieldset>
 
-                <div className="label" style={{ marginTop: '0.75rem' }}>
-                  Rol
+              {!inviteMode ? (
+                <Field label="Puesto" optional hint="Lo que verán los demás junto a su nombre. Se sugiere según el rol.">
+                  <input className="field" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                </Field>
+              ) : null}
+
+              <fieldset className={`eq-form__set ${formErrors.entities ? 'is-invalid' : ''}`}>
+                <legend>Acceso a</legend>
+                <div className="eq-form__checks">
+                  {grantable.map((ent) => (
+                    <FieldCheck key={ent} checked={form.entities.includes(ent)} onChange={() => toggleEntityCreate(ent)} label={entityLabel(ent)} />
+                  ))}
                 </div>
+                {formErrors.entities ? (
+                  <p className="fieldx__error" role="alert">
+                    {formErrors.entities}
+                  </p>
+                ) : null}
+              </fieldset>
+
+              {form.roleKey ? (
+                <details className="eq-fold">
+                  <summary>Ver qué podrá hacer</summary>
+                  <RoleAccessPreview roleKey={form.roleKey} entities={form.entities} permissions={form.permissions} />
+                </details>
+              ) : null}
+
+              {!inviteMode ? (
+                <Field label="Contraseña temporal" error={formErrors.password} hint="Se la entregas al terminar; la puede cambiar al entrar.">
+                  <span className="eq-pw">
+                    <input
+                      className="field"
+                      type={showPw ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    />
+                    <button className="btn-quiet" type="button" onClick={() => setShowPw((v) => !v)} aria-pressed={showPw}>
+                      {showPw ? 'Ocultar' : 'Ver'}
+                    </button>
+                    <button className="btn-quiet" type="button" onClick={() => setForm((f) => ({ ...f, password: genPassword() }))}>
+                      Generar otra
+                    </button>
+                  </span>
+                </Field>
+              ) : null}
+
+              {permCatalog.length ? (
+                <details className="eq-fold">
+                  <summary>
+                    Permisos extra
+                    {form.permissions.length ? <span className="eq-fold__count">{form.permissions.length}</span> : null}
+                    <span className="eq-fold__hint"> · opcional, se suman al rol</span>
+                  </summary>
+                  <div className="eq-perms">
+                    {permCatalog.map((p) => (
+                      <FieldCheck key={p.key} checked={form.permissions.includes(p.key)} onChange={() => toggleCreatePerm(p.key)} label={p.label || p.key} />
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+
+              {createError ? (
+                <p className="eq-form__error" role="alert">
+                  {createError}
+                </p>
+              ) : null}
+            </form>
+          )}
+        </Modal>
+
+        <Modal
+          open={!!edit && canManage}
+          title={edit ? edit.fullName : ''}
+          description={edit ? edit.email : undefined}
+          onClose={() => setEdit(null)}
+          busy={saving}
+          size="lg"
+          className="eq-sheet"
+          footer={
+            edit ? (
+              <>
+                {edit.active && edit.id !== me?.id ? (
+                  <button
+                    className="btn-quiet btn-quiet--danger eq-sheet__danger"
+                    type="button"
+                    disabled={saving}
+                    onClick={() => {
+                      const u = users.find((x) => x.id === edit.id);
+                      if (u) void deleteUser(u);
+                    }}
+                  >
+                    Quitar acceso
+                  </button>
+                ) : null}
+                <button className="btn ghost" type="button" onClick={() => setEdit(null)} disabled={saving}>
+                  Cancelar
+                </button>
+                <button className="btn" type="submit" form="eq-edit" disabled={saving} aria-busy={saving || undefined}>
+                  {saving ? 'Guardando…' : 'Guardar cambios'}
+                </button>
+              </>
+            ) : null
+          }
+        >
+          {edit ? (
+            <form id="eq-edit" className="eq-form" onSubmit={saveEdit} noValidate>
+              <div className="eq-form__grid">
+                <Field label="Nombre completo">
+                  <input className="field" value={edit.fullName} onChange={(e) => setEdit({ ...edit, fullName: e.target.value })} />
+                </Field>
+                <Field label="Correo">
+                  <input className="field" type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
+                </Field>
+              </div>
+              <Field label="Puesto" optional>
+                <input className="field" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+              </Field>
+
+              <fieldset className="eq-form__set">
+                <legend>¿Qué hace en el equipo?</legend>
                 <RolePicker
                   roles={roles}
                   value={edit.roleKey}
                   onChange={(v) => {
                     const meta = roles.find((r) => r.key === v);
-                    const defaults =
-                      meta?.defaultEntities ||
-                      ROLE_DEFAULT_ENTITIES[v as RoleKey] ||
-                      edit.entities;
-                    setEdit({
-                      ...edit,
-                      roleKey: v,
-                      entities: [...defaults],
-                    });
+                    const defaults = meta?.defaultEntities || ROLE_DEFAULT_ENTITIES[v as RoleKey] || edit.entities;
+                    setEdit({ ...edit, roleKey: v, entities: [...defaults] });
                   }}
                 />
+              </fieldset>
 
-                <div className="label" style={{ marginTop: '0.75rem' }}>
-                  Entidades
-                </div>
-                <div className="row">
-                  {(['ARTA', 'EXPLANADA'] as const).map((ent) => (
+              <fieldset className="eq-form__set">
+                <legend>Acceso a</legend>
+                <div className="eq-form__checks">
+                  {ALL_ENTITIES.map((ent) => (
                     <FieldCheck
                       key={ent}
                       checked={edit.entities.includes(ent)}
                       onChange={() =>
                         setEdit({
                           ...edit,
-                          entities: edit.entities.includes(ent)
-                            ? edit.entities.filter((x) => x !== ent)
-                            : [...edit.entities, ent],
+                          entities: edit.entities.includes(ent) ? edit.entities.filter((x) => x !== ent) : [...edit.entities, ent],
                         })
                       }
                       label={entityLabel(ent)}
                     />
                   ))}
                 </div>
+              </fieldset>
 
+              <details className="eq-fold">
+                <summary>Ver qué puede hacer</summary>
                 <RoleAccessPreview roleKey={edit.roleKey} entities={edit.entities} permissions={edit.permissions} />
+              </details>
 
-                <FieldCheck
-                  checked={edit.active}
-                  onChange={(v) => setEdit({ ...edit, active: v })}
-                  label="Cuenta activa (puede iniciar sesión)"
-                />
+              <FieldCheck checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label="Puede entrar al panel" />
 
-                <label>
-                  Nueva contraseña (opcional)
-                  <div className="row row--tight" style={{ alignItems: 'center', marginTop: 4 }}>
-                    <input
-                      type="password"
-                      minLength={6}
-                      autoComplete="new-password"
-                      placeholder="Dejar vacío para no cambiar"
-                      value={edit.password}
-                      onChange={(e) => setEdit({ ...edit, password: e.target.value })}
-                      style={{ flex: 1 }}
-                    />
-                    <button
-                      className="btn ghost btn-sm"
-                      type="button"
-                      onClick={() => setEdit({ ...edit, password: genPassword() })}
-                    >
-                      Generar
-                    </button>
+              <Field label="Nueva contraseña" optional hint="Déjala vacía para no cambiarla.">
+                <span className="eq-pw">
+                  <input
+                    className="field"
+                    type="text"
+                    autoComplete="new-password"
+                    value={edit.password}
+                    onChange={(e) => setEdit({ ...edit, password: e.target.value })}
+                  />
+                  <button className="btn-quiet" type="button" onClick={() => setEdit({ ...edit, password: genPassword() })}>
+                    Generar
+                  </button>
+                </span>
+              </Field>
+
+              {permCatalog.length ? (
+                <details className="eq-fold">
+                  <summary>
+                    Permisos extra
+                    {extraPermissions(edit) ? <span className="eq-fold__count">{extraPermissions(edit)}</span> : null}
+                    <span className="eq-fold__hint"> · se suman al rol</span>
+                  </summary>
+                  <div className="eq-perms">
+                    {permCatalog.map((p) => (
+                      <FieldCheck key={p.key} checked={edit.permissions.includes(p.key)} onChange={() => toggleEditPerm(p.key)} label={p.label || p.key} />
+                    ))}
                   </div>
-                </label>
+                </details>
+              ) : null}
 
-                <div className="label" style={{ marginTop: '0.75rem' }}>
-                  Permisos extra (se suman al rol)
-                </div>
-                <FormGrid cols={3}>
-                  {permCatalog.map((p) => (
-                    <FieldCheck
-                      key={p.key}
-                      checked={edit.permissions.includes(p.key)}
-                      onChange={() => toggleEditPerm(p.key)}
-                      label={p.label || p.key}
-                    />
-                  ))}
-                </FormGrid>
-
-                <div className="row row--tight" style={{ marginTop: '1rem' }}>
-                  <button className="btn" type="submit" disabled={saving}>
-                    {saving ? 'Guardando…' : 'Guardar cambios'}
-                  </button>
-                  <button
-                    className="btn ghost btn-danger"
-                    type="button"
-                    disabled={saving || edit.id === me?.id || !edit.active}
-                    onClick={() => {
-                      const u = users.find((x) => x.id === edit.id);
-                      if (u) void deleteUser(u);
-                    }}
-                  >
-                    Eliminar acceso
-                  </button>
-                  <button className="btn ghost" type="button" onClick={() => setEdit(null)}>
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        ) : null}
+              {editError ? (
+                <p className="eq-form__error" role="alert">
+                  {editError}
+                </p>
+              ) : null}
+            </form>
+          ) : null}
+        </Modal>
       </div>
     </AppShell>
-  );
-}
-
-/** Bote de basura de línea, 16 px, como el resto de iconos del panel. */
-function TrashIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

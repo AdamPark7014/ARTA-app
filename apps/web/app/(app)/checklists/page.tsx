@@ -1,12 +1,14 @@
 'use client';
 
 import { askConfirm } from '@/components/ui/AskDialog';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
-import { FieldSearch, FilterBar, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { ErrorState, Skeleton, useLoad } from '@/components/ui/LoadState';
+import { EmptyLite, Seg, Tile } from '@/components/ui/Lite';
+import { FieldSearch, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { UploadButton } from '@/components/ui/UploadButton';
+import { api, userMessage } from '@/lib/api';
+import { shortDateTime } from '@/lib/format';
 import { useStickyState } from '@/lib/use-sticky-state';
 import { useUser } from '@/lib/user-context';
 import { TemplateSchemaEditor } from '@/components/checklists/TemplateSchemaEditor';
@@ -25,7 +27,8 @@ type Template = {
   key: string;
   name: string;
   description?: string | null;
-  entities: string[];
+  /** Puede no venir en el detalle: un dato opcional ausente no tumba la pantalla. */
+  entities?: string[] | null;
   active: boolean;
   version: number;
   excelTemplateUrl?: string | null;
@@ -36,8 +39,12 @@ type Template = {
       title: string;
       items?: Array<{ id: string; label: string; type?: string; options?: string[] }>;
     }>;
-  };
+  } | null;
 };
+
+type Scope = 'all' | 'active' | 'inactive';
+type Notice = { text: ReactNode; variant: 'success' | 'error' | 'info' | 'warn' } | null;
+type Preview = { id: string; edit: boolean; status: 'loading' | 'ok' | 'error'; error?: unknown; data?: Template };
 
 const TYPE_LABEL: Record<string, string> = {
   check: 'Casilla',
@@ -54,34 +61,46 @@ const TYPE_LABEL: Record<string, string> = {
   paragraph: 'Texto fijo',
 };
 
-function entityLabel(entities: string[]) {
-  const arta = !entities.length || entities.includes('ARTA');
-  const aud = !entities.length || entities.includes('EXPLANADA');
+function entityLabel(entities: string[] | null | undefined = []) {
+  const list = entities ?? [];
+  const arta = !list.length || list.includes('ARTA');
+  const aud = !list.length || list.includes('EXPLANADA');
   if (arta && aud) return 'Arta y Auditorio';
-  if (aud) return 'Solo Auditorio';
-  return 'Solo Arta';
+  if (aud) return 'solo Auditorio';
+  return 'solo Arta';
 }
 
-function msgVariant(msg: string): 'success' | 'error' | 'warn' | 'info' {
-  const m = msg.toLowerCase();
-  if (m.includes('error')) return 'error';
-  if (m.includes('inactiva')) return 'warn';
-  if (m.includes('restaurad') || m.includes('activa')) return 'success';
-  return 'info';
+function fieldCount(t: Template) {
+  return (t.schemaJson?.sections || []).reduce((n, s) => n + (s.items?.length || 0), 0);
+}
+
+/** «7 campos, Arta y Auditorio, versión 3»: sin puntos medios, en una frase. */
+function templateMeta(t: Template) {
+  const n = fieldCount(t);
+  return [
+    t.excelTemplateUrl ? 'Hoja de Excel' : n ? `${n} ${n === 1 ? 'campo' : 'campos'}` : 'Sin campos todavía',
+    entityLabel(t.entities),
+    `versión ${t.version}`,
+  ].join(', ');
+}
+
+function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden focusable="false">
+      <path d="M5 12h.01M12 12h.01M19 12h.01" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 export default function ChecklistsTemplatesPage() {
   const { entity, user } = useUser();
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [preview, setPreview] = useState<Template | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [msg, setMsg] = useState('');
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
   const [restoring, setRestoring] = useState(false);
   const [q, setQ] = useState('');
-  const [scope, setScope] = useStickyState<'all' | 'active' | 'inactive'>('templates.scope', 'all');
-  const [loading, setLoading] = useState(true);
+  const [scope, setScope] = useStickyState<Scope>('templates.scope', 'all');
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const previewRef = useRef<HTMLElement | null>(null);
 
   const canManage =
     !!user &&
@@ -93,28 +112,32 @@ export default function ChecklistsTemplatesPage() {
       user.permissions.includes('everything') ||
       user.permissions.includes('users.manage'));
 
-  async function load() {
-    setLoading(true);
-    try {
-      // Plantillas generales + las de la entidad activa (Arta o Auditorio); el API filtra.
+  const entityName = entity === 'ARTA' ? 'Arta' : 'Auditorio';
+
+  // Plantillas generales + las de la entidad activa (Arta o Auditorio); el API filtra.
+  // Sin sesión resuelta la entidad aún es la de por defecto: se espera.
+  const load = useLoad(
+    async () => {
       const qs = new URLSearchParams({ entity });
       if (canManage) qs.set('all', '1');
       const list = await api<Template[]>(`/checklists/templates?${qs.toString()}`);
-      setTemplates(list.filter((t) => !t.entities.length || t.entities.includes(entity)));
-    } finally {
-      setLoading(false);
-    }
-  }
+      return list.filter((t) => !t.entities?.length || t.entities.includes(entity));
+    },
+    [entity, canManage, user?.id],
+    { enabled: !!user },
+  );
+  const templates = useMemo(() => load.data ?? [], [load.data]);
+  const [local, setLocal] = useState<Template[] | null>(null);
+  useEffect(() => setLocal(null), [load.data]);
+  const rows = local ?? templates;
 
-  useEffect(() => {
-    // Sin sesión resuelta la entidad aún es la de por defecto.
-    if (!user) return;
-    load().catch(console.error);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity, canManage, user?.id]);
+  const counts = {
+    active: rows.filter((t) => t.active).length,
+    inactive: rows.filter((t) => !t.active).length,
+  };
 
   const filtered = useMemo(() => {
-    let list = templates;
+    let list = rows;
     if (scope === 'active') list = list.filter((t) => t.active);
     if (scope === 'inactive') list = list.filter((t) => !t.active);
     if (!q.trim()) return list;
@@ -125,409 +148,434 @@ export default function ChecklistsTemplatesPage() {
         t.key.toLowerCase().includes(n) ||
         (t.description || '').toLowerCase().includes(n),
     );
-  }, [templates, q, scope]);
+  }, [rows, q, scope]);
+
+  async function openPreview(t: Pick<Template, 'id'>, edit = false) {
+    setPreview({ id: t.id, edit: edit && canManage, status: 'loading' });
+    // En el teléfono la ficha queda debajo de la lista: se lleva la vista hasta ella.
+    requestAnimationFrame(() => {
+      if (window.matchMedia?.('(max-width: 1100px)').matches) {
+        previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+    try {
+      const full = await api<Template>(`/checklists/templates/${t.id}`);
+      setPreview((p) => (p && p.id === t.id ? { ...p, status: 'ok', data: full } : p));
+    } catch (e) {
+      setPreview((p) => (p && p.id === t.id ? { ...p, status: 'error', error: e } : p));
+    }
+  }
 
   async function createBlank() {
     if (!canManage) return;
     setBusy('new');
-    setMsg('');
-    setError('');
+    setNotice(null);
     try {
       const created = await api<Template>('/checklists/templates', {
         method: 'POST',
-        body: JSON.stringify({ name: 'Formato sin título', schemaJson: { sections: [] } }),
+        body: JSON.stringify({ name: 'Plantilla sin título', schemaJson: { sections: [] } }),
       });
-      await load();
+      await load.reload();
       await openPreview(created, true);
-      setMsg('Formato creado — edítalo y actívalo');
+      setNotice({ text: 'Plantilla creada. Llénala y actívala para que salga en los eventos nuevos.', variant: 'success' });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo crear el formato');
+      setNotice({ text: userMessage(e, 'crear la plantilla'), variant: 'error' });
     } finally {
       setBusy('');
     }
   }
 
-  async function importDocx(file: File) {
+  async function importFile(file: File, kind: 'docx' | 'xlsx') {
     if (!canManage) return;
-    setBusy('docx');
-    setMsg('');
-    setError('');
+    setNotice(null);
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const created = await api<Template>('/checklists/templates/import-docx', { method: 'POST', body: fd });
-      await load();
-      await openPreview(created, true);
-      setMsg('Plantilla importada desde Word — revisa y ajusta lo necesario');
+      const created = await api<Template>(`/checklists/templates/import-${kind}`, { method: 'POST', body: fd });
+      await load.reload();
+      await openPreview(created, kind === 'docx');
+      setNotice({
+        text:
+          kind === 'docx'
+            ? 'Plantilla importada del Word. Revisa los campos y guárdala.'
+            : 'Plantilla de Excel importada. Se copiará a cada evento nuevo.',
+        variant: 'success',
+      });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo importar el Word');
-    } finally {
-      setBusy('');
-    }
-  }
-
-  async function importXlsx(file: File) {
-    if (!canManage) return;
-    setBusy('xlsx');
-    setMsg('');
-    setError('');
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const created = await api<Template>('/checklists/templates/import-xlsx', { method: 'POST', body: fd });
-      await load();
-      await openPreview(created, false);
-      setMsg('Plantilla Excel importada — se copiará a cada evento nuevo');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo importar el Excel');
-    } finally {
-      setBusy('');
+      setNotice({ text: userMessage(e, kind === 'docx' ? 'importar el Word' : 'importar el Excel'), variant: 'error' });
     }
   }
 
   async function replaceExcel(file: File) {
-    if (!canManage || !preview) return;
-    setBusy('xlsx');
-    setMsg('');
-    setError('');
+    const current = preview?.data;
+    if (!canManage || !current) return;
     try {
       const fd = new FormData();
       fd.append('file', file);
-      const updated = await api<Template>(`/checklists/templates/${preview.id}/excel`, { method: 'POST', body: fd });
-      setPreview(updated);
-      setMsg('Plantilla Excel reemplazada');
+      const updated = await api<Template>(`/checklists/templates/${current.id}/excel`, { method: 'POST', body: fd });
+      setPreview((p) => (p ? { ...p, data: updated } : p));
+      setNotice({ text: 'Excel reemplazado. Los eventos nuevos usarán este.', variant: 'success' });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo reemplazar el Excel');
-    } finally {
-      setBusy('');
+      setNotice({ text: userMessage(e, 'reemplazar el Excel'), variant: 'error' });
     }
   }
 
   async function toggleActive(t: Template) {
     if (!canManage) return;
     const next = !t.active;
-    const snapshot = templates;
+    const snapshot = rows;
     // Optimista: activar una plantilla no justifica recargar el catálogo.
-    setTemplates((list) => list.map((x) => (x.id === t.id ? { ...x, active: next } : x)));
-    if (preview?.id === t.id) setPreview({ ...preview, active: next });
+    setLocal(rows.map((x) => (x.id === t.id ? { ...x, active: next } : x)));
+    setPreview((p) => (p?.data && p.id === t.id ? { ...p, data: { ...p.data, active: next } } : p));
     try {
-      await api(`/checklists/templates/${t.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ active: next }),
+      await api(`/checklists/templates/${t.id}`, { method: 'PATCH', body: JSON.stringify({ active: next }) });
+      setNotice({
+        text: next
+          ? `«${t.name}» quedó activa: sale en los eventos nuevos.`
+          : `«${t.name}» quedó inactiva: ya no sale en los eventos nuevos.`,
+        variant: next ? 'success' : 'info',
       });
-      setMsg(`${t.name} → ${next ? 'activa' : 'inactiva'}`);
     } catch (e) {
-      setTemplates(snapshot);
-      if (preview?.id === t.id) setPreview({ ...preview, active: t.active });
-      setMsg(e instanceof Error ? e.message : 'Error al cambiar la plantilla');
+      setLocal(snapshot);
+      setPreview((p) => (p?.data && p.id === t.id ? { ...p, data: { ...p.data, active: t.active } } : p));
+      setNotice({ text: userMessage(e, next ? 'activar la plantilla' : 'desactivar la plantilla'), variant: 'error' });
     }
   }
 
-  async function openPreview(t: Template, edit = false) {
-    const full = await api<Template>(`/checklists/templates/${t.id}`);
-    setPreview(full);
-    setEditing(edit && canManage);
-  }
-
   async function restoreVersion(versionId: string) {
-    if (!preview || !canManage) return;
-    if (!(await askConfirm({ title: '¿Restaurar esta versión?', body: 'Se guarda un respaldo de la actual.', confirmLabel: 'Restaurar' }))) return;
+    const current = preview?.data;
+    if (!current || !canManage) return;
+    if (
+      !(await askConfirm({
+        title: '¿Restaurar esta versión?',
+        body: 'Se guarda un respaldo de la actual. Solo cambia los eventos que se creen después.',
+        confirmLabel: 'Restaurar',
+      }))
+    )
+      return;
     setRestoring(true);
-    setMsg('');
     try {
-      const full = await api<Template>(`/checklists/templates/${preview.id}/restore/${versionId}`, {
-        method: 'POST',
-      });
-      setPreview(full);
-      setEditing(false);
-      setMsg('Versión restaurada (afecta eventos nuevos)');
-      await load();
+      const full = await api<Template>(`/checklists/templates/${current.id}/restore/${versionId}`, { method: 'POST' });
+      setPreview({ id: full.id, edit: false, status: 'ok', data: full });
+      setNotice({ text: 'Versión restaurada. Aplica a los eventos nuevos.', variant: 'success' });
+      await load.reload();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Error al restaurar');
+      setNotice({ text: userMessage(e, 'restaurar la versión'), variant: 'error' });
     } finally {
       setRestoring(false);
     }
   }
 
+  const data = preview?.data;
+
+  const imports = canManage ? (
+    <>
+      <UploadButton
+        variant="quiet"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        onPick={async ([f]) => {
+          if (f) await importFile(f, 'docx');
+        }}
+      >
+        Importar Word
+      </UploadButton>
+      <UploadButton
+        variant="quiet"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        onPick={async ([f]) => {
+          if (f) await importFile(f, 'xlsx');
+        }}
+      >
+        Importar Excel
+      </UploadButton>
+    </>
+  ) : null;
+
   return (
     <AppShell title="Plantillas">
-      <div className="stack page-workspace">
+      <div className="stack page-workspace tpl-page">
         <PageHeader
           title="Plantillas de formatos"
-          description="Cada formato se copia al crear un evento y el equipo lo llena en pantalla."
-          hint={`Entidad activa: ${entity === 'ARTA' ? 'Arta' : 'Auditorio'}. Las versiones nuevas aplican solo a eventos creados después del cambio.`}
+          description={`Cada plantilla se copia a los eventos nuevos de ${entityName} y el equipo la llena en pantalla.`}
         >
-          {canManage && !loading ? (
+          {canManage ? (
             <>
-              <label className="btn-quiet hub-upload">
-                Importar Word
-                <input
-                  type="file"
-                  hidden
-                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) void importDocx(f);
-                  }}
-                />
-              </label>
-              <label className="btn-quiet hub-upload">
-                Importar Excel
-                <input
-                  type="file"
-                  hidden
-                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (f) void importXlsx(f);
-                  }}
-                />
-              </label>
-              <button className="btn" type="button" disabled={busy === 'new'} onClick={createBlank}>
-                {busy === 'new' ? 'Creando…' : 'Nuevo formato'}
+              {imports}
+              <button className="btn" type="button" disabled={busy === 'new'} aria-busy={busy === 'new' || undefined} onClick={createBlank}>
+                {busy === 'new' ? 'Creando…' : 'Nueva plantilla'}
               </button>
             </>
           ) : null}
         </PageHeader>
 
-        {msg ? (
-          <FlashMessage variant={msgVariant(msg)} onDismiss={() => setMsg('')}>
-            {msg}
-          </FlashMessage>
-        ) : null}
-        {error ? (
-          <FlashMessage variant="error" onDismiss={() => setError('')}>
-            {error}
-          </FlashMessage>
-        ) : null}
-
-        {loading ? (
-          <LoadingBlock rows={4} label="Cargando plantillas…" />
+        {load.status === 'loading' ? (
+          <>
+            <Skeleton shape="figs" count={2} label="Cargando plantillas" />
+            <Skeleton shape="list" count={6} label="Cargando plantillas" />
+          </>
+        ) : load.status === 'error' ? (
+          <ErrorState title="No pudimos cargar las plantillas" error={load.error} onRetry={load.reload} />
+        ) : !rows.length ? (
+          <section className="surface surface--pad tpl-tile">
+            <EmptyLite
+              icon="▤"
+              title={`Aún no hay plantillas para ${entityName}`}
+              text="Una plantilla se copia a cada evento nuevo para que el equipo la llene. Créala aquí o impórtala de un Word o un Excel."
+            >
+              {imports}
+            </EmptyLite>
+          </section>
         ) : (
           <>
-            <FilterBar meta={`${filtered.length} de ${templates.length} plantillas`}>
-              <FieldSearch
-                value={q}
-                onChange={setQ}
-                placeholder="Buscar plantilla…"
-                label="Buscar plantillas"
+            <div className="tiles tpl-tiles">
+              <Tile
+                label="Plantillas activas"
+                value={counts.active}
+                sub={`Se copian a cada evento nuevo de ${entityName}`}
               />
-              <div className="chip-row" role="group" aria-label="Filtrar plantillas">
-                {(
-                  [
-                    { key: 'all', label: 'Todas' },
-                    { key: 'active', label: 'Activas' },
-                    { key: 'inactive', label: 'Inactivas' },
-                  ] as Array<{ key: 'all' | 'active' | 'inactive'; label: string }>
-                ).map((s) => (
-                  <button
-                    key={s.key}
-                    type="button"
-                    className={`chip ${scope === s.key ? 'is-on' : ''}`}
-                    aria-pressed={scope === s.key}
-                    onClick={() => setScope(s.key)}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </FilterBar>
-
-            <div className={preview ? 'studio-split' : 'stack'}>
-            {!templates.length ? (
-              <EmptyState
-                title="Sin plantillas visibles"
-                description="No hay formatos de checklist para esta entidad. Si eres administrador, revisa permisos o crea plantillas en el catálogo."
+              <Tile
+                label="Inactivas"
+                value={counts.inactive}
+                sub={counts.inactive ? 'No salen en los eventos nuevos' : 'Todas están en uso'}
               />
-            ) : !filtered.length ? (
-              <EmptyState title="Sin coincidencias" description="Prueba otro término de búsqueda.">
-                <button className="btn ghost" type="button" onClick={() => setQ('')}>
-                  Limpiar búsqueda
-                </button>
-              </EmptyState>
-            ) : (
-              <div className="tpl-grid">
-                {filtered.map((t) => {
-                  const questions = (t.schemaJson?.sections || []).reduce(
-                    (n, s) => n + (s.items?.length || 0),
-                    0,
-                  );
-                  return (
-                    <article className="tpl-card" key={t.id}>
-                      <div className="tpl-card__top">
-                        <span className={`state-dot ${t.active ? 'is-on' : ''}`}>{t.active ? 'Activa' : 'Inactiva'}</span>
-                        <span className="tpl-card__ver">Versión {t.version}</span>
-                      </div>
-                      <h3 className="tpl-card__title" data-trunc>
-                        {t.name}
-                      </h3>
-                      <p className="tpl-card__desc" data-trunc>
-                        {t.description || 'Sin descripción'}
-                      </p>
-                      <p className="tpl-card__meta">
-                        PDF · {entityLabel(t.entities)}
-                        {questions ? ` · ${questions} ${questions === 1 ? 'campo' : 'campos'}` : ''}
-                      </p>
-                      <div className="tpl-card__actions">
-                        {canManage ? (
-                          <button className="btn ghost btn-sm" type="button" onClick={() => openPreview(t, true)}>
-                            Editar
-                          </button>
-                        ) : null}
-                        <button className="btn-quiet" type="button" onClick={() => openPreview(t, false)}>
-                          Ver
-                        </button>
-                        {canManage ? (
-                          <button className="btn-quiet tpl-card__toggle" type="button" onClick={() => toggleActive(t)}>
-                            {t.active ? 'Desactivar' : 'Activar'}
-                          </button>
-                        ) : null}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+            </div>
 
-            {preview ? (
-              <div className="panel">
-              <div className="panel-head">
-                <div>
-                  <h2>{preview.name}</h2>
-                  <div className="kpi-sub muted">
-                    {preview.description || 'Sin descripción'} · {entityLabel(preview.entities)} · v
-                    {preview.version}
-                  </div>
-                </div>
-                <div className="row">
-                    {canManage && !editing && !preview.excelTemplateUrl ? (
-                    <button className="btn" type="button" onClick={() => setEditing(true)}>
-                      Editar
-                    </button>
-                  ) : null}
-                  <button
-                    className="btn ghost"
-                    type="button"
-                    onClick={() => {
-                      setPreview(null);
-                      setEditing(false);
-                    }}
-                  >
-                    Cerrar
-                  </button>
-                </div>
-              </div>
-                <div className="panel-body stack">
-                {preview.excelTemplateUrl ? (
-                  <div className="stack">
-                    <p className="muted">
-                      Formato Excel. Se copia a cada evento como hoja editable en el panel (Salir en PDF). No tiene editor de campos.
-                    </p>
-                    <div className="row">
-                      <a className="btn-quiet" href={preview.excelTemplateUrl} target="_blank" rel="noreferrer">
-                        Descargar plantilla
-                      </a>
-                      {canManage ? (
-                        <label className="btn">
-                          Reemplazar .xlsx
-                          <input
-                            type="file"
-                            hidden
-                            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              e.target.value = '';
-                              if (f) void replaceExcel(f);
-                            }}
-                          />
-                        </label>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : editing && canManage ? (
-                  <TemplateSchemaEditor
-                    templateId={preview.id}
-                    initial={{
-                      sections: (preview.schemaJson?.sections || []).map((s) => ({
-                        ...s,
-                        items: s.items || [],
-                      })) as SchemaSection[],
-                    }}
-                    onSaved={async () => {
-                      const full = await api<Template>(`/checklists/templates/${preview.id}`);
-                      setPreview(full);
-                      await load();
-                    }}
+            <div className={preview ? 'studio-split tpl-split' : 'tpl-split'}>
+              <section className="surface tpl-tile tpl-listbox" aria-label="Plantillas">
+                <div className="tpl-tools">
+                  <FieldSearch value={q} onChange={setQ} placeholder="Buscar plantilla…" label="Buscar plantillas" />
+                  <Seg
+                    label="Filtrar plantillas"
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { key: 'all', label: 'Todas', count: rows.length },
+                      { key: 'active', label: 'Activas', count: counts.active },
+                      { key: 'inactive', label: 'Inactivas', count: counts.inactive },
+                    ]}
                   />
+                </div>
+                {!filtered.length ? (
+                  <EmptyLite
+                    icon="≡"
+                    title={q.trim() ? `Ninguna plantilla coincide con «${q.trim()}»` : 'No hay plantillas inactivas'}
+                  >
+                    <button
+                      className="btn ghost"
+                      type="button"
+                      onClick={() => {
+                        setQ('');
+                        setScope('all');
+                      }}
+                    >
+                      {q.trim() ? 'Quitar búsqueda' : 'Ver todas'}
+                    </button>
+                  </EmptyLite>
                 ) : (
-                  (preview.schemaJson?.sections || []).map((s) => (
-                    <div key={s.id} className="check-section">
-                      <h3>{s.title}</h3>
-                      <ul className="check-section__list">
-                        {(s.items || []).map((it) => (
-                          <li key={it.id}>
-                            {it.label || 'Sin etiqueta'}
-                            <span className="muted kpi-sub">
-                              {' '}
-                              · {TYPE_LABEL[it.type || 'check'] || it.type}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))
+                  <ul className="tpl-list" role="list">
+                    {filtered.map((t) => (
+                      <li key={t.id} className={`tpl-row ${t.active ? '' : 'is-off'} ${preview?.id === t.id ? 'is-open' : ''}`}>
+                        <button
+                          type="button"
+                          className="tpl-row__main"
+                          aria-current={preview?.id === t.id ? 'true' : undefined}
+                          onClick={() => void openPreview(t, false)}
+                        >
+                          <span className="tpl-row__name">{t.name}</span>
+                          <span className="tpl-row__meta">{templateMeta(t)}</span>
+                        </button>
+                        {!t.active ? <span className="pill doc-pill tpl-row__state">Inactiva</span> : null}
+                        {canManage ? (
+                          <span className="tpl-row__acts">
+                            {!t.excelTemplateUrl ? (
+                              <button
+                                className="btn ghost btn-sm tpl-row__edit"
+                                type="button"
+                                aria-label={`Editar ${t.name}`}
+                                onClick={() => void openPreview(t, true)}
+                              >
+                                Editar
+                              </button>
+                            ) : null}
+                            <details className="ev-more tpl-row__more">
+                              <summary className="icon-btn" aria-label={`Más acciones de ${t.name}`}>
+                                <MoreIcon />
+                              </summary>
+                              <div className="ev-more__menu">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.currentTarget.closest('details')?.removeAttribute('open');
+                                    void toggleActive(t);
+                                  }}
+                                >
+                                  {t.active ? 'Desactivar' : 'Activar'}
+                                </button>
+                              </div>
+                            </details>
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
                 )}
+              </section>
 
-                {canManage && !editing ? (
-                  <div className="check-section">
-                    <h3>Versiones anteriores</h3>
-                    {(preview.versions || []).length ? (
-                      <div className="table-wrap">
-                        <table className="table">
-                          <thead>
-                            <tr>
-                              <th>Fecha</th>
-                              <th>v</th>
-                              <th>Quién</th>
-                              <th>Nota</th>
-                              <th />
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {(preview.versions || []).map((v) => (
-                              <tr key={v.id}>
-                                <td className="muted">{new Date(v.createdAt).toLocaleString('es-MX')}</td>
-                                <td>v{v.version}</td>
-                                <td>{v.editedBy?.fullName || '—'}</td>
-                                <td className="muted">{v.note || '—'}</td>
-                                <td>
+              {preview ? (
+                <section className="surface tpl-tile tpl-preview-pane" ref={previewRef} aria-label="Plantilla abierta">
+                  {preview.status === 'loading' ? (
+                    <Skeleton shape="text" label="Abriendo la plantilla" />
+                  ) : preview.status === 'error' || !data ? (
+                    <ErrorState
+                      title="No pudimos abrir la plantilla"
+                      error={preview.error}
+                      onRetry={() => openPreview({ id: preview.id }, preview.edit)}
+                    >
+                      <button className="btn-quiet" type="button" onClick={() => setPreview(null)}>
+                        Cerrar
+                      </button>
+                    </ErrorState>
+                  ) : (
+                    <>
+                      <div className="tpl-pv__head">
+                        <div className="tpl-pv__copy">
+                          <h2 className="tpl-pv__title">{data.name}</h2>
+                          <p className="tpl-pv__meta">
+                            {data.description ? `${data.description}. ` : ''}
+                            {templateMeta(data)}
+                            {data.active ? '' : '. Inactiva'}
+                          </p>
+                        </div>
+                        <div className="tpl-pv__acts">
+                          {canManage && !preview.edit && !data.excelTemplateUrl ? (
+                            <button
+                              className="btn ghost btn-sm"
+                              type="button"
+                              onClick={() => setPreview({ ...preview, edit: true })}
+                            >
+                              Editar
+                            </button>
+                          ) : null}
+                          <button
+                            className="icon-btn"
+                            type="button"
+                            aria-label="Cerrar la plantilla"
+                            onClick={() => setPreview(null)}
+                          >
+                            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden focusable="false">
+                              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+
+                      {data.excelTemplateUrl ? (
+                        <div className="tpl-pv__excel">
+                          <p className="tpl-pv__text">
+                            Es una hoja de Excel: se copia a cada evento como hoja editable en el panel y sale en PDF. No
+                            tiene editor de campos.
+                          </p>
+                          <div className="tpl-pv__row">
+                            <a className="btn-quiet" href={data.excelTemplateUrl} target="_blank" rel="noreferrer">
+                              Descargar el Excel
+                            </a>
+                            {canManage ? (
+                              <UploadButton
+                                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                onPick={async ([f]) => {
+                                  if (f) await replaceExcel(f);
+                                }}
+                              >
+                                Reemplazar el Excel
+                              </UploadButton>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : preview.edit && canManage ? (
+                        <TemplateSchemaEditor
+                          key={`${data.id}-${data.version}`}
+                          templateId={data.id}
+                          initial={{
+                            sections: (data.schemaJson?.sections || []).map((s) => ({
+                              ...s,
+                              items: s.items || [],
+                            })) as SchemaSection[],
+                          }}
+                          onSaved={async () => {
+                            try {
+                              const full = await api<Template>(`/checklists/templates/${data.id}`);
+                              setPreview((p) => (p ? { ...p, data: full } : p));
+                            } catch {
+                              /* lo guardado ya está; la ficha se refresca al volver a abrirla */
+                            }
+                            await load.reload();
+                          }}
+                        />
+                      ) : (data.schemaJson?.sections || []).length ? (
+                        <div className="tpl-pv__sections">
+                          {(data.schemaJson?.sections || []).map((s) => (
+                            <section key={s.id} className="tpl-pv__sec">
+                              <h3 className="tpl-pv__sec-title">{s.title || 'Sin título'}</h3>
+                              <ul className="tpl-pv__items" role="list">
+                                {(s.items || []).map((it) => (
+                                  <li key={it.id}>
+                                    <span>{it.label || 'Sin etiqueta'}</span>
+                                    <span className="tpl-pv__type">{TYPE_LABEL[it.type || 'check'] || 'Campo'}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </section>
+                          ))}
+                        </div>
+                      ) : (
+                        <EmptyLite icon="✎" title="Esta plantilla aún no tiene campos" text="Ábrela en Editar para agregarlos." />
+                      )}
+
+                      {canManage && !preview.edit ? (
+                        <section className="tpl-pv__sec">
+                          <h3 className="tpl-pv__sec-title">Versiones anteriores</h3>
+                          {(data.versions || []).length ? (
+                            <ul className="fmt-versions" role="list">
+                              {(data.versions || []).map((v) => (
+                                <li key={v.id} className="fmt-versions__row">
+                                  <span className="fmt-versions__main">
+                                    <span className="fmt-versions__who">
+                                      Versión {v.version}, {v.editedBy?.fullName || 'sin nombre'}
+                                    </span>
+                                    <span className="fmt-versions__meta">
+                                      {shortDateTime(v.createdAt)}
+                                      {v.note ? `, ${v.note}` : ''}
+                                    </span>
+                                  </span>
                                   <button
-                                    className="btn ghost"
+                                    className="btn-quiet"
                                     type="button"
                                     disabled={restoring}
-                                    onClick={() => restoreVersion(v.id)}
+                                    onClick={() => void restoreVersion(v.id)}
                                   >
                                     Restaurar
                                   </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <p className="muted">Aún no hay historial (aparece al guardar cambios).</p>
-                    )}
-                  </div>
-                ) : null}
-              </div>
-              </div>
-            ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="tpl-pv__text">Aún no hay versiones anteriores: aparecen al guardar cambios.</p>
+                          )}
+                        </section>
+                      ) : null}
+                    </>
+                  )}
+                </section>
+              ) : null}
             </div>
           </>
         )}
+
+        {notice ? (
+          <FlashMessage variant={notice.variant} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </FlashMessage>
+        ) : null}
       </div>
     </AppShell>
   );

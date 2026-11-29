@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { LoadingBlock } from '@/components/ui/LoadingBlock';
 
 /**
  * Los editores, cargados cuando de verdad se abren.
@@ -16,32 +17,25 @@ import dynamic from 'next/dynamic';
  * quien solo entra a ver el avance del show, no paga nada.
  *
  * `ssr: false` porque los tres leen el archivo en el navegador (ArrayBuffer,
- * canvas, `pdfjs`): en el servidor no hay nada que pintar.
+ * canvas, `pdfjs`): en el servidor no hay nada que pintar. Mientras llega el
+ * módulo, la carga compartida del sistema (`LoadingBlock`), no un texto suelto.
  */
-function Cargando({ que }: { que: string }) {
-  return (
-    <p className="muted kpi-sub" role="status">
-      Abriendo {que}…
-    </p>
-  );
-}
-
 export const FileViewer = dynamic(() => import('./FileViewer').then((m) => m.FileViewer), {
   ssr: false,
-  loading: () => <Cargando que="el archivo" />,
+  loading: () => <LoadingBlock shape="text" rows={3} label="Abriendo el archivo…" />,
 });
 
 export const SheetEditor = dynamic(() => import('./SheetEditor').then((m) => m.SheetEditor), {
   ssr: false,
-  loading: () => <Cargando que="la hoja" />,
+  loading: () => <LoadingBlock shape="table" rows={6} label="Abriendo la hoja…" />,
 });
 
 export const PdfEditor = dynamic(() => import('./PdfEditor').then((m) => m.PdfEditor), {
   ssr: false,
-  loading: () => <Cargando que="el PDF" />,
+  loading: () => <LoadingBlock shape="text" rows={3} label="Abriendo el PDF…" />,
 });
 
 export const DocEditor = dynamic(() => import('./DocEditor').then((m) => m.DocEditor), {
   ssr: false,
-  loading: () => <Cargando que="el documento" />,
+  loading: () => <LoadingBlock shape="text" rows={3} label="Abriendo el documento…" />,
 });

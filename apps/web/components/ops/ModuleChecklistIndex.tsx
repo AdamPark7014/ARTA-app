@@ -5,18 +5,11 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { canEditEventInfo } from '@arta/rbac';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
-import {
-  ActionLink,
-  FieldCheck,
-  FieldSearch,
-  FieldSelect,
-  FilterBar,
-  PageHeader,
-} from '@/components/ui/PageChrome';
-import { StatusBadge } from '@/components/ui/StatusBadge';
-import { api } from '@/lib/api';
+import { FigureStrip, type Figure } from '@/components/ui/FigureStrip';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { FieldCheck, FieldSearch, FieldSelect, PageHeader } from '@/components/ui/PageChrome';
+import { api, userMessage } from '@/lib/api';
 import { useStickyState } from '@/lib/use-sticky-state';
 import { useUser } from '@/lib/user-context';
 
@@ -80,10 +73,21 @@ type Props = {
 };
 
 function signatureLabel(row: OpsRow) {
-  if (row.authorizedAt) return { text: 'Autorizado', tone: 'ok' as const };
-  if (row.deliveredAt) return { text: 'Entregado', tone: 'warn' as const };
-  return { text: 'Sin firma', tone: 'muted' as const };
+  if (row.authorizedAt) return 'Autorizado';
+  if (row.deliveredAt) return 'Por autorizar';
+  return 'En llenado';
 }
+
+/** Cuándo es el evento, en palabras: «hoy», «en 12 días», «ya pasó». */
+function whenLabel(days: number | null) {
+  if (days === null) return 'Sin fecha';
+  if (days < 0) return 'Ya pasó';
+  if (days === 0) return 'Hoy';
+  if (days === 1) return 'Mañana';
+  return `En ${days} días`;
+}
+
+const RISK_TEXT: Record<OpsRow['risk'], string> = { critical: 'Crítico', watch: 'Por revisar', healthy: 'Al día' };
 
 function pickValue(data: ChecklistData | undefined, field: FieldSpec) {
   for (const s of data?.sections || []) {
@@ -113,74 +117,15 @@ function stateFromParam(value: string | null): { incomplete: boolean; sign: Sign
   return null;
 }
 
-const RISK_SEGMENTS: Array<{ key: Exclude<RiskFilter, 'all'>; label: string; tone: 'danger' | 'warn' | 'ok' }> = [
-  { key: 'critical', label: 'Crítico', tone: 'danger' },
-  { key: 'watch', label: 'Atención', tone: 'warn' },
-  { key: 'healthy', label: 'Saludable', tone: 'ok' },
-];
-
-/**
- * Reparto de riesgo del módulo. Cada tramo de la barra (y su leyenda) filtra la
- * tabla; tocarlo otra vez quita el filtro. Sin `DistBar`: ahí los tramos no se tocan.
- */
-function RiskDistBar({
-  byRisk,
-  value,
-  onChange,
-}: {
-  byRisk: OpsResponse['byRisk'] | null | undefined;
-  value: RiskFilter;
-  onChange: (next: RiskFilter) => void;
-}) {
-  const count = (key: Exclude<RiskFilter, 'all'>) => byRisk?.[key] ?? 0;
-  const total = RISK_SEGMENTS.reduce((sum, seg) => sum + count(seg.key), 0) || 1;
-  return (
-    <div className="stack" style={{ gap: 8 }}>
-      <div className="dist-bar" role="group" aria-label="Distribución de riesgo">
-        {RISK_SEGMENTS.filter((seg) => count(seg.key) > 0).map((seg) => {
-          const on = value === seg.key;
-          return (
-            <button
-              key={seg.key}
-              type="button"
-              className={`dist-bar__seg dist-bar__seg--btn dist-bar__seg--${seg.tone} ${value === 'all' || on ? '' : 'dist-bar__seg--dim'}`}
-              style={{ width: `${(count(seg.key) / total) * 100}%` }}
-              title={`${seg.label}: ${count(seg.key)}`}
-              aria-label={`${seg.label}: ${count(seg.key)}`}
-              aria-pressed={on}
-              onClick={() => onChange(on ? 'all' : seg.key)}
-            />
-          );
-        })}
-      </div>
-      <div className="seg" role="group" aria-label="Filtrar por riesgo desde el reparto">
-        {RISK_SEGMENTS.map((seg) => {
-          const on = value === seg.key;
-          return (
-            <button
-              key={seg.key}
-              type="button"
-              className={`seg__btn ${on ? 'is-on' : ''}`}
-              aria-pressed={on}
-              onClick={() => onChange(on ? 'all' : seg.key)}
-            >
-              {seg.label}
-              <span className="seg__count">{count(seg.key)}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 /** `useSearchParams` (el filtro con el que se llega desde Riesgo) pide Suspense en el build. */
 export function ModuleChecklistIndex(props: Props) {
   return (
     <Suspense
       fallback={
         <AppShell title={props.title}>
-          <LoadingBlock rows={6} label={`Cargando ${props.title.toLowerCase()}…`} />
+          <div className="page-workspace stack">
+            <Skeleton shape="table" count={6} label={`Cargando ${props.title.toLowerCase()}`} />
+          </div>
         </AppShell>
       }
     >
@@ -189,19 +134,14 @@ export function ModuleChecklistIndex(props: Props) {
   );
 }
 
-function ModuleChecklistIndexInner({
-  title,
-  description,
-  hint,
-  templateKeys,
-  fields = [],
-}: Props) {
+function ModuleChecklistIndexInner({ title, description, templateKeys, fields = [] }: Props) {
   const { entity, user } = useUser();
   const params = useSearchParams();
   const riesgoParam = params?.get('riesgo') ?? null;
   const estadoParam = params?.get('estado') ?? null;
   const [data, setData] = useState<OpsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>(() => riskFromParam(riesgoParam) ?? 'all');
   const [onlyIncomplete, setOnlyIncomplete] = useState(() => stateFromParam(estadoParam)?.incomplete ?? false);
@@ -221,19 +161,43 @@ function ModuleChecklistIndexInner({
 
   const keysParam = templateKeys.join(',');
 
-  useEffect(() => {
+  async function load() {
     setLoading(true);
+    setLoadError('');
+    try {
+      const res = await api<OpsResponse>(`/analytics/ops?entity=${entity}&keys=${encodeURIComponent(keysParam)}`);
+      setData({ ...res, rows: Array.isArray(res?.rows) ? res.rows : [] });
+    } catch (e) {
+      setLoadError(userMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setLoadError('');
     api<OpsResponse>(`/analytics/ops?entity=${entity}&keys=${encodeURIComponent(keysParam)}`)
-      .then(setData)
-      .catch(console.error)
-      .finally(() => setLoading(false));
+      .then((res) => {
+        if (alive) setData({ ...res, rows: Array.isArray(res?.rows) ? res.rows : [] });
+      })
+      .catch((e) => {
+        if (alive) setLoadError(userMessage(e));
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, [entity, keysParam]);
 
   const rows = useMemo(() => {
     let list = data?.rows || [];
     if (riskFilter !== 'all') list = list.filter((r) => r.risk === riskFilter);
     if (onlyIncomplete) list = list.filter((r) => r.progressPct < 100);
-    if (signFilter === 'pending') list = list.filter((r) => !r.authorizedAt);
+    if (signFilter === 'pending') list = list.filter((r) => !!r.deliveredAt && !r.authorizedAt);
     if (signFilter === 'authorized') list = list.filter((r) => !!r.authorizedAt);
     if (q.trim()) {
       const needle = q.toLowerCase();
@@ -259,11 +223,22 @@ function ModuleChecklistIndexInner({
   }, [data, q, riskFilter, onlyIncomplete, signFilter, sort]);
 
   const entityName = entity === 'ARTA' ? 'Arta' : 'Auditorio';
-  const k = data?.kpis;
+  const all = data?.rows || [];
   const filterActive = riskFilter !== 'all' || onlyIncomplete || signFilter !== 'all' || !!q.trim();
-  const noData = (data?.rows?.length ?? 0) === 0;
-  // «Crear evento» solo a quien puede crearlo (mismo candado que el menú y Eventos → Nuevo).
+  const extraFilters = (riskFilter !== 'all' ? 1 : 0) + (onlyIncomplete ? 1 : 0) + (signFilter !== 'all' ? 1 : 0);
+  const noData = !loading && !loadError && all.length === 0;
+  // «Nuevo evento» solo a quien puede crearlo (mismo candado que el menú y Eventos → Nuevo).
   const canCreate = !!user && canEditEventInfo(user, entity);
+  const noun = title.toLowerCase();
+
+  // Las cifras salen de las filas para que el número del mosaico sea el mismo que el filtro enseña.
+  const count = {
+    total: all.length,
+    critical: all.filter((r) => r.risk === 'critical').length,
+    pending: all.filter((r) => !!r.deliveredAt && !r.authorizedAt).length,
+    incomplete: all.filter((r) => r.progressPct < 100).length,
+    avg: all.length ? Math.round(all.reduce((s, r) => s + r.progressPct, 0) / all.length) : 0,
+  };
 
   function clearFilters() {
     setRiskFilter('all');
@@ -272,127 +247,81 @@ function ModuleChecklistIndexInner({
     setQ('');
   }
 
+  const lead =
+    data && all.length ? (
+      <>
+        <strong>
+          {count.critical} {count.critical === 1 ? 'crítico' : 'críticos'}
+        </strong>{' '}
+        de {count.total} {count.total === 1 ? 'formato' : 'formatos'} en {entityName}.
+      </>
+    ) : undefined;
+
   return (
     <AppShell title={title}>
-      <div className="page-workspace stack">
-        <PageHeader
-          title={title}
-          description={description}
-          hint={
-            hint ??
-            `Prioriza riesgo, firmas y avance. Cada registro se crea con el evento; aquí gestionas el backlog de ${entityName}.`
-          }
-        >
-          <ActionLink href="/events" variant="ghost">
-            Eventos
-          </ActionLink>
-        </PageHeader>
+      <div className="page-workspace stack op-module">
+        <PageHeader title={title} description={description} lead={lead} pending={loading && !data} />
 
-        {loading ? (
+        {loadError ? (
+          <ErrorState title={`No pudimos cargar ${noun}`} detail={loadError} onRetry={load} />
+        ) : loading && !data ? (
           <>
-            <LoadingKpis count={6} />
-            <LoadingBlock rows={5} label={`Cargando ${title.toLowerCase()}…`} />
+            <Skeleton shape="figs" count={4} label="Cargando cifras" />
+            <Skeleton shape="table" count={5} label={`Cargando ${noun}`} />
           </>
+        ) : noData ? (
+          <div className="eq-tile">
+            <EmptyLite
+              icon="▤"
+              title={`Aún no hay formatos de ${noun} en ${entityName}`}
+              text={
+                canCreate
+                  ? 'Se crean solos con cada evento nuevo; aquí verás su avance y sus firmas.'
+                  : `Se crean solos con cada evento; aparecerán aquí en cuanto haya uno en ${entityName}.`
+              }
+            >
+              {canCreate ? (
+                <Link className="btn" href="/events/new">
+                  Nuevo evento
+                </Link>
+              ) : null}
+            </EmptyLite>
+          </div>
         ) : (
           <>
-            {k ? (
-              <div className="grid-cards kpi-grid-dense">
-                <button
-                  type="button"
-                  className={`kpi kpi--action ${!filterActive ? 'kpi--on' : ''}`}
-                  aria-pressed={!filterActive}
-                  onClick={clearFilters}
-                >
-                  <div className="label">Instancias</div>
-                  <div className="value">{k.total}</div>
-                  <div className="kpi-sub muted">Ver todas</div>
-                </button>
-                <div className="kpi">
-                  <div className="label">Avance medio</div>
-                  <div className="value">{k.avgProgress}%</div>
-                  <div className="kpi-sub muted">Del backlog visible</div>
-                </div>
-                <button
-                  type="button"
-                  className={`kpi kpi--action ${k.critical ? 'kpi--danger' : ''} ${riskFilter === 'critical' ? 'kpi--on' : ''}`}
-                  aria-pressed={riskFilter === 'critical'}
-                  onClick={() => setRiskFilter(riskFilter === 'critical' ? 'all' : 'critical')}
-                >
-                  <div className="label">Críticos</div>
-                  <div className="value">{k.critical}</div>
-                  <div className="kpi-sub muted">Atender primero</div>
-                </button>
-                <button
-                  type="button"
-                  className={`kpi kpi--action ${signFilter === 'pending' ? 'kpi--on' : ''}`}
-                  aria-pressed={signFilter === 'pending'}
-                  onClick={() => setSignFilter(signFilter === 'pending' ? 'all' : 'pending')}
-                >
-                  <div className="label">Pend. autorización</div>
-                  <div className="value">{k.pendingAuth}</div>
-                  <div className="kpi-sub muted">Falta firma</div>
-                </button>
-                <button
-                  type="button"
-                  className={`kpi kpi--action ${onlyIncomplete ? 'kpi--on' : ''}`}
-                  aria-pressed={onlyIncomplete}
-                  onClick={() => setOnlyIncomplete((v) => !v)}
-                >
-                  <div className="label">Incompletos</div>
-                  <div className="value">{k.incomplete}</div>
-                  <div className="kpi-sub muted">Bajo 100%</div>
-                </button>
-                <button
-                  type="button"
-                  className={`kpi kpi--action ${signFilter === 'authorized' ? 'kpi--on' : ''}`}
-                  aria-pressed={signFilter === 'authorized'}
-                  onClick={() => setSignFilter(signFilter === 'authorized' ? 'all' : 'authorized')}
-                >
-                  <div className="label">Autorizados</div>
-                  <div className="value">{k.authorized}</div>
-                  <div className="kpi-sub muted">Cerrados y firmados</div>
-                </button>
-              </div>
-            ) : null}
+            <FigureStrip
+              label={`Cifras de ${noun}`}
+              items={
+                [
+                  {
+                    label: 'Críticos',
+                    value: count.critical,
+                    ink: true,
+                    sub: riskFilter === 'critical' ? 'Mostrando solo estos' : count.critical ? 'Atender primero' : 'Nada crítico',
+                    onClick: () => setRiskFilter(riskFilter === 'critical' ? 'all' : 'critical'),
+                    pressed: riskFilter === 'critical',
+                  },
+                  {
+                    label: 'Por autorizar',
+                    value: count.pending,
+                    sub: signFilter === 'pending' ? 'Mostrando solo estos' : 'Falta la firma',
+                    onClick: () => setSignFilter(signFilter === 'pending' ? 'all' : 'pending'),
+                    pressed: signFilter === 'pending',
+                  },
+                  {
+                    label: 'Incompletos',
+                    value: count.incomplete,
+                    sub: onlyIncomplete ? 'Mostrando solo estos' : 'Bajo 100 %',
+                    onClick: () => setOnlyIncomplete((v) => !v),
+                    pressed: onlyIncomplete,
+                  },
+                  { label: 'Avance medio', value: `${count.avg} %`, meter: count.avg },
+                ] satisfies Figure[]
+              }
+            />
 
-            {data ? (
-              <div className="panel panel--strip">
-                <div className="panel-body">
-                  <div className="kpi-sub muted">Distribución de riesgo · toca un tramo para filtrar</div>
-                  <RiskDistBar byRisk={data.byRisk} value={riskFilter} onChange={setRiskFilter} />
-                </div>
-              </div>
-            ) : null}
-
-            <FilterBar
-              meta={`${rows.length} registro${rows.length === 1 ? '' : 's'} · ${entityName}`}
-            >
-              <FieldSearch
-                value={q}
-                onChange={setQ}
-                placeholder={`Buscar en ${title.toLowerCase()}…`}
-              />
-              <FieldSelect
-                value={riskFilter}
-                onChange={(v) => setRiskFilter(v as RiskFilter)}
-                label="Filtrar por riesgo"
-                options={[
-                  { value: 'all', label: 'Todo riesgo' },
-                  { value: 'critical', label: 'Crítico' },
-                  { value: 'watch', label: 'Atención' },
-                  { value: 'healthy', label: 'Saludable' },
-                ]}
-              />
-              <FieldSelect
-                value={signFilter}
-                onChange={(v) => setSignFilter(v as SignFilter)}
-                label="Filtrar por firmas"
-                options={[
-                  { value: 'all', label: 'Todas las firmas' },
-                  { value: 'pending', label: 'Pendientes de autorizar' },
-                  { value: 'authorized', label: 'Autorizados' },
-                ]}
-              />
+            <div className="eq-tools op-tools" role="search">
+              <FieldSearch value={q} onChange={setQ} placeholder={`Buscar evento o artista`} label={`Buscar en ${noun}`} maxWidth={360} />
               <FieldSelect
                 value={sort}
                 onChange={(v) => setSort(v as SortKey)}
@@ -400,125 +329,129 @@ function ModuleChecklistIndexInner({
                 options={[
                   { value: 'risk', label: 'Riesgo primero' },
                   { value: 'progress', label: 'Menor avance' },
-                  { value: 'show', label: 'Show más cercano' },
+                  { value: 'show', label: 'Evento más cercano' },
                 ]}
               />
-              <FieldCheck
-                checked={onlyIncomplete}
-                onChange={setOnlyIncomplete}
-                label="Solo incompletos"
-              />
+              <details className="op-filters">
+                <summary className="btn ghost">
+                  Filtros{extraFilters ? <span className="eq-fold__count">{extraFilters}</span> : null}
+                </summary>
+                <div className="op-filters__panel">
+                  <FieldSelect
+                    value={riskFilter}
+                    onChange={(v) => setRiskFilter(v as RiskFilter)}
+                    label="Filtrar por riesgo"
+                    options={[
+                      { value: 'all', label: 'Cualquier riesgo' },
+                      { value: 'critical', label: 'Crítico' },
+                      { value: 'watch', label: 'Por revisar' },
+                      { value: 'healthy', label: 'Al día' },
+                    ]}
+                  />
+                  <FieldSelect
+                    value={signFilter}
+                    onChange={(v) => setSignFilter(v as SignFilter)}
+                    label="Filtrar por firmas"
+                    options={[
+                      { value: 'all', label: 'Cualquier firma' },
+                      { value: 'pending', label: 'Por autorizar' },
+                      { value: 'authorized', label: 'Autorizados' },
+                    ]}
+                  />
+                  <FieldCheck checked={onlyIncomplete} onChange={setOnlyIncomplete} label="Solo incompletos" />
+                </div>
+              </details>
               {filterActive ? (
-                <button className="btn ghost btn-sm" type="button" onClick={clearFilters}>
-                  Limpiar
-                </button>
+                <span className="eq-tools__meta">
+                  {rows.length} de {all.length}
+                  <button className="btn-quiet" type="button" onClick={clearFilters}>
+                    Limpiar
+                  </button>
+                </span>
               ) : null}
-            </FilterBar>
+            </div>
 
-            <div className="panel">
-              <div className="panel-head">
-                <h2>
-                  {title} · {entityName}
-                </h2>
-              </div>
-              <div className="panel-body">
-                {!rows.length ? (
-                  <EmptyState
-                    title={
-                      noData
-                        ? `Aún no hay formatos de ${title.toLowerCase()} en esta entidad`
-                        : 'Sin registros en este filtro'
-                    }
-                    description={
-                      noData
-                        ? canCreate
-                          ? `Cuando crees un evento se generan los formatos ${templateKeys.join(', ')}. Empieza en Eventos → Nuevo evento y ábrelos desde el hub del show.`
-                          : `Los formatos ${templateKeys.join(', ')} se generan al crear cada evento; aquí aparecerán en cuanto haya uno en ${entityName}.`
-                        : 'Prueba otro término o quita los filtros de riesgo, firmas e incompletos.'
-                    }
-                    actionHref={noData && canCreate ? '/events/new' : undefined}
-                    actionLabel={noData && canCreate ? 'Crear evento' : undefined}
-                  >
-                    {!noData && filterActive ? (
-                      <button className="btn ghost" type="button" onClick={clearFilters}>
-                        Limpiar filtros
-                      </button>
-                    ) : null}
-                  </EmptyState>
-                ) : (
-                  <div className="table-wrap">
-                    <table className="table table-sticky">
-                      <thead>
-                        <tr>
-                          <th>Evento</th>
-                          <th>Riesgo</th>
-                          {fields.map((f) => (
-                            <th key={f.id}>{f.label}</th>
-                          ))}
-                          <th>Avance</th>
-                          <th>Firmas</th>
-                          <th>Última edición</th>
-                          <th></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.map((r) => (
-                          <tr key={r.checklistId}>
-                            <td>
-                              <strong>{r.event.name}</strong>
-                              <div className="kpi-sub muted">
-                                {r.event.artist || '—'} ·{' '}
-                                <StatusBadge value={r.event.status} kind="event" />
-                                {r.daysToShow != null
-                                  ? ` · ${r.daysToShow < 0 ? 'pasado' : `${r.daysToShow}d`}`
-                                  : ''}
-                              </div>
-                            </td>
-                            <td>
-                              <StatusBadge value={r.risk} kind="risk" />
-                            </td>
-                            {fields.map((f) => (
-                              <td key={f.id}>{String(pickValue(r.dataJson, f))}</td>
-                            ))}
-                            <td>
-                              <div className="progress-cell">
-                                <div className="progress">
-                                  <span style={{ width: `${r.progressPct}%` }} />
-                                </div>
-                                <span className="kpi-sub muted">{r.progressPct}%</span>
-                              </div>
-                            </td>
-                            <td>
-                              {(() => {
-                                const sig = signatureLabel(r);
-                                return sig.tone === 'muted' ? (
-                                  <span className="kpi-sub muted">{sig.text}</span>
-                                ) : (
-                                  <span className={`badge ${sig.tone}`}>{sig.text}</span>
-                                );
-                              })()}
-                            </td>
-                            <td className="kpi-sub muted">
-                              {r.lastEditedBy || '—'}
-                              {r.lastEditedAt ? (
-                                <div>{new Date(r.lastEditedAt).toLocaleDateString('es-MX')}</div>
-                              ) : null}
-                            </td>
-                            <td>
-                              <Link
-                                className="btn ghost"
-                                href={`/events/${r.event.id}?tab=checklists&checklist=${r.checklistId}`}
-                              >
-                                Abrir
-                              </Link>
-                            </td>
-                          </tr>
+            <div className="eq-tile">
+              {!rows.length ? (
+                <EmptyLite icon="≡" title="Nada coincide con estos filtros" text="Prueba con otro nombre o limpia los filtros.">
+                  <button className="btn ghost" type="button" onClick={clearFilters}>
+                    Limpiar filtros
+                  </button>
+                </EmptyLite>
+              ) : (
+                <table className="eq-table op-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Evento</th>
+                      <th scope="col" className="eq-hide-phone">
+                        Riesgo
+                      </th>
+                      {fields.map((f) => (
+                        <th scope="col" key={f.id} className="eq-hide-phone op-table__field">
+                          {f.label}
+                        </th>
+                      ))}
+                      <th scope="col">Avance</th>
+                      <th scope="col" className="eq-hide-phone">
+                        Firma
+                      </th>
+                      <th scope="col" className="eq-hide-phone">
+                        Última edición
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.checklistId} className="eq-row op-row">
+                        <td className="eq-row__who">
+                          <span className="eq-row__copy">
+                            <Link
+                              className="eq-row__name op-row__link"
+                              href={`/events/${r.event.id}?tab=checklists&checklist=${r.checklistId}`}
+                              title={r.event.name}
+                            >
+                              {r.event.name}
+                            </Link>
+                            <span className="eq-row__mail">
+                              {[r.event.artist, whenLabel(r.daysToShow)].filter(Boolean).join(' · ')}
+                            </span>
+                            {r.risk !== 'healthy' ? (
+                              <span className={`eq-state eq-state--${r.risk === 'critical' ? 'ink' : 'quiet'} eq-only-phone`}>
+                                <i aria-hidden />
+                                {RISK_TEXT[r.risk]}
+                              </span>
+                            ) : null}
+                          </span>
+                        </td>
+                        <td className="eq-hide-phone">
+                          <span className={`eq-state eq-state--${r.risk === 'critical' ? 'ink' : r.risk === 'watch' ? 'quiet' : 'ok'}`}>
+                            <i aria-hidden />
+                            {RISK_TEXT[r.risk]}
+                          </span>
+                        </td>
+                        {fields.map((f) => (
+                          <td key={f.id} className="eq-row__ent eq-hide-phone op-table__field">
+                            {String(pickValue(r.dataJson, f))}
+                          </td>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+                        <td className="op-progress">
+                          <span className="op-progress__bar" aria-hidden>
+                            <i style={{ width: `${Math.max(0, Math.min(100, r.progressPct))}%` }} />
+                          </span>
+                          <span className="op-progress__pct">{r.progressPct} %</span>
+                        </td>
+                        <td className="eq-row__ent eq-hide-phone">{signatureLabel(r)}</td>
+                        <td className="eq-row__ent eq-hide-phone">
+                          {r.lastEditedBy || '—'}
+                          {r.lastEditedAt ? (
+                            <span className="eq-row__sub">{new Date(r.lastEditedAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</span>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </>
         )}

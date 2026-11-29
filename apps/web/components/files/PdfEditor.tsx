@@ -7,6 +7,7 @@ import { useElementWidth } from '@/lib/use-element-width';
 import { useSaveHotkey } from '@/lib/use-save-hotkey';
 import { useDirtyGuard } from '@/lib/use-dirty-guard';
 import { loadPdfjs } from '@/lib/pdfjs';
+import { userMessage } from '@/lib/api';
 
 type Props = {
   url: string;
@@ -116,7 +117,10 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
       if (!cancelled) setPages(info);
     })()
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Error al abrir el PDF');
+        if (!cancelled) {
+          console.warn('[PdfEditor] no se pudo abrir el PDF', e);
+          setError('No pudimos abrir este PDF para escribir encima. Recarga la página o descárgalo.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -168,14 +172,61 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
     };
   }, [pages, renderWidth]);
 
+  /** Nota recién creada cuyo campo hay que enfocar (al colocarla con teclado o con clic). */
+  const [focusNoteId, setFocusNoteId] = useState<string | null>(null);
+
   const addNoteAt = useCallback((page: number, xRatio: number, yRatio: number) => {
-    setNotes((prev) => [
-      ...prev,
-      { id: nextId(), page, xRatio, yRatio, text: '', size: DEFAULT_SIZE },
-    ]);
+    const id = nextId();
+    setNotes((prev) => [...prev, { id, page, xRatio, yRatio, text: '', size: DEFAULT_SIZE }]);
+    setFocusNoteId(id);
     setPlacing(false);
     setMsg('');
   }, []);
+
+  useEffect(() => {
+    if (!focusNoteId) return;
+    const el = document.querySelector<HTMLTextAreaElement>(`[data-note="${focusNoteId}"]`);
+    el?.focus();
+    setFocusNoteId(null);
+  }, [focusNoteId, notes]);
+
+  /**
+   * Con teclado no hay dónde hacer clic (WCAG 2.1.1): la nota nace en el centro de la página que
+   * más se ve y el foco entra a su campo; luego se mueve con las flechas desde el asa.
+   */
+  function addNoteFromKeyboard() {
+    let best: { page: number; yRatio: number; seen: number } | null = null;
+    const mid = window.innerHeight / 2;
+    for (const [page, el] of pageHostsRef.current) {
+      const r = el.getBoundingClientRect();
+      const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+      if (seen <= 0 || (best && seen <= best.seen)) continue;
+      const yRatio = Math.min(Math.max((mid - r.top) / r.height, 0.05), 0.9);
+      best = { page, yRatio, seen };
+    }
+    const target = best ?? (pages[0] ? { page: pages[0].pageNumber, yRatio: 0.1 } : null);
+    if (target) addNoteAt(target.page, 0.35, target.yRatio);
+  }
+
+  /** Flechas en el asa: 8 px por pulsación, 1 px con Alt (como la retícula del sistema). */
+  function nudgeNote(e: React.KeyboardEvent<HTMLElement>, n: Note, p: PageInfo) {
+    const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    const step = e.altKey ? 1 : 8;
+    setNotes((prev) =>
+      prev.map((x) =>
+        x.id === n.id
+          ? {
+              ...x,
+              xRatio: Math.min(Math.max(x.xRatio + (dx * step) / p.width, 0), 0.97),
+              yRatio: Math.min(Math.max(x.yRatio + (dy * step) / p.height, 0), 0.97),
+            }
+          : x,
+      ),
+    );
+  }
 
   function onPageClick(e: React.MouseEvent<HTMLDivElement>, p: PageInfo) {
     if (!placing || !canEdit) return;
@@ -242,7 +293,7 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
       setMsg('Guardado: el texto quedó impreso dentro del PDF');
       await onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar el PDF');
+      setError(userMessage(e, 'guardar el PDF'));
     } finally {
       setSaving(false);
     }
@@ -266,10 +317,17 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
           {canEdit ? (
             <>
               <button
-                className={placing ? 'btn btn-sm' : 'btn ghost btn-sm'}
+                className="btn ghost btn-sm"
                 type="button"
                 aria-pressed={placing}
-                onClick={() => setPlacing((v) => !v)}
+                onClick={(e) => {
+                  // Enter o espacio (detail 0): la nota se crea de una vez; con el ratón, se elige el punto.
+                  if (e.detail === 0 && !placing) {
+                    addNoteFromKeyboard();
+                    return;
+                  }
+                  setPlacing((v) => !v);
+                }}
               >
                 {placing ? 'Haz clic en el PDF…' : 'Escribir sobre el PDF'}
               </button>
@@ -340,7 +398,11 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
                   >
                     <span
                       className="pdfedit__grip"
-                      title="Arrastra para mover"
+                      role="button"
+                      tabIndex={0}
+                      aria-label="Mover nota"
+                      title="Arrastra o usa las flechas para mover"
+                      onKeyDown={(e) => nudgeNote(e, n, p)}
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         dragRef.current = n.id;
@@ -350,6 +412,8 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
                     </span>
                     <textarea
                       className="pdfedit__input"
+                      data-note={n.id}
+                      aria-label="Texto de la nota"
                       rows={1}
                       value={n.text}
                       placeholder="Escribe aquí…"
@@ -363,7 +427,8 @@ export function PdfEditor({ url, fileName, canEdit, onSave, onSaved, note, saveL
                     <button
                       type="button"
                       className="pdfedit__del"
-                      title="Quitar"
+                      title="Quitar nota"
+                      aria-label="Quitar nota"
                       onClick={() => setNotes((prev) => prev.filter((x) => x.id !== n.id))}
                     >
                       ×

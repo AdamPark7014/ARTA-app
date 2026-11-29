@@ -112,7 +112,7 @@ export function EventHero({
   return (
     <section className={`ev-head ${dense ? 'ev-head--dense' : ''}`} aria-label="Evento">
       <div className="ev-head__copy">
-        <h2 className="ev-head__title ph__title">{event.name}</h2>
+        <h2 className="ev-head__title">{event.name}</h2>
         <p className="ev-head__meta">
           {status ? <Pill tone={status.tone}>{status.label}</Pill> : null}
           {showWhen && days !== null ? (

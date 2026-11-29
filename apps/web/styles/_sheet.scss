@@ -8,15 +8,16 @@
 
 .fsheet-outline {
   position: sticky;
-  top: 8px;
+  top: 88px;
   align-self: flex-start;
-  margin-right: 14px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg-elev);
-  min-width: 180px;
-  max-height: 80vh;
+  flex: 0 0 220px;
+  width: 220px;
+  margin: 0 16px 0 0;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--card-bg, var(--bg-elev));
+  max-height: calc(100vh - 112px);
   overflow: auto;
 }
 
@@ -25,28 +26,45 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
-  font-size: 0.88rem;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .fsheet-outline__pct {
-  font-weight: 700;
-  color: var(--accent);
+  font-family: var(--font-display, inherit);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Lo capturado de verdad, debajo del porcentaje (un formato mandado vale 100 %). */
 .fsheet-outline__sub {
-  margin: -2px 0 8px;
+  margin: 0 0 12px;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .fsheet-outline__list {
   margin: 0;
-  padding-left: 16px;
+  padding: 12px 0 0 18px;
+  border-top: 1px solid var(--line);
   display: grid;
-  gap: 4px;
-  font-size: 0.86rem;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.fsheet-outline__list a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.fsheet-outline__list a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .fsheet {
@@ -78,9 +96,10 @@
   width: 100%;
   max-width: 816px;
   padding: clamp(22px, 5.5%, 60px) clamp(20px, 6%, 64px) clamp(20px, 4%, 40px);
-  border-radius: 4px;
+  /* Papel sobre el fondo de Mosaico: esquinas suaves y una sombra apenas, no una hoja flotando. */
+  border-radius: 8px;
   background: #fff;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 2px rgba(12, 12, 13, 0.06), 0 8px 24px rgba(12, 12, 13, 0.06);
   color: var(--paper-ink);
   font-family: "Helvetica Neue", Helvetica, Arial, "Inter", sans-serif;
   font-size: 13px;
@@ -89,6 +108,27 @@
 
 .fsheet--explanada {
   --accent: #3f3f45;
+}
+
+[data-entity='EXPLANADA'] .fsheet {
+  background: #f4f4f2;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/*
+ * En el Auditorio el papel sigue claro (a propósito), pero no se pega al negro: va
+ * dentro de un mosaico escenario del sistema, con marco y radio, para que la
+ * pantalla no quede partida en dos temas.
+ */
+[data-entity='EXPLANADA'] .fsheet-wrap {
+  padding: 32px;
+  border-radius: 24px;
+  background: #16161a;
+}
+
+[data-entity='EXPLANADA'] .fsheet-wrap .fsheet-outline {
+  --focus-ring: #f2f2f4;
+  background: #222227;
 }
 
 /* Campos: sin caja, solo la línea, como en la hoja impresa. */
@@ -109,17 +149,28 @@
   caret-color: var(--paper-ink);
   color-scheme: light;
   font: inherit;
-  font-size: 13.5px;
-  line-height: 1.3;
+  font-size: 14px;
+  line-height: 20px;
+  min-height: 32px;
   box-shadow: none;
 }
 
+/* Foco visible: contorno interior de tinta (no solo un cambio de fondo), sin mover la retícula. */
 .shell .fsheet input:not([type='checkbox']):focus,
 .shell .fsheet select:focus,
 .shell .fsheet textarea:focus {
   outline: none;
-  border-bottom-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 7%, #fff) !important;
+  border-bottom-color: var(--paper-ink);
+}
+
+.shell .fsheet input:not([type='checkbox']):focus-visible,
+.shell .fsheet select:focus-visible,
+.shell .fsheet textarea:focus-visible,
+.shell .fsheet .dtable input.cell:focus,
+.shell .fsheet .dtable textarea.cell:focus {
+  outline: 2px solid var(--paper-ink);
+  outline-offset: -2px;
+  background: var(--bg-soft) !important;
 }
 
 /* Texto de una línea que crece: sin barra de scroll ni asa de redimensionar. */
@@ -162,30 +213,33 @@
   justify-items: end;
   gap: 2px;
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
+  line-height: 16px;
   text-align: right;
 }
 
 .fsheet__entity {
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  color: var(--paper-ink);
+  font-size: 12px;
+  font-weight: 600;
 }
 
+/* Título en tipo oración, 20/600 (las mayúsculas espaciadas cuestan leer, más en el teléfono). */
 .fsheet__title {
   margin: 0;
-  font-family: inherit;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  font-family: var(--font-display, inherit);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  text-transform: none;
 }
 
 .fsheet__sub {
-  margin: 3px 0 8px;
+  margin: 4px 0 12px;
   color: var(--muted);
   font-size: 12px;
+  line-height: 16px;
 }
 
 .fsheet__rule {
@@ -208,30 +262,34 @@
   min-width: 0;
 }
 
+/* Lo que se lee para saber qué escribir: 12/500, tipo oración, 5.3:1 sobre el papel. */
 .fsheet__lbl {
   color: var(--muted);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
 }
 
 /* Secciones */
 .fsheet__sec {
-  margin-top: 14px;
+  margin-top: 24px;
+  scroll-margin-top: 96px;
 }
 
 .fsheet__sec-title {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--paper-rule);
-  color: var(--accent);
+  color: var(--paper-ink);
   font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* Línea «etiqueta: valor»: la etiqueta ocupa lo que necesita, hasta la mitad. */
@@ -239,8 +297,8 @@
   display: grid;
   grid-template-columns: minmax(auto, 50%) minmax(0, 1fr);
   align-items: baseline;
-  gap: 0 10px;
-  margin: 0 0 7px;
+  gap: 0 12px;
+  margin: 0 0 8px;
 }
 
 .fsheet__line > .fsheet__lbl {
@@ -253,10 +311,10 @@
 
 /* Texto fijo del documento (condiciones, aceptación): se lee, no se captura. */
 .fsheet__para {
-  margin: 0 0 7px;
+  margin: 0 0 8px;
   color: var(--paper-ink);
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .fsheet__para--bullet {
@@ -287,8 +345,8 @@
 }
 
 .fsheet .btn-quiet {
-  color: var(--accent);
-  font-size: 12px;
+  color: var(--paper-ink);
+  font-size: 14px;
 }
 
 .fsheet .btn-quiet:hover {
@@ -297,7 +355,7 @@
 
 .shell .fsheet select.hub-attach__pick {
   max-width: 16rem;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 /* Casillas */
@@ -312,13 +370,15 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 32px;
   padding: 2px 0;
 }
 
 .fsheet__check {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  min-height: 32px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -328,38 +388,42 @@
 }
 
 .fsheet__check--inline {
-  margin-right: 14px;
-  font-weight: 600;
+  margin-right: 16px;
+  font-weight: 500;
 }
 
 .shell .fsheet input[type='checkbox'] {
   flex: 0 0 auto;
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   padding: 0;
-  border: 1.2px solid var(--paper-ink);
-  border-radius: 2px;
+  border: 1.5px solid var(--paper-ink);
+  border-radius: 4px;
   background: #fff !important;
   appearance: none;
   cursor: pointer;
   position: relative;
 }
 
+.shell .fsheet input[type='checkbox']:checked {
+  background: var(--paper-ink) !important;
+}
+
 .shell .fsheet input[type='checkbox']:checked::after {
   content: '';
   position: absolute;
-  left: 3.5px;
-  top: 0.5px;
-  width: 4px;
-  height: 8px;
-  border: solid var(--paper-ink);
-  border-width: 0 1.8px 1.8px 0;
-  transform: rotate(45deg);
+  left: 50%;
+  top: 45%;
+  width: 28%;
+  height: 55%;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .shell .fsheet input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--paper-ink);
   outline-offset: 2px;
 }
 
@@ -373,7 +437,7 @@
   max-width: 220px;
   border-bottom-color: transparent;
   color: var(--muted) !important;
-  font-size: 11.5px;
+  font-size: 12px;
   font-style: italic;
 }
 
@@ -397,9 +461,9 @@
   min-height: 62px;
   padding: 6px 8px;
   border: 1px solid var(--paper-rule);
-  background: repeating-linear-gradient(to bottom, transparent 0 17px, #e9e9ee 17px 18px) !important;
+  background: repeating-linear-gradient(to bottom, transparent 0 19px, #e9e9ee 19px 20px) !important;
   background-attachment: local !important;
-  line-height: 18px;
+  line-height: 20px;
   resize: vertical;
 }
 
@@ -411,8 +475,11 @@
 }
 
 .fsheet .dtable {
-  font-size: 12px;
+  width: 100%;
+  font-size: 14px;
   background: #fff;
+  /* Las columnas toman el ancho que pide la plantilla y el texto parte renglón: nada se sale de la hoja. */
+  table-layout: fixed;
 }
 
 .fsheet .dtable tbody tr,
@@ -426,7 +493,12 @@
   border-bottom: 1px solid var(--paper-ink);
   background: var(--bg-soft);
   color: var(--paper-ink);
-  font-size: 9.5px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  vertical-align: bottom;
 }
 
 .fsheet .dtable td {
@@ -443,22 +515,26 @@
   background: transparent;
 }
 
-.shell .fsheet .dtable input.cell {
-  padding: 4px 5px;
+.shell .fsheet .dtable :is(input, textarea).cell {
+  min-height: 32px;
+  padding: 6px 6px;
   border: 0;
   color: var(--paper-ink) !important;
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
-.shell .fsheet .dtable input.cell:focus {
-  background: color-mix(in srgb, var(--accent) 8%, #fff) !important;
+.shell .fsheet .dtable textarea.cell {
+  overflow: hidden;
+  resize: none;
 }
 
 .fsheet .dtable tfoot td {
   padding: 5px 7px;
   border-top: 1px solid var(--paper-ink);
   background: var(--bg-soft);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .fsheet .dtable .icon-btn {
@@ -523,32 +599,37 @@
   border: 1px dashed transparent;
   border-radius: 4px 4px 0 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--paper-ink, var(--text));
   font: inherit;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .fsign__cta:hover,
 .fsign__cta:focus-visible {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   outline: none;
+}
+
+.fsign__cta:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
 }
 
 .fsign__pending {
   align-self: center;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-style: italic;
 }
 
 .fsign__name {
   margin-top: 4px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .fsign__name.is-blank {
@@ -557,15 +638,15 @@
 
 .fsign__role {
   color: var(--text);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .fsign__date {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* El lienzo abierto ocupa el renglón de esa firma. */
@@ -599,12 +680,55 @@
 
 .fsheet__foot-note {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
+  text-align: right;
 }
 
-@media (max-width: 720px) {
+/*
+ * Teléfono: la hoja a lo ancho, sin índice lateral (lo cubre «Ir a sección…» arriba),
+ * campos de 16 px que no hacen zoom en iOS, casillas de 22 px en renglones de 44 y
+ * tablas que se desplazan dentro de su marco en vez de salirse de la pantalla.
+ */
+@media (max-width: 768px) {
+  .fsheet-wrap {
+    display: block;
+    padding: 0;
+  }
+
+  .fsheet-outline {
+    display: none;
+  }
+
   .fsheet {
-    font-size: 13px;
+    max-width: none;
+    padding: 20px 16px 16px;
+    border-radius: 20px;
+    box-shadow: none;
+    font-size: 14px;
+  }
+
+  [data-entity='EXPLANADA'] .fsheet-wrap {
+    padding: 10px;
+    border-radius: 20px;
+  }
+
+  [data-entity='EXPLANADA'] .fsheet {
+    border-radius: 14px;
+  }
+
+  .fsheet__brand {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .fsheet__logo {
+    height: 32px;
+  }
+
+  .fsheet__meta {
+    justify-items: start;
+    text-align: left;
   }
 
   .fsheet__grid > .fsheet__cell,
@@ -619,15 +743,89 @@
 
   .fsheet__line {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: 4px;
+    margin-bottom: 12px;
   }
 
-  .fsheet__line > .fsheet__lbl {
+  .fsheet__line > .fsheet__lbl,
+  .fsheet__cell > .fsheet__lbl,
+  .fsheet__block > .fsheet__lbl {
     max-width: none;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: normal;
+  }
+
+  .shell .fsheet input:not([type='checkbox']),
+  .shell .fsheet select,
+  .shell .fsheet textarea,
+  .shell .fsheet .dtable :is(input, textarea).cell {
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .shell .fsheet textarea.fsheet__area {
+    background: repeating-linear-gradient(to bottom, transparent 0 23px, #e9e9ee 23px 24px) !important;
+    line-height: 24px;
+  }
+
+  .fsheet__check-row {
+    flex-wrap: wrap;
+    min-height: 44px;
+  }
+
+  .fsheet__check {
+    min-height: 44px;
+    gap: 12px;
+  }
+
+  .shell .fsheet input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+  }
+
+  .shell .fsheet input.fsheet__note {
+    flex: 1 1 100%;
+    max-width: none;
+    min-height: 36px;
+    margin-left: 34px;
+    font-size: 16px;
+  }
+
+  .fsheet__block--table .dtable-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .fsheet__block--table .dtable {
+    min-width: 560px;
+  }
+
+  .fsheet .dtable .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .fsign__area {
+    height: 88px;
+  }
+
+  .fsign__cta {
+    min-height: 44px;
+  }
+
+  .fsheet__foot {
+    flex-wrap: wrap;
   }
 
   .fsheet__band {
     height: 36px;
+  }
+
+  .fsheet__foot-note {
+    text-align: left;
   }
 }
 
@@ -651,4 +849,12 @@
 .fsheet__block--gallery .hub-gallery__busy,
 .fsheet__block--gallery .hub-gallery__hint {
   color: #6b6b72;
+}
+
+/* Columna de «Quitar renglón»: fija, para que la tabla de anchos fijos no la aplaste. */
+.fsheet .dtable th.col-act,
+.fsheet .dtable td.col-act {
+  width: 40px;
+  padding: 0;
+  text-align: center;
 }

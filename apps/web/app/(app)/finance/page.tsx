@@ -296,10 +296,10 @@ export default function FinancePage() {
                     {rows.length > 1 ? (
                       <tr className="fin-table__total">
                         <td className="card-full">Total</td>
-                        <td className="num" data-label="Ingresos">
+                        <td className="num fin-cell-in" data-label="Ingresos">
                           {money(sum.income)}
                         </td>
-                        <td className="num" data-label="Egresos">
+                        <td className="num fin-cell-out" data-label="Egresos">
                           {money(sum.expense)}
                         </td>
                         <td className="fin-hide-sm" />

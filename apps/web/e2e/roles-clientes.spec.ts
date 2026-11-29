@@ -183,23 +183,24 @@ test.describe('Corrida', () => {
 });
 
 test.describe('Formatos', () => {
+  // El control de quien autoriza: «Aprobar» o, desde borrador, «Autorizar sin entregar» (carril formatos, 22-11-2026).
   test('Evento General no lo aprueba Leida; Transportación sí', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, LEIDA, {}, '?tab=checklists&checklist=cl-general');
     await expect(page.getByText('Checklist Evento General').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Aprobar/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Aprobar|Autorizar)/ })).toHaveCount(0);
 
     await page.goto('/events/evt-1?tab=checklists&checklist=cl-transporte');
-    await expect(page.getByRole('button', { name: /^Aprobar/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Aprobar|Autorizar)/ })).toBeVisible();
   });
 
   test('Chacho aprueba Evento General', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, CHACHO, {}, '?tab=checklists&checklist=cl-general');
-    await expect(page.getByRole('button', { name: /^Aprobar/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Aprobar|Autorizar)/ })).toBeVisible();
   });
 
   test('Juan Pablo no agrega formatos a un evento de Arta sin barra ni merch', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, JP, {}, '?tab=checklists&checklist=cl-transporte');
-    await expect(page.getByRole('button', { name: /^Aprobar/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Aprobar|Autorizar)/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Guardar y generar PDF' })).toHaveCount(0);
   });
 });
@@ -275,9 +276,13 @@ test.describe('Órdenes de compra', () => {
 });
 
 test.describe('Boletera en Resumen', () => {
-  test('con liga se embebe y siempre se puede abrir aparte', async ({ page, baseURL }) => {
+  test('con liga: un renglón para abrirla aparte y, si se pide, embebida', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, CHACHO, { boleteraUrl: 'https://boletos.example.com/show' });
+    // El Resumen no carga la boletera externa de entrada (era un hueco blanco de 600 px mientras pintaba).
     const frame = page.locator('iframe.ev-boletera__frame');
+    await expect(frame).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Abrir aparte' })).toHaveAttribute('href', 'https://boletos.example.com/show');
+    await page.getByRole('button', { name: 'Ver aquí' }).click();
     await expect(frame).toHaveAttribute('src', 'https://boletos.example.com/show');
     await expect(frame).toHaveAttribute('sandbox', /allow-scripts/);
     await expect(page.getByRole('link', { name: 'Abrir aparte' })).toHaveAttribute('href', 'https://boletos.example.com/show');

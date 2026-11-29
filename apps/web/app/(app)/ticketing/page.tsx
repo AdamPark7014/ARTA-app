@@ -5,9 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { EmptyLite, Pill } from '@/components/ui/Lite';
 import { FigureStrip } from '@/components/ui/FigureStrip';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
 import { FieldSearch, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { userHasPermission } from '@/lib/access-matrix';
 import { canEditTicketing } from '@arta/rbac';
 import { eventWhen, moneyKpi, shortDate } from '@/lib/format';
@@ -90,21 +90,24 @@ export default function TicketingPage() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [setups, setSetups] = useState<SetupRow[]>([]);
   const [sales, setSales] = useState<SellThrough | null>(null);
+  /** El avance de ventas es un extra: si solo eso falla, la lista sale y cada fila dice «no disponible». */
+  const [salesFailed, setSalesFailed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [notice, setNotice] = useState<{ text: string; variant: 'success' | 'warn' | 'error' } | null>(null);
   const [q, setQ] = useState('');
   const [pdfId, setPdfId] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [onlyRisk, setOnlyRisk] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    setError('');
+    setLoadError(null);
     Promise.all([
       api<EventRow[]>(`/events?entity=${entity}&scope=active`),
       api<SetupRow[]>('/ticketing'),
-      // El avance de ventas es un extra: si falla, la lista sale igual.
       api<SellThrough>(`/analytics/ticketing?entity=${entity}`).catch(() => null),
     ])
       .then(([ev, st, an]) => {
@@ -112,9 +115,10 @@ export default function TicketingPage() {
         setEvents(ev);
         setSetups(st);
         setSales(an && Array.isArray(an.rows) ? an : null);
+        setSalesFailed(!(an && Array.isArray(an.rows)));
       })
       .catch((e) => {
-        if (alive) setError(e instanceof Error ? e.message : 'No se pudo cargar la boletera');
+        if (alive) setLoadError(e);
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -122,7 +126,7 @@ export default function TicketingPage() {
     return () => {
       alive = false;
     };
-  }, [entity]);
+  }, [entity, reloadKey]);
 
   /** Pide a las boleteras los vendidos de hoy y refresca la lista y el avance. */
   async function syncSold() {
@@ -139,9 +143,12 @@ export default function TicketingPage() {
         api<SellThrough>(`/analytics/ticketing?entity=${entity}`).catch(() => null),
       ]);
       if (st) setSetups(st);
-      if (an && Array.isArray(an.rows)) setSales(an);
+      if (an && Array.isArray(an.rows)) {
+        setSales(an);
+        setSalesFailed(false);
+      }
     } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : 'No se pudieron sincronizar los vendidos', variant: 'error' });
+      setNotice({ text: userMessage(e, 'sincronizar los vendidos'), variant: 'error' });
     } finally {
       setSyncing(false);
     }
@@ -193,108 +200,110 @@ export default function TicketingPage() {
   const slowest = salesRows.length
     ? [...salesRows].filter((r) => r.capacity > 0).sort((a, b) => a.sellThroughPct - b.sellThroughPct)[0]
     : null;
-  const lead = loading ? null : !merged.length ? (
-    <strong>No hay eventos actuales.</strong>
-  ) : (
-    <>
-      <strong>
-        {salesRows.length
-          ? `${salesRows.length} ${salesRows.length === 1 ? 'evento a la venta' : 'eventos a la venta'}.`
-          : `${withSetup} de ${merged.length} eventos con boletera.`}
-      </strong>
-      {slowest && salesRows.length > 1 ? ` El que menos lleva va en ${slowest.sellThroughPct} %.` : ''}
-      {missing ? ` ${missing} ${missing === 1 ? 'evento sigue' : 'eventos siguen'} sin boletera.` : ''}
-    </>
-  );
+  const lead =
+    loading || loadError || !merged.length ? undefined : (
+      <>
+        <strong>
+          {salesRows.length
+            ? `${salesRows.length} ${salesRows.length === 1 ? 'evento a la venta' : 'eventos a la venta'}.`
+            : `${withSetup} de ${merged.length} eventos con boletera.`}
+        </strong>
+        {slowest && salesRows.length > 1 ? ` El que menos lleva va en ${slowest.sellThroughPct} %.` : ''}
+        {missing ? ` ${missing} ${missing === 1 ? 'evento sigue' : 'eventos siguen'} sin boletera.` : ''}
+      </>
+    );
+  const holdRisk = (r: Row) => !!r.sale?.holdUntil && (!!r.sale.holdExpired || (r.sale.holdDays != null && r.sale.holdDays <= 3));
+  const riskCount = merged.filter(holdRisk).length;
 
   const filtered = useMemo(() => {
     const n = q.trim().toLowerCase();
-    if (!n) return merged;
-    return merged.filter(
+    const base = onlyRisk ? merged.filter(holdRisk) : merged;
+    if (!n) return base;
+    return base.filter(
       (r) =>
         r.event.name.toLowerCase().includes(n) ||
         (r.event.venue || '').toLowerCase().includes(n) ||
         (r.setup?.boletera || '').toLowerCase().includes(n),
     );
-  }, [merged, q]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merged, q, onlyRisk]);
 
   async function pdf(setup: SetupRow, event: EventRow) {
     setPdfId(setup.id);
     try {
       await downloadBoleteraPdf({ setup, event });
-    } catch {
-      setError('No se pudo generar el PDF');
+    } catch (e) {
+      setNotice({ text: userMessage(e, 'generar el PDF de la boletera'), variant: 'error' });
     } finally {
       setPdfId(null);
     }
   }
 
+  const ready = !loading && !loadError;
+
   return (
     <AppShell title="Boletera">
       <div className="sx-stack page-workspace bol">
-        <PageHeader title="Boletera" lead={lead}>
+        <PageHeader title="Boletera" lead={lead} pending={loading}>
           {merged.length > 6 ? (
             <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento…" label="Buscar evento" />
           ) : null}
-          {canSync ? (
-            <button className="btn ghost btn-sm" type="button" disabled={syncing || loading} onClick={() => void syncSold()}>
+          {canSync && ready && merged.length ? (
+            <button className="btn ghost btn-sm" type="button" disabled={syncing} onClick={() => void syncSold()}>
               {syncing ? 'Sincronizando…' : 'Sincronizar vendidos'}
             </button>
           ) : null}
         </PageHeader>
 
-        {error ? (
-          <p className="inline-note bol-error" role="alert">
-            {error}
-          </p>
-        ) : null}
         {notice ? (
           <FlashMessage variant={notice.variant} onDismiss={() => setNotice(null)}>
             {notice.text}
           </FlashMessage>
         ) : null}
 
-        {!loading && merged.length ? (
-          <FigureStrip
-            label="Cifras de boletera"
-            items={[
-              {
-                label: 'Boletos vendidos',
-                value: n(sales?.kpis.soldTotal ?? 0),
-                sub: sales?.kpis.capacityTotal
-                  ? `de ${n(sales.kpis.capacityTotal)} a la venta · ${sales.kpis.sellThroughPct} %`
-                  : 'Aún no hay boletos a la venta',
-                meter: sales?.kpis.capacityTotal ? sales.kpis.sellThroughPct : undefined,
-              },
-              {
-                label: 'Ingreso por boletos',
-                value: moneyKpi(sales?.kpis.realizedRevenue ?? 0),
-                sub: sales?.kpis.potentialRevenue ? `de ${moneyKpi(sales.kpis.potentialRevenue)} posibles` : 'Sin ventas registradas',
-                meter: sales?.kpis.potentialRevenue
-                  ? (sales.kpis.realizedRevenue / sales.kpis.potentialRevenue) * 100
-                  : undefined,
-              },
-              {
-                label: 'Con boletera',
-                value: `${withSetup} de ${merged.length}`,
-                sub: missing ? `${missing} ${missing === 1 ? 'evento sin crear' : 'eventos sin crear'}` : 'Todos los eventos actuales',
-                meter: merged.length ? (withSetup / merged.length) * 100 : undefined,
-              },
-              {
-                label: 'Apartados por vencer',
-                value: sales?.kpis.holdRisk ?? 0,
-                tone: sales?.kpis.holdRisk ? 'warn' : undefined,
-                sub: sales?.kpis.holdRisk ? 'Revisa su fecha con la boletera' : 'Ninguno en riesgo',
-              },
-            ]}
-          />
+        {ready && merged.length ? (
+          <div className="bol-figs">
+            <FigureStrip
+              label="Cifras de boletera"
+              items={[
+                {
+                  label: 'Boletos vendidos',
+                  ink: true,
+                  value: sales ? n(sales.kpis.soldTotal) : null,
+                  sub: sales?.kpis.capacityTotal
+                    ? `de ${n(sales.kpis.capacityTotal)} a la venta · ${sales.kpis.sellThroughPct} %`
+                    : 'Aún no hay boletos a la venta',
+                  meter: sales?.kpis.capacityTotal ? sales.kpis.sellThroughPct : undefined,
+                },
+                {
+                  label: 'Ingreso por boletos',
+                  value: sales ? moneyKpi(sales.kpis.realizedRevenue) : null,
+                  sub: sales?.kpis.potentialRevenue ? `de ${moneyKpi(sales.kpis.potentialRevenue)} posibles` : 'Sin ventas registradas',
+                },
+                {
+                  label: 'Con boletera',
+                  value: `${withSetup} de ${merged.length}`,
+                  sub: missing ? `${missing} ${missing === 1 ? 'evento sin crear' : 'eventos sin crear'}` : 'Todos los eventos actuales',
+                },
+                {
+                  label: 'Apartados por vencer',
+                  value: sales ? riskCount : null,
+                  sub: riskCount ? (onlyRisk ? 'Mostrando solo esos · toca para ver todos' : 'Toca para ver cuáles') : 'Ninguno en riesgo',
+                  onClick: riskCount ? () => setOnlyRisk((v) => !v) : undefined,
+                  pressed: riskCount ? onlyRisk : undefined,
+                },
+              ]}
+            />
+          </div>
         ) : null}
 
         {loading ? (
-          <LoadingBlock rows={4} label="Cargando eventos…" />
+          <Skeleton shape="table" count={5} label="Cargando boletera" />
+        ) : loadError ? (
+          <ErrorState title="No pudimos cargar la boletera" error={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
         ) : !merged.length ? (
           <div className="surface">
-            <EmptyLite title="Sin eventos actuales" text="Cuando haya un show próximo aparece aquí.">
+            <EmptyLite icon="◷" title="Aún no hay shows próximos" text="Cuando un evento tenga fecha, aquí verás su boletera y sus vendidos.">
               <Link className="btn ghost btn-sm" href="/events">
                 Ir a eventos
               </Link>
@@ -302,36 +311,42 @@ export default function TicketingPage() {
           </div>
         ) : !filtered.length ? (
           <div className="surface">
-            <EmptyLite title="Sin coincidencias" />
+            <EmptyLite title="Sin coincidencias" text={`Ningún evento coincide con «${q.trim()}».`}>
+              <button className="btn ghost btn-sm" type="button" onClick={() => setQ('')}>
+                Ver todos
+              </button>
+            </EmptyLite>
           </div>
         ) : (
-          <section className="dtable-wrap" aria-label="Avance de ventas">
-            <table className="dtable bol-list dtable--cards">
+          <section className="surface bol-list-wrap" aria-label="Avance de ventas">
+            <table className="dtable bol-list">
               <thead>
                 <tr>
-                  <th>Evento</th>
-                  <th>Vendidos</th>
-                  <th className="num">Ingreso</th>
-                  <th className="bol-hide-sm">Apartado</th>
-                  <th className="col-act" aria-label="Acciones" />
+                  <th scope="col">Evento</th>
+                  <th scope="col">Vendidos</th>
+                  <th scope="col" className="num">
+                    Ingreso
+                  </th>
+                  <th scope="col">Apartado</th>
+                  <th scope="col" className="col-act">
+                    <span className="sr-only">Acciones</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map(({ event, setup, capacity, sale }) => {
                   const href = `/events/${event.id}?tab=ticketing`;
-                  const meta = [eventWhen(event.startsAt, event.endsAt), setup?.boletera ?? sale?.boletera, event.venue]
-                    .filter(Boolean)
-                    .join(' · ');
+                  const meta = [eventWhen(event.startsAt, event.endsAt), setup?.boletera ?? sale?.boletera].filter(Boolean).join(' · ');
                   const pct = sale ? Math.max(0, Math.min(100, sale.sellThroughPct || 0)) : 0;
                   return (
-                    <tr key={event.id}>
-                      <td className="card-full">
-                        <Link className="bol-list__event" href={href}>
+                    <tr key={event.id} className={setup || sale ? undefined : 'is-missing'}>
+                      <td className="bol-list__ev">
+                        <Link className="bol-list__event" href={href} id={`bol-ev-${event.id}`}>
                           {event.name}
                         </Link>
-                        {meta ? <div className="t-muted t-small">{meta}</div> : null}
+                        {meta ? <div className="bol-list__meta">{meta}</div> : null}
                       </td>
-                      <td className="card-full">
+                      <td className="bol-list__sale">
                         {sale ? (
                           <span className="bol-sales__row">
                             <span
@@ -350,24 +365,30 @@ export default function TicketingPage() {
                           </span>
                         ) : setup ? (
                           <span className="t-muted t-small">
-                            {capacity !== null ? `Aforo de ${capacity.toLocaleString('es-MX')} · sin ventas todavía` : 'Sin ventas todavía'}
+                            {salesFailed
+                              ? 'Vendidos: no disponible'
+                              : capacity !== null
+                                ? `Aforo de ${capacity.toLocaleString('es-MX')} · sin ventas todavía`
+                                : 'Sin ventas todavía'}
                           </span>
                         ) : (
                           <span className="t-muted t-small">Sin boletera</span>
                         )}
                       </td>
-                      <td className={`num ${sale ? '' : 'card-empty'}`} data-label="Ingreso">
+                      <td className={`num bol-list__inc ${sale ? '' : 'is-none'}`.trim()}>
                         {sale ? (
                           <>
                             <strong>{moneyKpi(sale.realizedRevenue)}</strong>
-                            <div className="t-muted t-small">de {moneyKpi(sale.potentialRevenue)}</div>
+                            <div className="t-muted t-small bol-list__pot">de {moneyKpi(sale.potentialRevenue)}</div>
                           </>
                         ) : (
                           <span className="t-muted">—</span>
                         )}
                       </td>
-                      <td className="bol-hide-sm">{sale?.holdUntil ? <HoldPill row={sale} /> : <span className="t-muted">—</span>}</td>
-                      <td className="col-act">
+                      <td className={`bol-list__hold ${sale?.holdUntil ? '' : 'is-none'}`.trim()}>
+                        {sale?.holdUntil ? <HoldPill row={sale} /> : <span className="t-muted">—</span>}
+                      </td>
+                      <td className="col-act bol-list__act">
                         <div className="bol-list__actions">
                           {setup ? (
                             <>
@@ -375,20 +396,21 @@ export default function TicketingPage() {
                                 className="btn-quiet"
                                 type="button"
                                 disabled={pdfId === setup.id}
+                                aria-describedby={`bol-ev-${event.id}`}
                                 onClick={() => void pdf(setup, event)}
                               >
                                 {pdfId === setup.id ? 'Generando…' : 'PDF'}
                               </button>
-                              <Link className="btn ghost btn-sm" href={href}>
+                              <Link className="btn ghost btn-sm bol-list__open" href={href} aria-describedby={`bol-ev-${event.id}`}>
                                 Abrir
                               </Link>
                             </>
                           ) : canEdit && !sale ? (
-                            <Link className="btn btn-sm" href={href}>
-                              Crear
+                            <Link className="btn ghost btn-sm" href={href} aria-describedby={`bol-ev-${event.id}`}>
+                              Crear boletera
                             </Link>
                           ) : (
-                            <Link className="btn ghost btn-sm" href={href}>
+                            <Link className="btn ghost btn-sm bol-list__open" href={href} aria-describedby={`bol-ev-${event.id}`}>
                               Abrir
                             </Link>
                           )}

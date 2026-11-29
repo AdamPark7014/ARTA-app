@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { LoadingBlock } from '@/components/ui/LoadingBlock';
 
 /**
  * Los paneles del evento, cargados al abrir su pestaña.
@@ -13,13 +14,39 @@ import dynamic from 'next/dynamic';
  *
  * Solo se pinta una pestaña a la vez, así que solo hace falta una. Resumen se
  * queda estático: es lo primero que se ve y no debe parpadear.
+ *
+ * Mientras llega el código se ve la pieza de carga compartida con la forma del panel (renglones de
+ * 64 px en su mosaico), no una línea de texto (componentes-21, rendimiento-32). Y el código se pide
+ * antes del clic: al pasar o enfocar un grupo de pestañas (`preloadTab`) y, con el Resumen ya
+ * pintado, los de Producción en un rato libre.
  */
 function Cargando({ que }: { que: string }) {
-  return (
-    <p className="muted kpi-sub" role="status">
-      Abriendo {que}…
-    </p>
-  );
+  return <LoadingBlock rows={4} label={`Abriendo ${que}…`} />;
+}
+
+const LOADERS = {
+  checklists: () => import('./EventChecklistsPanel'),
+  ocs: () => import('./EventPurchaseOrdersPanel'),
+  finance: () => import('./EventFinancePanel'),
+  campaign: () => import('./EventCampaignPanel'),
+  ticketing: () => import('./EventTicketingPanel'),
+  tasks: () => import('./EventTasksPanel'),
+  sponsors: () => import('./EventSponsorsPanel'),
+  files: () => import('./EventFilesPanel'),
+  adendum: () => import('./EventAdendumPanel'),
+  testigos: () => import('./EventWitnessPanel'),
+} as const;
+
+const asked = new Set<string>();
+
+/** Pide el código de esas pestañas sin pintarlas (una sola vez por pestaña). */
+export function preloadTab(...tabs: string[]) {
+  for (const t of tabs) {
+    const load = LOADERS[t as keyof typeof LOADERS];
+    if (!load || asked.has(t)) continue;
+    asked.add(t);
+    load().catch(() => asked.delete(t));
+  }
 }
 
 export const EventChecklistsPanel = dynamic(

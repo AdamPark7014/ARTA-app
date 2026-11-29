@@ -1,19 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { SettingsSection } from '@/components/ui/PageChrome';
 import { disableWebPush, enableWebPush, getWebPushStatus, type WebPushStatus } from '@/lib/web-push';
+import { userMessage } from '@/lib/api';
 
 const STATUS_TEXT: Record<Exclude<WebPushStatus, 'hidden'>, string> = {
-  enabled: 'Activados: te llegan avisos aunque cierres la pestaña',
-  disabled: 'Apagados en este navegador',
-  denied: 'Bloqueados por el navegador: permítelos desde el candado junto a la dirección y vuelve aquí',
-  unsupported: 'Este navegador no admite avisos push',
+  enabled: 'Activados: te llegan aunque cierres la pestaña.',
+  disabled: 'Apagados en este navegador.',
+  denied: 'El navegador los bloqueó. Permítelos desde el candado junto a la dirección y vuelve aquí.',
+  unsupported: 'Este navegador no puede recibir avisos.',
   'needs-install':
-    'En iPhone o iPad: toca Compartir → «Agregar a pantalla de inicio», abre ARTA desde ese ícono y actívalos ahí',
+    'En iPhone o iPad: toca Compartir, luego «Agregar a pantalla de inicio», abre ARTA desde ese ícono y actívalos ahí.',
 };
 
-/** Tarjeta de configuración: avisos push en este navegador (no aparece en la app nativa). */
+/** Avisos push en este navegador (no aparece en la app nativa). */
 export function WebPushCard() {
   const [status, setStatus] = useState<WebPushStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,13 +27,13 @@ export function WebPushCard() {
 
   if (!status || status === 'hidden') return null;
 
-  async function run(action: () => Promise<WebPushStatus>) {
+  async function run(action: () => Promise<WebPushStatus>, verb: string) {
     setBusy(true);
     setError(null);
     try {
       setStatus(await action());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo cambiar la configuración de avisos');
+      setError(userMessage(e, verb));
       setStatus(await getWebPushStatus().catch(() => 'unsupported' as const));
     } finally {
       setBusy(false);
@@ -41,30 +41,32 @@ export function WebPushCard() {
   }
 
   return (
-    <SettingsSection
-      title="Avisos en este navegador"
-      description="Chat, tareas y aprobaciones aunque ARTA no esté abierto."
-    >
-      <div className="set-row">
-        <span className="inline-note set-row__text">
-          <span className={`oc-dot ${status === 'enabled' ? 'is-on' : ''}`} aria-hidden />
-          {STATUS_TEXT[status]}
-        </span>
+    <section className="eq-card" aria-labelledby="webpush-title">
+      <header className="eq-card__head eq-card__head--row">
+        <div>
+          <h2 className="eq-card__title" id="webpush-title">
+            Avisos en este navegador
+          </h2>
+          <p className="eq-card__desc">
+            <span className={`eq-dot ${status === 'enabled' ? 'is-on' : ''}`} aria-hidden />
+            {STATUS_TEXT[status]}
+          </p>
+        </div>
         {status === 'enabled' ? (
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => run(disableWebPush)}>
-            {busy ? 'Desactivando…' : 'Desactivar'}
+          <button type="button" className="btn ghost" disabled={busy} aria-busy={busy || undefined} onClick={() => run(disableWebPush, 'apagar los avisos')}>
+            {busy ? 'Apagando…' : 'Apagar'}
           </button>
         ) : status === 'disabled' ? (
-          <button type="button" className="btn" disabled={busy} onClick={() => run(enableWebPush)}>
+          <button type="button" className="btn ghost" disabled={busy} aria-busy={busy || undefined} onClick={() => run(enableWebPush, 'activar los avisos')}>
             {busy ? 'Activando…' : 'Activar'}
           </button>
         ) : null}
-      </div>
+      </header>
       {error ? (
-        <p className="oc-flash is-error" role="alert">
+        <p className="eq-form__error" role="alert">
           {error}
         </p>
       ) : null}
-    </SettingsSection>
+    </section>
   );
 }

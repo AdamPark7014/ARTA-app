@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
+import { Pill, Tile } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
 import {
   FieldSearch,
   FieldSelect,
@@ -11,7 +12,8 @@ import {
   FlashMessage,
   PageHeader,
 } from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
+import { shortDateTime } from '@/lib/format';
 
 type JobRun = {
   id: string;
@@ -48,14 +50,20 @@ const KIND_LABEL: Record<string, string> = {
 const STATUS: Record<string, { label: string; tone: string }> = {
   done: { label: 'Listo', tone: 'ok' },
   sent: { label: 'Enviado', tone: 'ok' },
-  running: { label: 'En curso', tone: 'warn' },
-  pending: { label: 'Pendiente', tone: 'warn' },
+  running: { label: 'En curso', tone: 'review' },
+  pending: { label: 'Pendiente', tone: 'review' },
   failed: { label: 'Falló', tone: 'danger' },
 };
 
 function statusBadge(status: string) {
   const s = STATUS[status];
-  return <span className={`badge ${s?.tone || ''}`}>{s?.label || 'Sin estado'}</span>;
+  return <Pill tone={s?.tone || 'quiet'}>{s?.label || 'Sin estado'}</Pill>;
+}
+
+/** El error del sistema se queda para soporte (en el `title`); a la vista, una frase. */
+function errorLine(raw?: string | null) {
+  if (!raw) return '—';
+  return 'No se completó. Reintenta o avisa a soporte.';
 }
 
 type Flash = { text: string; tone: 'success' | 'error' };
@@ -65,6 +73,7 @@ export default function DigestsPage() {
   const [outbox, setOutbox] = useState<OutboxRow[]>([]);
   const [msg, setMsg] = useState<Flash | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [jobFilter, setJobFilter] = useState('all');
   const [outboxFilter, setOutboxFilter] = useState('all');
@@ -79,11 +88,20 @@ export default function DigestsPage() {
     setOutbox(o);
   }
 
-  useEffect(() => {
+  async function firstLoad() {
     setLoading(true);
-    load()
-      .catch((e) => setMsg({ text: e.message, tone: 'error' }))
-      .finally(() => setLoading(false));
+    setLoadError(null);
+    try {
+      await load();
+    } catch (e) {
+      setLoadError(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void firstLoad();
   }, []);
 
   async function runDaily() {
@@ -91,10 +109,10 @@ export default function DigestsPage() {
     setBusy(true);
     try {
       await api('/digests/run-daily', { method: 'POST' });
-      setMsg({ text: 'Resumen diario generado', tone: 'success' });
+      setMsg({ text: 'Resumen diario generado. Los correos salen en la siguiente vuelta.', tone: 'success' });
       await load();
     } catch (e) {
-      setMsg({ text: e instanceof Error ? e.message : 'No se pudo generar', tone: 'error' });
+      setMsg({ text: userMessage(e, 'generar el resumen'), tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -106,12 +124,12 @@ export default function DigestsPage() {
     try {
       const res = await api<{ sent: number }>('/digests/flush-outbox', { method: 'POST' });
       setMsg({
-        text: res.sent === 1 ? '1 correo enviado' : `${res.sent} correos enviados`,
+        text: res.sent === 1 ? '1 correo enviado.' : res.sent ? `${res.sent} correos enviados.` : 'No había correos por enviar.',
         tone: 'success',
       });
       await load();
     } catch (e) {
-      setMsg({ text: e instanceof Error ? e.message : 'No se pudieron enviar', tone: 'error' });
+      setMsg({ text: userMessage(e, 'enviar los correos'), tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -144,14 +162,12 @@ export default function DigestsPage() {
           title="Resúmenes"
           description="Cada mañana a las 8:00, dirección y gerencias reciben lo que necesita atención: eventos en riesgo, órdenes atrasadas y firmas pendientes."
         >
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn" type="button" disabled={busy} onClick={() => runDaily()}>
-              {busy ? 'Generando…' : 'Generar resumen ahora'}
-            </button>
-            <button className="btn ghost" type="button" disabled={busy} onClick={() => flush()}>
-              Enviar correos pendientes
-            </button>
-          </div>
+          <button className="btn ghost" type="button" disabled={busy || loading} onClick={() => flush()}>
+            Enviar correos pendientes
+          </button>
+          <button className="btn" type="button" disabled={busy || loading} onClick={() => runDaily()} aria-busy={busy || undefined}>
+            {busy ? 'Trabajando…' : 'Generar resumen ahora'}
+          </button>
         </PageHeader>
         {msg ? (
           <FlashMessage variant={msg.tone} onDismiss={() => setMsg(null)}>
@@ -161,24 +177,21 @@ export default function DigestsPage() {
 
         {loading ? (
           <>
-            <LoadingKpis count={3} />
-            <LoadingBlock rows={4} label="Cargando resúmenes…" />
+            <Skeleton shape="figs" count={3} label="Cargando resúmenes" />
+            <Skeleton shape="table" count={4} label="Cargando ejecuciones" />
           </>
+        ) : loadError ? (
+          <ErrorState title="No pudimos cargar los resúmenes" error={loadError} onRetry={firstLoad} />
         ) : (
           <>
-            <div className="grid-cards kpi-grid-dense">
-              <div className="kpi">
-                <div className="label">Ejecuciones recientes</div>
-                <div className="value">{jobs.length}</div>
+            <div className="tiles dg-tiles">
+              <div className="tile tile--ink">
+                <span className="tile__label">Correos sin enviar</span>
+                <span className="tile__value">{pendingOut}</span>
+                <span className="tile__sub">{pendingOut ? 'Envíalos con «Enviar correos pendientes».' : 'Todo salió.'}</span>
               </div>
-              <div className={`kpi ${failedJobs ? 'kpi--danger' : ''}`}>
-                <div className="label">Con error</div>
-                <div className="value">{failedJobs}</div>
-              </div>
-              <div className={`kpi ${pendingOut ? 'kpi--danger' : ''}`}>
-                <div className="label">Correos sin enviar</div>
-                <div className="value">{pendingOut}</div>
-              </div>
+              <Tile label="Con error" value={failedJobs} tone={failedJobs ? 'warn' : undefined} sub="De las ejecuciones recientes" />
+              <Tile label="Ejecuciones recientes" value={jobs.length} />
             </div>
 
             <div className="dash-split">
@@ -228,8 +241,10 @@ export default function DigestsPage() {
                                   <td>{KIND_LABEL[j.kind] || 'Tarea del sistema'}</td>
                                   <td>{statusBadge(j.status)}</td>
                                   <td className="num">{j.attempts}</td>
-                                  <td className="muted">{new Date(j.createdAt).toLocaleString('es-MX')}</td>
-                                  <td className="muted">{j.error || '—'}</td>
+                                  <td className="muted">{shortDateTime(j.createdAt)}</td>
+                                  <td className="muted" title={j.error || undefined}>
+                                    {errorLine(j.error)}
+                                  </td>
                                 </tr>
                               ))}
                             </tbody>
@@ -293,7 +308,7 @@ export default function DigestsPage() {
                                   <td>{o.subject}</td>
                                   <td>{statusBadge(o.status)}</td>
                                   <td className="muted">
-                                    {o.sentAt ? new Date(o.sentAt).toLocaleString('es-MX') : '—'}
+                                    {o.sentAt ? shortDateTime(o.sentAt) : '—'}
                                   </td>
                                 </tr>
                               ))}

@@ -1,21 +1,16 @@
 'use client';
 
-import { askConfirm } from '@/components/ui/AskDialog';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { FormEvent, useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
-import {
-  ActionLink,
-  FieldCheck,
-  FieldSelect,
-  FlashMessage,
-  PageHeader,
-} from '@/components/ui/PageChrome';
-import { roleLabel } from '@arta/rbac';
-import { api } from '@/lib/api';
+import { NoAccess } from '@/components/ui/EmptyState';
+import { Field } from '@/components/ui/Field';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { FieldSelect, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { api, userMessage } from '@/lib/api';
+import { userHasPermission } from '@/lib/access-matrix';
 import { useUser } from '@/lib/user-context';
-import { fullDateTime, shortDate } from '@/lib/format';
 
 type Org = {
   id: string;
@@ -34,27 +29,6 @@ type RiskRules = { urgente: RiskRule; revisar: RiskRule };
 const DEFAULT_RISK: RiskRules = { urgente: { dias: 7, minimo: 80 }, revisar: { dias: 14, minimo: 60 } };
 
 type MeOrg = Org & { _count?: { users: number; events: number; memberships: number } };
-
-type Member = {
-  id: string;
-  email: string;
-  fullName: string;
-  roleKey: string;
-  entities: string[];
-  active: boolean;
-  lastLoginAt?: string | null;
-};
-
-type InviteRow = {
-  id: string;
-  email: string;
-  roleKey: string;
-  entities: string[];
-  expiresAt: string;
-  acceptedAt?: string | null;
-  revokedAt?: string | null;
-  createdAt: string;
-};
 
 /** Planes en lenguaje de negocio (los valores del API siguen siendo TRIAL / OPS / ENTERPRISE). */
 const PLAN_LIMITS: Record<
@@ -90,576 +64,392 @@ const BILLING_LABEL: Record<string, string> = {
   incomplete: 'Pago por completar',
 };
 
+type Billing = {
+  configured: boolean;
+  plan: string;
+  billingStatus: string;
+  stripeCustomerId?: string | null;
+};
+type Stats = { users?: number; events?: number; activeEvents?: number };
+type Note = { text: string; tone: 'success' | 'error' | 'warn' };
+
+/**
+ * Tu organización (critica-4-26): el plan y el uso que más aprieta en tinta, lo que incluye, la regla de
+ * «eventos en riesgo» y, solo para la plataforma, el directorio de organizaciones. Las personas y sus
+ * invitaciones se manejan en Usuarios (antes se repetían aquí).
+ */
 export default function OrganizationsPage() {
   const { user } = useUser();
   const isPlatform = user?.roleKey === 'super_admin';
+  const canSee = user ? userHasPermission(user.roleKey, user.permissions, ['users.manage', 'everything']) : true;
   const [me, setMe] = useState<MeOrg | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [loadError, setLoadError] = useState('');
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [billing, setBilling] = useState<Billing | null>(null);
+  const [billingFailed, setBillingFailed] = useState(false);
   const [rows, setRows] = useState<Org[]>([]);
+  const [rowsStatus, setRowsStatus] = useState<'loading' | 'ok' | 'error'>('loading');
   const [form, setForm] = useState({ name: '', slug: '' });
-  const [msg, setMsg] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<{
-    users?: number;
-    events?: number;
-    activeEvents?: number;
-  } | null>(null);
-  const [members, setMembers] = useState<Member[]>([]);
-  const [invites, setInvites] = useState<InviteRow[]>([]);
-  const [inviteForm, setInviteForm] = useState({
-    email: '',
-    roleKey: 'logistica',
-    entities: ['ARTA'] as string[],
-  });
-  const [lastInviteUrl, setLastInviteUrl] = useState('');
-  const [roles, setRoles] = useState<Array<{ key: string; label: string }>>([]);
-  const [billing, setBilling] = useState<{
-    configured: boolean;
-    plan: string;
-    billingStatus: string;
-    stripeCustomerId?: string | null;
-  } | null>(null);
+  const [formError, setFormError] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [note, setNote] = useState<Note | null>(null);
 
-  async function loadPeople(orgId: string) {
-    const [m, i, r] = await Promise.all([
-      api<Member[]>(`/organizations/${orgId}/members`).catch(() => [] as Member[]),
-      api<InviteRow[]>(`/organizations/${orgId}/invites`).catch(() => [] as InviteRow[]),
-      api<Array<{ key: string; label: string }>>('/users/roles').catch(() => []),
-    ]);
-    setMembers(m);
-    setInvites(i);
-    if (r.length) setRoles(r);
+  async function loadBilling() {
+    setBillingFailed(false);
+    try {
+      setBilling(await api<Billing>('/billing/status'));
+    } catch {
+      setBillingFailed(true);
+    }
+  }
+
+  async function loadRows() {
+    setRowsStatus('loading');
+    try {
+      setRows(await api<Org[]>('/organizations'));
+      setRowsStatus('ok');
+    } catch {
+      setRowsStatus('error');
+    }
   }
 
   async function load() {
-    const [m, list, bill] = await Promise.all([
-      api<MeOrg>('/organizations/me'),
-      api<Org[]>('/organizations').catch(() => [] as Org[]),
-      api<{
-        configured: boolean;
-        plan: string;
-        billingStatus: string;
-        stripeCustomerId?: string | null;
-      }>('/billing/status').catch(() => null),
-    ]);
-    setMe(m);
-    setRows(list);
-    setBilling(bill);
-    if (m?.id) {
-      const s = await api<{ users?: number; events?: number; activeEvents?: number }>(
-        `/organizations/${m.id}/stats`,
-      ).catch(() => null);
-      setStats(s);
-      await loadPeople(m.id);
+    setLoadError('');
+    // Una sola tanda: la organización pinta la pantalla; uso, plan y directorio llegan a la par.
+    void loadBilling();
+    if (isPlatform) void loadRows();
+    try {
+      const m = await api<MeOrg>('/organizations/me');
+      setMe(m);
+      setStatus('ok');
+      if (m?.id) {
+        api<Stats>(`/organizations/${m.id}/stats`)
+          .then(setStats)
+          .catch(() => setStats(null));
+      }
+    } catch (e) {
+      setStatus('error');
+      setLoadError(userMessage(e));
     }
   }
 
   useEffect(() => {
-    setLoading(true);
-    load()
-      .catch((e) => setMsg(e.message))
-      .finally(() => setLoading(false));
+    if (!canSee) return;
+    void load();
     if (typeof window !== 'undefined') {
       const q = new URLSearchParams(window.location.search);
-      if (q.get('billing') === 'success') setMsg('Suscripción actualizada');
-      if (q.get('billing') === 'cancel') setMsg('Pago cancelado');
+      if (q.get('billing') === 'success') setNote({ text: 'Listo: tu suscripción quedó actualizada.', tone: 'success' });
+      if (q.get('billing') === 'cancel') setNote({ text: 'Cancelaste el pago; tu plan sigue igual.', tone: 'warn' });
     }
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlatform, canSee]);
 
   async function startCheckout(plan: 'OPS' | 'ENTERPRISE') {
-    setMsg('');
+    setNote(null);
     try {
-      const res = await api<{ url: string }>('/billing/checkout', {
-        method: 'POST',
-        body: JSON.stringify({ plan }),
-      });
+      const res = await api<{ url: string }>('/billing/checkout', { method: 'POST', body: JSON.stringify({ plan }) });
       if (res.url) window.location.href = res.url;
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'No se pudo abrir el pago');
+      setNote({ text: userMessage(err, 'abrir el pago'), tone: 'error' });
     }
   }
 
   async function openPortal() {
-    setMsg('');
+    setNote(null);
     try {
       const res = await api<{ url: string }>('/billing/portal', { method: 'POST' });
       if (res.url) window.location.href = res.url;
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'No se pudo abrir la facturación');
+      setNote({ text: userMessage(err, 'abrir la facturación'), tone: 'error' });
     }
   }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
-    setMsg('');
-    try {
-      await api('/organizations', { method: 'POST', body: JSON.stringify(form) });
-      setForm({ name: '', slug: '' });
-      setMsg('Organización creada en plan de prueba');
-      await load();
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Error');
-    }
-  }
-
-  async function sendInvite(e: FormEvent) {
-    e.preventDefault();
-    if (!me?.id) return;
-    if (!inviteForm.entities.length) {
-      setMsg('Elige al menos una entidad');
+    if (!form.name.trim() || !form.slug.trim()) {
+      setFormError('Escribe el nombre y la dirección corta.');
       return;
     }
-    setMsg('');
-    setLastInviteUrl('');
+    if (!/^[a-z0-9-]+$/.test(form.slug.trim())) {
+      setFormError('La dirección corta lleva solo minúsculas, números y guiones (ej. arta-producciones).');
+      return;
+    }
+    setFormError('');
+    setCreating(true);
     try {
-      const created = await api<{ acceptUrl: string; email: string }>(
-        `/organizations/${me.id}/invites`,
-        {
-          method: 'POST',
-          body: JSON.stringify(inviteForm),
-        },
-      );
-      setInviteForm({ email: '', roleKey: inviteForm.roleKey, entities: inviteForm.entities });
-      setLastInviteUrl(created.acceptUrl);
-      setMsg(`Invitación enviada a ${created.email}`);
-      await loadPeople(me.id);
+      await api('/organizations', { method: 'POST', body: JSON.stringify({ name: form.name.trim(), slug: form.slug.trim() }) });
+      setNote({ text: `Creamos ${form.name.trim()} con 14 días de prueba.`, tone: 'success' });
+      setForm({ name: '', slug: '' });
+      await loadRows();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'No se pudo enviar la invitación');
+      setFormError(userMessage(err, 'crear la organización'));
+    } finally {
+      setCreating(false);
     }
   }
 
-  async function revokeInvite(inviteId: string) {
-    if (!me?.id) return;
-    await api(`/organizations/${me.id}/invites/${inviteId}`, { method: 'DELETE' });
-    await loadPeople(me.id);
+  async function patchOrg(o: Org, body: Record<string, unknown>, ok: string, action: string) {
+    try {
+      await api(`/organizations/${o.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      setNote({ text: ok, tone: 'success' });
+      await loadRows();
+    } catch (err) {
+      setNote({ text: userMessage(err, action), tone: 'error' });
+    }
   }
 
-  function toggleInviteEntity(ent: string) {
-    setInviteForm((f) => ({
-      ...f,
-      entities: f.entities.includes(ent)
-        ? f.entities.filter((e) => e !== ent)
-        : [...f.entities, ent],
-    }));
+  if (!canSee) {
+    return (
+      <AppShell title="Organización">
+        <div className="page-workspace">
+          <NoAccess what="Organización" />
+        </div>
+      </AppShell>
+    );
   }
 
   const plan = me?.plan || 'OPS';
   const limits = PLAN_LIMITS[plan] || PLAN_LIMITS.OPS;
-  const usersNow = stats?.users ?? me?._count?.users ?? 0;
-  const eventsNow = stats?.events ?? me?._count?.events ?? 0;
-
-  const usage = useMemo(() => {
-    const uMax = limits.users === '∞' ? null : Number(limits.users);
-    const eMax = limits.events === '∞' ? null : Number(limits.events);
-    return {
-      usersPct: uMax ? Math.min(100, Math.round((usersNow / uMax) * 100)) : 0,
-      eventsPct: eMax ? Math.min(100, Math.round((eventsNow / eMax) * 100)) : 0,
-      usersNear: uMax ? usersNow / uMax >= 0.8 : false,
-      eventsNear: eMax ? eventsNow / eMax >= 0.8 : false,
-    };
-  }, [limits, usersNow, eventsNow]);
-
+  const usersNow = stats?.users ?? me?._count?.users ?? null;
+  const eventsNow = stats?.events ?? me?._count?.events ?? null;
+  const uses = [
+    { key: 'users', label: 'Personas', now: usersNow, max: limits.users },
+    { key: 'events', label: 'Eventos', now: eventsNow, max: limits.events },
+  ].map((u) => ({ ...u, pct: u.max === '∞' || u.now === null ? 0 : Math.min(100, Math.round((u.now / Number(u.max)) * 100)) }));
+  // En tinta, el uso que más aprieta: es lo que puede obligar a cambiar de plan.
+  const [tight, other] = uses[1]!.pct > uses[0]!.pct ? [uses[1]!, uses[0]!] : [uses[0]!, uses[1]!];
   const billingLabel = billing?.billingStatus ? BILLING_LABEL[billing.billingStatus] || '' : '';
-
-  const msgVariant =
-    msg === 'Pago cancelado' || msg === 'Elige al menos una entidad'
-      ? 'warn'
-      : msg === 'Organización creada en plan de prueba' ||
-          msg === 'Suscripción actualizada' ||
-          msg.startsWith('Invitación enviada')
-        ? 'success'
-        : 'error';
+  const upgrade: 'OPS' | 'ENTERPRISE' | null = billing?.configured ? (plan === 'TRIAL' ? 'OPS' : plan === 'OPS' ? 'ENTERPRISE' : null) : null;
 
   return (
-    <AppShell title="Organizaciones">
-      <div className="stack page-workspace">
+    <AppShell title="Organización">
+      <div className="stack page-workspace eq-account eq-org">
         <PageHeader
-          title="Organizaciones"
-          description="Cada organización tiene su propio equipo y sus eventos; el plan marca cuántos caben."
-        />
-        {msg ? (
-          <FlashMessage variant={msgVariant} onDismiss={() => setMsg('')}>
-            {msg}
+          title="Organización"
+          pending={status === 'loading'}
+          description={me ? `${me.name} · plan ${limits.label}${billingLabel ? ` · ${billingLabel.toLowerCase()}` : ''}` : undefined}
+        >
+          <Link className="btn ghost" href="/users">
+            Personas del equipo
+          </Link>
+        </PageHeader>
+
+        {note ? (
+          <FlashMessage variant={note.tone} onDismiss={() => setNote(null)}>
+            {note.text}
           </FlashMessage>
         ) : null}
 
-        {loading ? (
+        {status === 'error' ? (
+          <ErrorState title="No pudimos cargar tu organización" detail={loadError || undefined} onRetry={load} />
+        ) : status === 'loading' ? (
           <>
-            <LoadingKpis count={3} />
-            <LoadingBlock rows={4} label="Cargando organizaciones…" />
+            <Skeleton shape="figs" count={3} label="Cargando tu organización" />
+            <Skeleton shape="text" count={3} label="Cargando reglas" />
           </>
-        ) : (
+        ) : me ? (
           <>
-            {me ? (
-              <section className="org-card">
-                <div className="org-card__main">
-                  <p className="ph__eyebrow">Tu organización</p>
-                  <h2 className="org-card__name">{me.name}</h2>
-                  <p className="org-card__meta">
-                    <span className="pill">Plan {limits.label}</span>
-                    {typeof stats?.activeEvents === 'number' ? (
-                      <span>
-                        {stats.activeEvents} {stats.activeEvents === 1 ? 'evento activo' : 'eventos activos'}
-                      </span>
-                    ) : null}
-                    {billingLabel ? <span>{billingLabel}</span> : null}
-                  </p>
-                  <div className="org-usage">
-                    <UsageMeter label="Personas" now={usersNow} max={limits.users} pct={usage.usersPct} near={usage.usersNear} />
-                    <UsageMeter label="Eventos" now={eventsNow} max={limits.events} pct={usage.eventsPct} near={usage.eventsNear} />
+            <div className="eq-org__figs">
+              <section className="eq-ink" aria-labelledby="org-tight">
+                <p className="eq-ink__label" id="org-tight">
+                  {tight.label} en el plan {limits.label}
+                </p>
+                <p className="eq-ink__value">
+                  {tight.now ?? '—'}
+                  <small>{tight.max === '∞' ? 'sin tope' : `de ${tight.max}`}</small>
+                </p>
+                {tight.max !== '∞' && tight.now !== null ? (
+                  <span className="eq-ink__meter" aria-hidden>
+                    <i style={{ width: `${tight.pct}%` }} />
+                  </span>
+                ) : null}
+                <p className="eq-ink__sub">
+                  {tight.max === '∞'
+                    ? 'Tu plan no tiene tope.'
+                    : tight.pct >= 80
+                      ? `Te quedan ${Number(tight.max) - (tight.now ?? 0)}: estás cerca del tope del plan.`
+                      : `Te quedan ${Number(tight.max) - (tight.now ?? 0)} antes del tope.`}
+                </p>
+                {upgrade ? (
+                  <div className="eq-ink__act">
+                    <button className="btn" type="button" onClick={() => void startCheckout(upgrade)}>
+                      Contratar {PLAN_LIMITS[upgrade]!.label}
+                    </button>
                   </div>
-                </div>
-                <div className="org-card__plan">
-                  <p className="ph__eyebrow">Incluye</p>
-                  <ul className="org-features">
-                    {limits.features.map((f) => (
-                      <li key={f}>{f}</li>
-                    ))}
-                  </ul>
-                  {billing?.configured || billing?.stripeCustomerId ? (
-                    <div className="org-card__actions">
-                      {billing?.configured && plan !== 'OPS' ? (
-                        <button className="btn" type="button" onClick={() => startCheckout('OPS')}>
-                          Contratar Operación
-                        </button>
-                      ) : null}
-                      {billing?.configured && plan !== 'ENTERPRISE' ? (
-                        <button className="btn ghost" type="button" onClick={() => startCheckout('ENTERPRISE')}>
-                          Contratar Empresa
-                        </button>
-                      ) : null}
-                      {billing?.stripeCustomerId ? (
-                        <button className="btn ghost" type="button" onClick={openPortal}>
-                          Facturas y forma de pago
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
+                ) : null}
               </section>
-            ) : null}
 
-            {me && me.id ? (
+              <section className="eq-card eq-fig" aria-labelledby="org-other">
+                <p className="eq-fig__label" id="org-other">
+                  {other.label}
+                </p>
+                <p className="eq-fig__value">
+                  {other.now ?? '—'}
+                  <small>{other.max === '∞' ? 'sin tope' : `de ${other.max}`}</small>
+                </p>
+                {other.max !== '∞' && other.now !== null ? (
+                  <span className="eq-fig__meter" aria-hidden>
+                    <i style={{ width: `${other.pct}%` }} />
+                  </span>
+                ) : null}
+                <p className="eq-fig__sub">
+                  {typeof stats?.activeEvents === 'number' && other.key === 'events'
+                    ? `${stats.activeEvents} ${stats.activeEvents === 1 ? 'activo ahora' : 'activos ahora'}`
+                    : other.now === null
+                      ? 'Sin datos'
+                      : 'en uso'}
+                </p>
+              </section>
+
+              <section className="eq-card eq-fig" aria-labelledby="org-incl">
+                <p className="eq-fig__label" id="org-incl">
+                  El plan {limits.label} incluye
+                </p>
+                <ul className="eq-features">
+                  {limits.features.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+                {billingFailed ? (
+                  <ErrorState compact title="No pudimos leer tu facturación" onRetry={loadBilling} />
+                ) : billing?.stripeCustomerId ? (
+                  <button className="btn-quiet eq-fig__link" type="button" onClick={() => void openPortal()}>
+                    Facturas y forma de pago
+                  </button>
+                ) : null}
+              </section>
+            </div>
+
+            {me.id ? (
               <RiskSettings
                 key={JSON.stringify(me.settingsJson?.riesgo ?? null)}
                 orgId={me.id}
                 saved={me.settingsJson?.riesgo}
-                onSaved={load}
-                onError={setMsg}
+                onSaved={async () => {
+                  setNote({ text: 'Guardamos cuándo un evento sale en riesgo.', tone: 'success' });
+                  try {
+                    setMe(await api<MeOrg>('/organizations/me'));
+                  } catch {
+                    /* La regla ya se guardó; la recarga es solo para refrescar. */
+                  }
+                }}
               />
             ) : null}
-
-            <div className="panel">
-              <div className="panel-head">
-                <h2>Directorio · {rows.length}</h2>
-              </div>
-              {!rows.length ? (
-                <div className="panel-body">
-                  <EmptyState
-                    title="Sin otras organizaciones"
-                    description="Aquí aparecen las organizaciones de la plataforma cuando tienes permiso de dirección."
-                  />
-                </div>
-              ) : (
-                <div className="table-wrap">
-                  <table className="table table-sticky org-table">
-                    <colgroup>
-                      <col />
-                      <col style={{ width: 170 }} />
-                      <col style={{ width: 150 }} />
-                      <col style={{ width: 110 }} />
-                      <col style={{ width: 110 }} />
-                    </colgroup>
-                    <thead>
-                      <tr>
-                        <th>Organización</th>
-                        <th>Plan</th>
-                        <th>Dos pasos</th>
-                        <th className="num">Personas</th>
-                        <th className="num">Eventos</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((o) => (
-                        <tr key={o.id}>
-                          <td>
-                            <span className="org-table__name">{o.name}</span>
-                            <span className="org-table__sub">
-                              {o.slug}
-                              {!o.active ? ' · desactivada' : ''}
-                            </span>
-                          </td>
-                          <td>
-                            {isPlatform ? (
-                              <FieldSelect
-                                value={o.plan}
-                                onChange={async (v) => {
-                                  try {
-                                    await api(`/organizations/${o.id}`, {
-                                      method: 'PATCH',
-                                      body: JSON.stringify({ plan: v }),
-                                    });
-                                    await load();
-                                  } catch (err) {
-                                    setMsg(err instanceof Error ? err.message : 'No se pudo cambiar el plan');
-                                  }
-                                }}
-                                label={`Plan de ${o.name}`}
-                                options={Object.entries(PLAN_LIMITS).map(([value, p]) => ({ value, label: p.label }))}
-                              />
-                            ) : (
-                              <span className="pill">{(PLAN_LIMITS[o.plan] || PLAN_LIMITS.OPS).label}</span>
-                            )}
-                          </td>
-                          <td>
-                            <label className="toggle-inline">
-                              <input
-                                type="checkbox"
-                                checked={!!o.settingsJson?.require2fa}
-                                onChange={async (e) => {
-                                  try {
-                                    await api(`/organizations/${o.id}`, {
-                                      method: 'PATCH',
-                                      body: JSON.stringify({ require2fa: e.target.checked }),
-                                    });
-                                    await load();
-                                  } catch (err) {
-                                    setMsg(err instanceof Error ? err.message : 'No se pudo cambiar la verificación');
-                                  }
-                                }}
-                              />
-                              <span>{o.settingsJson?.require2fa ? 'Obligatoria' : 'Opcional'}</span>
-                            </label>
-                          </td>
-                          <td className="num">{o._count?.users ?? 0}</td>
-                          <td className="num">{o._count?.events ?? 0}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {isPlatform ? (
-                <form className="org-new" onSubmit={onCreate}>
-                  <span className="org-new__title">Nueva organización</span>
-                  <input
-                    required
-                    aria-label="Nombre de la organización"
-                    placeholder="Nombre"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  />
-                  <input
-                    required
-                    aria-label="Identificador para la dirección web"
-                    placeholder="identificador-web"
-                    value={form.slug}
-                    onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                  />
-                  <button className="btn ghost" type="submit">
-                    Crear en prueba
-                  </button>
-                </form>
-              ) : null}
-            </div>
-
-            {me ? (
-              <div className="users-layout">
-                <div className="panel">
-                  <div className="panel-head">
-                    <h2>Invitar a alguien</h2>
-                  </div>
-                  <div className="panel-body">
-                    <form className="form" onSubmit={sendInvite}>
-                      <label>
-                        Correo
-                        <input
-                          required
-                          type="email"
-                          placeholder="nombre@correo.com"
-                          value={inviteForm.email}
-                          onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-                        />
-                      </label>
-                      <label>
-                        Rol
-                        <FieldSelect
-                          value={inviteForm.roleKey}
-                          onChange={(v) => setInviteForm({ ...inviteForm, roleKey: v })}
-                          label="Rol del invitado"
-                          options={(roles.length ? roles : [{ key: 'logistica', label: 'Logística' }]).map((r) => ({
-                            value: r.key,
-                            label: r.label,
-                          }))}
-                        />
-                      </label>
-                      <div className="row" style={{ gap: 16 }}>
-                        {(['ARTA', 'EXPLANADA'] as const).map((ent) => (
-                          <FieldCheck
-                            key={ent}
-                            checked={inviteForm.entities.includes(ent)}
-                            onChange={() => toggleInviteEntity(ent)}
-                            label={ent === 'ARTA' ? 'Arta' : 'Auditorio'}
-                          />
-                        ))}
-                      </div>
-                      <p className="muted kpi-sub" style={{ margin: 0 }}>
-                        Le llega un enlace para elegir su contraseña; vale 7 días.
-                      </p>
-                      <button className="btn" type="submit">
-                        Enviar invitación
-                      </button>
-                    </form>
-                    {lastInviteUrl ? (
-                      <p className="muted" style={{ marginTop: 12, fontSize: 13, wordBreak: 'break-all' }}>
-                        Si el correo no llega, comparte este enlace: <a href={lastInviteUrl}>{lastInviteUrl}</a>
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="panel-head panel-head--sub">
-                    <h2>Invitaciones · {invites.length}</h2>
-                  </div>
-                  {!invites.length ? (
-                    <div className="panel-body">
-                      <p className="muted kpi-sub" style={{ margin: 0 }}>
-                        Sin invitaciones por ahora.
-                      </p>
-                    </div>
-                  ) : (
-                    <ul className="org-invites">
-                      {invites.map((inv) => {
-                        const status = inv.acceptedAt
-                          ? 'Aceptada'
-                          : inv.revokedAt
-                            ? 'Revocada'
-                            : new Date(inv.expiresAt) < new Date()
-                              ? 'Vencida'
-                              : 'Pendiente';
-                        return (
-                          <li key={inv.id} className="org-invites__row">
-                            <span className="org-invites__main">
-                              <span className="org-invites__email">{inv.email}</span>
-                              <span className="org-invites__meta">
-                                {roleLabel(inv.roleKey)} · {status}
-                              </span>
-                            </span>
-                            {status === 'Pendiente' ? (
-                              <button
-                                className="btn-quiet btn-quiet--danger"
-                                type="button"
-                                onClick={async () => {
-                                  if (await askConfirm({ title: `¿Revocar la invitación de ${inv.email}?`, confirmLabel: 'Revocar', danger: true })) void revokeInvite(inv.id);
-                                }}
-                              >
-                                Revocar
-                              </button>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-
-                <div className="panel">
-                  <div className="panel-head">
-                    <h2>Miembros · {members.length}</h2>
-                    <ActionLink href="/users" variant="ghost">
-                      Administrar en Usuarios
-                    </ActionLink>
-                  </div>
-                  {!members.length ? (
-                    <div className="panel-body">
-                      <EmptyState
-                        title="Sin miembros listados"
-                        description="Aparecen cuando tienes permiso para administrar usuarios."
-                      />
-                    </div>
-                  ) : (
-                    <div className="table-wrap">
-                      <table className="table table-sticky org-members">
-                        <colgroup>
-                          <col />
-                          <col style={{ width: 200 }} />
-                          <col style={{ width: 150 }} />
-                          <col style={{ width: 120 }} />
-                        </colgroup>
-                        <thead>
-                          <tr>
-                            <th>Nombre</th>
-                            <th>Rol</th>
-                            <th>Entidades</th>
-                            <th>Último acceso</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {members.map((u) => (
-                            <tr key={u.id}>
-                              <td>
-                                <span className="org-table__name">{u.fullName}</span>
-                                <span className="org-table__sub">
-                                  {u.email}
-                                  {!u.active ? ' · inactivo' : ''}
-                                </span>
-                              </td>
-                              <td className="muted">{roleLabel(u.roleKey)}</td>
-                              <td className="muted">
-                                {u.entities.map((e) => (e === 'EXPLANADA' ? 'Auditorio' : 'Arta')).join(' · ')}
-                              </td>
-                              <td className="muted t-num">
-                                {u.lastLoginAt ? (
-                                  <time dateTime={u.lastLoginAt} title={fullDateTime(u.lastLoginAt)}>
-                                    {shortDate(u.lastLoginAt)}
-                                  </time>
-                                ) : (
-                                  'Nunca'
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : null}
           </>
-        )}
+        ) : null}
+
+        {isPlatform ? (
+          <section className="eq-card eq-orgs" aria-labelledby="org-dir">
+            <header className="eq-card__head">
+              <h2 className="eq-card__title" id="org-dir">
+                Organizaciones de la plataforma
+                {rowsStatus === 'ok' ? <span className="eq-card__count">{rows.length}</span> : null}
+              </h2>
+              <p className="eq-card__desc">Solo tú las ves. Cada una tiene su propio equipo y sus eventos.</p>
+            </header>
+            {rowsStatus === 'loading' ? (
+              <Skeleton shape="table" count={3} label="Cargando organizaciones" />
+            ) : rowsStatus === 'error' ? (
+              <ErrorState compact title="No pudimos cargar las organizaciones" onRetry={loadRows} />
+            ) : !rows.length ? (
+              <EmptyLite icon="+" title="Aún no hay otras organizaciones" text="Crea la primera abajo; empieza con 14 días de prueba." />
+            ) : (
+              <table className="eq-table eq-orgs__table">
+                <thead>
+                  <tr>
+                    <th scope="col">Organización</th>
+                    <th scope="col">Plan</th>
+                    <th scope="col">Verificación en dos pasos</th>
+                    <th scope="col" className="num">
+                      Personas
+                    </th>
+                    <th scope="col" className="num">
+                      Eventos
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((o) => (
+                    <tr key={o.id} className={`eq-row ${!o.active ? 'is-muted' : ''}`}>
+                      <td className="eq-orgs__name">
+                        <span className="eq-row__name" title={o.name}>
+                          {o.name}
+                        </span>
+                        {!o.active ? <span className="eq-row__sub">Desactivada</span> : null}
+                      </td>
+                      <td className="eq-orgs__plan" data-label="Plan">
+                        <FieldSelect
+                          value={o.plan}
+                          onChange={(v) => void patchOrg(o, { plan: v }, `${o.name} quedó en el plan ${(PLAN_LIMITS[v] || PLAN_LIMITS.OPS).label}.`, 'cambiar el plan')}
+                          label={`Plan de ${o.name}`}
+                          options={Object.entries(PLAN_LIMITS).map(([value, p]) => ({ value, label: p.label }))}
+                        />
+                      </td>
+                      <td className="eq-orgs__twofa">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={!!o.settingsJson?.require2fa}
+                          aria-label={`Verificación en dos pasos obligatoria en ${o.name}`}
+                          className={`eq-mini-switch ${o.settingsJson?.require2fa ? 'is-on' : ''}`}
+                          onClick={() =>
+                            void patchOrg(
+                              o,
+                              { require2fa: !o.settingsJson?.require2fa },
+                              o.settingsJson?.require2fa ? `${o.name}: la verificación ya es opcional.` : `${o.name}: la verificación ahora es obligatoria.`,
+                              'cambiar la verificación',
+                            )
+                          }
+                        >
+                          <span className="eq-switch" aria-hidden>
+                            <span className="eq-switch__knob" />
+                          </span>
+                          <span>{o.settingsJson?.require2fa ? 'Obligatoria' : 'Opcional'}</span>
+                        </button>
+                      </td>
+                      <td className="num" data-label="Personas">
+                        {o._count?.users ?? '—'}
+                      </td>
+                      <td className="num" data-label="Eventos">
+                        {o._count?.events ?? '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {rowsStatus === 'ok' ? (
+              <form className="eq-org-new" onSubmit={onCreate} noValidate>
+                <p className="eq-org-new__title">Nueva organización</p>
+                <Field label="Nombre">
+                  <input className="field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ej. Arta Producciones" />
+                </Field>
+                <Field label="Dirección corta" hint="Se usa en el enlace de la organización.">
+                  <input
+                    className="field"
+                    value={form.slug}
+                    onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })}
+                    placeholder="arta-producciones"
+                    autoCapitalize="none"
+                  />
+                </Field>
+                <button className="btn ghost" type="submit" disabled={creating} aria-busy={creating || undefined}>
+                  {creating ? 'Creando…' : 'Crear organización'}
+                </button>
+                {formError ? (
+                  <p className="eq-form__error" role="alert">
+                    {formError}
+                  </p>
+                ) : (
+                  <p className="eq-org-new__hint">Empieza con 14 días de prueba; el plan se cambia arriba.</p>
+                )}
+              </form>
+            ) : null}
+          </section>
+        ) : null}
       </div>
     </AppShell>
-  );
-}
-
-/** Uso del plan: cifra, tope y barra fina. Cerca del tope, el detalle avisa (sin teñir la tarjeta). */
-function UsageMeter({
-  label,
-  now,
-  max,
-  pct,
-  near,
-}: {
-  label: string;
-  now: number;
-  max: number | '∞';
-  pct: number;
-  near: boolean;
-}) {
-  return (
-    <div className="usage">
-      <div className="usage__head">
-        <span className="usage__label">{label}</span>
-        <span className="usage__value">
-          {now}
-          <span className="usage__max"> {max === '∞' ? 'sin tope' : `de ${max}`}</span>
-        </span>
-      </div>
-      {max !== '∞' ? (
-        <div className="usage__bar" aria-hidden>
-          <span style={{ width: `${pct}%` }} />
-        </div>
-      ) : null}
-      {near ? <span className="usage__warn">Cerca del tope del plan</span> : null}
-    </div>
   );
 }
 
@@ -671,45 +461,55 @@ function RiskSettings({
   orgId,
   saved,
   onSaved,
-  onError,
 }: {
   orgId: string;
   saved?: Partial<RiskRules> | null;
   onSaved: () => Promise<void> | void;
-  onError: (msg: string) => void;
 }) {
-  const [rules, setRules] = useState<RiskRules>({
+  const initial: RiskRules = {
     urgente: { ...DEFAULT_RISK.urgente, ...(saved?.urgente || {}) },
     revisar: { ...DEFAULT_RISK.revisar, ...(saved?.revisar || {}) },
-  });
+  };
+  const [rules, setRules] = useState<RiskRules>(initial);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
+  const dirty = JSON.stringify(rules) !== JSON.stringify(initial);
 
   const set = (level: keyof RiskRules, key: keyof RiskRule, value: string) => {
-    setDone(false);
+    setError('');
     setRules((r) => ({ ...r, [level]: { ...r[level], [key]: Number(value) } }));
   };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    const bad = (['urgente', 'revisar'] as const).some(
+      (l) => !(rules[l].dias >= 1 && rules[l].dias <= 90 && rules[l].minimo >= 1 && rules[l].minimo <= 100),
+    );
+    if (bad) {
+      setError('Los días van de 1 a 90 y el avance de 1 a 100 %.');
+      return;
+    }
     setBusy(true);
     try {
       await api(`/organizations/${orgId}`, { method: 'PATCH', body: JSON.stringify({ riesgo: rules }) });
-      setDone(true);
       await onSaved();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'No se pudieron guardar los umbrales de riesgo');
+      setError(userMessage(err, 'guardar la regla de riesgo'));
     } finally {
       setBusy(false);
     }
   };
 
   const row = (level: keyof RiskRules, label: string, hint: string) => (
-    <div className="org-risk__row">
-      <span className="org-risk__level">{label}</span>
-      <label>
+    <div className="eq-rule">
+      <div className="eq-rule__head">
+        <span className="eq-rule__level">{label}</span>
+        <span className="eq-rule__hint">{hint}</span>
+      </div>
+      <div className="eq-rule__line">
         <span>a</span>
         <input
+          className="field"
           type="number"
           min={1}
           max={90}
@@ -718,11 +518,9 @@ function RiskSettings({
           value={rules[level].dias}
           onChange={(e) => set(level, 'dias', e.target.value)}
         />
-        <span>días o menos</span>
-      </label>
-      <label>
-        <span>con menos de</span>
+        <span>días o menos, con menos de</span>
         <input
+          className="field"
           type="number"
           min={1}
           max={100}
@@ -732,28 +530,38 @@ function RiskSettings({
           onChange={(e) => set(level, 'minimo', e.target.value)}
         />
         <span>% de avance</span>
-      </label>
-      <span className="org-risk__hint">{hint}</span>
+      </div>
     </div>
   );
 
   return (
-    <form className="panel org-risk" onSubmit={save}>
-      <div className="panel-head">
-        <h2>Eventos en riesgo</h2>
-      </div>
-      <p className="t-small t-muted">
-        Solo se marca un evento cerca de su fecha y con poco avance. Lejos de la fecha, cerrado o ya pasado, no
-        avisa; al cerrarlo o pasar su fecha, sus formatos cuentan 100 %.
-      </p>
-      {row('urgente', 'En riesgo', 'Urgente: avisa a dirección y a la gerencia.')}
+    <form className="eq-card org-risk eq-risk" onSubmit={save} noValidate aria-labelledby="org-risk-title">
+      <header className="eq-card__head">
+        <h2 className="eq-card__title" id="org-risk-title">
+          Cuándo un evento sale en riesgo
+        </h2>
+        <p className="eq-card__desc">
+          Solo cerca de su fecha y con poco avance. Lejos de la fecha, cerrado o ya pasado, no avisa. Lo usan Inicio, Eventos y los avisos.
+        </p>
+      </header>
+      {row('urgente', 'En riesgo', 'Avisa a dirección y a la gerencia.')}
       {row('revisar', 'Por revisar', 'Un aviso para enterarse, sin urgencia.')}
-      <div className="org-risk__actions">
-        <button className="btn" type="submit" disabled={busy}>
-          {busy ? 'Guardando…' : 'Guardar'}
-        </button>
-        {done ? <span className="t-small t-muted">Guardado.</span> : null}
-      </div>
+      {error ? (
+        <p className="eq-form__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {/* El pie aparece solo con cambios: la regla no se guarda sola. */}
+      {dirty || busy ? (
+        <div className="eq-card__foot">
+          <button className="btn ghost" type="button" disabled={busy} onClick={() => setRules(initial)}>
+            Descartar
+          </button>
+          <button className="btn" type="submit" disabled={busy} aria-busy={busy || undefined}>
+            {busy ? 'Guardando…' : 'Guardar regla'}
+          </button>
+        </div>
+      ) : null}
     </form>
   );
 }

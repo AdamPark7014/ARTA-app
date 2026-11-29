@@ -85,6 +85,12 @@
   line-clamp: 2;
 }
 
+.ev-lead--wide .ev-lead__title {
+  /* La cifra de 40 no cabe en el recorte de dos renglones del nombre: aquí el título es una sola frase. */
+  display: block;
+  overflow: visible;
+}
+
 .ev-lead__figure {
   font-size: var(--fs-40);
   line-height: 1;
@@ -189,7 +195,19 @@
 /* Lo que viene: tres cifras en renglones planos. */
 .ev-sum {
   grid-column: span 4;
-  justify-content: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+
+.ev-sum .mz-tile__head {
+  margin-bottom: 0;
+}
+
+.ev-sum .mz-tile__head h3 {
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-20);
 }
 
 .ev-sum__list {
@@ -521,37 +539,56 @@
     display: none;
   }
 
+  /* «Lo que viene» repite lo que ya dicen las píldoras de cada renglón: en el teléfono cede su lugar a la lista. */
   .ev-sum {
-    padding-block: var(--sp-16);
-  }
-
-  .ev-sum__list dd {
-    font-size: var(--fs-20);
-  }
-
-  .ev-sum__list dt {
-    font-size: var(--fs-12);
-    line-height: var(--lh-12);
+    display: none;
   }
 
   .ev-listtile {
-    padding: var(--sp-4) var(--tile-pad);
+    padding: var(--sp-4) var(--sp-16);
   }
 
+  .ev-listtile__title {
+    margin: var(--sp-12) 0 var(--sp-4);
+  }
+
+  /* Renglón de dos líneas (~68 px): el nombre a todo el ancho; abajo cuándo/dónde y, a la derecha, % y estado. */
   .ev-row {
     grid-template-columns: 40px minmax(0, 1fr) auto;
     grid-template-areas:
-      'date main main'
-      'date next end';
+      'date name name'
+      'date meta end';
+    align-items: center;
     gap: var(--sp-4) var(--sp-12);
-    min-height: 0;
-    padding: var(--sp-12);
+    min-height: 64px;
+    margin: 0;
+    padding: var(--sp-12) 0;
+  }
+
+  .ev-row__main {
+    display: contents;
+  }
+
+  .ev-row__name {
+    grid-area: name;
+  }
+
+  .ev-row__meta {
+    grid-area: meta;
+  }
+
+  /* El recinto no cabe junto al estado (quedaba en «Au…»): en el teléfono el renglón dice cuándo; dónde, el evento. */
+  .ev-row__place {
+    display: none;
+  }
+
+  .ev-row:hover {
+    background: transparent;
   }
 
   .ev-row__date {
     width: 40px;
     height: 40px;
-    align-self: start;
   }
 
   .ev-row__day {
@@ -568,14 +605,23 @@
     flex-wrap: nowrap;
   }
 
-  /* En el teléfono «Lo siguiente» cede su lugar al avance y al estado. */
+  /* En el teléfono «Lo siguiente» y la barra ceden su lugar: el estado y el % bastan. */
   .ev-row__next {
     display: none;
   }
 
   .ev-row__end {
-    grid-column: 2 / -1;
-    justify-content: space-between;
+    gap: var(--sp-8);
+  }
+
+  .ev-row__progress .meter {
+    display: none;
+  }
+
+  .ev-row__progress .t-num {
+    min-width: 0;
+    font-size: var(--fs-12);
+    line-height: var(--lh-12);
   }
 
   .ev-row__flag {

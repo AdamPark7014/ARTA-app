@@ -591,9 +591,8 @@ export default function DashboardPage() {
             {
               key: 'po',
               title: 'Órdenes por autorizar o pagar',
-              sub: `${moneyKpi(k.poPipelineAmount)} en total${
-                k.poAgingOver7 ? `; ${plural(k.poAgingOver7, 'lleva', 'llevan')} más de 7 días` : ''
-              }`,
+              // Corto: en el teléfono el renglón mide 258 px.
+              sub: `${moneyKpi(k.poPipelineAmount)}${k.poAgingOver7 ? `; ${k.poAgingOver7} con más de 7 días` : ''}`,
               verb: 'Ver órdenes',
               // Con órdenes viejas se ve todo; si no, lo que falta autorizar.
               href: k.poAgingOver7 ? '/purchase-orders?seccion=all' : '/purchase-orders?seccion=auth',
@@ -707,7 +706,12 @@ export default function DashboardPage() {
                 <span className="mz-fig__label" id="home-fig-po">
                   Comprometido sin pagar
                 </span>
-                <span className="mz-fig__value t-num">{moneyKpi(k.poPipelineAmount)}</span>
+                <span className="mz-fig__line">
+                  <span className="mz-fig__value t-num">{moneyKpi(k.poPipelineAmount)}</span>
+                  {!poBars.length && k.poAgingOver7 ? (
+                    <span className="mz-fig__calm">{`${k.poAgingOver7} con más de 7 días`}</span>
+                  ) : null}
+                </span>
               </Link>
               {poBars.length ? (
                 <ul className="mz-bars">
@@ -731,9 +735,7 @@ export default function DashboardPage() {
                 <div className="mz-fig__foot">
                   <p className="mz-fig__sub">
                     {k.poPipelineAmount
-                      ? `Órdenes por autorizar o pagar${
-                          k.poAgingOver7 ? `; ${plural(k.poAgingOver7, 'lleva', 'llevan')} más de 7 días` : ''
-                        }.`
+                      ? 'Suma de las órdenes que faltan por autorizar o por pagar.'
                       : 'No hay órdenes por autorizar ni por pagar.'}
                   </p>
                   <Link className="mz-tile__link" href="/purchase-orders">

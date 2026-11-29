@@ -57,7 +57,8 @@ export function EventAdendumPanel({
   const toPay = live.filter((p) => p.status === 'AUTHORIZED');
   const toAuth = live.filter((p) => poIsPending(p.status));
   const paid = live.filter((p) => p.status === 'PAID');
-  const noProof = toPay.filter((p) => poNeedsProof('ADENDUM') && !p.proofs?.length).length;
+  const noProofList = toPay.filter((p) => poNeedsProof('ADENDUM') && !p.proofs?.length);
+  const noProof = noProofList.length;
   const canAdd = canCreate && !closed;
 
   function start() {
@@ -77,7 +78,7 @@ export function EventAdendumPanel({
   /** El dato que manda: lo que falta pagar; si ya no falta nada, lo pagado. */
   const ink = toPay.length
     ? {
-        label: 'Por pagar',
+        label: 'Por pagar en adendums',
         value: moneyKpi(sum(toPay)),
         sub: [
           `${toPay.length} ${toPay.length === 1 ? 'adendum autorizado' : 'adendums autorizados'}`,
@@ -129,7 +130,7 @@ export function EventAdendumPanel({
         </div>
       ) : (
         <>
-          <div className="tiles ad-tiles">
+          <div className={`tiles ad-tiles ${noProof && !closed ? 'has-act' : ''}`}>
             <Tile
               label={ink.label}
               value={ink.value}
@@ -140,6 +141,12 @@ export function EventAdendumPanel({
                 </>
               }
             />
+            {noProof && !closed ? (
+              // La tarea que sigue, dentro de la tinta: abre la orden con el bloque de comprobantes.
+              <Link className="ad-ink__act" href={`/events/${event.id}?tab=ocs&po=${noProofList[0].id}`}>
+                {noProof === 1 ? 'Subir comprobante' : `Subir comprobantes (${noProof})`}
+              </Link>
+            ) : null}
           </div>
 
           <div className="surface ad-list">

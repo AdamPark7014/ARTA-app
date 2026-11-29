@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 
 type Props = {
   eventId: string;
@@ -37,7 +37,7 @@ export function BoleteraEmbed({ eventId, url, canEdit, onChanged, flash }: Props
       flash(next ? 'Liga de la boletera guardada' : 'Liga de la boletera quitada');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo guardar la liga', 'error');
+      flash(userMessage(e, 'guardar la liga'), 'error');
     } finally {
       setSaving(false);
     }

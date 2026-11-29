@@ -189,6 +189,22 @@ export function EventFinancePanel({
         .join(' · ')
     : '';
 
+  /**
+   * Sustituir la corrida interna por un Excel hecho fuera. Con corrida ya cargada vive en la ficha del
+   * archivo, junto a «Subir nueva versión» (no compite arriba como si fuera la tarea de la pestaña).
+   */
+  const externalButton = (size: 'sm' | 'quiet') => (
+    <UploadButton
+      accept=".xlsx,.xls"
+      size="sm"
+      variant={size === 'quiet' ? 'quiet' : undefined}
+      title="Sustituye la corrida interna por un Excel hecho fuera del panel; se pide el motivo"
+      onPick={([f]) => replaceExternal(f)}
+    >
+      Reemplazar por externo
+    </UploadButton>
+  );
+
   return (
     <div className="sx-stack fin-run">
       <SectionHead
@@ -205,16 +221,7 @@ export function EventFinancePanel({
           )
         }
       >
-        {editable && !replaced ? (
-          <UploadButton
-            accept=".xlsx,.xls"
-            size="sm"
-            title="Sustituye la corrida interna por un Excel hecho fuera del panel"
-            onPick={([f]) => replaceExternal(f)}
-          >
-            Reemplazar por externo
-          </UploadButton>
-        ) : null}
+        {editable && !replaced && !corrida ? externalButton('sm') : null}
         {editable && replaced ? (
           <button className="btn ghost btn-sm" type="button" onClick={() => void restoreInternal()}>
             Revertir a interno
@@ -230,23 +237,29 @@ export function EventFinancePanel({
               label: 'Utilidad estimada',
               value: signed(totals.net),
               tone: totals.net < 0 ? 'danger' : undefined,
-              sub: margin == null ? 'Sin ingresos capturados' : `Margen de ${margin} %${totals.locked ? ' · corrida cerrada' : ''}`,
+              sub: margin == null ? 'Sin ingresos capturados' : `Margen de ${margin} %`,
             },
             {
               label: 'Ingresos',
               value: moneyKpi(totals.income),
-              sub: totals.title ? `Según «${totals.title}»` : 'Según la corrida capturada',
+              // El nombre de la corrida ya está en la ficha del archivo: aquí solo su estado.
+              sub: totals.locked ? 'Corrida cerrada' : 'Corrida abierta',
             },
             {
               label: 'Egresos',
               value: moneyKpi(totals.expense),
               meter: totals.income > 0 ? Math.min(100, (totals.expense / totals.income) * 100) : undefined,
-              sub: [
-                totals.income > 0 ? `${Math.round((totals.expense / totals.income) * 100)} % de los ingresos` : null,
-                poPaid ? `aparte, ${moneyKpi(poPaid)} pagados en OC` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ') || 'Sin contar órdenes de compra',
+              // Dos datos en dos renglones: el peso sobre ingresos y lo pagado en OC, que va aparte.
+              sub: (
+                <>
+                  {totals.income > 0 ? (
+                    <span className="fin-run__sub-line">{Math.round((totals.expense / totals.income) * 100)} % de ingresos</span>
+                  ) : null}
+                  <span className="fin-run__sub-line">
+                    {poPaid ? `+ ${moneyKpi(poPaid)} pagado en OC` : 'Sin contar órdenes de compra'}
+                  </span>
+                </>
+              ),
             },
           ]}
         />
@@ -297,6 +310,7 @@ export function EventFinancePanel({
                   Subir nueva versión
                 </UploadButton>
               ) : null}
+              {editable && !replaced ? externalButton('quiet') : null}
             </FileRow>
           </div>
 

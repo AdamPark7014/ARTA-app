@@ -1,17 +1,17 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { DistBar } from '@/components/charts/SparkBars';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
-import { ActionLink, FieldCheck, FilterBar, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { StatusBadge } from '@/components/ui/StatusBadge';
-import { api } from '@/lib/api';
+import { FigureStrip, type Figure } from '@/components/ui/FigureStrip';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { PageHeader } from '@/components/ui/PageChrome';
+import { api, userMessage } from '@/lib/api';
 import { useUser } from '@/lib/user-context';
 
 const MODULES: Array<{ key: string; label: string; href: string; keys: string }> = [
-  { key: 'hospitality', label: 'Hospitality', href: '/hospitality', keys: 'HOSPEDAJE' },
+  { key: 'hospitality', label: 'Hospedaje', href: '/hospitality', keys: 'HOSPEDAJE' },
   { key: 'transport', label: 'Transportación', href: '/transport', keys: 'TRANSPORTACION' },
   { key: 'catering', label: 'Catering', href: '/catering', keys: 'CATERING' },
   { key: 'press', label: 'Rueda de prensa', href: '/press', keys: 'RUEDA_PRENSA' },
@@ -19,23 +19,28 @@ const MODULES: Array<{ key: string; label: string; href: string; keys: string }>
   { key: 'pendones', label: 'Pendones', href: '/pendones', keys: 'PENDONES' },
 ];
 
-type OpsKpis = {
-  total: number;
-  critical: number;
-  incomplete: number;
-  pendingAuth: number;
-  avgProgress: number;
+type OpsRow = {
+  templateKey: string;
+  progressPct: number;
+  deliveredAt?: string | null;
+  authorizedAt?: string | null;
+  risk: 'critical' | 'watch' | 'healthy';
 };
 
 type ModuleRow = {
   key: string;
   label: string;
   href: string;
-  kpis: OpsKpis | null;
-  byRisk: { critical: number; watch: number; healthy: number } | null;
+  total: number;
+  critical: number;
+  watch: number;
+  healthy: number;
+  incomplete: number;
+  pendingAuth: number;
+  avgProgress: number;
 };
 
-/** Qué módulos se enseñan: todos, o solo los que tienen críticos, incompletos o firmas pendientes. */
+/** Qué áreas se enseñan: todas, o solo las que tienen críticos, incompletos o firmas pendientes. */
 type View = 'all' | 'critical' | 'incomplete' | 'pendingAuth';
 
 const VIEW_LABEL: Record<View, string> = {
@@ -47,226 +52,240 @@ const VIEW_LABEL: Record<View, string> = {
 
 function matchesView(r: ModuleRow, view: View) {
   if (view === 'all') return true;
-  if (view === 'critical') return (r.kpis?.critical || 0) > 0;
-  if (view === 'incomplete') return (r.kpis?.incomplete || 0) > 0;
-  return (r.kpis?.pendingAuth || 0) > 0;
+  if (view === 'critical') return r.critical > 0;
+  if (view === 'incomplete') return r.incomplete > 0;
+  return r.pendingAuth > 0;
 }
 
 /**
- * «Abrir» lleva al módulo filtrado en lo mismo que se está mirando: críticos (`?riesgo=`), firmas
+ * La fila lleva al módulo filtrado en lo mismo que se está mirando: críticos (`?riesgo=`), firmas
  * o incompletos (`?estado=`). Sin filtro la fila enseña totales, así que el módulo abre completo.
  */
 function moduleHref(r: ModuleRow, view: View) {
-  if (view === 'critical' && (r.kpis?.critical || 0) > 0) return `${r.href}?riesgo=critical`;
-  if (view === 'pendingAuth' && (r.kpis?.pendingAuth || 0) > 0) return `${r.href}?estado=firma`;
-  if (view === 'incomplete' && (r.kpis?.incomplete || 0) > 0) return `${r.href}?estado=incompletos`;
+  if (view === 'critical' && r.critical > 0) return `${r.href}?riesgo=critical`;
+  if (view === 'pendingAuth' && r.pendingAuth > 0) return `${r.href}?estado=firma`;
+  if (view === 'incomplete' && r.incomplete > 0) return `${r.href}?estado=incompletos`;
   return r.href;
 }
 
+/** Cifras por área con las mismas reglas que el API (`opsDiscipline`), a partir de sus filas. */
+function summarize(rows: OpsRow[]): ModuleRow[] {
+  return MODULES.map((m) => {
+    const mine = rows.filter((r) => r.templateKey === m.keys);
+    return {
+      key: m.key,
+      label: m.label,
+      href: m.href,
+      total: mine.length,
+      critical: mine.filter((r) => r.risk === 'critical').length,
+      watch: mine.filter((r) => r.risk === 'watch').length,
+      healthy: mine.filter((r) => r.risk === 'healthy').length,
+      incomplete: mine.filter((r) => r.progressPct < 100).length,
+      pendingAuth: mine.filter((r) => r.deliveredAt && !r.authorizedAt).length,
+      avgProgress: mine.length ? Math.round(mine.reduce((s, r) => s + r.progressPct, 0) / mine.length) : 0,
+    };
+  });
+}
+
 export default function RiskWorkspacePage() {
-  const { entity } = useUser();
-  const [rows, setRows] = useState<ModuleRow[]>([]);
-  const [msg, setMsg] = useState('');
-  const [loading, setLoading] = useState(true);
+  const { entity, user } = useUser();
+  const [rows, setRows] = useState<ModuleRow[] | null>(null);
+  const [error, setError] = useState('');
   const [view, setView] = useState<View>('all');
 
-  useEffect(() => {
-    setLoading(true);
-    (async () => {
-      try {
-        const results = await Promise.all(
-          MODULES.map(async (m) => {
-            const data = await api<{
-              kpis: OpsKpis;
-              byRisk: { critical: number; watch: number; healthy: number };
-            }>(`/analytics/ops?entity=${entity}&keys=${m.keys}`).catch(() => null);
-            return {
-              key: m.key,
-              label: m.label,
-              href: m.href,
-              kpis: data?.kpis || null,
-              byRisk: data?.byRisk || null,
-            };
-          }),
-        );
-        setRows(results);
-      } catch (e) {
-        setMsg(e instanceof Error ? e.message : 'Error');
-      } finally {
-        setLoading(false);
-      }
-    })();
+  // Una sola llamada con las seis plantillas (antes, una por área): la pantalla espera un viaje, no seis.
+  const load = useCallback(async () => {
+    setError('');
+    const res = await api<{ rows?: OpsRow[] }>(
+      `/analytics/ops?entity=${entity}&keys=${encodeURIComponent(MODULES.map((m) => m.keys).join(','))}`,
+    );
+    return summarize(Array.isArray(res?.rows) ? res.rows : []);
   }, [entity]);
 
-  const totals = rows.reduce(
-    (acc, r) => {
-      if (!r.kpis) return acc;
-      return {
-        critical: acc.critical + r.kpis.critical,
-        incomplete: acc.incomplete + r.kpis.incomplete,
-        pendingAuth: acc.pendingAuth + r.kpis.pendingAuth,
-        total: acc.total + r.kpis.total,
-      };
-    },
-    { critical: 0, incomplete: 0, pendingAuth: 0, total: 0 },
-  );
+  const reload = useCallback(async () => {
+    try {
+      setRows(await load());
+    } catch (e) {
+      setError(userMessage(e));
+    }
+  }, [load]);
 
-  const ranked = useMemo(
-    () => [...rows].sort((a, b) => (b.kpis?.critical || 0) - (a.kpis?.critical || 0)),
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    setRows(null);
+    setError('');
+    load()
+      .then((r) => alive && setRows(r))
+      .catch((e) => alive && setError(userMessage(e)));
+    return () => {
+      alive = false;
+    };
+  }, [user, load]);
+
+  const totals = useMemo(
+    () =>
+      (rows ?? []).reduce(
+        (acc, r) => ({
+          critical: acc.critical + r.critical,
+          incomplete: acc.incomplete + r.incomplete,
+          pendingAuth: acc.pendingAuth + r.pendingAuth,
+          total: acc.total + r.total,
+          criticalAreas: acc.criticalAreas + (r.critical ? 1 : 0),
+        }),
+        { critical: 0, incomplete: 0, pendingAuth: 0, total: 0, criticalAreas: 0 },
+      ),
     [rows],
   );
 
+  const ranked = useMemo(
+    () => [...(rows ?? [])].filter((r) => r.total > 0).sort((a, b) => b.critical - a.critical || a.avgProgress - b.avgProgress),
+    [rows],
+  );
   const visible = useMemo(() => ranked.filter((r) => matchesView(r, view)), [ranked, view]);
 
-  /** Un KPI se toca para filtrar y otra vez para quitar el filtro. */
+  /** Una cifra se toca para filtrar y otra vez para quitar el filtro. */
   const toggleView = (next: View) => setView((cur) => (cur === next ? 'all' : next));
+  const pressedSub = (v: View, fallback: string) => (view === v ? 'Mostrando solo estas áreas' : fallback);
 
   return (
     <AppShell title="Riesgo">
-      <div className="stack page-workspace">
+      <div className="stack page-workspace op-risk">
         <PageHeader
           title="Riesgo"
           description="Riesgo operativo por área, a partir del avance de los formatos de cada evento."
+          pending={!rows && !error}
+          lead={
+            rows && totals.total ? (
+              <>
+                <strong>
+                  {totals.critical} {totals.critical === 1 ? 'formato crítico' : 'formatos críticos'}
+                </strong>{' '}
+                de {totals.total}.
+              </>
+            ) : undefined
+          }
         >
-          <ActionLink href="/events" variant="ghost">Ver eventos</ActionLink>
+          <Link className="btn ghost" href="/events">
+            Ver eventos
+          </Link>
         </PageHeader>
-        {msg ? (
-          <FlashMessage variant="error" onDismiss={() => setMsg('')}>
-            {msg}
-          </FlashMessage>
-        ) : null}
 
-        {loading ? (
+        {error ? (
+          <ErrorState title="No pudimos calcular el riesgo" detail={error} onRetry={reload} />
+        ) : !rows ? (
           <>
-            <LoadingKpis count={4} />
-            <LoadingBlock rows={5} label="Calculando riesgo por módulo…" />
+            <Skeleton shape="figs" count={3} label="Calculando el riesgo" />
+            <Skeleton shape="list" count={6} label="Cargando áreas" />
           </>
+        ) : !totals.total ? (
+          <div className="eq-tile">
+            <EmptyLite
+              icon="▤"
+              title="Aún no hay formatos que medir"
+              text="Se crean solos con cada evento; en cuanto haya uno verás aquí qué área va atrasada."
+            >
+              <Link className="btn ghost" href="/events">
+                Ir a Eventos
+              </Link>
+            </EmptyLite>
+          </div>
         ) : (
           <>
-            <div className="grid-cards kpi-grid-dense">
-              <button
-                type="button"
-                className={`kpi kpi--action ${totals.critical ? 'kpi--danger' : ''} ${view === 'critical' ? 'kpi--on' : ''}`}
-                aria-pressed={view === 'critical'}
-                onClick={() => toggleView('critical')}
-              >
-                <div className="label">Críticos</div>
-                <div className="value">{totals.critical}</div>
-                <div className="kpi-sub muted">Módulos con críticos</div>
-              </button>
-              <button
-                type="button"
-                className={`kpi kpi--action ${view === 'incomplete' ? 'kpi--on' : ''}`}
-                aria-pressed={view === 'incomplete'}
-                onClick={() => toggleView('incomplete')}
-              >
-                <div className="label">Incompletos</div>
-                <div className="value">{totals.incomplete}</div>
-                <div className="kpi-sub muted">Módulos bajo 100%</div>
-              </button>
-              <button
-                type="button"
-                className={`kpi kpi--action ${view === 'pendingAuth' ? 'kpi--on' : ''}`}
-                aria-pressed={view === 'pendingAuth'}
-                onClick={() => toggleView('pendingAuth')}
-              >
-                <div className="label">Firmas pendientes</div>
-                <div className="value">{totals.pendingAuth}</div>
-                <div className="kpi-sub muted">Módulos con firmas por dar</div>
-              </button>
-              <button
-                type="button"
-                className={`kpi kpi--action ${view === 'all' ? 'kpi--on' : ''}`}
-                aria-pressed={view === 'all'}
-                onClick={() => setView('all')}
-              >
-                <div className="label">Formatos</div>
-                <div className="value">{totals.total}</div>
-                <div className="kpi-sub muted">Ver todos los módulos</div>
-              </button>
-            </div>
+            <FigureStrip
+              label="Cifras de riesgo"
+              items={
+                [
+                  {
+                    label: 'Críticos',
+                    value: totals.critical,
+                    ink: true,
+                    sub: pressedSub(
+                      'critical',
+                      totals.critical ? `en ${totals.criticalAreas} ${totals.criticalAreas === 1 ? 'área' : 'áreas'}` : 'Nada crítico',
+                    ),
+                    onClick: () => toggleView('critical'),
+                    pressed: view === 'critical',
+                  },
+                  {
+                    label: 'Incompletos',
+                    value: totals.incomplete,
+                    sub: pressedSub('incomplete', 'bajo 100 %'),
+                    onClick: () => toggleView('incomplete'),
+                    pressed: view === 'incomplete',
+                  },
+                  {
+                    label: 'Firmas pendientes',
+                    value: totals.pendingAuth,
+                    sub: pressedSub('pendingAuth', 'entregados sin autorizar'),
+                    onClick: () => toggleView('pendingAuth'),
+                    pressed: view === 'pendingAuth',
+                  },
+                ] satisfies Figure[]
+              }
+            />
 
-            <div className="panel">
-              <div className="panel-head">
-                <h2>Por módulo · priorizado</h2>
-              </div>
-              <div className="panel-body">
-                <FilterBar meta={`${visible.length} de ${ranked.length} módulos`}>
-                  <FieldCheck
-                    checked={view === 'critical'}
-                    onChange={(v) => setView(v ? 'critical' : 'all')}
-                    label="Solo con críticos"
-                  />
-                </FilterBar>
-                {!ranked.length || !totals.total ? (
-                  <EmptyState
-                    title="Sin formatos en esta entidad"
-                    description="Cuando haya shows con plantillas, el riesgo aparecerá aquí."
-                    actionHref="/events"
-                    actionLabel="Ir a eventos"
-                  />
-                ) : !visible.length ? (
-                  <EmptyState
-                    title={`Sin módulos con ${VIEW_LABEL[view]}`}
-                    description="Ningún módulo tiene formatos en ese estado ahora."
-                  >
-                    {view !== 'all' ? (
-                      <button className="btn ghost" type="button" onClick={() => setView('all')}>
-                        Quitar filtro
-                      </button>
-                    ) : null}
-                  </EmptyState>
-                ) : (
-                  <div className="table-wrap">
-                    <table className="table table-sticky">
-                      <thead>
-                        <tr>
-                          <th>Módulo</th>
-                          <th className="num">Total</th>
-                          <th className="num">Críticos</th>
-                          <th className="num">Avg %</th>
-                          <th>Distribución</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visible.map((r) => (
-                          <tr key={r.key}>
-                            <td>
-                              <strong>{r.label}</strong>
-                              {r.kpis?.critical ? (
-                                <div>
-                                  <StatusBadge value="critical" kind="risk" />
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="num">{r.kpis?.total ?? '—'}</td>
-                            <td className="num">{r.kpis?.critical ?? '—'}</td>
-                            <td className="num">{r.kpis?.avgProgress ?? '—'}%</td>
-                            <td style={{ minWidth: 140 }}>
-                              {r.byRisk ? (
-                                <DistBar
-                                  segments={[
-                                    { label: 'c', value: r.byRisk.critical, tone: 'danger' },
-                                    { label: 'w', value: r.byRisk.watch, tone: 'warn' },
-                                    { label: 'h', value: r.byRisk.healthy, tone: 'ok' },
-                                  ]}
-                                />
-                              ) : (
-                                '—'
-                              )}
-                            </td>
-                            <td>
-                              <ActionLink href={moduleHref(r, view)} variant="ghost">Abrir</ActionLink>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
+            <section className="eq-tile op-areas" aria-label="Riesgo por área">
+              {!visible.length ? (
+                <EmptyLite icon="✓" title={`Ningún área tiene ${VIEW_LABEL[view]}`} text="Nada en ese estado ahora.">
+                  <button className="btn ghost" type="button" onClick={() => setView('all')}>
+                    Ver todas las áreas
+                  </button>
+                </EmptyLite>
+              ) : (
+                <ul className="op-list">
+                  {visible.map((r) => (
+                    <li key={r.key}>
+                      <Link className="op-area" href={moduleHref(r, view)}>
+                        <span className="op-area__main">
+                          <span className="op-area__name">{r.label}</span>
+                          <span className="op-area__meta">
+                            {r.critical ? (
+                              <strong>
+                                {r.critical} {r.critical === 1 ? 'crítico' : 'críticos'}
+                              </strong>
+                            ) : (
+                              'Nada crítico'
+                            )}{' '}
+                            de {r.total} · {r.incomplete} {r.incomplete === 1 ? 'incompleto' : 'incompletos'}
+                            {r.pendingAuth ? ` · ${r.pendingAuth} por autorizar` : ''}
+                          </span>
+                        </span>
+                        <span
+                          className="op-split"
+                          role="img"
+                          aria-label={`${r.critical} críticos, ${r.watch} por revisar y ${r.healthy} al día`}
+                        >
+                          {r.critical ? <i className="op-split__crit" style={{ flexGrow: r.critical }} /> : null}
+                          {r.watch ? <i className="op-split__watch" style={{ flexGrow: r.watch }} /> : null}
+                          {r.healthy ? <i className="op-split__ok" style={{ flexGrow: r.healthy }} /> : null}
+                        </span>
+                        <span className="op-area__pct">
+                          <strong>{r.avgProgress} %</strong>
+                          <span>avance</span>
+                        </span>
+                        <span className="op-area__go" aria-hidden>
+                          <svg viewBox="0 0 24 24" width="16" height="16">
+                            <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <p className="op-legend" aria-hidden>
+              <span>
+                <i className="op-split__crit" /> Crítico
+              </span>
+              <span>
+                <i className="op-split__watch" /> Por revisar
+              </span>
+              <span>
+                <i className="op-split__ok" /> Al día
+              </span>
+            </p>
           </>
         )}
       </div>

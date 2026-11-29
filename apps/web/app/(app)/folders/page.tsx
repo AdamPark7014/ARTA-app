@@ -473,39 +473,40 @@ function FoldersPageInner() {
                       name={file.fileName}
                       meta={fileDay(file.createdAt)}
                       open={viewing || isEditing}
-                      actions={
-                        embeddable || editable ? (
-                          <>
-                            {embeddable ? (
-                              <button
-                                className="btn-quiet"
-                                type="button"
-                                aria-expanded={viewing}
-                                onClick={() => {
-                                  setEditFileId(null);
-                                  setOpenFileId(viewing ? null : file.id);
-                                }}
-                              >
-                                {viewing ? 'Ocultar' : 'Ver'}
-                              </button>
-                            ) : (
-                              <span aria-hidden />
-                            )}
-                            {editable ? (
-                              <button
-                                className="btn-quiet"
-                                type="button"
-                                aria-expanded={isEditing}
-                                onClick={() => {
-                                  setOpenFileId(null);
-                                  setEditFileId(isEditing ? null : file.id);
-                                }}
-                              >
-                                {isEditing ? 'Cerrar' : 'Editar'}
-                              </button>
-                            ) : null}
-                          </>
-                        ) : undefined
+                      acts={
+                        embeddable || editable
+                          ? [
+                              embeddable
+                                ? {
+                                    label: viewing ? 'Ocultar' : 'Ver',
+                                    expanded: viewing,
+                                    onClick: () => {
+                                      setEditFileId(null);
+                                      setOpenFileId(viewing ? null : file.id);
+                                    },
+                                  }
+                                : null,
+                              editable
+                                ? {
+                                    label: isEditing ? 'Cerrar' : 'Editar',
+                                    expanded: isEditing,
+                                    phone: isSheet(file.fileName),
+                                    onClick: () => {
+                                      setOpenFileId(null);
+                                      setEditFileId(isEditing ? null : file.id);
+                                    },
+                                  }
+                                : null,
+                            ]
+                          : undefined
+                      }
+                      onOpen={
+                        embeddable
+                          ? () => {
+                              setEditFileId(null);
+                              setOpenFileId(viewing ? null : file.id);
+                            }
+                          : undefined
                       }
                       menu={[
                         { label: 'Descargar', onSelect: () => window.open(file.url || inline, '_blank', 'noopener') },

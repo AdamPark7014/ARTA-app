@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
 import { fixMojibake } from '@/lib/text';
 
@@ -8,17 +8,44 @@ import { fixMojibake } from '@/lib/text';
  * Lista de archivos en Mosaico (megapasadas 16 y 17): un solo mosaico blanco con renglones
  * separados por una línea, agrupados por sección. Cada renglón lleva la insignia del tipo, el
  * nombre en un renglón, «Corrida · 12 nov» en 12 px, a lo más dos acciones a la vista (ver y
- * editar) y lo demás en «⋯» (convertir, descargar, quitar). El visor o el editor se abren
+ * editar; una en el teléfono) y lo demás en «⋯» (convertir, descargar, quitar). El visor o el editor se abren
  * debajo del renglón, dentro del mismo mosaico. Estilos en `styles/_mp-archivos.scss`.
  *
  *   <FileTile label="Documentos del evento">
  *     <FileGroup title="Corrida" count={2}>
- *       <FileItem kind="xlsx" name="Corrida.xlsx" meta="Corrida · 12 nov" actions={…} menu={[…]}>
+ *       <FileItem kind="xlsx" name="Corrida.xlsx" meta="Corrida · 12 nov" acts={[ver, editar]} menu={[…]}>
  *         {abierto ? <FileViewer … /> : null}
  *       </FileItem>
  *     </FileGroup>
  *   </FileTile>
  */
+
+/** Una acción a la vista del renglón. `null` deja su lugar vacío para que las columnas se alineen. */
+export type FileAct = {
+  label: string;
+  onClick: () => void;
+  /** El visor o editor que abre está abierto (aria-expanded). */
+  expanded?: boolean;
+  /** En el teléfono queda a la vista (solo una); las demás pasan a «⋯». Sin marca, la primera. */
+  phone?: boolean;
+} | null;
+
+const PHONE_QUERY = '(max-width: 640px)';
+
+function subscribePhone(cb: () => void) {
+  const mq = window.matchMedia(PHONE_QUERY);
+  mq.addEventListener('change', cb);
+  return () => mq.removeEventListener('change', cb);
+}
+
+/** true en el teléfono (≤ 640 px). En el servidor, false. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
 
 export type FileKind = 'xlsx' | 'pdf' | 'doc' | 'img' | 'file';
 
@@ -93,9 +120,11 @@ export function FileItem({
   name,
   meta,
   open = false,
+  acts,
   actions,
   menu,
   menuLabel,
+  onOpen,
   children,
 }: {
   id?: string;
@@ -104,29 +133,63 @@ export function FileItem({
   meta?: ReactNode;
   /** El visor o el editor está abierto debajo. */
   open?: boolean;
-  /** A lo más dos acciones a la vista (`btn-quiet`). */
+  /**
+   * A lo más dos acciones a la vista (ver y editar). En el teléfono queda una y la otra pasa al
+   * «⋯», para que el renglón mida 64 px y quepan 7 sin bajar.
+   */
+  acts?: FileAct[];
+  /** Acciones libres (la papelera: «Restaurar»). */
   actions?: ReactNode;
   /** Lo demás: convertir, descargar, quitar (la destructiva al final, con `danger`). */
   menu?: TaskMenuItem[];
   menuLabel?: string;
+  /** Tocar el nombre hace lo mismo que la acción principal (el botón sigue para el teclado). */
+  onOpen?: () => void;
   /** El visor o editor abierto. */
   children?: ReactNode;
 }) {
   const display = fixMojibake(name);
+  const phone = usePhone();
+  const real = (acts ?? []).filter((a): a is NonNullable<FileAct> => Boolean(a));
+  const keep = phone ? real.find((a) => a.phone) ?? real[0] : null;
+  const shown: FileAct[] = phone ? (keep ? [keep] : []) : acts ?? [];
+  const moved: TaskMenuItem[] = phone
+    ? real.filter((a) => a !== keep).map((a) => ({ label: a.label, onSelect: a.onClick }))
+    : [];
+  const items = [...moved, ...(menu ?? [])];
   return (
     <li id={id} className={`fl-item hub-item ${open ? 'is-open' : ''}`}>
       <div className="fl-row">
         <FileKindBadge kind={kind} />
-        <div className="fl-row__main">
+        <div className={`fl-row__main${onOpen ? ' is-link' : ''}`} onClick={onOpen}>
           <span className="fl-row__name" title={display}>
             {display}
           </span>
           {meta ? <span className="fl-row__meta">{meta}</span> : null}
         </div>
-        {actions ? <div className="fl-row__acts">{actions}</div> : null}
-        {menu?.length ? (
+        {shown.length || actions ? (
+          <div className="fl-row__acts">
+            {shown.map((a, i) =>
+              a ? (
+                <button
+                  key={a.label + i}
+                  className="btn-quiet"
+                  type="button"
+                  aria-expanded={a.expanded}
+                  onClick={a.onClick}
+                >
+                  {a.label}
+                </button>
+              ) : (
+                <span key={`gap-${i}`} aria-hidden />
+              ),
+            )}
+            {actions}
+          </div>
+        ) : null}
+        {items.length ? (
           <div className="fl-row__more">
-            <TaskMenu items={menu} label={menuLabel || `Más acciones de ${display}`} />
+            <TaskMenu items={items} label={menuLabel || `Más acciones de ${display}`} />
           </div>
         ) : null}
       </div>

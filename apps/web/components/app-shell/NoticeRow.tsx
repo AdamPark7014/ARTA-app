@@ -46,7 +46,16 @@ export function NoticeIcon({ type }: { type: string }) {
   );
 }
 
-/** Un aviso en la campana y en la pantalla de Avisos. */
+const CHECK_ICON = 'M5 12.5l4.5 4.5L19 7.5';
+
+/**
+ * Un aviso en la campana y en la pantalla de Avisos.
+ *
+ * - El punto de «sin leer» va pegado al título, donde se lee; «Marcar como leído» es un botón
+ *   aparte al final del renglón (44 px en el teléfono), no un punto suelto a 1300 px del texto.
+ * - El siguiente paso («Entregar», «Revisar») se queda mientras el aviso pida algo, aunque ya se
+ *   haya abierto: abrirlo no resuelve la OC ni entrega la tarea.
+ */
 export function NoticeRow({
   notice,
   onOpen,
@@ -57,36 +66,46 @@ export function NoticeRow({
   onMarkRead?: (notice: Notice) => void;
 }) {
   const unread = !notice.readAt;
-  const action = unread ? noticeAction(notice) : null;
+  const action = noticeAction(notice);
   return (
-    <div className={`nt-row ${unread ? 'is-unread' : ''}`}>
+    <div className={`nt-row ${unread ? 'is-unread' : ''} ${action ? 'has-act' : ''}`.trim()}>
       <button type="button" className="nt-row__open" onClick={() => onOpen(notice)}>
         <NoticeIcon type={notice.type} />
         <span className="nt-row__copy">
-          <span className="nt-row__title">{notice.title}</span>
+          <span className="nt-row__title">
+            {unread ? <span className="nt-row__unread" aria-hidden /> : null}
+            {notice.title}
+          </span>
           {notice.body ? <span className="nt-row__body">{notice.body}</span> : null}
           <span className="nt-row__meta">
-            {CHANNEL_LABELS[channelOf(notice.type)]} · {noticeAge(notice.createdAt)}
+            <span className="nt-row__topic">{CHANNEL_LABELS[channelOf(notice.type)]}</span>
+            <span aria-hidden> · </span>
+            <span className="nt-row__age">{noticeAge(notice.createdAt)}</span>
+            {unread ? <span className="sr-only">, sin leer</span> : null}
           </span>
         </span>
       </button>
-      {action ? (
-        <button type="button" className="nt-row__act" onClick={() => onOpen({ ...notice, linkUrl: action.href })}>
-          {action.label}
-        </button>
-      ) : null}
-      {unread ? (
-        onMarkRead ? (
-          <button
-            type="button"
-            className="nt-row__dot"
-            aria-label={`Marcar como leído: ${notice.title}`}
-            title="Marcar como leído"
-            onClick={() => onMarkRead(notice)}
-          />
-        ) : (
-          <span className="nt-row__dot nt-row__dot--still" aria-hidden />
-        )
+      {action || (unread && onMarkRead) ? (
+        <span className="nt-row__side">
+          {action ? (
+            <button type="button" className="nt-row__act" onClick={() => onOpen({ ...notice, linkUrl: action.href })}>
+              {action.label}
+            </button>
+          ) : null}
+          {unread && onMarkRead ? (
+            <button
+              type="button"
+              className="nt-row__dot"
+              aria-label={`Marcar como leído: ${notice.title}`}
+              title="Marcar como leído"
+              onClick={() => onMarkRead(notice)}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden focusable="false">
+                <path d={CHECK_ICON} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          ) : null}
+        </span>
       ) : null}
     </div>
   );

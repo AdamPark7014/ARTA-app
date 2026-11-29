@@ -5,15 +5,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { EmptyLite, ReviewPill, Seg, Tile } from '@/components/ui/Lite';
 import { MonthCalendar, type CalendarItem } from '@/components/ui/MonthCalendar';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
 import { FieldSearch, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { campaignRowsFrom, campaignTotals } from '@/lib/campaign-concepts';
 import { mxn } from '@/lib/price-list';
 import { REVIEW_APPROVER_ROLES, REVIEW_LABELS, reviewStep, type ReviewStep } from '@/lib/review-flow';
 import { useUser } from '@/lib/user-context';
 import type { CampaignData } from '@/components/events/event-detail.types';
-import { moneyKpi } from '@/lib/format';
+import { eventDate, moneyKpi } from '@/lib/format';
 
 type CampaignRow = {
   id: string;
@@ -34,9 +34,12 @@ type CampaignRow = {
 
 type Section = 'all' | ReviewStep;
 
-function shortDate(iso?: string | null) {
-  if (!iso) return 'Sin fecha';
-  return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+function ChevronIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden focusable="false">
+      <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 /**
@@ -48,6 +51,8 @@ export default function CampaignsPage() {
   const { user, entity } = useUser();
   const [rows, setRows] = useState<CampaignRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [authorizing, setAuthorizing] = useState<string | null>(null);
   const [section, setSection] = useState<Section>('all');
   const [view, setView] = useState<'lista' | 'calendario'>('lista');
   const [q, setQ] = useState('');
@@ -56,11 +61,13 @@ export default function CampaignsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await api<CampaignRow[]>('/campaigns');
       setRows(data.filter((r) => r.event.entity === entity));
     } catch (e) {
-      setMsg({ text: e instanceof Error ? e.message : 'No se pudieron cargar las campañas', variant: 'error' });
+      // La falla se pinta en el lugar de la lista con «Reintentar», nunca como cifras en $0 ni «Sin campañas».
+      setLoadError(e);
     } finally {
       setLoading(false);
     }
@@ -117,6 +124,7 @@ export default function CampaignsPage() {
   }, [filtered]);
 
   const inReview = enriched.filter((r) => r.step === 'REVIEW');
+  const reviewTotal = inReview.reduce((acc, r) => acc + r.totals.interno, 0);
   const authorizedTotal = enriched
     .filter((r) => r.step === 'AUTHORIZED')
     .reduce((s, r) => s + r.totals.interno, 0);
@@ -126,6 +134,7 @@ export default function CampaignsPage() {
   const savingsTotal = priced.reduce((s, r) => s + r.totals.ahorro, 0);
 
   async function authorize(r: CampaignRow) {
+    setAuthorizing(r.id);
     try {
       await api(`/campaigns/event/${r.event.id}/status`, {
         method: 'POST',
@@ -134,18 +143,26 @@ export default function CampaignsPage() {
       setMsg({ text: `${r.event.name}: campaña autorizada`, variant: 'success' });
       await load();
     } catch (e) {
-      setMsg({ text: e instanceof Error ? e.message : 'No se pudo autorizar', variant: 'error' });
+      setMsg({ text: userMessage(e, 'autorizar la campaña'), variant: 'error' });
+    } finally {
+      setAuthorizing(null);
     }
   }
+
+  const ready = !loading && !loadError;
+  const firstReview = inReview[0];
 
   return (
     <AppShell title="Campañas">
       <div className="sx-stack page-workspace">
         <PageHeader
           title="Campañas"
-          description={`${entity === 'ARTA' ? 'Arta' : 'Auditorio'} · ${enriched.length} campaña${enriched.length === 1 ? '' : 's'}`}
+          pending={loading}
+          description={ready ? `${entity === 'ARTA' ? 'Arta' : 'Auditorio'} · ${enriched.length} campaña${enriched.length === 1 ? '' : 's'}` : undefined}
         >
-          <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento o concepto…" label="Buscar campaña" maxWidth={260} />
+          {ready && enriched.length ? (
+            <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento o concepto…" label="Buscar campaña" maxWidth={260} />
+          ) : null}
         </PageHeader>
 
         {msg ? (
@@ -155,28 +172,77 @@ export default function CampaignsPage() {
         ) : null}
 
         {loading ? (
-          <LoadingBlock rows={4} label="Cargando campañas…" />
+          <>
+            <Skeleton shape="figs" label="Cargando cifras de campañas" />
+            <Skeleton shape="table" count={4} label="Cargando campañas" />
+          </>
+        ) : loadError ? (
+          <ErrorState title="No pudimos cargar las campañas" error={loadError} onRetry={load} />
+        ) : !enriched.length ? (
+          <div className="surface">
+            <EmptyLite
+              icon="✦"
+              title="Aún no hay campañas"
+              text="Las campañas se arman dentro de cada evento, en Venta › Campaña. Cuando haya una, aquí verás su estado y su costo."
+            >
+              <Link className="btn btn-sm" href="/events">
+                Ir a eventos
+              </Link>
+            </EmptyLite>
+          </div>
         ) : (
           <>
-            <div className="tiles">
+            <div className="tiles cmps-tiles">
+              <div className="tile tile--ink cmps-ink">
+                <span className="tile__label">Por autorizar</span>
+                <span className="tile__value">{inReview.length ? moneyKpi(reviewTotal) : 'Nada'}</span>
+                <span className="tile__sub">
+                  {inReview.length === 1 && firstReview
+                    ? `${firstReview.event.name} espera tu autorización`
+                    : inReview.length
+                      ? `${inReview.length} campañas esperan autorización`
+                      : 'Ninguna campaña espera autorización'}
+                </span>
+                {inReview.length ? (
+                  <span className="cmps-ink__actions">
+                    {canApprove && inReview.length === 1 && firstReview ? (
+                      <button
+                        className="cmps-ink__go"
+                        type="button"
+                        disabled={authorizing === firstReview.id}
+                        onClick={() => void authorize(firstReview)}
+                      >
+                        {authorizing === firstReview.id ? 'Autorizando…' : 'Autorizar'}
+                      </button>
+                    ) : (
+                      <button className="cmps-ink__go" type="button" aria-pressed={section === 'REVIEW'} onClick={() => setSection('REVIEW')}>
+                        Ver cuáles
+                      </button>
+                    )}
+                  </span>
+                ) : null}
+              </div>
               <Tile
-                label="En revisión"
-                value={inReview.length}
-                tone={inReview.length ? 'warn' : undefined}
-                sub={inReview.length ? 'esperan autorización' : 'nada pendiente'}
-                onClick={() => setSection('REVIEW')}
+                label="Autorizado sin pagar"
+                value={moneyKpi(authorizedTotal)}
+                sub={`${counts.AUTHORIZED} ${counts.AUTHORIZED === 1 ? 'campaña' : 'campañas'} · costo interno`}
+                onClick={() => setSection('AUTHORIZED')}
               />
-              <Tile label="Autorizadas" value={moneyKpi(authorizedTotal)} sub={`${counts.AUTHORIZED} por pagar · interno`} onClick={() => setSection('AUTHORIZED')} />
-              <Tile label="Pagadas" value={moneyKpi(paidTotal)} tone="accent" sub={`${counts.PAID} ${counts.PAID === 1 ? 'campaña' : 'campañas'} · interno`} onClick={() => setSection('PAID')} />
               <Tile
-                label="Ahorro"
+                label="Pagado"
+                value={moneyKpi(paidTotal)}
+                sub={`${counts.PAID} ${counts.PAID === 1 ? 'campaña' : 'campañas'} · costo interno`}
+                onClick={() => setSection('PAID')}
+              />
+              <Tile
+                label="Ahorro (cliente − interno)"
                 value={moneyKpi(savingsTotal)}
                 tone={savingsTotal < 0 ? 'warn' : undefined}
-                sub={`externo − interno · ${priced.length} ${priced.length === 1 ? 'campaña' : 'campañas'}`}
+                sub={`${priced.length} ${priced.length === 1 ? 'campaña con conceptos' : 'campañas con conceptos'}`}
               />
             </div>
 
-            <div className="toolbar-row">
+            <div className="toolbar-row cmps-toolbar">
               <Seg
                 label="Estado"
                 value={section}
@@ -184,7 +250,7 @@ export default function CampaignsPage() {
                 options={[
                   { key: 'all', label: 'Todas', count: counts.all },
                   { key: 'DRAFT', label: REVIEW_LABELS.DRAFT, count: counts.DRAFT },
-                  { key: 'REVIEW', label: REVIEW_LABELS.REVIEW, count: counts.REVIEW },
+                  { key: 'REVIEW', label: 'Por autorizar', count: counts.REVIEW },
                   { key: 'AUTHORIZED', label: 'Autorizadas', count: counts.AUTHORIZED },
                   { key: 'PAID', label: 'Pagadas', count: counts.PAID },
                 ]}
@@ -206,61 +272,91 @@ export default function CampaignsPage() {
               <div className="surface">
                 <EmptyLite
                   icon="✦"
-                  title={enriched.length ? 'Nada en esta sección' : 'Sin campañas'}
-                  text={enriched.length ? undefined : 'Las campañas se arman dentro de cada evento, en la pestaña Campaña.'}
+                  title={q.trim() ? 'Sin coincidencias' : 'Nada en esta sección'}
+                  text={q.trim() ? `Ninguna campaña coincide con «${q.trim()}».` : 'Prueba con otro estado.'}
                 >
-                  {!enriched.length ? (
-                    <Link className="btn btn-sm" href="/events">
-                      Ir a eventos
-                    </Link>
-                  ) : null}
+                  <button
+                    className="btn ghost btn-sm"
+                    type="button"
+                    onClick={() => {
+                      setQ('');
+                      setSection('all');
+                    }}
+                  >
+                    Ver todas
+                  </button>
                 </EmptyLite>
               </div>
             ) : (
-              <div className="dtable-wrap">
-                <table className="dtable dtable--cards dtable--cards-3 campaigns-list">
+              <section className="surface cmps-list-wrap" aria-label="Campañas">
+                <table className="dtable campaigns-list">
                   <thead>
                     <tr>
-                      <th>Evento</th>
-                      <th className="num">Conceptos</th>
-                      <th className="num">Interna</th>
-                      <th className="num">Externa</th>
-                      <th className="num" title="Total externo − total interno">Ahorro</th>
-                      <th>Estado</th>
-                      <th className="col-act" />
+                      <th scope="col">Evento</th>
+                      <th scope="col" className="num">
+                        Conceptos
+                      </th>
+                      <th scope="col" className="num">
+                        Interno
+                      </th>
+                      <th scope="col" className="num">
+                        Al cliente
+                      </th>
+                      <th scope="col" className="num" title="Total al cliente − total interno">
+                        Ahorro
+                      </th>
+                      <th scope="col">Estado</th>
+                      <th scope="col" className="col-act">
+                        <span className="sr-only">Acciones</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((r) => (
-                      <tr key={r.id}>
-                        <td className="card-full">
-                          <Link href={`/events/${r.event.id}?tab=campaign`}>
-                            <strong>{r.event.name}</strong>
-                          </Link>
-                          <div className="is-muted t-small">{shortDate(r.event.startsAt)}</div>
-                        </td>
-                        <td className="num c-count" data-label="Conceptos">{r.concepts.length}</td>
-                        <td className="num" data-label="Interna">{mxn(r.totals.interno)}</td>
-                        <td className="num" data-label="Externa">{mxn(r.totals.externo)}</td>
-                        <td className="num" data-label="Ahorro">{r.concepts.length ? mxn(r.totals.ahorro) : <span className="is-muted">—</span>}</td>
-                        <td className="card-state">
-                          <ReviewPill step={r.step} />
-                        </td>
-                        <td className="col-act">
-                          {canApprove && r.step === 'REVIEW' ? (
-                            <button className="btn btn-sm" type="button" onClick={() => authorize(r)}>
-                              Autorizar
-                            </button>
-                          ) : null}
-                          <Link className="btn-quiet" href={`/events/${r.event.id}?tab=campaign`}>
-                            Ver / Editar
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
+                    {filtered.map((r) => {
+                      const href = `/events/${r.event.id}?tab=campaign`;
+                      return (
+                        <tr key={r.id} className="cmps-row">
+                          <td className="cmps-row__ev">
+                            <Link className="cmps-row__link" href={href}>
+                              {r.event.name}
+                            </Link>
+                            <div className="cmps-row__meta">
+                              {eventDate(r.event.startsAt) || 'Sin fecha'}
+                              <span className="cmps-row__phone">
+                                {' · '}
+                                {r.concepts.length} {r.concepts.length === 1 ? 'concepto' : 'conceptos'}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="num cmps-row__n">{r.concepts.length}</td>
+                          <td className="num cmps-row__int">{mxn(r.totals.interno)}</td>
+                          <td className="num cmps-row__ext">{mxn(r.totals.externo)}</td>
+                          <td className="num cmps-row__sav">{r.concepts.length ? mxn(r.totals.ahorro) : <span className="is-muted">—</span>}</td>
+                          <td className="cmps-row__state">
+                            <ReviewPill step={r.step} />
+                          </td>
+                          <td className="col-act cmps-row__act">
+                            {canApprove && r.step === 'REVIEW' ? (
+                              <button
+                                className="btn ghost btn-sm"
+                                type="button"
+                                disabled={authorizing === r.id}
+                                aria-label={`Autorizar la campaña de ${r.event.name}`}
+                                onClick={() => void authorize(r)}
+                              >
+                                {authorizing === r.id ? 'Autorizando…' : 'Autorizar'}
+                              </button>
+                            ) : null}
+                            <Link className="cmps-row__go" href={href} aria-label={`Ver / Editar la campaña de ${r.event.name}`}>
+                              <ChevronIcon />
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
-              </div>
+              </section>
             )}
           </>
         )}

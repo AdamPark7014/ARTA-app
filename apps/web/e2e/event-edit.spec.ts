@@ -91,7 +91,7 @@ test.describe('Datos del show', () => {
     expect(new Date(String(sent.startsAt)).getHours()).toBe(21);
   });
 
-  test('«Editar datos» desde otra pestaña lleva al formulario, no a la nada', async ({
+  test('«Editar datos» desde otra pestaña abre la ventana ahí mismo, no a la nada', async ({
     page,
     baseURL,
     isMobile,
@@ -117,12 +117,18 @@ test.describe('Datos del show', () => {
     } else {
       // En computadora ya está a la vista: no se repite en «Más».
       await expect(page.getByRole('menuitem', { name: 'Editar datos' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Editar datos' }).first().click();
     }
 
-    await expect(page.getByLabel('Fecha del evento')).toBeVisible();
-    // Resumen es la pestaña por defecto, así que la URL se queda sin `?tab=`.
-    await expect(page).not.toHaveURL(/tab=tasks/);
+    // Una ventana con los campos, a la vista, sin salir de la pestaña en la que se estaba.
+    const dialog = page.getByRole('dialog', { name: 'Editar datos del evento' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Fecha del evento')).toBeInViewport();
+    await expect(page).toHaveURL(/tab=tasks/);
+    // Esc la cierra sin guardar.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
   });
 
   test('un evento cerrado se puede reabrir desde otra pestaña', async ({ page, baseURL, isMobile }) => {

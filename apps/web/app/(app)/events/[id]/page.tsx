@@ -8,18 +8,20 @@ import { EventDetailSkeleton } from '@/components/events/EventDetailSkeleton';
 import { EventTabBar } from '@/components/events/EventTabBar';
 import { useEventTab } from '@/components/events/useEventTab';
 import { EventHero, type HeroMenuItem } from '@/components/ui/EventHero';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/LoadState';
 import { FlashMessage } from '@/components/ui/PageChrome';
-import { api, isRevisionConflict, userMessage, type RevisionConflict } from '@/lib/api';
+import { ApiError, api, isRevisionConflict, userMessage, type RevisionConflict } from '@/lib/api';
 import { ConflictNotice } from '@/components/ui/ConflictNotice';
 import { useUser } from '@/lib/user-context';
 import { userHasPermission } from '@/lib/access-matrix';
 import {
+  canApproveFormat,
   canEditCampaign,
   canEditEventInfo,
   canEditTestigos,
   canEditTicketing,
   canSeeModule,
+  formatRuleKey,
   hasPermission,
   isDirectionRole,
   type EventModule,
@@ -28,6 +30,7 @@ import {
 import { REVIEW_APPROVER_ROLES } from '@/lib/review-flow';
 import { isEventDone } from '@/components/events/checklist-progress';
 import { EventOverviewPanel } from '@/components/events/EventOverviewPanel';
+import { EventEditModal } from '@/components/events/EventEditModal';
 import {
   EventAdendumPanel,
   EventCampaignPanel,
@@ -39,6 +42,7 @@ import {
   EventTasksPanel,
   EventTicketingPanel,
   EventWitnessPanel,
+  preloadTab,
 } from '@/components/events/lazy-panels';
 import {
   CHECKLIST_FILE_MODULE,
@@ -55,8 +59,16 @@ import {
 } from '@/components/events/event-detail.types';
 
 export default function EventDetailPage() {
+  // El marco va por fuera del Suspense: cargando, con error o listo, es el mismo `AppShell` y no se
+  // vuelve a montar (campana, buscador, chat) al llegar el evento (rendimiento-03).
   return (
-    <Suspense fallback={<EventDetailSkeleton />}>
+    <Suspense
+      fallback={
+        <AppShell title="Evento">
+          <EventDetailSkeleton />
+        </AppShell>
+      }
+    >
       <EventDetailInner />
     </Suspense>
   );
@@ -82,7 +94,8 @@ function EventDetailInner() {
   const checklistBootRef = useRef<string | null>(null);
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  /** La carga del evento falló: `missing` si el servidor dice que ya no existe. */
+  const [loadError, setLoadError] = useState<{ missing: boolean; error: unknown } | null>(null);
   const [activeChecklist, setActiveChecklist] = useState<Checklist | null>(null);
   /** Sube cada vez que el checklist viene del servidor: el autoguardado del
    * panel usa esto para volver a tomar la línea base y no reenviar lo mismo. */
@@ -103,6 +116,11 @@ function EventDetailInner() {
   });
   const [previewFile, setPreviewFile] = useState<EventDetail['files'][0] | null>(null);
   const [editingMeta, setEditingMeta] = useState(false);
+  /** Pestañas ya abiertas: se quedan montadas y ocultas, para no volver a pedir todo al regresar (rendimiento-16). */
+  const [visited, setVisited] = useState<Set<Tab>>(() => new Set([tab]));
+  useEffect(() => {
+    setVisited((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+  }, [tab]);
 
   const closed = event?.status === 'CLOSED' || event?.status === 'CANCELLED';
   /**
@@ -141,7 +159,7 @@ function EventDetailInner() {
   const load = useCallback(async () => {
     const data = await api<EventDetail>(`/events/${id}`);
     setEvent(data);
-    setLoadError('');
+    setLoadError(null);
     if (activeChecklist) {
       try {
         const full = await api<Checklist>(`/checklists/${activeChecklist.id}`);
@@ -157,13 +175,30 @@ function EventDetailInner() {
     }
   }, [id, activeChecklist?.id]);
 
-  useEffect(() => {
+  const firstLoad = useCallback(() => {
     setLoading(true);
-    load()
-      .catch((e) => setLoadError(e instanceof Error ? e.message : 'No se pudo cargar el evento'))
+    return load()
+      .catch((e) => setLoadError({ missing: e instanceof ApiError && e.status === 404, error: e }))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    void firstLoad();
+  }, [firstLoad]);
+
+  // Con el Resumen ya pintado, el código de Producción se pide en un rato libre: el primer toque no espera.
+  const loaded = !!event;
+  useEffect(() => {
+    if (!loaded) return;
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    const run = () => preloadTab('checklists', 'tasks');
+    if (idle) idle(run);
+    else {
+      const t = window.setTimeout(run, 1500);
+      return () => window.clearTimeout(t);
+    }
+  }, [loaded]);
 
   // Las tareas del evento solo van a quien trabaja en la entidad del evento (Arta o Auditorio).
   const eventEntity = event?.entity;
@@ -197,10 +232,10 @@ function EventDetailInner() {
    * `revision`); al cambiar de pestaña sin él se quita de la URL, para no arrastrar
    * un filtro viejo. Una sola navegación: `selectTab` pone o quita todo junto.
    */
-  function selectModule(next: Tab, extra?: { ver?: string }) {
+  function selectModule(next: Tab, extra?: { ver?: string; agregar?: boolean }) {
     if (next !== 'checklists') setActiveChecklist(null);
     setMsg('');
-    selectTab(next, { ver: extra?.ver ?? null });
+    selectTab(next, { ver: extra?.ver ?? null, agregar: extra?.agregar });
   }
 
   // Deep-link: ?checklist= — reacciona cada vez que cambia el formato pedido, no solo la primera vez.
@@ -541,8 +576,8 @@ function EventDetailInner() {
     }
   }
 
-  async function eventAction(path: string, ok: string, question?: string) {
-    if (question && !(await askConfirm({ title: question }))) return;
+  async function eventAction(path: string, ok: string, question?: string, body?: string, confirmLabel?: string) {
+    if (question && !(await askConfirm({ title: question, body, confirmLabel }))) return;
     try {
       await api(`/events/${id}/${path}`, { method: 'POST' });
       flash(ok);
@@ -626,31 +661,34 @@ function EventDetailInner() {
     }
   }
 
-  if (loading && !event) {
-    return <EventDetailSkeleton />;
-  }
-
-  if (loadError && !event) {
+  if (!event) {
     return (
       <AppShell title="Evento">
-        <EmptyState
-          title="No se pudo cargar el evento"
-          description={loadError}
-          actionHref="/events"
-          actionLabel="Volver a eventos"
-        />
+        {loadError && !loading ? (
+          <div className="stack page-workspace ev-detail">
+            {loadError.missing ? (
+              <ErrorState title="Este evento ya no existe o lo movieron" detail="Búscalo en la lista de eventos.">
+                <a className="btn ghost" href="/events">
+                  Ver eventos
+                </a>
+              </ErrorState>
+            ) : (
+              <ErrorState title="No pudimos abrir este evento" error={loadError.error} onRetry={firstLoad}>
+                <a className="btn-quiet" href="/events">
+                  Ver todos los eventos
+                </a>
+              </ErrorState>
+            )}
+          </div>
+        ) : (
+          <EventDetailSkeleton />
+        )}
       </AppShell>
     );
   }
 
-  if (!event) {
-    return <EventDetailSkeleton />;
-  }
-
-  const editMeta = () => {
-    setEditingMeta(true);
-    if (tab !== 'overview') selectTab('overview');
-  };
+  // Se edita en una ventana sobre la pestaña donde está la persona: ya no hay que ir a buscar el formulario.
+  const editMeta = () => setEditingMeta(true);
   const reopen = () => void eventAction('reopen', 'Evento reabierto');
 
   const menu: HeroMenuItem[] = [
@@ -663,23 +701,28 @@ function EventDetailInner() {
       ? [
           {
             label: 'Cerrar evento',
-            onClick: () => void eventAction('close', 'Evento cerrado', '¿Cerrar el evento? Queda en solo lectura.'),
+            separatorBefore: true,
+            onClick: () => void eventAction('close', 'Evento cerrado. Queda en solo lectura.', '¿Cerrar el evento?', 'Todo queda en solo lectura. Dirección lo puede reabrir.', 'Cerrar evento'),
           },
           {
             label: 'Cancelar evento',
-            danger: true,
-            onClick: () => void eventAction('cancel', 'Evento cancelado', '¿Cancelar el evento?'),
+            onClick: () => void eventAction('cancel', 'Evento cancelado', '¿Cancelar el evento?', 'Sale de los eventos activos y todo queda en solo lectura. Dirección lo puede reabrir.', 'Cancelar evento'),
           },
         ]
       : []),
-    ...(canDeleteEvent ? [{ label: 'Eliminar evento', danger: true, onClick: () => void deleteEvent() }] : []),
+    // Solo lo irreversible va en rojo, y en su propio grupo al final.
+    ...(canDeleteEvent
+      ? [{ label: 'Eliminar evento', danger: true, separatorBefore: true, onClick: () => void deleteEvent() }]
+      : []),
   ];
 
   const panel = { event, closed, onChanged: load, flash };
+  /** Panel visible o ya visitado (y permitido): se queda montado, oculto si no es la pestaña activa. */
+  const keep = (key: Tab, allowed = true) => allowed && (tab === key || visited.has(key));
 
   return (
     <AppShell title={event.name} backTo={pastEvent ? { href: '/events?scope=past', label: 'Eventos' } : undefined}>
-      <div className="stack page-workspace">
+      <div className="stack page-workspace ev-detail">
         <EventHero
           event={event}
           dense={tab !== 'overview'}
@@ -712,10 +755,11 @@ function EventDetailInner() {
         {tab === 'overview' && (
           <EventOverviewPanel
             {...panel}
-            editing={editingMeta}
-            setEditing={setEditingMeta}
+            onEdit={editMeta}
             canVendorPin={canVendorPin}
             canEdit={canEditEvent}
+            canApproveFormat={user ? (c) => canApproveFormat(user, event.entity, formatRuleKey(c.template)) : undefined}
+            canAuthorizePo={canAuthorize}
             onOpenChecklist={openChecklist}
             onGoModule={selectModule}
             visibleTabs={visibleTabs}
@@ -732,138 +776,163 @@ function EventDetailInner() {
           />
         ) : null}
 
-        {tab === 'checklists' && (
-          <EventChecklistsPanel
-            event={event}
-            activeChecklist={activeChecklist}
-            closed={closed}
-            access={user ?? { roleKey: role }}
-            saving={saving}
-            userFullName={user?.fullName || ''}
-            revision={checklistRevision}
-            onOpenChecklist={openChecklist}
-            onClearChecklist={() => {
-              setActiveChecklist(null);
-              // Sin `?checklist=` en la URL, el mismo enlace vuelve a abrir el formato la próxima vez.
-              checklistBootRef.current = null;
-              selectTab('checklists');
-            }}
-            onSaveChecklist={saveChecklist}
-            onChangeStatus={changeChecklistStatus}
-            roleKey={role}
-            onAutosaveChecklist={saveChecklistDraft}
-            onRegeneratePdf={regeneratePdf}
-            onUpload={onUpload}
-            onUpdateItem={updateItem}
-            onUpdateSection={updateSection}
-            onSignChecklist={signChecklist}
-            onRestoreVersion={restoreChecklistVersion}
-            onFilesChanged={load}
-          />
+        {keep('checklists') && (
+          <div className="ev-panel" hidden={tab !== 'checklists'}>
+            <EventChecklistsPanel
+              event={event}
+              activeChecklist={activeChecklist}
+              closed={closed}
+              access={user ?? { roleKey: role }}
+              saving={saving}
+              userFullName={user?.fullName || ''}
+              revision={checklistRevision}
+              onOpenChecklist={openChecklist}
+              onClearChecklist={() => {
+                setActiveChecklist(null);
+                // Sin `?checklist=` en la URL, el mismo enlace vuelve a abrir el formato la próxima vez.
+                checklistBootRef.current = null;
+                selectTab('checklists');
+              }}
+              onSaveChecklist={saveChecklist}
+              onChangeStatus={changeChecklistStatus}
+              roleKey={role}
+              onAutosaveChecklist={saveChecklistDraft}
+              onRegeneratePdf={regeneratePdf}
+              onUpload={onUpload}
+              onUpdateItem={updateItem}
+              onUpdateSection={updateSection}
+              onSignChecklist={signChecklist}
+              onRestoreVersion={restoreChecklistVersion}
+              onFilesChanged={load}
+            />
+          </div>
         )}
 
-        {tab === 'ocs' && canPo && (
-          <EventPurchaseOrdersPanel
-            {...panel}
-            canCreate={canMakePo}
-            canAuthorize={canAuthorize}
-            canMarkPaid={canMarkPaid}
-            currentUserName={user?.fullName || ''}
-          />
+        {keep('ocs', canPo) && (
+          <div className="ev-panel" hidden={tab !== 'ocs'}>
+            <EventPurchaseOrdersPanel
+              {...panel}
+              canCreate={canMakePo}
+              canAuthorize={canAuthorize}
+              canMarkPaid={canMarkPaid}
+              currentUserName={user?.fullName || ''}
+            />
+          </div>
         )}
 
-        {tab === 'finance' && canSeeFinance && <EventFinancePanel {...panel} canEdit={canFinance} canUpload={canUploadFinance} />}
-
-        {tab === 'campaign' && canSeeCampaign && (
-          <EventCampaignPanel
-            {...panel}
-            canEdit={canCampaign}
-            canApprove={canApproveCampaign}
-            canMarkPaid={canMarkPaid}
-            onCreatePo={canMakePo ? () => selectModule('ocs') : undefined}
-          />
+        {keep('finance', canSeeFinance) && (
+          <div className="ev-panel" hidden={tab !== 'finance'}>
+            <EventFinancePanel {...panel} canEdit={canFinance} canUpload={canUploadFinance} />
+          </div>
         )}
 
-        {tab === 'sponsors' && canSeeSponsors && (
-          <EventSponsorsPanel
-            {...panel}
-            canEdit={canSponsorEdit}
-            canCampaignEdit={canCampaign}
-            canApprove={canApproveCampaign}
-            canMarkPaid={canMarkPaid}
-          />
+        {keep('campaign', canSeeCampaign) && (
+          <div className="ev-panel" hidden={tab !== 'campaign'}>
+            <EventCampaignPanel
+              {...panel}
+              canEdit={canCampaign}
+              canApprove={canApproveCampaign}
+              canMarkPaid={canMarkPaid}
+              onCreatePo={canMakePo ? () => selectModule('ocs') : undefined}
+            />
+          </div>
         )}
 
-        {tab === 'ticketing' && canSeeTicketing && <EventTicketingPanel {...panel} canEdit={canTicketing} />}
-
-        {tab === 'tasks' && see('tasks') && (
-          <EventTasksPanel
-            focusTaskId={searchParams.get('task')}
-            focusDo={searchParams.get('do')}
-            closed={closed}
-            tasks={event.tasks || []}
-            directory={directory}
-            currentUserId={user?.id}
-            taskForm={taskForm}
-            setTaskForm={setTaskForm}
-            onCreateTask={createTask}
-            onSetTaskStatus={(taskId, status) => patchTask(taskId, { status }, { status })}
-            onReassignTask={(taskId, assigneeIds) => {
-              const people = assigneeIds
-                .map((pid) => directory.find((d) => d.id === pid))
-                .filter(Boolean)
-                .map((p) => ({ id: p!.id, fullName: p!.fullName }));
-              return patchTask(
-                taskId,
-                {
-                  assigneeId: people[0]?.id ?? null,
-                  assignee: people[0] ?? null,
-                  assigneeIds: people.map((p) => p.id),
-                  assignees: people,
-                },
-                { assigneeIds },
-                people.length ? 'Responsables actualizados — se avisó a quien se sumó' : 'Tarea sin asignar',
-              );
-            }}
-            onSetTaskDue={(taskId, dueAt) => patchTask(taskId, { dueAt: dueAt || null }, { dueAt: dueAt || null })}
-            onEditTask={(taskId, next) =>
-              patchTask(taskId, next, { title: next.title, detail: next.detail }, 'Tarea actualizada')
-            }
-            onDeleteTask={deleteTask}
-            canDeleteAnyTask={canDeleteAnyTask}
-            onTaskUpdated={patchTaskInPlace}
-          />
+        {keep('sponsors', canSeeSponsors) && (
+          <div className="ev-panel" hidden={tab !== 'sponsors'}>
+            <EventSponsorsPanel
+              {...panel}
+              canEdit={canSponsorEdit}
+              canCampaignEdit={canCampaign}
+              canApprove={canApproveCampaign}
+              canMarkPaid={canMarkPaid}
+            />
+          </div>
         )}
 
-        {tab === 'adendum' && see('adendum') && (
-          <EventAdendumPanel {...panel} canCreate={canMakePo} onCreate={() => selectModule('ocs')} />
+        {keep('ticketing', canSeeTicketing) && (
+          <div className="ev-panel" hidden={tab !== 'ticketing'}>
+            <EventTicketingPanel {...panel} canEdit={canTicketing} />
+          </div>
         )}
 
-        {tab === 'testigos' && see('testigos') && (
-          <EventWitnessPanel
-            eventId={event.id}
-            closed={closed}
-            canEdit={!!user && canEditTestigos(user, event.entity)}
-            flash={flash}
-          />
+        {keep('tasks', see('tasks')) && (
+          <div className="ev-panel" hidden={tab !== 'tasks'}>
+            <EventTasksPanel
+              focusTaskId={searchParams.get('task')}
+              focusDo={searchParams.get('do')}
+              closed={closed}
+              tasks={event.tasks || []}
+              directory={directory}
+              currentUserId={user?.id}
+              taskForm={taskForm}
+              setTaskForm={setTaskForm}
+              onCreateTask={createTask}
+              onSetTaskStatus={(taskId, status) => patchTask(taskId, { status }, { status })}
+              onReassignTask={(taskId, assigneeIds) => {
+                const people = assigneeIds
+                  .map((pid) => directory.find((d) => d.id === pid))
+                  .filter(Boolean)
+                  .map((p) => ({ id: p!.id, fullName: p!.fullName }));
+                return patchTask(
+                  taskId,
+                  {
+                    assigneeId: people[0]?.id ?? null,
+                    assignee: people[0] ?? null,
+                    assigneeIds: people.map((p) => p.id),
+                    assignees: people,
+                  },
+                  { assigneeIds },
+                  people.length ? 'Responsables actualizados — se avisó a quien se sumó' : 'Tarea sin asignar',
+                );
+              }}
+              onSetTaskDue={(taskId, dueAt) => patchTask(taskId, { dueAt: dueAt || null }, { dueAt: dueAt || null })}
+              onEditTask={(taskId, next) =>
+                patchTask(taskId, next, { title: next.title, detail: next.detail }, 'Tarea actualizada')
+              }
+              onDeleteTask={deleteTask}
+              canDeleteAnyTask={canDeleteAnyTask}
+              onTaskUpdated={patchTaskInPlace}
+            />
+          </div>
         )}
 
-        {tab === 'files' && see('documents') && (
-          <EventFilesPanel
-            eventId={id}
-            closed={closed || !canEditEvent}
-            files={event.files}
-            checklists={event.checklists.map((c) => ({ id: c.id, title: c.title }))}
-            previewFile={previewFile}
-            setPreviewFile={setPreviewFile}
-            onUpload={async (f) => {
-              await onUpload(f);
-            }}
-            onDeleteFile={deleteFile}
-            onFilesChanged={load}
-          />
+        {keep('adendum', see('adendum')) && (
+          <div className="ev-panel" hidden={tab !== 'adendum'}>
+            <EventAdendumPanel {...panel} canCreate={canMakePo} onCreate={() => selectModule('ocs')} />
+          </div>
+        )}
+
+        {keep('testigos', see('testigos')) && (
+          <div className="ev-panel" hidden={tab !== 'testigos'}>
+            <EventWitnessPanel
+              eventId={event.id}
+              closed={closed}
+              canEdit={!!user && canEditTestigos(user, event.entity)}
+              flash={flash}
+            />
+          </div>
+        )}
+
+        {keep('files', see('documents')) && (
+          <div className="ev-panel" hidden={tab !== 'files'}>
+            <EventFilesPanel
+              eventId={id}
+              closed={closed || !canEditEvent}
+              files={event.files}
+              checklists={event.checklists.map((c) => ({ id: c.id, title: c.title }))}
+              previewFile={previewFile}
+              setPreviewFile={setPreviewFile}
+              onUpload={async (f) => {
+                await onUpload(f);
+              }}
+              onDeleteFile={deleteFile}
+              onFilesChanged={load}
+            />
+          </div>
         )}
       </div>
+      <EventEditModal event={event} open={editingMeta} onClose={() => setEditingMeta(false)} onSaved={load} flash={flash} />
     </AppShell>
   );
 }

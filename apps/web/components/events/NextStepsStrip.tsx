@@ -7,14 +7,28 @@ type Props = {
   onAction: (a: NextAction) => void;
 };
 
-/** Franja «Lo siguiente» arriba del resumen del evento. */
+/**
+ * «Lo siguiente»: el único mosaico de tinta del evento (megapasada 10). Rótulo en tipo oración, la cifra
+ * que manda a 40 con lo que cuenta a su lado, una línea de apoyo y un solo botón (blanco sobre tinta).
+ * Los atajos van debajo como renglones planos separados por una línea, con el verbo subrayado y sin
+ * flechas (critica-1-16, componentes-53, textos-22).
+ */
 export function NextStepsStrip({ steps, onAction }: Props) {
+  const hasFigure = typeof steps.figure === 'number';
   return (
     <section className={`next-steps next-steps--${steps.tone}`} aria-label="Lo siguiente">
       <div className="next-steps__main">
         <div className="next-steps__copy">
           <span className="next-steps__eyebrow">Lo siguiente</span>
-          <strong className="next-steps__headline">{steps.headline}</strong>
+          {hasFigure ? (
+            <p className="next-steps__figure">
+              <strong className="next-steps__num">{steps.figure}</strong>
+              <span className="next-steps__what">{steps.figureLabel}</span>
+              <span className="sr-only">. {steps.headline}</span>
+            </p>
+          ) : (
+            <strong className="next-steps__headline">{steps.headline}</strong>
+          )}
           {steps.detail ? <span className="next-steps__detail">{steps.detail}</span> : null}
         </div>
         {steps.action ? (
@@ -24,14 +38,16 @@ export function NextStepsStrip({ steps, onAction }: Props) {
         ) : null}
       </div>
       {steps.extras.length ? (
-        <div className="next-steps__extras">
+        <ul className="next-steps__extras">
           {steps.extras.map((x) => (
-            <button key={x.label} type="button" className="next-steps__extra" onClick={() => onAction(x)}>
-              <span>{x.label}</span>
-              <span className="next-steps__extra-cta">{x.cta} ›</span>
-            </button>
+            <li key={x.label}>
+              <button type="button" className="next-steps__extra" onClick={() => onAction(x)}>
+                <span className="next-steps__extra-text">{x.label}</span>
+                <span className="next-steps__extra-cta">{x.cta}</span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       ) : null}
     </section>
   );

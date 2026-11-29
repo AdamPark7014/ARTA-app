@@ -5,7 +5,7 @@ import { renderAsync } from 'docx-preview';
 import { PdfPages } from './PdfPages';
 import { SheetEditor } from './SheetEditor';
 import { ExpandBox } from '@/components/ui/ExpandBox';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { isMobileBrowser } from '@/lib/platform';
 import { fixMojibake } from '@/lib/text';
 import { useUser } from '@/lib/user-context';
@@ -46,7 +46,7 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
       a.click();
       a.remove();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo descargar el original');
+      setError(userMessage(e, 'descargar el original'));
     } finally {
       setDownloading(false);
     }
@@ -87,7 +87,7 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
     setError('');
     fetch(fetchUrl, { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => {
-        if (!r.ok) throw new Error(`No se pudo cargar el PDF (${r.status})`);
+        if (!r.ok) throw new Error(`PDF ${r.status}`);
         return r.blob();
       })
       .then((blob) => {
@@ -102,8 +102,9 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
         setPdfSrc(next);
       })
       .catch((e) => {
+        // El código va a la consola; en pantalla, un solo estado que dice qué hacer.
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'Error al cargar PDF');
+          console.warn('[FileViewer] no se pudo cargar el PDF', e);
           setPdfFailed(true);
         }
       })
@@ -118,15 +119,17 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
 
   // DOCX render (in-app)
   const [docxHtmlId] = useState(() => `docx-${Math.random().toString(36).slice(2)}`);
+  const [docxFailed, setDocxFailed] = useState(false);
   useEffect(() => {
     if (!isDocx) return;
     let cancelled = false;
     setLoading(true);
     setError('');
+    setDocxFailed(false);
     (async () => {
       try {
         const r = await fetch(inlineUrl, { credentials: 'same-origin', cache: 'no-store' });
-        if (!r.ok) throw new Error(`No se pudo cargar (${r.status})`);
+        if (!r.ok) throw new Error(`DOCX ${r.status}`);
         const blob = await r.blob();
         if (cancelled) return;
         const container = document.getElementById(docxHtmlId);
@@ -140,7 +143,10 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
           ignoreFonts: false,
         });
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Error al leer .docx');
+        if (!cancelled) {
+          console.warn('[FileViewer] no se pudo leer el Word', e);
+          setDocxFailed(true);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -152,64 +158,93 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
 
   if (isPdf) {
     return (
-      <ExpandBox title={displayName}>
-      <div className="stack">
-        {loading ? <p className="muted">Cargando PDF…</p> : null}
-        {error ? (
-          <div className="form-error" role="alert">
-            {error}
-          </div>
-        ) : null}
-        {!pdfFailed && pdfSrc ? (
-          <div className="docview">
-            {pdfOnCanvas ? (
-              <PdfPages src={pdfSrc} title={displayName} onFail={() => setPdfFailed(true)} />
-            ) : (
-              <iframe
-                title={displayName}
-                src={`${pdfSrc}#toolbar=1&navpanes=0`}
-                className="docview__frame"
-                onError={() => setPdfFailed(true)}
-              />
-            )}
-          </div>
-        ) : null}
-        {pdfFailed && !loading ? (
-          <p className="muted">El navegador no pudo incrustar el PDF. Ábrelo en una pestaña nueva.</p>
-        ) : null}
-        <div className="row">
-          <a className="btn ghost btn-sm" href={url} target="_blank" rel="noreferrer">
-            Abrir PDF
-          </a>
-          <a className="btn ghost btn-sm" href={url} download={displayName}>
-            Descargar
-          </a>
-          {originalButton}
+      <ExpandBox title={displayName} quietTitle>
+        <div className="stack fv">
+          {loading ? (
+            <p className="fv-status" role="status">
+              Abriendo el PDF…
+            </p>
+          ) : null}
+          {pdfFailed && !loading ? (
+            <ViewerFail
+              what="este PDF"
+              open={url}
+              openLabel="Abrir PDF"
+              download={url}
+              downloadName={displayName}
+              extra={originalButton}
+            />
+          ) : null}
+          {!pdfFailed && pdfSrc ? (
+            <div className="docview">
+              {pdfOnCanvas ? (
+                <PdfPages src={pdfSrc} title={displayName} onFail={() => setPdfFailed(true)} />
+              ) : (
+                <iframe
+                  title={displayName}
+                  src={`${pdfSrc}#toolbar=1&navpanes=0`}
+                  className="docview__frame"
+                  onError={() => setPdfFailed(true)}
+                />
+              )}
+            </div>
+          ) : null}
+          {!pdfFailed ? (
+            <div className="row fv-actions">
+              <a className="btn-quiet" href={url} target="_blank" rel="noreferrer">
+                Abrir PDF
+              </a>
+              <a className="btn-quiet" href={url} download={displayName}>
+                Descargar
+              </a>
+              {originalButton}
+            </div>
+          ) : null}
+          {error ? (
+            <p className="fv-error" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
-      </div>
       </ExpandBox>
     );
   }
 
   if (isDocx) {
     return (
-      <ExpandBox title={displayName}>
-        <div className="stack">
-          {loading ? <p className="muted">Cargando documento…</p> : null}
-          {error ? (
-            <div className="form-error" role="alert">
-              {error}
-            </div>
+      <ExpandBox title={displayName} quietTitle>
+        <div className="stack fv">
+          {loading ? (
+            <p className="fv-status" role="status">
+              Abriendo el documento…
+            </p>
           ) : null}
-          <div className="docview panel-body">
+          {docxFailed ? (
+            <ViewerFail
+              what="este documento"
+              open={url}
+              openLabel="Descargar documento"
+              download={url}
+              downloadName={displayName}
+              extra={originalButton}
+            />
+          ) : null}
+          <div className="docview panel-body" hidden={docxFailed}>
             <div id={docxHtmlId} />
           </div>
-          <div className="row">
-            <a className="btn ghost btn-sm" href={url} target="_blank" rel="noreferrer">
-              Descargar {displayName}
-            </a>
-            {originalButton}
-          </div>
+          {!docxFailed ? (
+            <div className="row fv-actions">
+              <a className="btn-quiet" href={url} target="_blank" rel="noreferrer">
+                Descargar {displayName}
+              </a>
+              {originalButton}
+            </div>
+          ) : null}
+          {error ? (
+            <p className="fv-error" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       </ExpandBox>
     );
@@ -217,7 +252,7 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
 
   if (isImage) {
     return (
-      <ExpandBox title={displayName}>
+      <ExpandBox title={displayName} quietTitle>
         <div className="docview docview--image panel-body">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={displayName} />
@@ -226,7 +261,7 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
           <div className="row">
             {originalButton}
             {error ? (
-              <span className="form-error" role="alert">
+              <span className="fv-error" role="alert">
                 {error}
               </span>
             ) : null}
@@ -248,10 +283,47 @@ export function FileViewer({ url, fileName, kind, cacheKey, fileId }: Props) {
       </a>
       {originalButton}
       {originalButton && error ? (
-        <span className="form-error" role="alert">
+        <span className="fv-error" role="alert">
           {error}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Un solo estado cuando el visor no puede mostrar el archivo: qué pasó en una línea y las dos
+ * salidas (abrir en otra pestaña como principal, descargar como contorno). Sin códigos.
+ */
+function ViewerFail({
+  what,
+  open,
+  openLabel,
+  download,
+  downloadName,
+  extra,
+}: {
+  extra?: React.ReactNode;
+  what: string;
+  open: string;
+  openLabel: string;
+  download: string;
+  downloadName: string;
+}) {
+  return (
+    <div className="fv-fail" role="alert">
+      <p className="fv-fail__text">No pudimos mostrar {what} aquí. Ábrelo o descárgalo.</p>
+      <div className="fv-fail__acts">
+        <a className="btn btn-sm" href={open} target="_blank" rel="noreferrer">
+          {openLabel}
+        </a>
+        {openLabel.startsWith('Descargar') ? null : (
+          <a className="btn ghost btn-sm" href={download} download={downloadName}>
+            Descargar
+          </a>
+        )}
+        {extra}
+      </div>
     </div>
   );
 }

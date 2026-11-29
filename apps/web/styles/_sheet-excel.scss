@@ -1,84 +1,394 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   Editor de hoja tipo Excel (correcciones 30-09-2026, Campañas):
-   cinta de herramientas, rango seleccionado, encabezados que seleccionan,
+   Editor de hoja tipo Excel (correcciones 30-09-2026, Campañas; megapasada 17):
+   barra única con «Filas y columnas ▾», papel claro en los dos temas, rango seleccionado,
+   encabezados que seleccionan,
    ancho de columna arrastrable, menú contextual y barra de estado.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-.sheet-ribbon {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.9rem;
-  padding: 0.4rem 0.7rem;
-  border-top: 1px solid var(--line);
-  background: var(--bg-elev);
-}
+/* ═══ Hoja como papel (megapasada 17) ════════════════════════════════════════
+   El editor entero es papel claro también en el Auditorio: barra, pestañas, fx, rejilla y
+   botones toman las variables del tema claro aquí dentro, así no quedan islas blancas sobre
+   negro ni deshabilitados gris sobre gris (auditorio-06). Una sola superficie, sin la tarjeta
+   con sombra ni el borde de otra época (critica-2-17), con los tokens del sistema en vez del
+   verde y el gris azulado de Excel (componentes-43). */
 
-.sheet-ribbon__group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.sheet-ribbon__group + .sheet-ribbon__group {
-  padding-left: 0.9rem;
-  border-left: 1px solid var(--line);
-}
-
-.sheet-ribbon__label {
-  margin-right: 0.15rem;
-  color: var(--muted);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.sheet-ribbon__btn {
-  padding: 0.28rem 0.55rem;
-  border: 1px solid #b8c2ce;
-  border-radius: 6px;
+.sheet-editor {
+  --text: #0c0c0d;
+  --muted: #55555c;
+  --text-3: #6b6b73;
+  --line: rgba(12, 12, 13, 0.08);
+  --line-strong: rgba(12, 12, 13, 0.14);
+  --hover: rgba(12, 12, 13, 0.05);
+  --hover-strong: rgba(12, 12, 13, 0.08);
+  --fill-soft: rgba(12, 12, 13, 0.06);
+  --bg-elev: #ffffff;
+  --card-bg: #ffffff;
+  --field-bg: #ffffff;
+  --accent: #0c0c0d;
+  --accent-fill: #0c0c0d;
+  --accent-hover: #2a2a2f;
+  --on-accent: #ffffff;
+  --focus-ring: #0c0c0d;
+  --paper-head: #f6f6f4;
+  --paper-off: #8a8a93;
+  color-scheme: light;
+  gap: var(--sp-8);
+  padding: var(--sp-8);
+  border-radius: var(--radius-inner);
   background: #ffffff;
-  color: #1a2330;
+  color: var(--text);
+}
+
+.sheet-editor .sheet-chrome {
+  border: 0;
+  border-radius: var(--radius-row);
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.sheet-editor .sheet-toolbar {
+  gap: var(--sp-8) var(--sp-16);
+  min-height: 48px;
+  padding: var(--sp-4) 0 var(--sp-8);
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.sheet-editor .sheet-tabs {
+  gap: var(--sp-4);
+  flex: 1 1 auto;
+}
+
+.sheet-editor .sheet-tab {
+  min-height: var(--control-h-sm);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  box-shadow: none;
+  transition:
+    background-color var(--motion),
+    color var(--motion);
+}
+
+.sheet-editor .sheet-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.sheet-editor .sheet-tab.is-active {
+  background: var(--fill-soft);
+  color: var(--text);
+  font-weight: var(--fw-600);
+  box-shadow: none;
+}
+
+.sheet-editor .sheet-tab:focus-visible,
+.sheet-tool:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sheet-editor .sheet-toolbar__actions {
+  gap: var(--sp-8) var(--sp-16);
+}
+
+.sheet-toolbar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.sheet-editor .sheet-toolbar__readonly {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+/* Botón de la barra: de texto (píldora al pasar), de icono, guardar y el principal. */
+.sheet-tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-h-sm);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
   font: inherit;
-  font-size: 0.78rem;
-  line-height: 1.2;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion);
 }
 
-.sheet-ribbon__btn:hover:not(:disabled) {
-  background: #eef6f1;
-  border-color: #217346;
+.sheet-tool:hover:not(:disabled) {
+  background: var(--hover-strong);
 }
 
-.sheet-ribbon__btn:focus-visible {
-  outline: 2px solid #217346;
-  outline-offset: 1px;
+.sheet-tool[aria-expanded='true'] {
+  background: var(--fill-soft);
 }
 
-.sheet-ribbon__btn:disabled {
-  opacity: 0.45;
+/* Apagado sin opacidad: 3.4:1 sobre blanco, se lee como apagado y no como borroso. */
+.sheet-tool:disabled {
+  color: var(--paper-off);
   cursor: default;
 }
 
-.sheet-ribbon__btn--danger:hover:not(:disabled) {
-  background: #fdecec;
-  border-color: #b42318;
-  color: #8a1c13;
+.sheet-tool--icon {
+  width: var(--control-h-sm);
+  padding: 0;
 }
 
-.sheet-ribbon__btn--primary {
-  border-color: #217346;
-  background: #217346;
-  color: #ffffff;
-  font-weight: 600;
+.sheet-tool--save.is-dirty {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-weight: var(--fw-600);
 }
 
-.sheet-ribbon__btn--primary:hover:not(:disabled) {
-  background: #1a5c38;
-  color: #ffffff;
+.sheet-tool--primary {
+  padding: 0 16px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: var(--fw-600);
+}
+
+.sheet-tool--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.sheet-tool--primary:disabled {
+  background: var(--fill-soft);
+  color: var(--paper-off);
+}
+
+/* Barra fx: misma letra que el sistema, foco en tinta. */
+.sheet-editor .sheet-fxbar {
+  min-height: 40px;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.sheet-editor .sheet-fxbar__ref {
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+}
+
+.sheet-editor .sheet-fxbar__fx {
+  border-right: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+}
+
+.sheet-editor .sheet-fxbar__input {
+  padding: 0 var(--sp-12) !important;
+  background: #ffffff !important;
+  color: var(--text) !important;
+  font-family: inherit;
+  font-size: var(--fs-14) !important;
+  caret-color: var(--text);
+}
+
+.sheet-editor .sheet-fxbar__input:focus,
+.sheet-editor .sheet-fxbar__input:focus-visible {
+  background: #ffffff !important;
+  box-shadow: inset 0 0 0 2px var(--text) !important;
+}
+
+.sheet-editor .sheet-fxbar__input:disabled {
+  background: #ffffff !important;
+  color: var(--paper-off) !important;
+}
+
+.sheet-editor .sheet-fxbar__input::placeholder {
+  color: var(--text-3);
+}
+
+/* Guía de primer uso: una línea discreta, sin caja verde ni borde. */
+.sheet-editor .editor-coach {
+  padding: var(--sp-8) var(--sp-8) var(--sp-8) var(--sp-16);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: var(--paper-head);
+  color: var(--muted);
+}
+
+.sheet-editor .editor-coach__text {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.sheet-editor .editor-coach__text strong {
+  color: var(--text);
+  font-weight: var(--fw-600);
+}
+
+.sheet-editor .editor-coach__dismiss {
+  min-height: var(--control-h-sm);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+}
+
+.sheet-editor .editor-coach__dismiss:hover {
+  background: var(--hover-strong);
+}
+
+/* Rejilla: directo en el papel, líneas del sistema, encabezados 12/500 en gris. */
+.sheet-editor .sheet-wrap {
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.sheet-editor .sheet {
+  color: var(--text);
+}
+
+.sheet-editor .sheet th,
+.sheet-editor .sheet__corner,
+.sheet-editor .sheet__rownum {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--paper-head);
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  letter-spacing: 0;
+}
+
+.sheet-editor .sheet__corner {
+  background: var(--paper-head);
+}
+
+.sheet-editor .sheet__rownum {
+  border-bottom-color: var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-editor .sheet td {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #ffffff;
+}
+
+.sheet-editor .sheet tr:nth-child(even) td {
+  background: #ffffff;
+}
+
+/* La celda conserva la letra de la hoja (es contenido del archivo, como el papel de un formato): los
+   anchos de columna del libro se calcularon con ella y con Inter los importes se recortaban. */
+.sheet-editor .sheet .sheet__cell {
+  color: var(--text) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-editor .sheet .sheet__cell--styled {
+  color: var(--cell-fg, var(--text)) !important;
+}
+
+.sheet-editor .sheet .sheet__cell[readonly] {
+  color: var(--muted) !important;
+}
+
+.sheet-editor .sheet .sheet__cell:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(12, 12, 13, 0.4);
+}
+
+/* Selección en tinta: la celda activa con 2 px del color del texto; el rango, un tinte neutro. */
+.sheet-editor .sheet__row--sel .sheet__rownum,
+.sheet-editor .sheet__col--sel {
+  background: rgba(12, 12, 13, 0.1) !important;
+  color: var(--text) !important;
+  box-shadow: none;
+}
+
+.sheet-editor .sheet__row--sel .sheet__rownum {
+  box-shadow: inset -2px 0 0 var(--text);
+}
+
+.sheet-editor .sheet__td--sel {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.sheet-editor .sheet-status {
+  padding: var(--sp-8) var(--sp-4) 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.sheet-editor .sheet-state,
+.sheet-editor .module-banner {
+  border-radius: var(--radius-row);
+}
+
+@media (max-width: 640px) {
+  .sheet-editor {
+    padding: var(--sp-4);
+  }
+
+  /* Toque de 44 px; la barra cabe en dos renglones (hojas / herramientas). */
+  .sheet-tool,
+  .sheet-editor .sheet-tab {
+    min-height: var(--tap);
+  }
+
+  .sheet-tool--icon {
+    width: var(--tap);
+  }
+
+  .sheet-editor .sheet-toolbar__actions {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .sheet-editor .editor-coach__text {
+    flex-basis: 100%;
+  }
+
+  /* «Sin cambios» no dice nada que la barra no diga: en el teléfono solo aparece «Guardar». */
+  .sheet-tool--save.is-idle {
+    display: none;
+  }
+
+  /* «+ Concepto» queda como icono (el nombre sigue para el lector): la barra cabe en un renglón. */
+  .sheet-tool:has(.sheet-tool__label) {
+    width: var(--tap);
+    padding: 0;
+  }
+
+  .sheet-tool__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 /* Encabezados: clic selecciona la columna o la fila entera */
@@ -91,7 +401,7 @@
 
 .sheet--excel .sheet__colhead:hover,
 .sheet--excel .sheet__rownum:hover {
-  background: #dfe7ee;
+  background: rgba(12, 12, 13, 0.08);
 }
 
 /* Encima del tinte del rango al desplazarse */
@@ -118,7 +428,7 @@
 }
 
 .sheet__colresize:hover {
-  background: rgba(33, 115, 70, 0.35);
+  background: rgba(12, 12, 13, 0.24);
 }
 
 /* Celdas: el rango se tiñe sin tapar el relleno real de la celda */
@@ -131,8 +441,8 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: rgba(33, 115, 70, 0.13);
-  box-shadow: inset 0 0 0 1px rgba(33, 115, 70, 0.25);
+  background: rgba(12, 12, 13, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(12, 12, 13, 0.18);
   pointer-events: none;
 }
 
@@ -231,11 +541,6 @@
 }
 
 @media (max-width: 640px) {
-  .sheet-ribbon__group + .sheet-ribbon__group {
-    padding-left: 0;
-    border-left: 0;
-  }
-
   .sheet-status__actions {
     margin-left: 0;
   }

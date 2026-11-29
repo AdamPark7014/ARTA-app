@@ -1,10 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { EmptyLite, Pill } from '@/components/ui/Lite';
+import { userMessage } from '@/lib/api';
+import { shortDate } from '@/lib/format';
+import { EmptyLite } from '@/components/ui/Lite';
+import { DOC_STATUS_LABEL } from '@/components/ui/DocStatusControl';
 import type { Checklist } from './event-detail.types';
 
-/** Grupo del formato para filtrar la lista: falta trabajo, en revisión o listo. */
+/** Grupo del formato para filtrar la lista: falta trabajo, por autorizar o listo. */
 export type ChecklistBucket = 'todo' | 'review' | 'ready';
 
 export function checklistBucket(c: Checklist, eventDone = false): ChecklistBucket {
@@ -14,23 +17,17 @@ export function checklistBucket(c: Checklist, eventDone = false): ChecklistBucke
   return eventDone ? 'ready' : 'todo';
 }
 
-/** Una sola píldora por formato: el estado que importa ahora mismo. */
+/**
+ * Una sola etiqueta por formato: el estado que importa ahora mismo. Mismos nombres
+ * que la píldora del formato abierto (`DOC_STATUS_LABEL`): se entrega, se autoriza, se sella.
+ */
 export function checklistState(c: Checklist): { label: string; tone: string } {
-  if (c.status === 'SEALED') return { label: 'Sellado', tone: 'paid' };
-  if (c.status === 'APPROVED') return { label: 'Aprobado', tone: 'ok' };
-  if (c.authorizedAt) return { label: 'Autorizado', tone: 'ok' };
-  if (c.status === 'REVIEW') return { label: 'En revisión', tone: 'review' };
-  if (c.deliveredAt) return { label: 'Por autorizar', tone: 'review' };
+  if (c.status === 'SEALED') return { label: DOC_STATUS_LABEL.SEALED, tone: 'paid' };
+  if (c.status === 'APPROVED' || c.authorizedAt) return { label: DOC_STATUS_LABEL.APPROVED, tone: 'ok' };
+  if (c.status === 'REVIEW' || c.deliveredAt) return { label: DOC_STATUS_LABEL.REVIEW, tone: 'review' };
   if (c.progressPct >= 100) return { label: 'Completo', tone: 'info' };
-  if (c.progressPct > 0) return { label: 'En progreso', tone: 'draft' };
+  if (c.progressPct > 0) return { label: 'En llenado', tone: 'draft' };
   return { label: 'Sin empezar', tone: 'draft' };
-}
-
-function shortDate(iso?: string | null) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 }
 
 export type AssignPerson = { id: string; fullName: string };
@@ -43,6 +40,10 @@ type Props = {
   compact?: boolean;
   /** Con esto cada formato enseña su responsable y deja cambiarlo (quien dirige el evento). */
   assign?: { people: AssignPerson[]; onAssign: (c: Checklist, patch: AssignPatch) => Promise<void> };
+  /** Autorizar desde la lista un formato entregado, si quien mira puede. */
+  authorize?: { can: (c: Checklist) => boolean; onAuthorize: (c: Checklist) => Promise<void> };
+  /** Evento cerrado o pasado: nada queda por llenar. */
+  eventDone?: boolean;
 };
 
 function startOfToday() {
@@ -73,15 +74,48 @@ function initials(name: string) {
     .join('');
 }
 
+const firstName = (name?: string | null) => (name || '').trim().split(/\s+/)[0] || '';
+
 /** `2026-12-04` para `<input type="date">`, en hora local. */
-function dateInputValue(iso?: string | null) {
+export function dateInputValue(iso?: string | null) {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function ChecklistPicker({ checklists, activeId, onSelect, compact, assign }: Props) {
+/** Una fecha del `<input type="date">` a las 18:00 locales: «vence el 4» no se vuelve el 3 por la zona horaria. */
+export function dueFromInput(value: string): string | null {
+  return value ? new Date(`${value}T18:00:00`).toISOString() : null;
+}
+
+/** La línea de contexto de un formato entregado o listo: quién y cuándo, en una frase. */
+function doneLine(c: Checklist, bucket: ChecklistBucket): string {
+  if (bucket === 'review') {
+    const who = firstName(c.deliveredBy?.fullName || c.deliveredSignature?.signerName || c.lastEditedBy?.fullName);
+    const when = shortDate(c.deliveredAt || c.submittedAt || c.lastEditedAt);
+    return ['Entregado', who ? `por ${who}` : '', when ? `el ${when}` : ''].filter(Boolean).join(' ');
+  }
+  if (c.status === 'SEALED') {
+    const who = firstName(c.sealedBy?.fullName);
+    const when = shortDate(c.sealedAt);
+    return ['Sellado', who ? `por ${who}` : '', when ? `el ${when}` : ''].filter(Boolean).join(' ');
+  }
+  if (c.status === 'APPROVED' || c.authorizedAt) {
+    const who = firstName(c.authorizedBy?.fullName || c.authorizedSignature?.signerName);
+    const when = shortDate(c.authorizedAt || c.approvedAt);
+    return ['Autorizado', who ? `por ${who}` : '', when ? `el ${when}` : ''].filter(Boolean).join(' ');
+  }
+  const editor = firstName(c.lastEditedBy?.fullName);
+  return editor ? `Lo editó ${editor}${c.lastEditedAt ? ` el ${shortDate(c.lastEditedAt)}` : ''}` : '';
+}
+
+/**
+ * Lista de formatos del evento: un renglón plano de 64 px por formato dentro del
+ * mosaico (nombre, a quién le toca y para cuándo; avance y estado a la derecha).
+ * El renglón entero abre el formato; asignar y autorizar son botones aparte.
+ */
+export function ChecklistPicker({ checklists, activeId, onSelect, compact, assign, authorize, eventDone = false }: Props) {
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -94,7 +128,20 @@ export function ChecklistPicker({ checklists, activeId, onSelect, compact, assig
     try {
       await assign.onAssign(c, patch);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar');
+      setError(userMessage(e, 'guardar el responsable'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function approve(c: Checklist) {
+    if (!authorize) return;
+    setBusy(c.id);
+    setError('');
+    try {
+      await authorize.onAuthorize(c);
+    } catch (e) {
+      setError(userMessage(e, 'autorizar el formato'));
     } finally {
       setBusy(null);
     }
@@ -110,14 +157,12 @@ export function ChecklistPicker({ checklists, activeId, onSelect, compact, assig
     const n = q.trim().toLowerCase();
     if (!n) return sorted;
     return sorted.filter(
-      (c) =>
-        c.title.toLowerCase().includes(n) ||
-        (c.template?.key || '').toLowerCase().includes(n),
+      (c) => c.title.toLowerCase().includes(n) || (c.template?.key || '').toLowerCase().includes(n),
     );
   }, [sorted, q]);
 
   if (!checklists.length) {
-    return <EmptyLite icon="✓" title="Sin formatos" text={compact ? undefined : 'Se crean al dar de alta el show.'} />;
+    return <EmptyLite icon="✓" title="Sin formatos" text={compact ? undefined : 'No hay formatos en este grupo.'} />;
   }
 
   return (
@@ -133,47 +178,24 @@ export function ChecklistPicker({ checklists, activeId, onSelect, compact, assig
         />
       ) : null}
 
-      <div className="fmt-list">
+      {error ? (
+        <p className="fx-problem fmt-picker__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <ul className="fmt-list" role="list">
         {filtered.map((c) => {
           const state = checklistState(c);
+          const bucket = checklistBucket(c, eventDone);
           const active = activeId === c.id;
           const pct = Math.max(0, Math.min(100, Math.round(c.progressPct || 0)));
-          const editor = c.lastEditedBy?.fullName.split(' ')[0];
-          const edited = editor
-            ? `Editado por ${editor}${c.lastEditedAt ? ` · ${shortDate(c.lastEditedAt)}` : ''}`
-            : '';
-          const done = checklistBucket(c) !== 'todo';
-          const due = done ? null : dueLabel(c);
-          const row = (
-            <button
-              key={c.id}
-              type="button"
-              className={`fmt-row ${active ? 'is-active' : ''}`}
-              aria-current={active ? 'true' : undefined}
-              onClick={() => onSelect(c)}
-            >
-              <span className="fmt-row__main">
-                <span className="fmt-row__name">{c.title}</span>
-                {!compact && edited ? <span className="fmt-row__meta">{edited}</span> : null}
-              </span>
-              <span className="fmt-row__progress" aria-label={`${pct}% completo`}>
-                <span className={`hub-bar ${pct >= 100 ? 'is-done' : ''}`} aria-hidden>
-                  <span style={{ width: `${pct}%` }} />
-                </span>
-                <span className="fmt-row__pct" aria-hidden>
-                  {pct}%
-                </span>
-              </span>
-              <Pill tone={state.tone}>{state.label}</Pill>
-            </button>
-          );
-          // Un formato ya entregado o listo sin responsable no necesita la línea: no hay nada que deberle.
-          if (compact || (done && !c.owner)) return row;
+          const due = bucket === 'todo' ? dueLabel(c) : null;
           const open = editing === c.id;
-          return (
-            <div key={c.id} className={`fmt-item ${due?.late ? 'is-late' : ''}`}>
-              {row}
-              <div className="fmt-owner">
+          const canAuth = bucket === 'review' && !!authorize?.can(c);
+          const meta =
+            bucket === 'todo' ? (
+              <>
                 {c.owner ? (
                   <span className="fmt-owner__who">
                     <span className="fmt-owner__face" aria-hidden>
@@ -185,21 +207,65 @@ export function ChecklistPicker({ checklists, activeId, onSelect, compact, assig
                   <span className="fmt-owner__who fmt-owner__who--none">Sin responsable</span>
                 )}
                 {due ? <span className={`fmt-owner__due ${due.late ? 'is-late' : ''}`}>{due.text}</span> : null}
-                {assign ? (
-                  <button
-                    type="button"
-                    className="btn-quiet fmt-owner__edit"
-                    aria-expanded={open}
-                    aria-label={`${c.owner ? 'Cambiar' : 'Asignar'} responsable de ${c.title}`}
-                    onClick={() => {
-                      setError('');
-                      setEditing(open ? null : c.id);
-                    }}
-                  >
-                    {open ? 'Listo' : c.owner ? 'Cambiar' : 'Asignar'}
-                  </button>
-                ) : null}
-              </div>
+              </>
+            ) : (
+              <span className="fmt-owner__who">{doneLine(c, bucket)}</span>
+            );
+          return (
+            <li
+              key={c.id}
+              className={`fmt-item ${due?.late ? 'is-late' : ''} ${active ? 'is-active' : ''} ${open ? 'is-open' : ''}`}
+            >
+              <button
+                type="button"
+                className="fmt-row"
+                aria-current={active ? 'true' : undefined}
+                onClick={() => onSelect(c)}
+              >
+                <span className="fmt-row__main">
+                  <span className="fmt-row__name">{c.title}</span>
+                  {!compact ? <span className="fmt-row__meta fmt-owner">{meta}</span> : null}
+                </span>
+                <span className="fmt-row__progress">
+                  <span className={`hub-bar ${pct >= 100 ? 'is-done' : ''}`} aria-hidden>
+                    <span style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="fmt-row__pct">
+                    {pct}%<span className="sr-only"> completo</span>
+                  </span>
+                </span>
+                <span className={`fmt-state fmt-state--${state.tone}`}>{state.label}</span>
+              </button>
+              {!compact ? (
+                <span className="fmt-item__acts">
+                  {canAuth ? (
+                    <button
+                      type="button"
+                      className="btn ghost btn-sm"
+                      disabled={busy === c.id}
+                      aria-busy={busy === c.id || undefined}
+                      aria-label={`Autorizar ${c.title}`}
+                      onClick={() => void approve(c)}
+                    >
+                      {busy === c.id ? 'Autorizando…' : 'Autorizar'}
+                    </button>
+                  ) : null}
+                  {assign && bucket === 'todo' ? (
+                    <button
+                      type="button"
+                      className="btn-quiet fmt-owner__edit"
+                      aria-expanded={open}
+                      aria-label={`${c.owner ? 'Cambiar' : 'Asignar'} responsable de ${c.title}`}
+                      onClick={() => {
+                        setError('');
+                        setEditing(open ? null : c.id);
+                      }}
+                    >
+                      {open ? 'Listo' : c.owner ? 'Cambiar' : 'Asignar'}
+                    </button>
+                  ) : null}
+                </span>
+              ) : null}
               {open && assign ? (
                 <div className="fmt-assign">
                   <label>
@@ -223,25 +289,23 @@ export function ChecklistPicker({ checklists, activeId, onSelect, compact, assig
                       type="date"
                       value={dateInputValue(c.dueAt)}
                       disabled={busy === c.id}
-                      onChange={(e) =>
-                        // A las 18:00 locales: «vence el 4» no debe volverse el 3 por la zona horaria.
-                        void save(c, { dueAt: e.target.value ? new Date(`${e.target.value}T18:00:00`).toISOString() : null })
-                      }
+                      onChange={(e) => void save(c, { dueAt: dueFromInput(e.target.value) })}
                     />
                   </label>
-                  {error ? (
-                    <p className="fx-problem" role="alert">
-                      {error}
-                    </p>
-                  ) : null}
                 </div>
               ) : null}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      {!filtered.length ? <p className="t-muted t-small">Sin resultados para «{q}»</p> : null}
+      {!filtered.length ? (
+        <EmptyLite icon="≡" title={`Ningún formato coincide con «${q}»`}>
+          <button className="btn ghost" type="button" onClick={() => setQ('')}>
+            Quitar búsqueda
+          </button>
+        </EmptyLite>
+      ) : null}
     </div>
   );
 }

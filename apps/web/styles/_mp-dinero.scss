@@ -225,11 +225,12 @@
     gap: 0;
   }
 
+  /* Tres columnas: el proveedor usa también el hueco sobre la acción (no se aprieta a su ancho). */
   .oc-panel .oc-table.dtable--cards > tbody > tr.oc-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'vendor amount'
-      'state act';
+      'vendor vendor amount'
+      'state act act';
     align-items: center;
     gap: 6px 12px;
     min-height: 72px;
@@ -304,10 +305,22 @@
   }
 
   .oc-panel .oc-cell-state .pill {
+    display: inline-block;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+    vertical-align: middle;
     white-space: nowrap;
+  }
+
+  .oc-panel .oc-cell-state.has-act .oc-pill__rest {
+    display: none;
+  }
+
+  .oc-panel .oc-cell-state .pill::before {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: 1px;
   }
 
   .oc-panel .oc-actions {
@@ -427,6 +440,93 @@
     display: block;
     padding: 0;
     background: transparent;
+  }
+}
+
+/* «Todas» agrupada por sección (en lugar de la segunda tira de chips): encabezado de grupo con su cuenta. */
+.oc-panel .oc-table tr.grp-row td,
+.oc-panel .oc-table tr.grp-row:hover td {
+  padding: 24px var(--tile-pad) 8px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  cursor: default;
+}
+
+.oc-panel .oc-table tbody tr.grp-row:first-child td {
+  padding-top: 16px;
+}
+
+.oc-panel .oc-table tr.grp-row td {
+  display: table-cell;
+}
+
+.oc-panel .grp-row__name {
+  margin-right: 8px;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  line-height: 22px;
+}
+
+.oc-panel .grp-row__meta {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .oc-panel .oc-table.dtable--cards > tbody > tr.grp-row {
+    display: block;
+    min-height: 0;
+    padding: 20px 16px 8px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr.grp-row:first-child {
+    padding-top: 16px;
+    border-top: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr.grp-row > td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0;
+    border: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr.grp-row + tr.oc-row {
+    border-top: 0;
+  }
+
+  /* En «Por autorizar» la píldora repite el segmento y «Autorizar» vive en el detalle (la fila entera lo
+     abre, con «Autorizar $X» relleno y «Rechazar» al lado): renglón de 72 px con monto y «⋯». */
+  .oc-panel .oc-table--auth .oc-cell-state,
+  .oc-panel .oc-table--auth .oc-actions > .btn {
+    display: none;
+  }
+
+  .oc-panel .oc-table--auth.dtable--cards > tbody > tr.oc-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'vendor amount act';
+    align-items: center;
+    gap: 0 4px;
+  }
+
+  .oc-panel .oc-table--auth .oc-amount {
+    align-self: center;
+    padding-left: 8px;
+  }
+
+  /* La acción en su celda de la derecha (no a lo ancho, _premium): «Autorizar» y «⋯» no pisan al proveedor. */
+  .oc-panel .oc-table.dtable--cards > tbody > tr.oc-row > td.col-act {
+    grid-area: act;
+    justify-self: end;
+    width: auto;
+    min-width: max-content;
   }
 }
 
@@ -556,9 +656,11 @@
   table-layout: fixed;
 }
 
-.oc-modal .oc-lines__table :is(th, td) {
+.oc-modal .oc-lines__table :is(th, td),
+.oc-modal .oc-lines__table tbody tr:hover td {
   padding: 6px 8px;
   border-bottom: 1px solid var(--line);
+  background: transparent;
 }
 
 .oc-modal .oc-lines__table th {
@@ -740,12 +842,14 @@
     border-bottom: 1px solid var(--line);
   }
 
-  .oc-modal .oc-lines__table tr.oc-line > td {
+  .oc-modal .oc-lines__table tr.oc-line > td,
+  .oc-modal .oc-lines__table tr.oc-line:hover > td {
     display: grid;
     gap: 4px;
     min-width: 0;
     padding: 0;
     border: 0;
+    background: transparent;
   }
 
   .oc-modal .oc-lines__table tr.oc-line > td[data-label]::before {
@@ -893,17 +997,21 @@
   font-size: var(--fs-14);
 }
 
+.fin-run__sub-line {
+  display: block;
+}
+
 @media (max-width: 640px) {
-  .fin-run .fstrip .fstrip__sub {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-  }
 
   .fin-run .fstrip > .fstrip__item:first-child {
     padding: 16px 20px;
+  }
+
+  /* Medias de 20 px: «$2,726,812» cabe en su mosaico de 175 px. */
+  .fin-run .fstrip > .fstrip__item:not(:first-child) .fstrip__value {
+    font-size: var(--fs-20);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
   }
 
   .fin-run__file .file-row {
@@ -947,6 +1055,38 @@
 
 .ad-panel .ad-tiles .tile {
   min-height: 0;
+}
+
+/* La acción que sigue vive dentro de la tinta, a la derecha: contorno claro sobre oscuro. */
+.ad-panel .ad-tiles.has-act {
+  position: relative;
+}
+
+.ad-ink__act {
+  position: absolute;
+  top: 50%;
+  right: var(--tile-pad);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 20px;
+  border: 1px solid color-mix(in srgb, var(--tile-ink-fg) 40%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  text-decoration: none;
+  transform: translateY(-50%);
+  transition: background-color 150ms ease;
+}
+
+.ad-ink__act:hover {
+  background: color-mix(in srgb, var(--tile-ink-fg) 12%, transparent);
+}
+
+.ad-ink__act:focus-visible {
+  outline: 2px solid var(--tile-ink-fg);
+  outline-offset: 2px;
 }
 
 .ad-panel .ad-list {
@@ -1014,6 +1154,19 @@
     padding: 16px 20px;
   }
 
+  .ad-panel .ad-tiles.has-act .tile {
+    padding-bottom: 72px;
+  }
+
+  .ad-ink__act {
+    top: auto;
+    right: 20px;
+    bottom: 16px;
+    left: 20px;
+    justify-content: center;
+    transform: none;
+  }
+
   .ad-panel .ad-list {
     overflow: hidden;
   }
@@ -1047,7 +1200,7 @@
     min-width: 0;
   }
 
-  .ad-panel .ad-table .ad-cell-amount {
+  .ad-panel .ad-table td.ad-cell-amount[data-label] {
     grid-area: amount;
     display: block;
     align-self: start;
@@ -1057,8 +1210,13 @@
     text-align: right;
   }
 
-  .ad-panel .ad-table .ad-cell-amount::before {
+  .ad-panel .ad-table td.ad-cell-amount[data-label]::before {
     content: none;
+  }
+
+  /* El relleno de primera y última celda de las tablas (_sis-base) no aplica a la tarjeta. */
+  .ad-panel .ad-table.dtable--cards > tbody > tr.ad-row > td {
+    padding: 0;
   }
 
   .ad-panel .ad-table .ad-cell-acct {

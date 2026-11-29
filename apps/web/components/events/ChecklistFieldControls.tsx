@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { userMessage } from '@/lib/api';
+import { UploadButton } from '@/components/ui/UploadButton';
 import { GalleryField } from '@/components/events/GalleryField';
 import {
   NO_LABEL,
@@ -69,8 +71,9 @@ export function AttachmentField(props: AttachmentProps) {
 
 /**
  * Lo que en el Word del cliente era un «BOTÓN»: el archivo vive en el propio
- * formato (se sube aquí mismo o se elige entre sus adjuntos) o es un link.
- * Nada obliga a salir del sistema para consultarlo.
+ * formato (se sube aquí mismo o se elige entre sus adjuntos) o es un enlace.
+ * Un solo botón «Adjuntar» abre las tres maneras; con archivo puesto queda la
+ * ficha con «Cambiar» y «Quitar».
  */
 function SingleAttachmentField({
   item,
@@ -79,9 +82,9 @@ function SingleAttachmentField({
   onPatch,
   onUpload,
 }: AttachmentProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [error, setError] = useState('');
   const value = String(item.value ?? '');
   const linked = item.fileId ? files.find((f) => f.id === item.fileId) : undefined;
   const href =
@@ -92,13 +95,14 @@ function SingleAttachmentField({
 
   async function pick(file: File) {
     if (!onUpload) return;
-    setBusy(true);
+    setError('');
     try {
       const created = await onUpload(file);
       if (created && created.id) onPatch({ fileId: created.id, value: created.fileName });
       else onPatch({ value: file.name });
-    } finally {
-      setBusy(false);
+      setChoosing(false);
+    } catch (e) {
+      setError(userMessage(e, 'subir el archivo'));
     }
   }
 
@@ -107,79 +111,100 @@ function SingleAttachmentField({
       {shown ? (
         <div className="hub-attach__current">
           <span className="hub-attach__icon" aria-hidden>
-            {linked ? '▤' : isHttp(value) ? '↗' : '·'}
+            <svg viewBox="0 0 24 24" width="16" height="16" focusable="false">
+              <path
+                d={linked ? 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6' : 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </span>
           {href ? (
-            /\.(xlsx?)$/i.test(linked?.fileName || '')
-              ? (
-                <button
-                  type="button"
-                  className="btn-quiet hub-attach__name"
-                  onClick={() => {
-                    // Señal a EventChecklistsPanel para abrir el visor inline si aplica (usará el botón Ver)
-                    const ev = new CustomEvent('arta-open-attach', { detail: { fileId: linked?.id } });
-                    window.dispatchEvent(ev);
-                  }}
-                >
-                  {shown}
-                </button>
-                )
-              : (
-                <a href={href} target="_blank" rel="noreferrer" className="hub-attach__name">
-                  {shown}
-                </a>
-                )
+            /\.(xlsx?)$/i.test(linked?.fileName || '') ? (
+              <button
+                type="button"
+                className="btn-quiet hub-attach__name"
+                onClick={() => {
+                  // Señal a EventChecklistsPanel para abrir el visor del adjunto.
+                  window.dispatchEvent(new CustomEvent('arta-open-attach', { detail: { fileId: linked?.id } }));
+                }}
+              >
+                {shown}
+              </button>
+            ) : (
+              <a href={href} target="_blank" rel="noreferrer" className="hub-attach__name">
+                {shown}
+              </a>
+            )
           ) : (
             <span className="hub-attach__name">{shown}</span>
           )}
           {!readOnly ? (
-            <button
-              type="button"
-              className="btn-quiet"
-              onClick={() => {
-                onPatch({ fileId: null, value: '' });
-                setLinking(false);
-              }}
-            >
-              Quitar
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {!readOnly ? (
-        <div className="hub-attach__actions">
-          {onUpload ? (
-            <>
+            <span className="hub-attach__acts">
               <button
                 type="button"
                 className="btn-quiet"
-                disabled={busy}
-                onClick={() => inputRef.current?.click()}
+                aria-expanded={choosing}
+                aria-label={`Cambiar el adjunto de ${item.label}`}
+                onClick={() => setChoosing((v) => !v)}
               >
-                {busy ? 'Subiendo…' : shown ? 'Reemplazar archivo' : 'Subir archivo'}
+                Cambiar
               </button>
-              <input
-                ref={inputRef}
-                type="file"
-                hidden
-                accept=".pdf,.xlsx,.xls,.csv,.docx,image/*,video/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) void pick(f);
+              <button
+                type="button"
+                className="btn-quiet"
+                aria-label={`Quitar el adjunto de ${item.label}`}
+                onClick={() => {
+                  onPatch({ fileId: null, value: '' });
+                  setChoosing(false);
+                  setLinking(false);
                 }}
-              />
-            </>
+              >
+                Quitar
+              </button>
+            </span>
+          ) : null}
+        </div>
+      ) : readOnly ? (
+        <span className="hub-attach__none">Sin adjunto</span>
+      ) : !choosing ? (
+        <button
+          type="button"
+          className="btn ghost btn-sm hub-attach__add"
+          aria-label={`Adjuntar a ${item.label}`}
+          onClick={() => setChoosing(true)}
+        >
+          Adjuntar
+        </button>
+      ) : null}
+
+      {!readOnly && choosing ? (
+        <div className="hub-attach__menu" role="group" aria-label={`Cómo adjuntar a ${item.label}`}>
+          {onUpload ? (
+            <UploadButton
+              variant="quiet"
+              accept=".pdf,.xlsx,.xls,.csv,.docx,image/*,video/*"
+              onPick={async ([f]) => {
+                if (f) await pick(f);
+              }}
+            >
+              Subir archivo
+            </UploadButton>
           ) : null}
           {files.length ? (
             <select
               className="hub-attach__pick"
-              aria-label={`Elegir adjunto para ${item.label}`}
+              aria-label={`Elegir un adjunto del formato para ${item.label}`}
               value={linked?.id || ''}
               onChange={(e) => {
                 const f = files.find((x) => x.id === e.target.value);
-                if (f) onPatch({ fileId: f.id, value: f.fileName });
+                if (f) {
+                  onPatch({ fileId: f.id, value: f.fileName });
+                  setChoosing(false);
+                }
               }}
             >
               <option value="">Elegir de los adjuntos…</option>
@@ -190,26 +215,47 @@ function SingleAttachmentField({
               ))}
             </select>
           ) : null}
-          {!linking && !linked ? (
-            <button type="button" className="btn-quiet" onClick={() => setLinking(true)}>
-              {isHttp(value) ? 'Cambiar link' : 'Pegar link'}
-            </button>
-          ) : null}
+          <button type="button" className="btn-quiet" onClick={() => setLinking(true)}>
+            Pegar enlace
+          </button>
+          <button
+            type="button"
+            className="btn-quiet hub-attach__cancel"
+            onClick={() => {
+              setChoosing(false);
+              setLinking(false);
+              setError('');
+            }}
+          >
+            Cancelar
+          </button>
         </div>
       ) : null}
 
-      {!readOnly && linking && !linked ? (
+      {!readOnly && linking ? (
         <input
           type="url"
           autoFocus
+          aria-label={`Enlace para ${item.label}`}
           placeholder="https://drive.google.com/…"
           value={isHttp(value) ? value : ''}
           onChange={(e) => onPatch({ fileId: null, value: e.target.value })}
-          onBlur={() => setLinking(false)}
+          onBlur={() => {
+            setLinking(false);
+            if (isHttp(value)) setChoosing(false);
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') setLinking(false);
+            if (e.key === 'Enter' || e.key === 'Escape') {
+              setLinking(false);
+              setChoosing(false);
+            }
           }}
         />
+      ) : null}
+      {error ? (
+        <p className="fx-problem" role="alert">
+          {error}
+        </p>
       ) : null}
     </div>
   );
@@ -357,7 +403,8 @@ export function TableField({
                     </td>
                   );
                 }
-                if (c.prefilled && !isNumeric(c)) {
+                // Toda celda de texto parte renglón: nada se corta («Condensador grande ×2», «Afinación a 442 Hz…»).
+                if (!isNumeric(c) && c.type !== 'date' && c.type !== 'time') {
                   return (
                     <td key={c.id}>
                       <WrapCell
@@ -388,7 +435,9 @@ export function TableField({
                 <td className="col-act">
                   {r < rows.length - 1 || Object.values(row).some((v) => v !== null && v !== '') ? (
                     <button type="button" className="icon-btn" aria-label={`Quitar renglón ${r + 1}`} onClick={() => removeRow(r)}>
-                      ×
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden focusable="false">
+                        <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
                     </button>
                   ) : null}
                 </td>

@@ -3,7 +3,7 @@
 import { askConfirm } from '@/components/ui/AskDialog';
 import { useState } from 'react';
 import { FlashMessage, FormGrid } from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 
 export type SchemaColumn = {
   id: string;
@@ -54,13 +54,30 @@ const FIELD_TYPES: Array<{ value: string; label: string; hint: string }> = [
   { value: 'date', label: 'Fecha', hint: 'En el PDF: fecha' },
   { value: 'time', label: 'Hora', hint: 'En el PDF: hora (horario de montaje, ingreso…)' },
   { value: 'yesno', label: 'Sí / No', hint: 'En el PDF: SÍ [ ] NO [ ]' },
-  { value: 'select', label: 'Opciones', hint: 'Si incluye “Otra”, el checklist pide el nombre' },
-  { value: 'table', label: 'Tabla', hint: 'Renglones que se capturan en el evento (rooming, minuto a minuto…); termina una columna con * para sumarla' },
-  { value: 'attachment', label: 'Adjunto', hint: 'Archivo o link que vive en el propio formato (rider, layout, artes…)' },
+  { value: 'select', label: 'Opciones', hint: 'Si incluye «Otra», el formato pide escribir cuál' },
+  { value: 'table', label: 'Tabla', hint: 'Renglones que se capturan en el evento (habitaciones, minuto a minuto…); termina una columna con * para sumarla' },
+  { value: 'attachment', label: 'Adjunto', hint: 'Archivo o enlace que vive en el propio formato (rider, plano, artes…)' },
   { value: 'paragraph', label: 'Texto fijo', hint: 'Condición o cláusula que se imprime tal cual; no se captura ni cuenta para el avance' },
 ];
 
 export const TYPE_LABELS: Record<string, string> = Object.fromEntries(FIELD_TYPES.map((t) => [t.value, t.label]));
+
+const COL_TYPE: Record<string, string> = { text: 'texto', number: 'número', money: 'dinero', time: 'hora', date: 'fecha' };
+
+function Arrow({ dir }: { dir: 'up' | 'down' }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden focusable="false">
+      <path
+        d={dir === 'up' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function uid(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
@@ -124,13 +141,6 @@ function moveItem<T>(arr: T[], from: number, to: number): T[] {
   return next;
 }
 
-function msgVariant(msg: string): 'success' | 'error' | 'warn' | 'info' {
-  const m = msg.toLowerCase();
-  if (m.includes('error')) return 'error';
-  if (m.includes('guardad')) return 'success';
-  return 'info';
-}
-
 export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
   const [sections, setSections] = useState<SchemaSection[]>(
     (initial.sections || []).map((s) => ({
@@ -139,7 +149,7 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
     })),
   );
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ text: string; variant: 'success' | 'error' } | null>(null);
   const [showPreview, setShowPreview] = useState(true);
 
   function patchSection(idx: number, patch: Partial<SchemaSection>) {
@@ -158,16 +168,16 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
 
   async function save() {
     setSaving(true);
-    setMsg('');
+    setMsg(null);
     try {
       await api(`/checklists/templates/${templateId}`, {
         method: 'PATCH',
         body: JSON.stringify({ schemaJson: { sections } }),
       });
-      setMsg('Plantilla guardada. En cada evento se genera un PDF embebido al llenar/guardar.');
+      setMsg({ text: 'Plantilla guardada. Los eventos nuevos la usan y su PDF se actualiza cada vez que alguien guarda.', variant: 'success' });
       onSaved();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Error');
+      setMsg({ text: userMessage(e, 'guardar la plantilla'), variant: 'error' });
     } finally {
       setSaving(false);
     }
@@ -176,9 +186,9 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
   return (
     <div className="tpl-editor">
       <div className="tpl-editor-toolbar panel-head">
-        <p className="muted kpi-sub">
-          Diseña el formato del <strong>PDF</strong>: bloques y preguntas. Al crear un evento se
-          instancia y el PDF se regenera solo al guardar o firmar.
+        <p className="tpl-editor__lead">
+          Arma el formato por bloques y preguntas. Cada evento nuevo recibe una copia y su PDF se actualiza al guardar o
+          firmar.
         </p>
         <div className="row">
           <button className="btn ghost" type="button" onClick={() => setShowPreview((v) => !v)}>
@@ -191,8 +201,8 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
       </div>
 
       {msg ? (
-        <FlashMessage variant={msgVariant(msg)} onDismiss={() => setMsg('')}>
-          {msg}
+        <FlashMessage variant={msg.variant} onDismiss={() => setMsg(null)}>
+          {msg.text}
         </FlashMessage>
       ) : null}
 
@@ -203,7 +213,7 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
               <div className="tpl-block-head">
                 <FormGrid cols={1}>
                   <label>
-                    <span className="muted kpi-sub">Bloque {sIdx + 1}</span>
+                    <span className="tpl-editor__lbl">Bloque {sIdx + 1}</span>
                     <input
                       value={section.title}
                       onChange={(e) => patchSection(sIdx, { title: e.target.value })}
@@ -213,26 +223,27 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                 </FormGrid>
                 <div className="row tpl-question__actions">
                   <button
-                    className="btn ghost"
+                    className="icon-btn tpl-move"
                     type="button"
-                    title="Subir"
+                    aria-label={`Subir el bloque ${section.title || sIdx + 1}`}
                     disabled={sIdx === 0}
                     onClick={() => setSections((prev) => moveItem(prev, sIdx, sIdx - 1))}
                   >
-                    ↑
+                    <Arrow dir="up" />
                   </button>
                   <button
-                    className="btn ghost"
+                    className="icon-btn tpl-move"
                     type="button"
-                    title="Bajar"
+                    aria-label={`Bajar el bloque ${section.title || sIdx + 1}`}
                     disabled={sIdx === sections.length - 1}
                     onClick={() => setSections((prev) => moveItem(prev, sIdx, sIdx + 1))}
                   >
-                    ↓
+                    <Arrow dir="down" />
                   </button>
                   <button
-                    className="btn ghost"
+                    className="btn-quiet btn-quiet--danger"
                     type="button"
+                    aria-label={`Quitar el bloque ${section.title || sIdx + 1}`}
                     onClick={async () => {
                       if (await askConfirm({ title: '¿Quitar este bloque y sus preguntas?', confirmLabel: 'Quitar', danger: true })) {
                         setSections((prev) => prev.filter((_, i) => i !== sIdx));
@@ -250,19 +261,23 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                   return (
                     <div className="tpl-question" key={item.id}>
                       <div className="row">
-                        <span className="tpl-q-num muted">{iIdx + 1}</span>
+                        <span className="tpl-q-num muted" aria-hidden>
+                          {iIdx + 1}
+                        </span>
                         <div className="stack tpl-question__main">
                           <input
+                            aria-label={`Pregunta ${iIdx + 1} del bloque ${section.title || sIdx + 1}`}
                             value={item.label}
                             onChange={(e) => patchItem(sIdx, iIdx, { label: e.target.value })}
                             placeholder="Pregunta o campo (ej. Nombre del hotel)"
                           />
-                          <div className="tpl-type-row">
+                          <div className="tpl-type-row" role="group" aria-label={`Tipo de la pregunta ${iIdx + 1}`}>
                             {FIELD_TYPES.map((t) => (
                               <button
                                 key={t.value}
                                 type="button"
                                 className={`tpl-type ${(item.type || 'check') === t.value ? 'on' : ''}`}
+                                aria-pressed={(item.type || 'check') === t.value}
                                 onClick={() =>
                                   patchItem(sIdx, iIdx, {
                                     type: t.value,
@@ -290,11 +305,11 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                               </button>
                             ))}
                           </div>
-                          <span className="muted kpi-sub">{typeMeta?.hint}</span>
+                          <span className="tpl-editor__hint">{typeMeta?.hint}</span>
                           {(item.type || 'check') === 'select' ? (
                             <FormGrid cols={1}>
                               <label>
-                                <span className="muted kpi-sub">Opciones (separadas por coma)</span>
+                                <span className="tpl-editor__lbl">Opciones (separadas por coma)</span>
                                 <input
                                   value={(item.options || []).join(', ')}
                                   onChange={(e) =>
@@ -305,7 +320,7 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                                         .filter(Boolean),
                                     })
                                   }
-                                  placeholder="Arema, eTicket, Otra (con Otra pide nombre libre)"
+                                  placeholder="Arema, eTicket, Otra (con Otra pide escribir cuál)"
                                 />
                               </label>
                             </FormGrid>
@@ -313,7 +328,7 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                           {item.type === 'table' ? (
                             <FormGrid cols={1}>
                               <label>
-                                <span className="muted kpi-sub">Columnas (separadas por coma; * al final = se suma)</span>
+                                <span className="tpl-editor__lbl">Columnas (separadas por coma; * al final = se suma)</span>
                                 <input
                                   defaultValue={columnsText(item.columns)}
                                   onBlur={(e) =>
@@ -322,23 +337,23 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                                   placeholder="Avenida, Primera parte*, Segunda parte*, Tercera parte*"
                                 />
                               </label>
-                              <span className="muted kpi-sub">
-                                {(item.columns || []).map((c) => `${c.label} (${c.type || 'texto'}${c.total ? ', suma' : ''})`).join(' · ') || 'Sin columnas'}
+                              <span className="tpl-editor__hint">
+                                {(item.columns || []).map((c) => `${c.label} (${COL_TYPE[c.type || 'text'] || 'texto'}${c.total ? ', se suma' : ''})`).join(', ') || 'Sin columnas'}
                               </span>
                             </FormGrid>
                           ) : null}
                           {item.type !== 'check' ? (
-                            <label className="row" style={{ gap: '0.4rem', alignItems: 'center' }}>
+                            <label className="tpl-editor__check">
                               <input
                                 type="checkbox"
                                 checked={!!item.optional}
                                 onChange={(e) => patchItem(sIdx, iIdx, { optional: e.target.checked || undefined })}
                               />
-                              <span className="muted kpi-sub">Opcional (vacío no resta avance)</span>
+                              <span>Opcional (si queda vacío no resta avance)</span>
                             </label>
                           ) : null}
                           {item.type === 'attachment' ? (
-                            <label className="row" style={{ gap: '0.4rem', alignItems: 'center' }}>
+                            <label className="tpl-editor__check">
                               <input
                                 type="checkbox"
                                 checked={!!item.multiple}
@@ -352,41 +367,52 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                                   )
                                 }
                               />
-                              <span className="muted kpi-sub">Galería: varias fotos y videos (cámara del teléfono)</span>
+                              <span>Galería: varias fotos y videos (cámara del teléfono)</span>
                             </label>
                           ) : null}
                         </div>
                         <div className="stack tpl-question__actions">
                           <button
-                            className="btn ghost"
+                            className="icon-btn tpl-move"
                             type="button"
+                            aria-label={`Subir la pregunta ${iIdx + 1}`}
                             disabled={iIdx === 0}
                             onClick={() =>
                               patchSection(sIdx, { items: moveItem(section.items, iIdx, iIdx - 1) })
                             }
                           >
-                            ↑
+                            <Arrow dir="up" />
                           </button>
                           <button
-                            className="btn ghost"
+                            className="icon-btn tpl-move"
                             type="button"
+                            aria-label={`Bajar la pregunta ${iIdx + 1}`}
                             disabled={iIdx === section.items.length - 1}
                             onClick={() =>
                               patchSection(sIdx, { items: moveItem(section.items, iIdx, iIdx + 1) })
                             }
                           >
-                            ↓
+                            <Arrow dir="down" />
                           </button>
                           <button
-                            className="btn ghost"
+                            className="icon-btn icon-btn--danger tpl-move"
                             type="button"
-                            onClick={() =>
-                              patchSection(sIdx, {
-                                items: section.items.filter((_, j) => j !== iIdx),
-                              })
-                            }
+                            aria-label={`Quitar la pregunta ${iIdx + 1}${item.label ? `: ${item.label}` : ''}`}
+                            onClick={async () => {
+                              const ok =
+                                !item.label.trim() ||
+                                (await askConfirm({
+                                  title: '¿Quitar esta pregunta?',
+                                  body: `«${item.label}» deja de salir en los eventos nuevos.`,
+                                  confirmLabel: 'Quitar',
+                                  danger: true,
+                                }));
+                              if (ok) patchSection(sIdx, { items: section.items.filter((_, j) => j !== iIdx) });
+                            }}
                           >
-                            ×
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden focusable="false">
+                              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                            </svg>
                           </button>
                         </div>
                       </div>
@@ -436,12 +462,12 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
               <h2>Hoja PDF</h2>
             </div>
             <div className="panel-body">
-              <p className="muted kpi-sub">Así queda el documento embebido en el evento (carta / Letter).</p>
+              <p className="tpl-editor__hint">Así sale el PDF del formato en cada evento (tamaño carta).</p>
               <div className="pdf-sheet">
                 <div className="pdf-sheet-brand">ARTA PRODUCCIONES</div>
                 <h3>Vista de plantilla</h3>
                 <div className="pdf-meta">
-                  Evento: (nombre del show)
+                  Evento: (nombre del evento)
                   <br />
                   Generado automáticamente al guardar · Firmas al pie
                 </div>
@@ -486,7 +512,7 @@ export function TemplateSchemaEditor({ templateId, initial, onSaved }: Props) {
                             {t === 'select' && it.options?.length ? (
                               <span className="pdf-meta"> ({it.options.join(' / ')})</span>
                             ) : null}
-                            {t === 'attachment' ? <span className="pdf-meta"> (archivo o link)</span> : null}
+                            {t === 'attachment' ? <span className="pdf-meta"> (archivo o enlace)</span> : null}
                             {t === 'longtext' ? <span className="pdf-meta"> (recuadro)</span> : null}
                           </div>
                         );

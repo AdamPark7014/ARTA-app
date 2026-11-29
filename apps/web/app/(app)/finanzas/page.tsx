@@ -154,6 +154,7 @@ export default function FinanzasPage() {
   }
 
   const missingToPay = data ? data.toPay.filter((o) => o.needsProof && !o.proofs.length).length : 0;
+  const toPayAdendums = data ? data.toPay.filter((o) => o.paymentMethod === 'ADENDUM').length : 0;
 
   /** La frase del encabezado: qué falta pagar, con la cifra, y lo que espera en otro lado. */
   const lead =
@@ -283,8 +284,13 @@ export default function FinanzasPage() {
                 {
                   label: 'Por pagar',
                   value: moneyKpi(k.toPay.amount),
+                  // Marcar pagada se hace en Órdenes: la tinta lleva ahí, a la misma sección.
+                  href: k.toPay.count ? '/purchase-orders?seccion=pay' : undefined,
+                  // El periodo no acota «Por pagar»: se rotula para que no se lea como «del mes».
                   sub: k.toPay.count
-                    ? `${plural(k.toPay.count, 'orden autorizada', 'órdenes autorizadas')} sin pagar`
+                    ? `${plural(k.toPay.count, 'orden autorizada', 'órdenes autorizadas')} sin pagar, de cualquier fecha${
+                        toPayAdendums ? ` (incluye ${plural(toPayAdendums, 'adendum', 'adendums')})` : ''
+                      }`
                     : 'Nada autorizado pendiente',
                 },
                 {

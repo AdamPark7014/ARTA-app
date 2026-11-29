@@ -1,12 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { EmptyLite, Pill, Tile } from '@/components/ui/Lite';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
-import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { NoAccess } from '@/components/ui/EmptyState';
+import { FigureStrip, type Figure } from '@/components/ui/FigureStrip';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { PageHeader } from '@/components/ui/PageChrome';
+import { api, userMessage } from '@/lib/api';
 import { useUser } from '@/lib/user-context';
 import { canSeeTeamLocation } from '@arta/rbac';
 import type { MapMarker } from '@/components/ubicacion/TeamMap';
@@ -36,15 +38,18 @@ type Route = {
   points: Array<{ id: string; lat: number; lng: number; accuracyM?: number | null; capturedAt: string }>;
 };
 
-const STATUS: Record<Status, { label: string; tone: string }> = {
+/** Sin rojo: nada aquí está «vencido». Lo que pide hablar con la persona lleva punto ámbar. */
+const STATUS: Record<Status, { label: string; tone: 'ok' | 'warn' | 'quiet' }> = {
   al_dia: { label: 'Al día', tone: 'ok' },
   atrasada: { label: 'Sin punto reciente', tone: 'warn' },
-  sin_permiso: { label: 'Sin permiso', tone: 'danger' },
-  apagada: { label: 'Ubicación apagada', tone: 'danger' },
+  sin_permiso: { label: 'Sin permiso', tone: 'warn' },
+  apagada: { label: 'Ubicación apagada', tone: 'warn' },
   sin_aceptar: { label: 'No ha aceptado', tone: 'warn' },
-  sin_datos: { label: 'Sin datos', tone: 'draft' },
-  fuera_de_horario: { label: 'Fuera de horario', tone: 'draft' },
+  sin_datos: { label: 'Sin datos', tone: 'quiet' },
+  fuera_de_horario: { label: 'Fuera de horario', tone: 'quiet' },
 };
+
+const NEEDS_REVIEW: Status[] = ['sin_permiso', 'apagada', 'sin_aceptar', 'atrasada'];
 
 /** La fecha de hoy en Puebla, que es la que cuenta el servidor. */
 function todayInPuebla() {
@@ -60,6 +65,11 @@ function clock(iso?: string | null) {
   }).format(new Date(iso));
 }
 
+function dayLabel(date: string) {
+  if (date === todayInPuebla()) return 'hoy';
+  return new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+}
+
 /**
  * Ubicación del equipo, de 10:00 a 18:00 (docs/UBICACION.md). Solo Chacho y Arturo: a ellos no se les
  * mide. Primero el último punto de cada quien; al elegir a alguien, su recorrido del día.
@@ -72,13 +82,16 @@ export default function UbicacionPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
   const [error, setError] = useState('');
+  const [routeError, setRouteError] = useState('');
+  const loadedAt = useRef(0);
 
   const load = useCallback(async () => {
     try {
       setError('');
       setTeam(await api<Team>(`/ubicacion/equipo?date=${date}`));
+      loadedAt.current = Date.now();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo cargar la ubicación');
+      setError(userMessage(e));
     }
   }, [date]);
 
@@ -86,12 +99,23 @@ export default function UbicacionPage() {
     if (!allowed) return;
     setTeam(null);
     void load();
-    // Dentro del horario entra un punto cada media hora: basta refrescar cada 5 minutos.
-    const timer = setInterval(() => void load(), 5 * 60_000);
-    return () => clearInterval(timer);
+    // Dentro del horario entra un punto cada media hora: basta refrescar cada 5 minutos, y solo con la
+    // pestaña a la vista. Al volver a ella, si pasó ese rato, se pide de nuevo.
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 5 * 60_000);
+    function onVisible() {
+      if (!document.hidden && Date.now() - loadedAt.current > 5 * 60_000) void load();
+    }
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [allowed, load]);
 
   useEffect(() => {
+    setRouteError('');
     if (!selected) {
       setRoute(null);
       return;
@@ -103,7 +127,7 @@ export default function UbicacionPage() {
         if (live) setRoute(r);
       })
       .catch((e) => {
-        if (live) setError(e instanceof Error ? e.message : 'No se pudo cargar el recorrido');
+        if (live) setRouteError(userMessage(e));
       });
     return () => {
       live = false;
@@ -121,58 +145,91 @@ export default function UbicacionPage() {
 
   const people = team?.people ?? [];
   const live = people.filter((p) => p.status === 'al_dia').length;
-  const problems = people.filter((p) => ['sin_permiso', 'apagada', 'sin_aceptar', 'atrasada'].includes(p.status)).length;
+  const problems = people.filter((p) => NEEDS_REVIEW.includes(p.status)).length;
+  const selectedPerson = people.find((p) => p.id === selected);
+  const today = todayInPuebla();
 
   return (
     <AppShell title="Ubicación">
-      <div className="stack page-workspace">
+      <div className="stack page-workspace op-geo">
         <PageHeader
           title="Ubicación del equipo"
           description="Lo que registran las apps de 10:00 a 18:00, un punto cada media hora. Solo dirección general lo ve."
+          pending={allowed && !team && !error}
+          lead={
+            allowed && team && people.length ? (
+              <>
+                <strong>
+                  {live} de {people.length}
+                </strong>{' '}
+                al día {dayLabel(date) === 'hoy' ? 'hoy' : `el ${dayLabel(date)}`}.
+              </>
+            ) : undefined
+          }
         >
           {allowed ? (
-            <div className="fx fin-range">
-              <label className="fx-field">
-                <span>Día</span>
-                <input
-                  type="date"
-                  value={date}
-                  max={todayInPuebla()}
-                  onChange={(e) => {
-                    if (!e.target.value) return;
-                    setSelected(null);
-                    setDate(e.target.value);
-                  }}
-                />
-              </label>
-            </div>
+            <label className="op-geo__day">
+              <span>Día</span>
+              <input
+                className="input"
+                type="date"
+                value={date}
+                max={today}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setSelected(null);
+                  setDate(e.target.value);
+                }}
+              />
+            </label>
           ) : null}
         </PageHeader>
 
         {!allowed ? (
-          <div className="surface">
-            <EmptyLite icon="+" title="Esta pantalla no está a tu alcance" text="La ven Chacho y Arturo." />
+          <div className="eq-tile">
+            <NoAccess what="la ubicación del equipo" ask="La ven Chacho y Arturo." />
           </div>
-        ) : null}
-        {error ? <FlashMessage variant="error">{error}</FlashMessage> : null}
-        {allowed && !team && !error ? <LoadingBlock rows={5} label="Cargando ubicación…" /> : null}
-
-        {allowed && team ? (
+        ) : error ? (
+          <ErrorState title="No pudimos cargar la ubicación" detail={error} onRetry={load} />
+        ) : !team ? (
           <>
-            <div className="tiles">
-              <Tile label="Al día" value={live} sub={`de ${people.length} personas`} />
-              <Tile
-                label="Por revisar"
-                value={problems}
-                tone={problems ? 'warn' : undefined}
-                sub={problems ? 'Sin permiso, sin aceptar o sin punto reciente' : 'Todo en orden'}
-              />
-            </div>
+            <Skeleton shape="figs" count={2} label="Cargando ubicación" />
+            <Skeleton shape="list" count={5} label="Cargando al equipo" />
+          </>
+        ) : !people.length ? (
+          <div className="eq-tile">
+            <EmptyLite
+              icon="◷"
+              title={date === today ? 'Nadie ha compartido su ubicación hoy' : `Nadie compartió su ubicación el ${dayLabel(date)}`}
+              text="Se registra desde la app del teléfono, de 10:00 a 18:00. Elige otro día arriba para ver recorridos anteriores."
+            >
+              {date !== today ? (
+                <button className="btn ghost" type="button" onClick={() => setDate(today)}>
+                  Ver hoy
+                </button>
+              ) : null}
+            </EmptyLite>
+          </div>
+        ) : (
+          <>
+            <FigureStrip
+              label="Cifras de ubicación"
+              items={
+                [
+                  { label: 'Al día', value: live, ink: true, sub: `de ${people.length} ${people.length === 1 ? 'persona' : 'personas'}` },
+                  {
+                    label: 'Por revisar',
+                    value: problems,
+                    sub: problems ? 'sin permiso, sin aceptar o sin punto reciente' : 'Nadie pendiente',
+                  },
+                ] satisfies Figure[]
+              }
+            />
             <div className="geo-layout">
-              <section className="surface">
+              <section className="eq-tile op-geo__list" aria-label="Personas">
                 <div className="geo-list" role="list">
                   {selected ? (
-                    <button className="btn-quiet" type="button" onClick={() => setSelected(null)}>
+                    <button className="btn-quiet op-geo__back" type="button" onClick={() => setSelected(null)}>
                       Ver a todos
                     </button>
                   ) : null}
@@ -188,18 +245,25 @@ export default function UbicacionPage() {
                         onClick={() => setSelected(p.id)}
                       >
                         <span className="geo-row__name">{p.fullName}</span>
-                        <Pill tone={status.tone}>{status.label}</Pill>
+                        <span className={`eq-state eq-state--${status.tone}`}>
+                          <i aria-hidden />
+                          {status.label}
+                        </span>
                         <span className="geo-row__sub">
-                          {p.last ? `Último punto ${clock(p.last.capturedAt)} · ${p.count} hoy` : p.title || 'Sin puntos en este día'}
+                          {p.last ? `Último punto ${clock(p.last.capturedAt)} · ${p.count} en el día` : p.title || 'Sin puntos en este día'}
                         </span>
                       </button>
                     );
                   })}
-                  {!people.length ? <EmptyLite icon="+" title="Nadie que medir" /> : null}
                 </div>
               </section>
-              <div>
+              <section className="eq-tile op-geo__map" aria-label={selectedPerson ? `Recorrido de ${selectedPerson.fullName}` : 'Mapa del equipo'}>
                 <TeamMap markers={markers} route={!!selected} />
+                {routeError ? (
+                  <div className="op-pad">
+                    <ErrorState compact title="No pudimos cargar el recorrido" detail={routeError} />
+                  </div>
+                ) : null}
                 {route?.points.length ? (
                   <ul className="geo-points" aria-label={`Puntos de ${route.person.fullName}`}>
                     {route.points.map((p) => (
@@ -212,10 +276,10 @@ export default function UbicacionPage() {
                     ))}
                   </ul>
                 ) : null}
-              </div>
+              </section>
             </div>
           </>
-        ) : null}
+        )}
       </div>
     </AppShell>
   );

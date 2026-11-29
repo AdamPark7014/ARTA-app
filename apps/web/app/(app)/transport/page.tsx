@@ -7,7 +7,7 @@ export default function TransportPage() {
     <ModuleChecklistIndex
       title="Transportación"
       description="Vans, proveedor y traslados por evento."
-      hint="Verifica proveedor, número de vans y contacto antes del día del evento. Los críticos suelen ser shows en ≤ 7 días."
+      hint="Verifica proveedor, número de vans y contacto antes del día del evento. Los críticos suelen ser eventos a 7 días o menos."
       templateKeys={['TRANSPORTACION']}
       titleMatch={new RegExp('transport', 'i')}
       fields={[

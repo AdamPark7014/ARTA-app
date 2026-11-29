@@ -1,1 +1,382 @@
 // Megapasadas 22-11-2026: mp-acceso. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+// Megapasadas 20 y 21 (29-11-2026): entrada, invitación, página que no existe y error en Mosaico.
+
+/* ═══ Entrada (/login) ════════════════════════════════════════════════════════
+   Pantalla partida: foto a la izquierda (también en el Auditorio, en grises), formulario a la
+   derecha con título Inter Tight 600, campos con su error debajo y «Entrar» en píldora de 48 px. */
+
+.lg-card {
+  gap: var(--sp-8);
+}
+
+.lg-card__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-28);
+  letter-spacing: -0.03em;
+}
+
+.lg-card__sub {
+  margin: 0 0 var(--sp-16);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.lg-form {
+  gap: var(--sp-16);
+}
+
+/* La etiqueta es solo el texto: el campo y «Mostrar» van debajo, fuera de ella. */
+.lg-form label.fieldx__label {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+}
+
+html[data-entity] .lg-form input.field {
+  min-height: 48px;
+  font-size: var(--fs-16);
+}
+
+:is(.lg, .acc) .pass-field {
+  position: static;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line-field);
+  border-radius: var(--radius-field);
+  background: var(--field-bg);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+:is(.lg, .acc) .pass-field:focus-within {
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* Las columnas se ajustan al ancho del mosaico, no al ancho natural del campo. */
+:is(.lg, .acc) .fieldx {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-entity] :is(.lg, .acc) .fieldx input.field {
+  width: 100%;
+  min-width: 0;
+}
+
+html[data-entity] :is(.lg, .acc) .pass-field input.field,
+html[data-entity] :is(.lg, .acc) .fieldx.is-invalid .pass-field input.field {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  padding-right: var(--sp-8);
+  border: 0;
+  /* `.field` pinta su fondo con !important: dentro del contenedor el campo toma uno transparente. */
+  --field-bg: transparent;
+  box-shadow: none;
+}
+
+:is(.lg, .acc) .fieldx.is-invalid .pass-field {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+/* «Mostrar» en tipo oración, 14/500, con toque cómodo; nada de «VER» en versales. */
+html[data-entity] :is(.lg, .acc) .pass-toggle {
+  position: static;
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin-right: 6px;
+  padding: 0 var(--sp-12);
+  border-radius: 999px;
+  transform: none;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-entity] :is(.lg, .acc) .pass-toggle:hover,
+html[data-entity] :is(.lg, .acc) .pass-toggle:focus-visible {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+/* Código de verificación: a todo lo ancho, 28 tabular, sin «000000» que parezca ya escrito. */
+html[data-entity] .lg-form input.lg-code {
+  width: 100%;
+  min-height: 56px;
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+html[data-entity] :is(.lg, .acc) .btn-login {
+  width: 100%;
+  min-height: 48px;
+  margin-top: var(--sp-4);
+  border-radius: 999px;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+}
+
+/* Auditorio: «Entrar» plano, sin el degradado plata. */
+html[data-entity='EXPLANADA'] :is(.lg, .acc) .btn-login {
+  border: 0;
+  background: var(--text);
+  background-image: none;
+  color: var(--bg);
+}
+
+html[data-entity='EXPLANADA'] :is(.lg, .acc) .btn-login:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 88%, var(--bg));
+}
+
+.lg .form-error,
+.acc .form-error {
+  margin: 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.lg-back {
+  justify-self: center;
+}
+
+.lg-card__foot {
+  margin: var(--sp-16) 0 0;
+  font-size: var(--fs-14);
+}
+
+/* Auditorio: la misma entrada con foto que ARTA (en grises, con el velo de abajo) y la marca igual
+   a la de la barra: «Explanada» en Inter Tight 600, sin degradado ni versales espaciadas. */
+.lg--audi .lg-brand {
+  background:
+    linear-gradient(180deg, rgba(8, 8, 10, 0.66), rgba(8, 8, 10, 0.3) 32%, rgba(8, 8, 10, 0.76) 60%, rgba(8, 8, 10, 0.95)),
+    url('/brand/login-show.jpg') center / cover,
+    #0b0b0e;
+  background-blend-mode: normal, luminosity, normal;
+  color: #f2f2f4;
+  border-right: 0;
+}
+
+.lg--audi .lg-brand__glow {
+  display: none;
+}
+
+.lg--audi .lg-brand__text,
+.lg--audi .lg-brand__links a {
+  color: rgba(242, 242, 244, 0.82);
+}
+
+.lg--audi .lg-brand__links a:hover,
+.lg--audi .lg-brand__links a:focus-visible {
+  color: #f2f2f4;
+}
+
+.lg-wordmark {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.lg-wordmark__mark {
+  color: #f2f2f4;
+  font-family: var(--font-display);
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-28);
+  letter-spacing: -0.02em;
+}
+
+.lg-wordmark__sub {
+  color: rgba(242, 242, 244, 0.82);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-400);
+  line-height: var(--lh-14);
+}
+
+@media (max-width: 768px) {
+  html[data-entity] :is(.lg, .acc) .pass-toggle {
+    min-height: 44px;
+  }
+
+  .lg-card__title {
+    font-size: var(--fs-28);
+  }
+}
+
+/* ═══ Pantallas sueltas: página que no existe, error, invitación ══════════════
+   Fondo de la entidad, un mosaico centrado de 480 (560 la invitación) con la marca arriba. Letra y
+   colores propios por si la página llega sin `data-entity` (nunca la serif del sitio). */
+
+.acc {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--sp-24) var(--sp-16);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sitio-text), 'Inter', system-ui, sans-serif;
+}
+
+html:not([data-entity]) .acc {
+  --card-bg: #ffffff;
+  background: #efeeea;
+  color: #0c0c0d;
+}
+
+.acc__card {
+  display: grid;
+  gap: var(--sp-8);
+  width: min(480px, 100%);
+  padding: var(--sp-40);
+  border-radius: 24px;
+  background: var(--card-bg);
+}
+
+.acc__card--wide {
+  width: min(560px, 100%);
+}
+
+.acc__brand {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin-bottom: var(--sp-24);
+  color: var(--text);
+}
+
+.acc__brand-arta {
+  width: auto;
+  height: 26px;
+}
+
+.acc__brand-audi {
+  display: none;
+  font-family: var(--font-sitio-display), 'Inter Tight', system-ui, sans-serif;
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  letter-spacing: -0.02em;
+}
+
+[data-entity='EXPLANADA'] .acc__brand-arta {
+  display: none;
+}
+
+[data-entity='EXPLANADA'] .acc__brand-audi {
+  display: inline;
+}
+
+.acc__title {
+  margin: 0;
+  font-family: var(--font-sitio-display), 'Inter Tight', system-ui, sans-serif;
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-28);
+  letter-spacing: -0.03em;
+}
+
+.acc__card:not(.acc__card--wide) .acc__title {
+  font-size: var(--fs-40);
+  line-height: var(--lh-40);
+}
+
+.acc__text {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+
+.acc__text strong {
+  color: var(--text);
+  font-weight: var(--fw-500);
+}
+
+.acc__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-24);
+}
+
+.acc__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-top: var(--sp-8);
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.acc__ref {
+  margin: var(--sp-8) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.acc__form {
+  display: grid;
+  gap: var(--sp-16);
+  margin-top: var(--sp-16);
+}
+
+html[data-entity] .acc__form input.field {
+  min-height: 48px;
+  font-size: var(--fs-16);
+}
+
+.acc__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-16);
+  align-items: start;
+}
+
+.acc__foot {
+  margin: var(--sp-16) 0 0;
+  font-size: var(--fs-14);
+  text-align: center;
+}
+
+.acc__foot a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .acc {
+    align-items: start;
+    padding-top: var(--sp-40);
+  }
+
+  .acc__card {
+    padding: var(--sp-24);
+    border-radius: 20px;
+  }
+
+  .acc__card:not(.acc__card--wide) .acc__title {
+    font-size: var(--fs-28);
+    line-height: var(--lh-28);
+  }
+
+  .acc__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acc__actions .btn {
+    flex: 1 1 auto;
+  }
+}

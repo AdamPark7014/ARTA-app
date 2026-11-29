@@ -6,8 +6,8 @@ export default function ArtsPage() {
   return (
     <ModuleChecklistIndex
       title="Artes"
-      description="Entregables de artes, deadlines y aprobaciones."
-      hint="Artes y piezas visuales suelen ser cuello de botella — prioriza deadlines y entregables sin autorizar."
+      description="Entregables de artes, fechas de entrega y autorizaciones."
+      hint="Las artes suelen frenar lo demás: prioriza las fechas de entrega y lo que falta por autorizar."
       templateKeys={['ARTES_SHOWS']}
       titleMatch={new RegExp('artes|shows', 'i')}
       fields={[

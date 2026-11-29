@@ -6,8 +6,8 @@ export default function PressPage() {
   return (
     <ModuleChecklistIndex
       title="Rueda de prensa"
-      description="Confirmaciones, venue y logística de RP por evento."
-      hint="Confirma venue, hora y ciudad con prensa con al menos una semana de anticipación."
+      description="Confirmaciones, recinto y logística de la rueda de prensa por evento."
+      hint="Confirma recinto, hora y ciudad con prensa con al menos una semana de anticipación."
       templateKeys={['RUEDA_PRENSA']}
       titleMatch={new RegExp('rueda|prensa|rp', 'i')}
       fields={[

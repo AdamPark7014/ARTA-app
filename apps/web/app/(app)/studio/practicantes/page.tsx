@@ -1,14 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { askConfirm, askPrompt } from '@/components/ui/AskDialog';
-import { EmptyLite, Pill, Tile } from '@/components/ui/Lite';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
-import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { askConfirm } from '@/components/ui/AskDialog';
+import { NoAccess } from '@/components/ui/EmptyState';
+import { Field } from '@/components/ui/Field';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { Modal } from '@/components/ui/Modal';
+import { FieldCheck, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
 import { userHasPermission } from '@/lib/access-matrix';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { useUser } from '@/lib/user-context';
 
 type Profile = {
@@ -38,7 +41,9 @@ function daysFromNow(days: number) {
 
 function dayLabel(iso?: string | null) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
+  const d = new Date(iso);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) }).replace('.', '');
 }
 
 /** Hasta el final del día que se eligió. */
@@ -48,10 +53,11 @@ function endOfDay(day: string) {
 
 const emptyForm = () => ({ fullName: '', email: '', label: '', expiresAt: daysFromNow(SEASON_DAYS), canPublish: true });
 
-function stateOf(p: Profile) {
-  if (!p.active) return { label: 'Desactivado', tone: 'draft' };
-  if (p.expired) return { label: 'Vencido', tone: 'warn' };
-  return { label: 'Activo', tone: 'ok' };
+/** Estado solo cuando no es lo normal; el rojo es solo para lo vencido. */
+function stateOf(p: Profile): { label: string; tone: string } | null {
+  if (!p.active) return { label: 'Desactivado', tone: 'quiet' };
+  if (p.expired) return { label: 'Venció', tone: 'danger' };
+  return null;
 }
 
 /**
@@ -62,20 +68,24 @@ export default function PracticantesPage() {
   const { user } = useUser();
   const allowed = userHasPermission(user?.roleKey || '', user?.permissions || [], ['practicantes.manage', 'everything']);
   const [rows, setRows] = useState<Profile[] | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; variant: 'success' | 'error' } | null>(null);
   /** Acceso recién generado: se enseña una vez y no se vuelve a poder leer. */
   const [access, setAccess] = useState<{ name: string; email: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [renewing, setRenewing] = useState<Profile | null>(null);
+  const [renewDay, setRenewDay] = useState('');
 
   const load = useCallback(async () => {
+    setLoadError('');
     try {
       setRows(await api<Profile[]>('/practicantes'));
     } catch (e) {
-      setRows([]);
-      setMsg({ text: e instanceof Error ? e.message : 'No se pudieron cargar los perfiles', variant: 'error' });
+      setLoadError(userMessage(e));
     }
   }, []);
 
@@ -83,9 +93,25 @@ export default function PracticantesPage() {
     if (allowed) void load();
   }, [allowed, load]);
 
+  function openAdd() {
+    setForm(emptyForm());
+    setFormError('');
+    setAccess(null);
+    setAdding(true);
+  }
+
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (busy || form.fullName.trim().length < 2) return;
+    if (busy) return;
+    if (form.fullName.trim().length < 2) {
+      setFormError('Escribe su nombre (mínimo 2 letras).');
+      return;
+    }
+    if (!form.expiresAt) {
+      setFormError('Elige hasta qué día tiene acceso.');
+      return;
+    }
+    setFormError('');
     setBusy(true);
     try {
       const created = await api<Profile & { password: string }>('/practicantes', {
@@ -101,37 +127,43 @@ export default function PracticantesPage() {
       setAccess({ name: created.fullName, email: created.email, password: created.password });
       setCopied(false);
       setForm(emptyForm());
-      setAdding(false);
       await load();
     } catch (err) {
-      setMsg({ text: err instanceof Error ? err.message : 'No se pudo generar el perfil', variant: 'error' });
+      setFormError(userMessage(err, 'generar el perfil'));
     } finally {
       setBusy(false);
     }
   }
 
-  async function patch(p: Profile, body: Record<string, unknown>, done: string) {
+  async function patch(p: Profile, body: Record<string, unknown>, done: string, action: string) {
     try {
       await api(`/practicantes/${p.id}`, { method: 'PATCH', body: JSON.stringify(body) });
       setMsg({ text: done, variant: 'success' });
       await load();
+      return true;
     } catch (err) {
-      setMsg({ text: err instanceof Error ? err.message : 'No se pudo guardar', variant: 'error' });
+      setMsg({ text: userMessage(err, action), variant: 'error' });
+      return false;
     }
   }
 
-  async function renew(p: Profile) {
-    const day = await askPrompt({
-      title: `Renovar a ${p.fullName}`,
-      label: 'Nueva fecha de término (AAAA-MM-DD)',
-      defaultValue: daysFromNow(SEASON_DAYS),
-    });
-    if (!day) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day.trim())) {
-      setMsg({ text: 'Escribe la fecha como AAAA-MM-DD', variant: 'error' });
-      return;
-    }
-    await patch(p, { expiresAt: endOfDay(day.trim()), active: true }, `${p.fullName} renovado hasta ${day.trim()}`);
+  function openRenew(p: Profile) {
+    setRenewDay(daysFromNow(SEASON_DAYS));
+    setRenewing(p);
+  }
+
+  async function renew(e: FormEvent) {
+    e.preventDefault();
+    if (!renewing || !renewDay) return;
+    setBusy(true);
+    const ok = await patch(
+      renewing,
+      { expiresAt: endOfDay(renewDay), active: true },
+      `Acceso de ${renewing.fullName} renovado hasta el ${dayLabel(endOfDay(renewDay))}.`,
+      'renovar el acceso',
+    );
+    setBusy(false);
+    if (ok) setRenewing(null);
   }
 
   async function toggleActive(p: Profile) {
@@ -139,55 +171,95 @@ export default function PracticantesPage() {
       const ok = await askConfirm({
         title: `¿Desactivar a ${p.fullName}?`,
         body: 'Se cierra su sesión y deja de entrar. Lo que subió se queda.',
+        confirmLabel: 'Desactivar',
         danger: true,
       });
       if (!ok) return;
     }
-    await patch(p, { active: !p.active }, p.active ? `${p.fullName} desactivado` : `${p.fullName} activado`);
+    await patch(p, { active: !p.active }, p.active ? `${p.fullName} ya no puede entrar.` : `${p.fullName} puede entrar otra vez.`, p.active ? 'desactivar' : 'activar');
   }
 
   async function newPassword(p: Profile) {
     const ok = await askConfirm({
       title: `¿Nueva contraseña para ${p.fullName}?`,
       body: 'La anterior deja de servir y se cierra su sesión.',
+      confirmLabel: 'Generar contraseña',
     });
     if (!ok) return;
     try {
       const { password } = await api<{ password: string }>(`/practicantes/${p.id}/password`, { method: 'POST', body: '{}' });
       setAccess({ name: p.fullName, email: p.email, password });
       setCopied(false);
+      setAdding(true);
     } catch (err) {
-      setMsg({ text: err instanceof Error ? err.message : 'No se pudo cambiar', variant: 'error' });
+      setMsg({ text: userMessage(err, 'cambiar la contraseña'), variant: 'error' });
     }
   }
 
   async function copyAccess() {
     if (!access) return;
     try {
-      await navigator.clipboard.writeText(`Usuario: ${access.email}\nContraseña: ${access.password}`);
+      await navigator.clipboard.writeText(`Correo: ${access.email}\nContraseña: ${access.password}`);
       setCopied(true);
     } catch {
-      setMsg({ text: 'No se pudo copiar: selecciónalo y cópialo a mano', variant: 'error' });
+      setMsg({ text: 'No se pudo copiar: selecciónalo y cópialo a mano.', variant: 'error' });
     }
   }
 
-  const live = (rows ?? []).filter((p) => p.active && !p.expired).length;
+  function menu(p: Profile): TaskMenuItem[] {
+    const items: TaskMenuItem[] = [];
+    if (p.active) items.push({ label: 'Renovar acceso', onSelect: () => openRenew(p) });
+    items.push({ label: 'Nueva contraseña', onSelect: () => void newPassword(p) });
+    items.push({
+      label: p.canPublish ? 'Solo dejar borradores' : 'Dejar publicar en el sitio',
+      onSelect: () =>
+        void patch(
+          p,
+          { canPublish: !p.canPublish },
+          p.canPublish ? `${p.fullName} ya solo deja borradores.` : `${p.fullName} ya puede publicar.`,
+          'cambiar el permiso',
+        ),
+    });
+    if (p.active) items.push({ label: 'Desactivar', danger: true, onSelect: () => void toggleActive(p) });
+    return items;
+  }
+
+  const list = rows ?? [];
+  const live = list.filter((p) => p.active && !p.expired).length;
+  const expired = list.filter((p) => p.active && p.expired);
+  const lead = rows ? (
+    <>
+      <strong>
+        {live} {live === 1 ? 'activo' : 'activos'}
+      </strong>{' '}
+      de {list.length}.
+      {expired.length === 1 ? ` ${expired[0]!.fullName} venció el ${dayLabel(expired[0]!.accessExpiresAt)}.` : ''}
+      {expired.length > 1 ? ` ${expired.length} vencieron y esperan renovación.` : ''}
+    </>
+  ) : undefined;
+
+  if (!allowed) {
+    return (
+      <AppShell title="Perfiles de practicante">
+        <div className="page-workspace">
+          <NoAccess what="Perfiles de practicante" />
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell title="Perfiles de practicante">
-      <div className="stack page-workspace">
+      <div className="stack page-workspace eq-page">
         <PageHeader
           title="Perfiles de practicante"
           description="Accesos por temporada para editar el sitio y subir testigos de publicidad."
+          lead={list.length ? lead : undefined}
+          pending={rows === null && !loadError}
         >
-          <Link className="btn-quiet" href="/studio">
-            Volver a Studio
-          </Link>
-          {allowed ? (
-            <button className={`btn btn-sm ${adding ? 'ghost' : ''}`} type="button" onClick={() => setAdding((v) => !v)}>
-              {adding ? 'Cerrar' : 'Generar perfil'}
-            </button>
-          ) : null}
+          <button className="btn" type="button" onClick={openAdd}>
+            Generar perfil
+          </button>
         </PageHeader>
 
         {msg ? (
@@ -196,177 +268,200 @@ export default function PracticantesPage() {
           </FlashMessage>
         ) : null}
 
-        {!allowed ? (
-          <div className="surface">
-            <EmptyLite icon="+" title="Esta pantalla no está a tu alcance" />
-          </div>
-        ) : null}
-
-        {access ? (
-          <section className="surface practicante-access" aria-live="polite">
-            <div className="surface__head">
-              <h3 className="surface__title">Acceso de {access.name}</h3>
-              <button className="icon-btn" type="button" aria-label="Cerrar" onClick={() => setAccess(null)}>
-                ×
+        {loadError ? (
+          <ErrorState title="No pudimos cargar los perfiles" detail={loadError} onRetry={load} />
+        ) : rows === null ? (
+          <Skeleton shape="list" count={3} label="Cargando perfiles" />
+        ) : !rows.length ? (
+          <div className="eq-tile">
+            <EmptyLite icon="+" title="Aún no hay perfiles" text="Genera el primero para esta temporada; vence solo el día que elijas.">
+              <button className="btn ghost" type="button" onClick={openAdd}>
+                Generar perfil
               </button>
-            </div>
-            <div className="surface__body sx-stack">
-              <p className="t-small muted">Cópialo ahora: esta contraseña no se vuelve a mostrar.</p>
-              <dl className="ev-facts">
+            </EmptyLite>
+          </div>
+        ) : (
+          <div className="eq-tile">
+            <table className="eq-table eq-interns">
+              <thead>
+                <tr>
+                  <th scope="col">Practicante</th>
+                  <th scope="col" className="eq-hide-phone">
+                    Temporada
+                  </th>
+                  <th scope="col">Vence</th>
+                  <th scope="col" className="eq-hide-phone">
+                    En el sitio
+                  </th>
+                  <th scope="col" className="eq-row__act">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => {
+                  const state = stateOf(p);
+                  return (
+                    <tr key={p.id} className={`eq-row ${!p.active ? 'is-muted' : ''}`}>
+                      <td className="eq-row__who">
+                        <span className="eq-row__copy">
+                          <span className="eq-row__name" title={p.fullName}>
+                            {p.fullName}
+                          </span>
+                          <span className="eq-row__mail" title={p.email}>
+                            {p.email}
+                          </span>
+                          <span className="eq-row__sub eq-only-phone">
+                            {p.canPublish ? 'Publica en el sitio' : 'Solo deja borradores'}
+                            {p.accessLabel ? ` · ${p.accessLabel}` : ''}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="eq-row__ent eq-hide-phone">{p.accessLabel || '—'}</td>
+                      <td className="eq-interns__due">
+                        {state ? (
+                          <span className={`eq-state eq-state--${state.tone}`}>
+                            <i aria-hidden />
+                            {state.tone === 'danger' ? `Venció el ${dayLabel(p.accessExpiresAt)}` : state.label}
+                          </span>
+                        ) : (
+                          <span>{dayLabel(p.accessExpiresAt)}</span>
+                        )}
+                      </td>
+                      <td className="eq-row__ent eq-hide-phone">{p.canPublish ? 'Publica' : 'Solo borradores'}</td>
+                      <td className="eq-row__act">
+                        <span className="eq-row__acts">
+                          {p.active && p.expired ? (
+                            <button className="btn ghost btn-sm" type="button" onClick={() => openRenew(p)}>
+                              Renovar
+                            </button>
+                          ) : null}
+                          {!p.active ? (
+                            <button className="btn ghost btn-sm" type="button" onClick={() => void toggleActive(p)}>
+                              Activar
+                            </button>
+                          ) : null}
+                          <TaskMenu items={menu(p)} label={`Más acciones para ${p.fullName}`} />
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <Modal
+          open={adding}
+          title={access ? `Acceso de ${access.name}` : 'Generar perfil'}
+          description={access ? undefined : 'Edita el sitio y sube testigos; nada más del sistema.'}
+          onClose={() => {
+            setAdding(false);
+            setAccess(null);
+          }}
+          busy={busy}
+          className="eq-sheet"
+          footer={
+            access ? (
+              <>
+                <button className="btn ghost" type="button" onClick={openAdd}>
+                  Generar otro
+                </button>
+                <button className="btn" type="button" onClick={() => void copyAccess()}>
+                  {copied ? 'Copiado' : 'Copiar acceso'}
+                </button>
+              </>
+            ) : undefined
+          }
+        >
+          {access ? (
+            <div className="eq-done" role="status">
+              <p className="eq-done__lead">Cópialo ahora: esta contraseña no se vuelve a mostrar.</p>
+              <dl className="eq-creds">
                 <div>
-                  <dt>Usuario</dt>
+                  <dt>Correo</dt>
                   <dd>{access.email}</dd>
                 </div>
                 <div>
                   <dt>Contraseña</dt>
-                  <dd className="practicante-access__secret">{access.password}</dd>
+                  <dd className="eq-creds__pw">{access.password}</dd>
                 </div>
               </dl>
-              <div className="sx-actions">
-                <button className="btn btn-sm" type="button" onClick={() => void copyAccess()}>
-                  {copied ? 'Copiado' : 'Copiar acceso'}
-                </button>
-              </div>
             </div>
-          </section>
-        ) : null}
-
-        {adding && allowed ? (
-          <section className="surface">
-            <form className="fx practicante-form" onSubmit={create}>
-              <label className="fx-field">
-                <span>Nombre</span>
-                <input
-                  autoFocus
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  value={form.fullName}
-                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                />
-              </label>
-              <label className="fx-field">
-                <span>Correo (opcional)</span>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="Sin correo se le arma un usuario"
-                />
-              </label>
-              <label className="fx-field">
-                <span>Temporada</span>
-                <input
-                  value={form.label}
-                  maxLength={60}
-                  onChange={(e) => setForm({ ...form, label: e.target.value })}
-                  placeholder="Otoño 2026"
-                />
-              </label>
-              <label className="fx-field">
-                <span>Vence</span>
-                <input
-                  type="date"
-                  required
-                  min={isoDay(new Date())}
-                  value={form.expiresAt}
-                  onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
-                />
-              </label>
-              <label className="witness-form__check practicante-form__wide">
-                <input
-                  type="checkbox"
-                  checked={form.canPublish}
-                  onChange={(e) => setForm({ ...form, canPublish: e.target.checked })}
-                />
-                <span>Puede publicar en el sitio; si no, deja borradores para dirección</span>
-              </label>
-              <div className="sx-actions practicante-form__wide">
-                <button className="btn btn-sm" type="submit" disabled={busy || form.fullName.trim().length < 2}>
+          ) : (
+            <form className="eq-form practicante-form" onSubmit={create} noValidate>
+              <div className="eq-form__grid">
+                <Field label="Nombre">
+                  <input
+                    className="field"
+                    maxLength={120}
+                    value={form.fullName}
+                    onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                  />
+                </Field>
+                <Field label="Correo" optional hint="Sin correo se le arma uno.">
+                  <input className="field" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                </Field>
+                <Field label="Temporada" optional>
+                  <input className="field" value={form.label} maxLength={60} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Otoño 2026" />
+                </Field>
+                <Field label="Activo hasta">
+                  <input
+                    className="field"
+                    type="date"
+                    min={isoDay(new Date())}
+                    value={form.expiresAt}
+                    onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+                  />
+                </Field>
+              </div>
+              <FieldCheck
+                checked={form.canPublish}
+                onChange={(v) => setForm({ ...form, canPublish: v })}
+                label="Puede publicar en el sitio; si no, deja borradores para dirección"
+              />
+              {formError ? (
+                <p className="eq-form__error" role="alert">
+                  {formError}
+                </p>
+              ) : null}
+              <div className="eq-card__foot">
+                <button className="btn ghost" type="button" onClick={() => setAdding(false)} disabled={busy}>
+                  Cancelar
+                </button>
+                <button className="btn" type="submit" disabled={busy} aria-busy={busy || undefined}>
                   {busy ? 'Generando…' : 'Generar perfil'}
                 </button>
               </div>
             </form>
-          </section>
-        ) : null}
+          )}
+        </Modal>
 
-        {allowed && rows === null ? <LoadingBlock rows={4} label="Cargando perfiles…" /> : null}
-
-        {allowed && rows && !rows.length && !adding ? (
-          <div className="surface">
-            <EmptyLite icon="+" title="Sin perfiles todavía" text="Genera el primero para esta temporada." />
-          </div>
-        ) : null}
-
-        {allowed && rows?.length ? (
-          <>
-            <div className="tiles">
-              <Tile label="Activos" value={live} sub={`de ${rows.length} ${rows.length === 1 ? 'perfil' : 'perfiles'}`} />
-            </div>
-            <div className="surface">
-              <div className="dtable-wrap">
-                <table className="dtable dtable--cards">
-                  <thead>
-                    <tr>
-                      <th>Practicante</th>
-                      <th>Temporada</th>
-                      <th>Vence</th>
-                      <th>Estado</th>
-                      <th>Publica</th>
-                      <th>Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((p) => {
-                      const state = stateOf(p);
-                      return (
-                        <tr key={p.id}>
-                          <td className="card-full">
-                            <strong>{p.fullName}</strong>
-                            <div className="t-small muted">{p.email}</div>
-                          </td>
-                          <td data-label="Temporada">{p.accessLabel || '—'}</td>
-                          <td data-label="Vence">{dayLabel(p.accessExpiresAt)}</td>
-                          <td data-label="Estado">
-                            <Pill tone={state.tone}>{state.label}</Pill>
-                          </td>
-                          <td data-label="Publica">
-                            <button
-                              className="btn-quiet"
-                              type="button"
-                              onClick={() =>
-                                void patch(
-                                  p,
-                                  { canPublish: !p.canPublish },
-                                  p.canPublish ? `${p.fullName} ya solo deja borradores` : `${p.fullName} ya puede publicar`,
-                                )
-                              }
-                            >
-                              {p.canPublish ? 'Sí' : 'Solo borradores'}
-                            </button>
-                          </td>
-                          <td className="card-full">
-                            <div className="sx-actions">
-                              <button className="btn-quiet" type="button" onClick={() => void renew(p)}>
-                                Renovar
-                              </button>
-                              <button className="btn-quiet" type="button" onClick={() => void newPassword(p)}>
-                                Nueva contraseña
-                              </button>
-                              <button className="btn-quiet" type="button" onClick={() => void toggleActive(p)}>
-                                {p.active ? 'Desactivar' : 'Activar'}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
-        ) : null}
+        <Modal
+          open={!!renewing}
+          title={renewing ? `Renovar a ${renewing.fullName}` : ''}
+          description="Sigue entrando hasta el final del día que elijas."
+          onClose={() => setRenewing(null)}
+          busy={busy}
+          size="sm"
+          footer={
+            <>
+              <button className="btn ghost" type="button" onClick={() => setRenewing(null)} disabled={busy}>
+                Cancelar
+              </button>
+              <button className="btn" type="submit" form="renew-form" disabled={busy || !renewDay} aria-busy={busy || undefined}>
+                {busy ? 'Renovando…' : 'Renovar acceso'}
+              </button>
+            </>
+          }
+        >
+          <form id="renew-form" onSubmit={renew}>
+            <Field label="Activo hasta">
+              <input className="field" type="date" min={isoDay(new Date())} value={renewDay} onChange={(e) => setRenewDay(e.target.value)} />
+            </Field>
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

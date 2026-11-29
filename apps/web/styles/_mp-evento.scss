@@ -1,1 +1,1197 @@
 // Megapasadas 22-11-2026: mp-evento. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Evento: cabecera, pestañas y Resumen (megapasadas 9 y 10). Todo cuelga de `.ev-detail` (la página del
+// evento) para mandar sobre las capas viejas (_refine, _acabado, _premium, _mosaico) sin !important.
+// Retícula de 8; letra 12 · 14 · 16 · 20 · 28 · 40; pesos 400 · 500 · 600.
+
+/* ═══ 1 · Cabecera del evento ══════════════════════════════════════════════
+   Sin mosaico, sobre el fondo, como el título de Inicio. El nombre es lo más grande de la cabecera en
+   todas las pestañas (28; 20 en el teléfono), dos renglones como mucho; debajo un renglón de 14 con
+   cuánto falta, la fecha, la hora y las funciones (componentes-25, tipografia-05, critica-1-19). */
+
+.ev-detail .ev-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-16) var(--sp-24);
+  margin: 0;
+  padding: var(--sp-8) 0 0;
+  border: 0;
+  background: none;
+}
+
+.ev-detail .ev-head__copy {
+  min-width: 0;
+}
+
+.ev-detail .ev-head .ev-head__title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-28);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ev-detail .ev-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) 0;
+  min-width: 0;
+  margin: var(--sp-8) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.ev-detail .ev-head__meta .pill {
+  margin-right: var(--sp-12);
+}
+
+.ev-detail .ev-head__when {
+  color: var(--text);
+  font-weight: var(--fw-500);
+}
+
+.ev-detail .ev-head__when.is-today {
+  font-weight: var(--fw-600);
+}
+
+/* Punto medio entre datos, puesto por la hoja: el texto no lleva separadores sueltos. */
+.ev-detail :is(.ev-head__when, .ev-head__fact) + .ev-head__fact::before {
+  content: '·';
+  margin: 0 var(--sp-8);
+  color: var(--muted);
+}
+
+.ev-detail .ev-head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+}
+
+.ev-detail .ev-head__actions > .btn {
+  min-height: 40px;
+  padding: 0 var(--sp-16);
+}
+
+/* ── «Más»: botón de tres puntos de 44 y menú anclado con la piel de capa del sistema ── */
+
+.ev-detail .ev-head .ev-more {
+  position: relative;
+}
+
+.ev-detail .ev-head .ev-more > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--radius-pill);
+  background: var(--card-bg);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--motion);
+}
+
+.ev-detail .ev-head .ev-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ev-detail .ev-head .ev-more > summary:hover,
+.ev-detail .ev-head .ev-more[open] > summary {
+  background: var(--hover-strong);
+}
+
+.ev-detail .ev-head .ev-more > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.ev-detail .ev-head .ev-more .ev-more__menu {
+  position: absolute;
+  z-index: var(--z-dropdown, 300);
+  top: calc(100% + var(--sp-8));
+  right: 0;
+  left: auto;
+  display: grid;
+  width: max-content;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+  padding: var(--sp-8);
+  border: 1px solid var(--layer-line);
+  border-radius: var(--layer-radius-menu, 16px);
+  background: var(--layer-bg);
+  box-shadow: var(--layer-shadow);
+}
+
+.ev-detail .ev-head .ev-more__title {
+  display: none;
+}
+
+.ev-detail .ev-head .ev-more__group {
+  display: grid;
+}
+
+.ev-detail .ev-head .ev-more__sep {
+  height: 1px;
+  margin: var(--sp-8) var(--sp-4);
+  background: var(--line);
+}
+
+.ev-detail .ev-head .ev-more .ev-more__menu button {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--sp-12);
+  border: 0;
+  border-radius: var(--radius-item);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ev-detail .ev-head .ev-more .ev-more__menu button:hover,
+.ev-detail .ev-head .ev-more .ev-more__menu button:focus-visible {
+  background: var(--hover-strong);
+  outline: none;
+}
+
+.ev-detail .ev-head .ev-more .ev-more__menu button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
+}
+
+.ev-detail .ev-head .ev-more .ev-more__menu button.is-danger {
+  color: var(--danger);
+}
+
+/* Lo que el teléfono esconde de la cabecera, en computadora ya está a la vista. */
+@media (min-width: 641px) {
+  .ev-detail .ev-head .ev-more--phone,
+  .ev-detail .ev-head .ev-more .ev-more__menu .ev-more__phone {
+    display: none;
+  }
+}
+
+/* ═══ 2 · Pestañas ═════════════════════════════════════════════════════════
+   Una sola familia en los dos anchos (componentes-26, critica-1-18, auditorio-10): los grupos en píldora
+   blanca con la activa en tinta (como la barra de arriba) y los módulos del grupo en segmentado, a su lado
+   en escritorio. Así son dos franjas de cromo, no cuatro (critica-2-05), y todo arranca en el mismo borde
+   que el título (tipografia-18). */
+
+html[data-entity] .ev-detail .event-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8) var(--sp-16);
+  min-width: 0;
+  margin-block: 0;
+  border: 0;
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop,
+html[data-entity] .ev-detail .event-tabs .event-subtabs {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: var(--sp-4);
+  max-width: 100%;
+  margin: 0;
+  padding: var(--sp-4);
+  overflow-x: auto;
+  border: 0;
+  border-radius: var(--radius-pill);
+  scroll-padding-inline: var(--sp-16);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop {
+  background: var(--card-bg);
+}
+
+html[data-entity] .ev-detail .event-tabs .event-subtabs {
+  background: var(--seg-bg);
+}
+
+html[data-entity] .ev-detail .event-tabs :is(.tab-bar, .event-subtabs)::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar::after {
+  display: none;
+}
+
+html[data-entity] .ev-detail .event-tabs :is(.tab-bar__btn, .event-subtabs__btn) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 40px;
+  margin: 0;
+  padding: 0 var(--sp-16);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion);
+}
+
+html[data-entity] .ev-detail .event-tabs :is(.tab-bar__btn, .event-subtabs__btn)::after {
+  display: none;
+}
+
+html[data-entity] .ev-detail .event-tabs :is(.tab-bar__btn, .event-subtabs__btn):hover {
+  color: var(--text);
+}
+
+html[data-entity] .ev-detail .event-tabs :is(.tab-bar__btn, .event-subtabs__btn):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar__btn.is-active {
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+  font-weight: var(--fw-600);
+  --focus-ring: var(--tile-ink-fg);
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar__btn.is-active .tab-bar__count {
+  background: color-mix(in srgb, var(--tile-ink-fg) 18%, transparent);
+  color: var(--tile-ink-fg);
+}
+
+html[data-entity] .ev-detail .event-tabs .event-subtabs__btn.is-active {
+  background: var(--seg-on-bg);
+  color: var(--text);
+  font-weight: var(--fw-600);
+}
+
+/* Si la tira no cabe, el borde que sigue se desvanece: se lee que hay más (telefono-14, critica-1-48). */
+html[data-entity] .ev-detail .event-tabs .has-more {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+
+html[data-entity] .ev-detail .event-tabs .has-less {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+}
+
+html[data-entity] .ev-detail .event-tabs .has-more.has-less {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+/* Pegadas bajo la barra al bajar: sobre el fondo de la pantalla (el del Auditorio también). */
+@media (min-width: 769px) {
+  html[data-entity] .ev-detail .event-tabs {
+    padding-block: var(--sp-8);
+    background: var(--bg);
+  }
+}
+
+/* ═══ 3 · Resumen ══════════════════════════════════════════════════════════ */
+
+.ev-detail .ev-ov {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-tile);
+  min-width: 0;
+}
+
+/* ── «Lo siguiente»: el único mosaico de tinta (critica-1-16, componentes-53, tipografia-25) ── */
+
+html[data-entity] .ev-detail .next-steps {
+  display: grid;
+  gap: var(--sp-24);
+  margin: 0;
+  padding: var(--tile-pad);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--tile-ink);
+  box-shadow: none;
+  color: var(--tile-ink-fg);
+  --focus-ring: var(--tile-ink-fg);
+}
+
+html[data-entity] .ev-detail .next-steps__main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-24);
+  min-width: 0;
+}
+
+html[data-entity] .ev-detail .next-steps__copy {
+  flex: 1 1 auto;
+  display: grid;
+  gap: var(--sp-8);
+  min-width: 0;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__eyebrow {
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__eyebrow::before {
+  display: none;
+}
+
+html[data-entity] .ev-detail .next-steps__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-4) var(--sp-12);
+  margin: 0;
+}
+
+html[data-entity] .ev-detail .next-steps__num {
+  color: var(--tile-ink-fg);
+  font-family: var(--font-display);
+  font-size: var(--fs-40);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-40);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-entity] .ev-detail .next-steps__what {
+  color: var(--tile-ink-fg);
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-20);
+  letter-spacing: -0.01em;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__headline {
+  display: block;
+  color: var(--tile-ink-fg);
+  font-family: var(--font-display);
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-28);
+  letter-spacing: -0.02em;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__detail {
+  max-width: 72ch;
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__cta {
+  flex: 0 0 auto;
+  min-height: var(--tap);
+  padding: 0 var(--sp-24);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--tile-ink-fg);
+  box-shadow: none;
+  color: var(--tile-ink);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-14);
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__cta:focus-visible {
+  outline: 2px solid var(--tile-ink-fg);
+  outline-offset: 2px;
+}
+
+/* Atajos: renglones planos (sin caja dentro de la caja), separados por una línea, verbo subrayado. */
+html[data-entity] .ev-detail .next-steps__extras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  column-gap: var(--sp-24);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+html[data-entity] .ev-detail .next-steps__extras > li {
+  border-top: 1px solid color-mix(in srgb, var(--tile-ink-fg) 16%, transparent);
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-16);
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--tile-ink-fg);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-400);
+  line-height: var(--lh-14);
+  text-align: left;
+  cursor: pointer;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__extra:hover {
+  background: none;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__extra:focus-visible {
+  outline: 2px solid var(--tile-ink-fg);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__extra-cta {
+  flex: 0 0 auto;
+  color: var(--tile-ink-fg);
+  font-weight: var(--fw-600);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+html[data-entity] .ev-detail .next-steps .next-steps__extra:hover .next-steps__extra-cta {
+  text-decoration-thickness: 2px;
+}
+
+/* ── Cifras: números, nunca palabras; la tinta ya la lleva «Lo siguiente» (critica-1-17) ── */
+
+html[data-entity] .ev-detail .ev-ov__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--gap-tile);
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles:empty {
+  display: none;
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles > .tile {
+  grid-column: auto;
+  min-height: 132px;
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles.has-ink > .tile:first-child {
+  background: var(--card-bg);
+  color: var(--text);
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles.has-ink > .tile:first-child :is(.tile__label, .tile__sub) {
+  color: var(--muted);
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles.has-ink > .tile .tile__value {
+  color: var(--text);
+  font-size: var(--fs-28);
+  line-height: var(--lh-28);
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles.has-ink > .tile:first-child * {
+  --focus-ring: var(--text);
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles > .tile .tile__value--nodata {
+  color: var(--muted);
+}
+
+html[data-entity] .ev-detail .ev-ov__tiles > button.tile:hover {
+  background: var(--card-bg);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* ── Columnas: lo accionable a la izquierda, lo de consulta a la derecha ─── */
+
+.ev-detail .ev-ov__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--gap-tile);
+}
+
+.ev-detail .ev-ov__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-tile);
+  min-width: 0;
+}
+
+.ev-detail :is(.ev-ov__sale, .ev-ov__chat):empty {
+  display: none;
+}
+
+.ev-detail .ev-ov .surface__head {
+  min-height: 56px;
+  align-items: center;
+}
+
+/* Mosaico que es solo cabecera (Acceso de proveedores cerrado): el mismo aire abajo que arriba. */
+.ev-detail .ev-ov .surface > .surface__head:last-child {
+  padding-bottom: var(--tile-pad);
+}
+
+/* ── Formatos más atrasados: renglones planos de 56 (componentes-54, critica-1-23) ── */
+
+.ev-detail .ev-fmts {
+  margin: 0;
+  padding: var(--sp-4) var(--tile-pad) var(--sp-12);
+  list-style: none;
+}
+
+.ev-detail .ev-fmts > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.ev-detail .ev-fmt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-16);
+  width: calc(100% + var(--sp-24));
+  min-height: 64px;
+  margin-inline: calc(var(--sp-12) * -1);
+  padding: var(--sp-8) var(--sp-12);
+  border: 0;
+  border-radius: var(--radius-item);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion);
+}
+
+.ev-detail .ev-fmt:hover {
+  background: var(--hover);
+}
+
+.ev-detail .ev-fmt:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.ev-detail .ev-fmt__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ev-detail .ev-fmt__name {
+  overflow: hidden;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-detail .ev-fmt__meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-detail .ev-fmt__meta.is-review {
+  color: var(--warn);
+}
+
+.ev-detail .ev-fmt__meta .is-late {
+  color: var(--danger);
+}
+
+.ev-detail .ev-fmt__progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-12);
+}
+
+.ev-detail .ev-fmt__progress .meterx {
+  width: 64px;
+}
+
+.ev-detail .ev-fmt__pct {
+  min-width: 40px;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ── Datos del evento: lista de dos columnas, renglones de 40 (critica-1-20, tipografia-33) ── */
+
+.ev-detail .ev-ov .ev-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+
+.ev-detail .ev-ov .ev-facts__row {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sp-16);
+  min-height: 40px;
+  padding: var(--sp-8) 0;
+}
+
+.ev-detail .ev-ov .ev-facts__row + .ev-facts__row {
+  border-top: 1px solid var(--line);
+}
+
+.ev-detail .ev-ov .ev-facts dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-400);
+  line-height: var(--lh-14);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ev-detail .ev-ov .ev-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  overflow-wrap: anywhere;
+}
+
+.ev-detail .ev-ov .ev-description {
+  max-width: 72ch;
+  margin: var(--sp-16) 0 0;
+  color: var(--text);
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+
+.ev-detail .ev-ov .ev-facts__add {
+  margin-top: var(--sp-8);
+}
+
+/* ── Notas: texto que se edita en el mosaico, sin caja ni botón (critica-1-22) ── */
+
+.ev-detail .ev-ov__notes .surface__title label {
+  cursor: text;
+}
+
+.ev-detail .ev-notes__state {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+html[data-entity] .ev-detail textarea.ev-notes {
+  display: block;
+  width: calc(100% + var(--sp-24));
+  min-height: 96px;
+  margin: calc(var(--sp-8) * -1) calc(var(--sp-12) * -1);
+  padding: var(--sp-8) var(--sp-12);
+  border: 0;
+  border-radius: var(--radius-item);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  resize: none;
+  field-sizing: content;
+  transition: background-color var(--motion);
+}
+
+@media (hover: hover) {
+  html[data-entity] .ev-detail textarea.ev-notes:hover:not(:focus) {
+    background: var(--hover);
+  }
+}
+
+html[data-entity] .ev-detail textarea.ev-notes:focus {
+  background: transparent;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+html[data-entity] .ev-detail textarea.ev-notes::placeholder {
+  color: var(--muted);
+}
+
+.ev-detail :is(.ev-notes__read, .ev-notes__empty) {
+  margin: 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  white-space: pre-line;
+}
+
+.ev-detail .ev-notes__empty {
+  color: var(--muted);
+}
+
+/* ── Venta en línea: un renglón con la liga; el marco solo si se pide (critica-1-15, telefono-44) ── */
+
+.ev-detail .ev-sale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12) var(--sp-16);
+  padding: var(--tile-pad);
+}
+
+.ev-detail .ev-sale__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ev-detail .ev-sale__sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-detail .ev-sale__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-8);
+}
+
+.ev-detail .ev-sale__actions > * {
+  min-height: 40px;
+}
+
+.ev-detail .ev-boletera__frame {
+  display: block;
+  width: 100%;
+  height: 640px;
+  margin-top: var(--sp-16);
+  border: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--tile-soft, var(--bg-soft));
+}
+
+.ev-detail .ev-boletera__frame:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ── Menciones en el chat: en su mosaico, renglones planos (critica-1-27) ── */
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links {
+  margin: 0;
+  padding: var(--tile-pad);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links__title {
+  margin: 0 0 var(--sp-8);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-20);
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links li + li {
+  border-top: 1px solid var(--line);
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--sp-8);
+  min-height: var(--tap);
+  padding: var(--sp-12) 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links__where {
+  font-weight: var(--fw-600);
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-entity] .ev-detail .ev-ov__chat .ref-links__time {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+/* ═══ 4 · Carga: la forma de lo que viene (estados-35) ═════════════════════ */
+
+.ev-detail.ev-skel {
+  gap: var(--gap-tile);
+}
+
+.ev-skel__head {
+  display: grid;
+  gap: var(--sp-12);
+  padding-top: var(--sp-8);
+}
+
+.ev-skel .skel {
+  display: block;
+}
+
+.ev-skel__title {
+  width: min(520px, 80%);
+  height: 28px;
+  border-radius: 8px;
+}
+
+.ev-skel__meta {
+  width: min(280px, 60%);
+  height: 14px;
+  border-radius: 6px;
+}
+
+.ev-skel__tabs {
+  display: flex;
+  gap: var(--sp-4);
+  width: max-content;
+  max-width: 100%;
+  padding: var(--sp-4);
+  border-radius: var(--radius-pill);
+  background: var(--card-bg);
+}
+
+.ev-skel__tab {
+  height: 40px;
+  border-radius: var(--radius-pill);
+}
+
+.ev-skel__ink {
+  display: grid;
+  gap: var(--sp-12);
+  min-height: 168px;
+  padding: var(--tile-pad);
+  border-radius: var(--radius-lg);
+  background: var(--tile-ink);
+}
+
+.ev-skel__ink .skel {
+  background: color-mix(in srgb, var(--tile-ink-fg) 14%, transparent);
+}
+
+.ev-skel__ink-label {
+  width: 96px;
+  height: 14px;
+  border-radius: 6px;
+}
+
+.ev-skel__ink-figure {
+  width: min(320px, 70%);
+  height: 40px;
+  border-radius: 8px;
+}
+
+.ev-skel__ink-line {
+  width: min(480px, 85%);
+  height: 16px;
+  border-radius: 6px;
+}
+
+/* La franja de cifras del esqueleto no repite la tinta: ya está arriba. */
+.ev-skel .skel-figs > .fstrip__item:first-child {
+  background: var(--card-bg);
+}
+
+/* ═══ 5 · Teléfono ═════════════════════════════════════════════════════════ */
+
+@media (max-width: 900px) {
+  /* Una sola columna en el orden de uso: formatos, notas, datos, venta, proveedores, chat (critica-1-28). */
+  .ev-detail .ev-ov__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ev-detail .ev-ov__col {
+    display: contents;
+  }
+
+  .ev-detail .ev-ov__fmts {
+    order: 1;
+  }
+
+  .ev-detail .ev-ov__notes {
+    order: 2;
+  }
+
+  .ev-detail .ev-ov__facts {
+    order: 3;
+  }
+
+  .ev-detail .ev-ov__sale {
+    order: 4;
+  }
+
+  .ev-detail .ev-ov__pins {
+    order: 5;
+  }
+
+  .ev-detail .ev-ov__chat {
+    order: 6;
+  }
+}
+
+@media (max-width: 768px) {
+  .ev-detail .ev-head {
+    gap: var(--sp-12);
+    padding-top: 0;
+  }
+
+  .ev-detail .ev-head .ev-head__title {
+    font-size: var(--fs-20);
+    line-height: var(--lh-20);
+    letter-spacing: -0.01em;
+  }
+
+  .ev-detail .ev-head__meta {
+    margin-top: var(--sp-4);
+  }
+
+  /* En Resumen el título usa todo el ancho y los botones bajan a su renglón; en un módulo solo queda «Más». */
+  .ev-detail .ev-head:not(.ev-head--dense) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ev-detail .ev-head__actions > .btn {
+    min-height: var(--tap);
+  }
+
+  /* Dentro de un módulo, la cabecera solo deja «Más»: sus botones viven ahí (event-edit.spec). */
+  .ev-detail .ev-head--dense .ev-head__actions > .btn {
+    display: none;
+  }
+
+  /* «Más» en el teléfono: hoja desde abajo, al alcance del pulgar, renglones de 52 (telefono-41, critica-1-26). */
+  .ev-detail .ev-head .ev-more .ev-more__menu {
+    position: fixed;
+    z-index: var(--z-modal, 1100);
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: var(--sp-8) var(--sp-16) calc(var(--sp-16) + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -16px 48px rgba(12, 12, 13, 0.24);
+    animation: ev-sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .ev-detail .ev-head .ev-more__title {
+    display: block;
+    margin: var(--sp-8) var(--sp-12) var(--sp-8);
+    color: var(--muted);
+    font-size: var(--fs-14);
+    font-weight: var(--fw-500);
+    line-height: var(--lh-14);
+  }
+
+  .ev-detail .ev-head .ev-more .ev-more__menu button {
+    min-height: 52px;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-400);
+    line-height: var(--lh-16);
+  }
+
+  .ev-detail .ev-head .ev-more__sep {
+    margin: var(--sp-8) var(--sp-12);
+  }
+
+  /* Pestañas: cada tira de orilla a orilla y deslizable; los grupos en píldoras sueltas de 44. */
+  html[data-entity] .ev-detail .event-tabs {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-8);
+    margin-inline: 0;
+    padding: 0;
+    background: none;
+  }
+
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop,
+  html[data-entity] .ev-detail .event-tabs .event-subtabs {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop {
+    gap: var(--sp-8);
+  }
+
+  html[data-entity] .ev-detail .event-tabs :is(.tab-bar__btn, .event-subtabs__btn) {
+    min-height: var(--tap);
+  }
+
+  html[data-entity] .ev-detail .event-tabs .tab-bar__btn:not(.is-active) {
+    background: var(--card-bg);
+    color: var(--text);
+  }
+
+  html[data-entity] .ev-detail .event-tabs .event-subtabs__btn {
+    padding: 0 var(--sp-12);
+  }
+
+  html[data-entity] .ev-detail .event-tabs .event-subtabs__btn.is-active {
+    background: var(--card-bg);
+  }
+
+  html[data-entity] .ev-detail .event-tabs :is(.tab-bar, .event-subtabs)::after {
+    content: '';
+    display: block;
+    flex: 0 0 1px;
+  }
+
+  /* «Lo siguiente»: botón a todo lo ancho bajo el texto; atajos uno por renglón. */
+  html[data-entity] .ev-detail .next-steps {
+    gap: var(--sp-16);
+  }
+
+  html[data-entity] .ev-detail .next-steps__main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-16);
+  }
+
+  html[data-entity] .ev-detail .next-steps .next-steps__headline {
+    font-size: var(--fs-20);
+    line-height: var(--lh-20);
+  }
+
+  html[data-entity] .ev-detail .next-steps__what {
+    font-size: var(--fs-16);
+    line-height: var(--lh-16);
+  }
+
+  html[data-entity] .ev-detail .next-steps .next-steps__detail {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+
+  html[data-entity] .ev-detail .next-steps__extras {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html[data-entity] .ev-detail .next-steps .next-steps__extra {
+    min-height: var(--tap);
+  }
+
+  /* Cifras de dos en dos, de 28; la que sobra a lo ancho. */
+  html[data-entity] .ev-detail .ev-ov__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  html[data-entity] .ev-detail .ev-ov__tiles > .tile {
+    min-height: 0;
+  }
+
+  html[data-entity] .ev-detail .ev-ov__tiles > .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .ev-detail .ev-fmt {
+    min-height: 64px;
+    gap: var(--sp-12);
+  }
+
+  .ev-detail .ev-fmt__progress .meterx {
+    width: 40px;
+  }
+
+  .ev-detail .ev-ov .ev-facts__row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: var(--sp-12);
+  }
+
+  .ev-detail .ev-ov .ev-facts dd {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+
+  .ev-detail .ev-sale__actions > * {
+    min-height: var(--tap);
+  }
+
+  .ev-detail .ev-boletera__frame {
+    height: 420px;
+  }
+
+  .ev-detail .ev-skel__title {
+    height: 20px;
+  }
+}
+
+@keyframes ev-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-detail .ev-head .ev-more .ev-more__menu {
+    animation: none;
+  }
+}

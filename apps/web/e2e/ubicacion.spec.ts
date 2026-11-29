@@ -62,7 +62,7 @@ test.describe('Ubicación del equipo', () => {
     await seedSession(page, baseURL!);
     await mockApi(page, { '/auth/me': { user: person('Leida Osorio', 'dir_adjunta') } } as never);
     await page.goto('/ubicacion');
-    await expect(page.getByText('Esta pantalla no está a tu alcance')).toBeVisible();
+    await expect(page.getByText('No tienes acceso a la ubicación del equipo')).toBeVisible();
     await expect(nav(page).getByRole('link', { name: 'Ubicación' })).toHaveCount(0);
   });
 

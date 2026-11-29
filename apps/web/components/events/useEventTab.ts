@@ -42,9 +42,10 @@ export function useEventTab(defaultTab: Tab = 'overview') {
     /**
      * `checklist`: formato abierto (sin él se quita de la URL). `ver`: grupo de la lista de
      * Formatos (`pendientes`, `revision`, `listos`); un texto lo pone, `null` lo quita y sin
-     * la opción se deja como está. Todo va en una sola navegación.
+     * la opción se deja como está. `agregar`: abre el alta de formatos al llegar (el botón
+     * «Agregar formatos» de Lo siguiente); cualquier otra navegación lo quita. Todo va en una sola navegación.
      */
-    (next: Tab, opts?: { checklist?: string; ver?: string | null }) => {
+    (next: Tab, opts?: { checklist?: string; ver?: string | null; agregar?: boolean }) => {
       setTabState(next);
       const params = new URLSearchParams(searchParams.toString());
       if (next === 'overview') params.delete('tab');
@@ -52,6 +53,9 @@ export function useEventTab(defaultTab: Tab = 'overview') {
 
       if (opts?.checklist) params.set('checklist', opts.checklist);
       else params.delete('checklist');
+
+      if (opts?.agregar) params.set('agregar', '1');
+      else params.delete('agregar');
 
       if (opts && 'ver' in opts) {
         if (opts.ver) params.set('ver', opts.ver);

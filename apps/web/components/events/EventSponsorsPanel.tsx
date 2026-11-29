@@ -2,8 +2,14 @@
 
 import { askConfirm } from '@/components/ui/AskDialog';
 import { useEffect, useMemo, useState } from 'react';
-import { EmptyLite, FileRow, Pill, ReviewFlow, SectionHead } from '@/components/ui/Lite';
-import { api } from '@/lib/api';
+import { ActionMenu, type ActionMenuItem } from '@/components/ticketing/ActionMenu';
+import { InkSummary, reviewSteps } from '@/components/ticketing/InkSummary';
+import { EmptyLite, FileRow, Pill, Seg } from '@/components/ui/Lite';
+import { Field } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { UploadButton } from '@/components/ui/UploadButton';
+import { api, userMessage } from '@/lib/api';
+import { moneyKpi } from '@/lib/format';
 import {
   CONVENIO_CATALOG,
   cleanConvenioRows,
@@ -50,7 +56,8 @@ import {
  * y su precio, y hay dos PDFs: el externo (convenio, descripción, zona y
  * cantidad, sin montos) y el interno (además precio y total).
  *
- * Los patrocinadores de siempre quedan abajo, plegados.
+ * Megapasada 15: arriba el mosaico de tinta (monto en convenios, boletos por zona y el paso); los
+ * patrocinadores de siempre van en su propia sección del segmentado, no plegados al fondo.
  */
 
 type Props = EventPanelProps & {
@@ -106,6 +113,9 @@ export function EventSponsorsPanel({
   );
   const [dirty, setDirty] = useState(() => readDraft(draftKey) !== null);
   const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<'convenios' | 'patrocinadores'>('convenios');
+  /** Convenio que se edita en la hoja del teléfono. */
+  const [editRow, setEditRow] = useState<number | null>(null);
 
   // Lo tecleado sin guardar sobrevive a cambiar de pestaña.
   useEffect(() => {
@@ -189,7 +199,7 @@ export function EventSponsorsPanel({
       await onChanged();
       return true;
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudieron guardar los convenios', 'error');
+      flash(userMessage(e, 'guardar los convenios'), 'error');
       return false;
     } finally {
       setBusy(false);
@@ -207,7 +217,7 @@ export function EventSponsorsPanel({
       flash(STEP_OK[next]);
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo cambiar el estado', 'error');
+      flash(userMessage(e, 'cambiar el estado de los convenios'), 'error');
     } finally {
       setBusy(false);
     }
@@ -243,7 +253,7 @@ export function EventSponsorsPanel({
       flash('Campaña de convenios generada');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo generar el archivo', 'error');
+      flash(userMessage(e, 'generar el Excel de convenios'), 'error');
     } finally {
       setBusy(false);
     }
@@ -255,83 +265,125 @@ export function EventSponsorsPanel({
       const { buildConveniosPdf, conveniosPdfName } = await import('@/lib/campaign-pdf');
       downloadBlob(await buildConveniosPdf({ event, rows, kind }), conveniosPdfName(event.name, kind));
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo generar el PDF', 'error');
+      flash(userMessage(e, 'generar el PDF'), 'error');
     }
+  }
+
+  const sponsors = event.sponsors || [];
+  const sponsorTotal = sponsors.reduce((acc, sp) => acc + (Number(sp.amount) || 0), 0);
+  const tickets = byZone.reduce((acc, z) => acc + z.qty, 0);
+  const pdfItems: ActionMenuItem[] = [
+    { label: 'Interno', hint: 'Con precio y total', disabled: !filled.length, onSelect: () => void pdf('interno') },
+    { label: 'Externo', hint: 'Convenio, descripción, zona y cantidad · sin montos', disabled: !filled.length, onSelect: () => void pdf('externo') },
+  ];
+  const canGenerate = canCampaignEdit && !closed;
+  const moreItems: ActionMenuItem[] = [
+    ...pdfItems.map((it) => ({ ...it, label: `PDF ${it.label.toLowerCase()}`, phoneOnly: true })),
+    ...(canGenerate
+      ? [{ label: 'Generar Excel de convenios', disabled: busy || !filled.length, phoneOnly: true, onSelect: () => void generate() }]
+      : []),
+  ];
+  const editing = editRow !== null && rows[editRow] ? rows[editRow] : null;
+
+  function addConvenio(openSheet = false) {
+    const at = rows.length;
+    setRows((prev) => [...prev, blank()]);
+    setDirty(true);
+    if (openSheet) setEditRow(at);
   }
 
   return (
     <div className="sx-stack convenios">
-      <SectionHead title="Convenios" sub={<ReviewFlow step={step} />}>
-        <ReviewActions
-          step={step}
-          closed={closed}
-          canEdit={canCampaignEdit}
-          canApprove={canApprove}
-          canMarkPaid={canMarkPaid}
-          canSubmit={filled.length > 0}
-          busy={busy}
-          onMove={move}
-        />
-      </SectionHead>
+      <InkSummary
+        label="En convenios con medios"
+        value={filled.length ? moneyKpi(total) : null}
+        sub={
+          filled.length
+            ? `${filled.length} ${filled.length === 1 ? 'medio' : 'medios'}${tickets ? ` · ${tickets.toLocaleString('es-MX')} boletos en cortesía` : ''}`
+            : 'Se pagan en cortesías: zona, cantidad y precio'
+        }
+        aside={sponsors.length ? [{ label: `Patrocinios · ${sponsors.length} ${sponsors.length === 1 ? 'marca' : 'marcas'}`, value: moneyKpi(sponsorTotal) }] : undefined}
+        steps={reviewSteps('convenios', step)}
+        actions={
+          <ReviewActions
+            step={step}
+            closed={closed}
+            canEdit={canCampaignEdit}
+            canApprove={canApprove}
+            canMarkPaid={canMarkPaid}
+            canSubmit={filled.length > 0}
+            busy={busy}
+            onMove={move}
+          />
+        }
+      >
+        {byZone.length && tickets ? (
+          <div className="ink-split">
+            <span className="ink-split__bar" aria-hidden>
+              {byZone.map((z) => (
+                <i key={z.zona} style={{ flexGrow: z.qty }} />
+              ))}
+            </span>
+            <ul className="ink-split__legend" aria-label="Boletos en cortesía por zona">
+              {byZone.map((z) => (
+                <li key={z.zona}>
+                  <span>{z.zona}</span>
+                  <strong>{z.qty.toLocaleString('es-MX')}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </InkSummary>
 
-      <div className="toolbar-row">
-        <div className="zone-chips" aria-label="Cortesías por zona">
-          {byZone.length ? (
-            byZone.map((z) => (
-              <span key={z.zona} className="zone-chip">
-                <strong>{z.zona}</strong> {z.qty.toLocaleString('es-MX')} · {mxn(z.total)}
-              </span>
-            ))
-          ) : (
-            <span className="inline-note">Se pagan en cortesías: zona, cantidad y precio.</span>
-          )}
-        </div>
-        <div className="sx-actions">
-          <button
-            className="btn ghost btn-sm"
-            type="button"
-            disabled={!filled.length}
-            title="Con precio y total"
-            onClick={() => pdf('interno')}
-          >
-            PDF interno
-          </button>
-          <button
-            className="btn ghost btn-sm"
-            type="button"
-            disabled={!filled.length}
-            title="Convenio, descripción, zona y cantidad · sin montos"
-            onClick={() => pdf('externo')}
-          >
-            PDF externo
-          </button>
-          {canCampaignEdit && !closed ? (
-            <button className="btn btn-sm" type="button" disabled={busy || !filled.length} onClick={generate}>
-              Generar campaña de convenios
-            </button>
-          ) : null}
-        </div>
+      <div className="toolbar-row cmp-toolbar">
+        <Seg
+          label="Convenios y patrocinadores"
+          value={section}
+          onChange={setSection}
+          options={[
+            { key: 'convenios', label: 'Convenios', count: filled.length },
+            { key: 'patrocinadores', label: 'Patrocinadores', count: sponsors.length },
+          ]}
+        />
+        {section === 'convenios' ? (
+          <div className="sx-actions">
+            {canGenerate ? (
+              <button className="btn ghost btn-sm cmp-toolbar__gen" type="button" disabled={busy || !filled.length} onClick={generate}>
+                Generar Excel
+              </button>
+            ) : null}
+            <ActionMenu label="PDF" title="Descargar PDF" items={pdfItems} className="amenu--desk" />
+            <ActionMenu title="Más acciones de convenios" items={moreItems} />
+          </div>
+        ) : null}
       </div>
 
+      {section === 'patrocinadores' ? (
+        <Sponsors event={event} closed={closed} canEdit={canEdit} onChanged={onChanged} flash={flash} />
+      ) : (
+        <>
       {!rows.length ? (
         <div className="surface">
-          <EmptyLite icon="⇄" title="Sin convenios" text={editable ? 'Agrega los medios con los que se hace convenio.' : undefined}>
+          <EmptyLite
+            icon="⇄"
+            title="Sin convenios"
+            text={
+              editable
+                ? 'Agrega los medios con los que se hace convenio: se pagan en cortesías por zona.'
+                : 'Cuando se capturen convenios con medios, aquí verás sus cortesías y su monto.'
+            }
+          >
             {editable ? (
-              <button
-                className="btn btn-sm"
-                type="button"
-                onClick={() => {
-                  setRows([blank()]);
-                  setDirty(true);
-                }}
-              >
-                + Convenio
+              <button className="btn btn-sm" type="button" onClick={() => addConvenio(true)}>
+                Agregar convenio
               </button>
             ) : null}
           </EmptyLite>
         </div>
       ) : (
-        <div className="dtable-wrap">
+        <>
+        <div className="dtable-wrap cmp-table-wrap">
           <datalist id="convenio-catalog">
             {CONVENIO_CATALOG.map((c) => (
               <option key={c.concept} value={c.concept} />
@@ -342,16 +394,26 @@ export function EventSponsorsPanel({
               <option key={z.zona} value={z.zona} />
             ))}
           </datalist>
-          <table className="dtable convenios-table">
+          <table className="dtable convenios-table" aria-label="Convenios con medios">
             <thead>
               <tr>
-                <th>Convenio</th>
-                <th>Descripción</th>
-                <th>Zona</th>
-                <th className="num">Cant.</th>
-                <th className="num">Precio</th>
-                <th className="num">Total</th>
-                {editable ? <th className="col-act" /> : null}
+                <th scope="col">Convenio</th>
+                <th scope="col">Descripción</th>
+                <th scope="col">Zona</th>
+                <th scope="col" className="num">
+                  Cantidad
+                </th>
+                <th scope="col" className="num">
+                  Precio
+                </th>
+                <th scope="col" className="num">
+                  Total
+                </th>
+                {editable ? (
+                  <th scope="col" className="col-act">
+                    <span className="sr-only">Quitar</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             {rows.map((r, i) => {
@@ -500,14 +562,7 @@ export function EventSponsorsPanel({
               <tr>
                 <td colSpan={5}>
                   {editable ? (
-                    <button
-                      className="btn-quiet btn-quiet--accent"
-                      type="button"
-                      onClick={() => {
-                        setRows((prev) => [...prev, blank()]);
-                        setDirty(true);
-                      }}
-                    >
+                    <button className="btn-quiet btn-quiet--accent" type="button" onClick={() => addConvenio()}>
                       + Convenio
                     </button>
                   ) : (
@@ -520,7 +575,140 @@ export function EventSponsorsPanel({
             </tfoot>
           </table>
         </div>
+
+        {/* Teléfono: cada convenio en dos renglones; tocarlo abre su hoja. */}
+        <section className="surface cmp-rows" aria-label="Convenios con medios">
+          <ul className="cmp-rows__list">
+            {rows.map((r, i) => {
+              const zonas = (r.zonas || []).filter((z) => z.zona.trim() || z.qty != null);
+              const qty = zonas.reduce((acc, z) => acc + (Number(z.qty) || 0), 0);
+              const where = zonas.length === 1 ? zonas[0].zona.trim() || 'Sin zona' : zonas.length ? `${zonas.length} zonas` : 'Sin zonas';
+              const t = convenioLineTotal(r);
+              const body = (
+                <>
+                  <span className="cmp-rows__main">
+                    <span className="cmp-rows__name">{r.concept.trim() || 'Convenio sin nombre'}</span>
+                    <span className="cmp-rows__meta">
+                      {where}
+                      {qty ? ` · ${qty.toLocaleString('es-MX')} boletos` : ''}
+                    </span>
+                  </span>
+                  <span className="cmp-rows__fig">
+                    <span className="cmp-rows__total">{t == null ? '—' : moneyKpi(t)}</span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={i}>
+                  {editable ? (
+                    <button type="button" className="cmp-rows__row" onClick={() => setEditRow(i)}>
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="cmp-rows__row">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {editable ? (
+            <div className="cmp-rows__foot">
+              <button className="btn-quiet btn-quiet--accent" type="button" onClick={() => addConvenio(true)}>
+                + Convenio
+              </button>
+            </div>
+          ) : null}
+        </section>
+        </>
       )}
+
+      {conveniosFile ? (
+        <FileRow kind="xlsx" name={conveniosFile.fileName} meta="Excel de convenios">
+          <a className="btn-quiet" href={conveniosFile.url} download={conveniosFile.fileName}>
+            Descargar
+          </a>
+        </FileRow>
+      ) : null}
+        </>
+      )}
+
+      <Modal
+        open={!!editing && editable}
+        title={editing?.concept.trim() || 'Nuevo convenio'}
+        onClose={() => setEditRow(null)}
+        footer={
+          <>
+            <button
+              className="btn-quiet btn-danger"
+              type="button"
+              onClick={() => {
+                const at = editRow;
+                setEditRow(null);
+                if (at !== null) void removeConvenio(at);
+              }}
+            >
+              Quitar convenio
+            </button>
+            <button className="btn" type="button" onClick={() => setEditRow(null)}>
+              Listo
+            </button>
+          </>
+        }
+      >
+        {editing && editRow !== null ? (
+          <div className="cmp-sheet">
+            <Field label="Medio">
+              <input className="field" list="convenio-catalog" value={editing.concept} onChange={(e) => setConcept(editRow, e.target.value)} />
+            </Field>
+            <Field label="Qué entrega" optional>
+              <textarea className="field" rows={2} value={editing.description || ''} onChange={(e) => patch(editRow, { description: e.target.value })} />
+            </Field>
+            {(editing.zonas || []).map((z, k) => (
+              <fieldset key={k} className="cmp-sheet__zone">
+                <legend>Zona {k + 1}</legend>
+                <Field label="Zona">
+                  <input className="field" list="convenio-zones" value={z.zona} onChange={(e) => setZona(editRow, k, e.target.value)} />
+                </Field>
+                <div className="cmp-sheet__pair">
+                  <Field label="Cantidad">
+                    <input
+                      className="field"
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      value={z.qty ?? ''}
+                      onChange={(e) => patchZone(editRow, k, { qty: numOrNull(e.target.value) })}
+                    />
+                  </Field>
+                  <Field label="Precio">
+                    <input
+                      className="field"
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      value={z.price ?? ''}
+                      onChange={(e) => patchZone(editRow, k, { price: numOrNull(e.target.value) })}
+                    />
+                  </Field>
+                </div>
+                {(editing.zonas || []).length > 1 ? (
+                  <button className="btn-quiet cmp-sheet__rm" type="button" onClick={() => removeZone(editRow, k)}>
+                    Quitar zona {k + 1}
+                  </button>
+                ) : null}
+              </fieldset>
+            ))}
+            <button className="btn-quiet btn-quiet--accent" type="button" onClick={() => addZone(editRow)}>
+              + Zona
+            </button>
+            <p className="cmp-sheet__total">
+              Total del convenio <strong>{mxn(convenioLineTotal(editing) ?? 0)}</strong>
+            </p>
+          </div>
+        ) : null}
+      </Modal>
 
       {dirty ? (
         <div className="savebar" role="status">
@@ -542,21 +730,11 @@ export function EventSponsorsPanel({
           </div>
         </div>
       ) : null}
-
-      {conveniosFile ? (
-        <FileRow kind="xlsx" name={conveniosFile.fileName} meta="Campaña de convenios">
-          <a className="btn-quiet" href={conveniosFile.url} download={conveniosFile.fileName}>
-            Descargar
-          </a>
-        </FileRow>
-      ) : null}
-
-      <Sponsors event={event} closed={closed} canEdit={canEdit} onChanged={onChanged} flash={flash} />
     </div>
   );
 }
 
-/* ── Patrocinadores (lo de siempre, plegado) ─────────────────────────────── */
+/* ── Patrocinadores (marcas; su propia sección del segmentado) ───────────── */
 
 function toForm(s: Sponsor): SponsorFormState {
   return {
@@ -708,7 +886,7 @@ function Sponsors({
       setEditing(null);
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo completar', 'error');
+      flash(userMessage(e, 'guardar el cambio'), 'error');
     } finally {
       setBusy(false);
     }
@@ -732,13 +910,38 @@ function Sponsors({
     fd.append('file', file);
     fd.append('eventId', event.id);
     fd.append('module', SPONSORS_FILE_MODULE);
-    void run(() => api('/uploads', { method: 'POST', body: fd }), `${file.name} guardado`);
+    return run(() => api('/uploads', { method: 'POST', body: fd }), `${file.name} guardado`);
   }
 
   return (
-    <details className="disclose" open={sponsors.length > 0 && editing !== null ? true : undefined}>
-      <summary>Patrocinadores ({sponsors.length})</summary>
-      <div className="sx-stack">
+    <div className="sx-stack sponsors">
+        {!sponsors.length && editing !== 'new' ? (
+          <div className="surface">
+            <EmptyLite
+              icon="✦"
+              title="Sin patrocinadores"
+              text={editable ? 'Agrega las marcas que patrocinan el evento, con su nivel, aportación y monto.' : 'Aún no hay marcas patrocinando este evento.'}
+            >
+              {editable ? (
+                <button
+                  className="btn btn-sm"
+                  type="button"
+                  onClick={() => {
+                    setForm(emptySponsorForm());
+                    setEditing('new');
+                  }}
+                >
+                  Agregar patrocinador
+                </button>
+              ) : null}
+              {editable && !files.length ? (
+                <UploadButton size="sm" accept=".pdf,.xlsx,.xls,.docx,image/*" onPick={([f]) => (f ? upload(f) : undefined)}>
+                  Subir convenio firmado
+                </UploadButton>
+              ) : null}
+            </EmptyLite>
+          </div>
+        ) : null}
         {editing === 'new' ? (
           <SponsorForm
             value={form}
@@ -756,7 +959,7 @@ function Sponsors({
 
         {sponsors.length ? (
           <div className="dtable-wrap">
-            <table className="dtable">
+            <table className="dtable sponsors-table" aria-label="Patrocinadores">
               <tbody>
                 {sponsors.map((s) =>
                   editing === s.id ? (
@@ -787,7 +990,7 @@ function Sponsors({
                         <Pill tone={pillTone(sponsorStatusTone(s.status))}>{sponsorStatusLabel(s.status)}</Pill>
                       </td>
                       <td className="col-act">
-                        <button className="btn-quiet" type="button" onClick={() => void pdf(s)}>
+                        <button className="btn-quiet" type="button" aria-label={`PDF del convenio de ${s.name}`} onClick={() => void pdf(s)}>
                           PDF
                         </button>
                         {editable ? (
@@ -833,8 +1036,8 @@ function Sponsors({
           </FileRow>
         ))}
 
-        {editable ? (
-          <div className="sx-actions">
+        {editable && (sponsors.length || files.length) ? (
+          <div className="sx-actions sponsors__add">
             {editing !== 'new' ? (
               <button
                 className="btn-quiet btn-quiet--accent"
@@ -847,22 +1050,11 @@ function Sponsors({
                 + Patrocinador
               </button>
             ) : null}
-            <label className="btn-quiet module-upload">
+            <UploadButton variant="quiet" size="sm" accept=".pdf,.xlsx,.xls,.docx,image/*" onPick={([f]) => (f ? upload(f) : undefined)}>
               Subir convenio firmado
-              <input
-                type="file"
-                hidden
-                accept=".pdf,.xlsx,.xls,.docx,image/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) upload(f);
-                }}
-              />
-            </label>
+            </UploadButton>
           </div>
         ) : null}
-      </div>
-    </details>
+    </div>
   );
 }

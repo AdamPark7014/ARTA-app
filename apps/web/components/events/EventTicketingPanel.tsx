@@ -10,8 +10,9 @@ import type {
 } from '@/components/events/event-detail.types';
 import { BoleteraFields } from '@/components/ticketing/BoleteraFields';
 import { TicketZonesEditor } from '@/components/ticketing/TicketZonesEditor';
-import { EmptyLite, SectionHead } from '@/components/ui/Lite';
-import { api } from '@/lib/api';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ActionMenu } from '@/components/ticketing/ActionMenu';
+import { api, userMessage } from '@/lib/api';
 import { openGeneratedTab, openPendingTab } from '@/lib/open-tab';
 import {
   boleteraChoiceOf,
@@ -48,7 +49,7 @@ type HoldKey = 'holdArtist' | 'holdPromoter' | 'holdVenue';
 const HOLD_FIELDS: Array<[HoldKey, string]> = [
   ['holdArtist', 'Artista'],
   ['holdPromoter', 'Promotor'],
-  ['holdVenue', 'Venue'],
+  ['holdVenue', 'Recinto'],
 ];
 
 const numText = (v?: number | null) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
@@ -112,42 +113,95 @@ function soldStats(zones: TicketZone[]) {
   return { sold, capacity, pct: capacity ? Math.floor((sold / capacity) * 100) : 0 };
 }
 
-/** Avance de venta con un renglón por hito: el aviso «vendimos el 75 %» aterriza en el suyo. */
-function SalesMilestones({
+/**
+ * Avance de venta (megapasada 15): mosaico de tinta con el porcentaje a 40 px, «3,772 de 4,570 boletos» y la
+ * barra con las marcas de 50, 75, 90 y agotado (antes eran cuatro cajas). El aviso «vendimos el 75 %»
+ * aterriza en su marca (`id="hito-75"`) con la etiqueta «Llegamos al 75 %» y un pulso corto.
+ */
+function SalesTile({
   zones,
   focus,
   withIds,
+  ink,
+  title,
+  actions,
 }: {
   zones: TicketZone[];
   focus: number | null;
   /** Solo la boletera principal lleva `id="hito-N"` (una por evento; sin ids repetidos). */
   withIds: boolean;
+  /** Solo la principal es el mosaico de tinta de la pantalla. */
+  ink: boolean;
+  title: string;
+  actions: ReactNode;
 }) {
   const { sold, capacity, pct } = soldStats(zones);
-  if (!capacity) return null;
+  const next = SOLD_MILESTONES.find((m) => pct < m);
   return (
-    <div>
-      <p className="bol-sheet__label">Venta</p>
-      <p className="t-small" style={{ margin: '0 0 0.5rem' }}>
-        {sold ? `${sold.toLocaleString('es-MX')} de ${capacity.toLocaleString('es-MX')} boletos · ${pct} %` : 'Sin venta registrada todavía'}
-      </p>
-      <dl className="bol-hitos" aria-label="Hitos de venta">
-        {SOLD_MILESTONES.map((m) => {
-          const reached = pct >= m;
-          const focused = focus === m;
-          return (
-            <div
-              key={m}
-              id={withIds ? `hito-${m}` : undefined}
-              className={`bol-hito${reached ? ' is-done' : ''}${focused ? ' is-focus' : ''}`}
-            >
-              <dt>{m >= 100 ? 'Agotado' : `${m} %`}</dt>
-              <dd className={reached ? undefined : 't-muted'}>{reached ? 'Alcanzado' : 'Pendiente'}</dd>
-            </div>
-          );
-        })}
-      </dl>
-    </div>
+    <section className={`ink-sum bol-sale ${ink ? '' : 'ink-sum--plain'}`.trim()} aria-label={title}>
+      <div className="ink-sum__top">
+        <div className="ink-sum__main">
+          <p className="ink-sum__label">{title}</p>
+          <p className={`ink-sum__value ${capacity ? '' : 'is-nodata'}`.trim()}>{capacity ? `${pct}\u00a0%` : '—'}</p>
+          <p className="ink-sum__sub">
+            {!capacity
+              ? 'Captura las zonas con su aforo para ver el avance'
+              : sold
+                ? `${sold.toLocaleString('es-MX')} de ${capacity.toLocaleString('es-MX')} boletos vendidos`
+                : `Sin venta registrada · aforo de ${capacity.toLocaleString('es-MX')}`}
+          </p>
+        </div>
+        <div className="ink-sum__actions">{actions}</div>
+      </div>
+      {capacity ? (
+        <div className="bol-sale__track">
+          <span
+            className="bol-sale__bar"
+            role="progressbar"
+            aria-label="Boletos vendidos"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            aria-valuetext={`${pct} % vendido`}
+          >
+            <i style={{ width: `${Math.min(100, pct)}%` }} />
+          </span>
+          <ol className="bol-sale__marks" aria-label="Metas de venta">
+            {SOLD_MILESTONES.map((m) => {
+              const reached = pct >= m;
+              const focused = focus === m;
+              const name = m >= 100 ? 'Agotado' : `Al ${m}\u00a0%`;
+              return (
+                <li
+                  key={m}
+                  id={withIds ? `hito-${m}` : undefined}
+                  className={`bol-sale__mark${reached ? ' is-done' : ''}${focused ? ' is-focus' : ''}${m >= 100 ? ' is-end' : ''}`}
+                  style={{ left: `${m}%` }}
+                >
+                  <span className="bol-sale__tick" aria-hidden />
+                  <span className="bol-sale__mark-text">
+                    {focused && reached ? (m >= 100 ? '¡Agotado!' : `Llegamos al ${m}\u00a0%`) : m >= 100 ? 'Agotado' : `${m}\u00a0%`}
+                  </span>
+                  <span className="sr-only">
+                    {name}: {reached ? 'alcanzada' : 'pendiente'}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          {(next && sold) || (focus !== null && pct >= focus) ? (
+            <p className="bol-sale__next" role={focus !== null ? 'status' : undefined}>
+              {focus !== null && pct >= focus ? (
+                <strong>{focus >= 100 ? '¡Agotado! ' : `Llegamos al ${focus}\u00a0%. `}</strong>
+              ) : null}
+              {next && sold
+                ? `Faltan ${Math.max(0, Math.ceil((capacity * next) / 100) - sold).toLocaleString('es-MX')} boletos para ${next >= 100 ? 'agotar' : `el ${next}\u00a0%`}`
+                : null}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -178,7 +232,11 @@ function TicketIcon() {
   );
 }
 
-/** Resumen que refleja el PDF: lo que la boletera va a recibir. */
+/**
+ * Lo que la boletera va a recibir (espejo del PDF), en mosaicos: el avance de venta en tinta y, debajo,
+ * Zonas (aforo y precio) y Apartados con artes y descripción. Fecha, horario y recinto ya los dice la
+ * cabecera del evento: aquí solo «Funciones» cuando hay más de una.
+ */
 function BoleteraSummary({
   setup,
   event,
@@ -195,109 +253,107 @@ function BoleteraSummary({
   primary?: boolean;
 }) {
   const sheet = boleteraSheet(setup, event);
-  const facts: Array<[string, string]> = [
-    ['Fecha', sheet.dateLabel],
-    ['Horario', sheet.schedule],
-    ['Funciones', sheet.functions ? String(sheet.functions) : ''],
-    ['Venue', sheet.venue],
-  ];
   const holds: Array<[string, number | null]> = [
     ['Artista', sheet.hold.artist],
     ['Promotor', sheet.hold.promoter],
-    ['Venue', sheet.hold.venue],
+    ['Recinto', sheet.hold.venue],
   ];
+  const held = holds.reduce((acc, [, v]) => acc + (v ?? 0), 0);
 
   return (
-    <article className="surface bol-sheet">
-      <header className="bol-sheet__head">
-        <div>
-          <span className="bol-sheet__eyebrow">Boletera</span>
-          <h3 className="bol-sheet__name">{sheet.boletera}</h3>
-          <p className="bol-sheet__event">{sheet.eventName}</p>
-        </div>
-        <div className="sx-actions">{actions}</div>
-      </header>
+    <article className="bol-sheet2" aria-label={`Boletera ${sheet.boletera}`}>
+      <SalesTile
+        zones={sheet.zones}
+        focus={primary ? focusHito : null}
+        withIds={primary}
+        ink={primary}
+        title={`Venta en ${sheet.boletera}`}
+        actions={actions}
+      />
 
-      <div className="bol-sheet__body">
-        <div className="bol-sheet__col">
-          <dl className="ev-facts bol-sheet__facts">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd className={value ? undefined : 't-muted'}>{value || '—'}</dd>
-              </div>
-            ))}
-          </dl>
-
+      <div className="bol-sheet2__grid">
+        <section className="surface bol-tile" aria-labelledby={`bol-zonas-${setup.id}`}>
+          <div className="bol-tile__head">
+            <h3 className="bol-tile__title" id={`bol-zonas-${setup.id}`}>
+              Zonas
+            </h3>
+            {sheet.functions && sheet.functions > 1 ? <span className="bol-tile__meta">{sheet.functions} funciones</span> : null}
+          </div>
           {sheet.zones.length ? (
-            <div className="dtable-wrap">
-              <table className="dtable bol-sheet__zones">
-                <thead>
-                  <tr>
-                    <th>Zona</th>
-                    <th className="num">Aforo</th>
-                    <th className="num">Precio</th>
+            <table className="bol-zones2" aria-labelledby={`bol-zonas-${setup.id}`}>
+              <thead>
+                <tr>
+                  <th scope="col">Zona</th>
+                  <th scope="col" className="num">
+                    Aforo
+                  </th>
+                  <th scope="col" className="num">
+                    Precio
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sheet.zones.map((z, i) => (
+                  <tr key={`${z.zona}-${i}`}>
+                    <td>{z.zona}</td>
+                    <td className="num">{z.aforo.toLocaleString('es-MX')}</td>
+                    <td className="num">{money(z.precio)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {sheet.zones.map((z, i) => (
-                    <tr key={`${z.zona}-${i}`}>
-                      <td>{z.zona}</td>
-                      <td className="num">{z.aforo.toLocaleString('es-MX')}</td>
-                      <td className="num">{money(z.precio)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <td>Capacidad</td>
-                    <td className="num bol-sheet__capacity">{sheet.capacity.toLocaleString('es-MX')}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Aforo total</th>
+                  <td className="num">{sheet.capacity.toLocaleString('es-MX')}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
           ) : (
-            <p className="t-muted t-small">Sin zonas capturadas.</p>
+            <p className="bol-tile__empty">Sin zonas capturadas. Usa «Editar» para agregarlas con su aforo y precio.</p>
           )}
+        </section>
 
-          <SalesMilestones zones={sheet.zones} focus={primary ? focusHito : null} withIds={primary} />
-        </div>
-
-        <div className="bol-sheet__col">
-          <div>
-            <p className="bol-sheet__label">Hold</p>
-            <dl className="bol-sheet__hold">
+        <div className="bol-sheet2__side">
+          <section className="surface bol-tile" aria-labelledby={`bol-hold-${setup.id}`}>
+            <div className="bol-tile__head">
+              <h3 className="bol-tile__title" id={`bol-hold-${setup.id}`}>
+                Apartados
+              </h3>
+              {held ? <span className="bol-tile__meta">{held.toLocaleString('es-MX')} boletos</span> : null}
+            </div>
+            <dl className="bol-holds">
               {holds.map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd className={value === null ? 't-muted' : undefined}>
-                    {value === null ? '—' : value.toLocaleString('es-MX')}
-                  </dd>
+                  <dd className={value === null ? 'is-nodata' : undefined}>{value === null ? '—' : value.toLocaleString('es-MX')}</dd>
                 </div>
               ))}
             </dl>
-          </div>
+          </section>
 
-          {sheet.artsUrl ? (
-            <div>
-              <p className="bol-sheet__label">Artes del evento</p>
-              {sheet.artsHref ? (
-                <a className="bol-sheet__link" href={sheet.artsHref} target="_blank" rel="noopener noreferrer">
-                  Abrir carpeta
-                  <span className="bol-sheet__host">{hostOf(sheet.artsHref)} ↗</span>
-                </a>
-              ) : (
-                <span className="t-muted t-small">{sheet.artsUrl}</span>
-              )}
-            </div>
-          ) : null}
-
-          {sheet.description ? (
-            <div>
-              <p className="bol-sheet__label">Descripción del evento</p>
-              <p className="ev-description bol-sheet__desc">{sheet.description}</p>
-            </div>
+          {sheet.artsUrl || sheet.description ? (
+            <section className="surface bol-tile" aria-label="Artes y descripción">
+              {sheet.artsUrl ? (
+                <div className="bol-tile__block">
+                  <h3 className="bol-tile__label">Artes del evento</h3>
+                  {sheet.artsHref ? (
+                    <a className="bol-sheet__link" href={sheet.artsHref} target="_blank" rel="noopener noreferrer">
+                      Abrir carpeta
+                      <span className="bol-sheet__host">{hostOf(sheet.artsHref)} ↗</span>
+                    </a>
+                  ) : (
+                    <span className="t-muted t-small">{sheet.artsUrl}</span>
+                  )}
+                </div>
+              ) : null}
+              {sheet.description ? (
+                <div className="bol-tile__block">
+                  <h3 className="bol-tile__label">Descripción del evento</h3>
+                  <p className="bol-tile__desc">{sheet.description}</p>
+                </div>
+              ) : null}
+            </section>
           ) : null}
         </div>
       </div>
@@ -331,7 +387,10 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
     if (hito === null) return;
     setFocusHito(hito);
     const raf = window.requestAnimationFrame(() =>
-      document.getElementById(`hito-${hito}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+      document.getElementById(`hito-${hito}`)?.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      }),
     );
     const timer = window.setTimeout(() => setFocusHito((h) => (h === hito ? null : h)), FOCUS_MS);
     return () => {
@@ -402,7 +461,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
           });
     } catch (e) {
       tab.close();
-      flash(e instanceof Error ? e.message : 'No se pudo guardar la boletera', 'error');
+      flash(userMessage(e, 'guardar la boletera'), 'error');
       setBusy(false);
       return;
     }
@@ -435,7 +494,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
       flash('Boletera eliminada', 'success');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo eliminar la boletera', 'error');
+      flash(userMessage(e, 'eliminar la boletera'), 'error');
     } finally {
       setBusy(false);
     }
@@ -449,7 +508,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
         'Generando el PDF de la boletera…',
       );
     } catch {
-      flash('No se pudo generar el PDF', 'error');
+      flash('No pudimos generar el PDF. Intenta de nuevo en un momento.', 'error');
     } finally {
       setPdfId(null);
     }
@@ -459,7 +518,15 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
 
   function renderForm() {
     return (
-      <section className="surface bol-form" aria-label={editingId ? 'Editar boletera' : 'Nueva boletera'}>
+      <section className="surface bol-form" aria-labelledby="bol-form-title">
+        <div className="surface__head">
+          <div>
+            <h3 className="surface__title" id="bol-form-title">
+              {editingId ? 'Editar boletera' : 'Nueva boletera'}
+            </h3>
+            {!editingId ? <p className="bol-form__lead">Captura los datos; al crearla se descarga el PDF para la boletera.</p> : null}
+          </div>
+        </div>
         <div className="surface__body fx">
           <BoleteraFields
             boletera={form.boletera}
@@ -519,7 +586,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
               />
             </label>
             <label>
-              Venue
+              Recinto
               <input
                 value={form.venue}
                 placeholder="Recinto"
@@ -549,7 +616,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
           <div className="fx-divider" />
 
           <div className="bol-block">
-            <p className="fx-legend">Hold</p>
+            <p className="fx-legend">Apartados</p>
             <div className="bol-hold-fields">
               {HOLD_FIELDS.map(([key, label]) => (
                 <label key={key}>
@@ -586,11 +653,6 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
 
   return (
     <div className="sx-stack bol">
-      <SectionHead
-        title="Creación de boletera"
-        sub={creating ? 'Captura los datos y descarga el PDF para la boletera.' : undefined}
-      />
-
       {creating ? renderForm() : null}
 
       {setups.map((setup, index) =>
@@ -606,7 +668,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
             actions={
               <>
                 <button
-                  className="btn btn-sm"
+                  className="btn ghost btn-sm"
                   type="button"
                   disabled={pdfId === setup.id}
                   onClick={() => void download(setup)}
@@ -623,14 +685,10 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
                     >
                       Editar
                     </button>
-                    <button
-                      className="btn-quiet btn-danger"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void remove(setup)}
-                    >
-                      Eliminar
-                    </button>
+                    <ActionMenu
+                      title="Más acciones de la boletera"
+                      items={[{ label: 'Eliminar boletera', danger: true, disabled: busy, onSelect: () => void remove(setup) }]}
+                    />
                   </>
                 ) : null}
               </>
@@ -644,7 +702,11 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
           <EmptyLite
             icon={<TicketIcon />}
             title="Sin boletera"
-            text={closed ? 'El evento está cerrado.' : undefined}
+            text={
+              closed
+                ? 'El evento está cerrado: ya no se crea boletera.'
+                : 'Cuando producción capture zonas, aforo y apartados, aquí verás la venta.'
+            }
           />
         </div>
       ) : null}

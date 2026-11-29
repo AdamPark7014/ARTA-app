@@ -4,7 +4,7 @@ import { askPrompt } from '@/components/ui/AskDialog';
 import { FileViewer, PdfEditor } from '@/components/files/lazy';
 import { ExpandBox } from '@/components/ui/ExpandBox';
 import { FormatSheet, FormatSignatures, GrowingText, type SignPermissions } from '@/components/events/FormatSheet';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   canAddFormatImages,
@@ -16,17 +16,22 @@ import {
 } from '@arta/rbac';
 import { createEventFile } from '@/lib/file-save';
 import { userHasPermission } from '@/lib/access-matrix';
-import { EmptyLite, FileRow, SectionHead, Seg } from '@/components/ui/Lite';
+import { EmptyLite, FileRow, Seg, Tile } from '@/components/ui/Lite';
+import { FlashMessage } from '@/components/ui/PageChrome';
+import { UploadButton } from '@/components/ui/UploadButton';
 import { SaveStatus } from '@/components/ui/SaveStatus';
 import { RevisionHistory } from '@/components/ui/RevisionHistory';
 import { ChecklistPicker, checklistBucket, type ChecklistBucket } from '@/components/events/ChecklistPicker';
+import { FormatAddModal } from '@/components/events/FormatAddModal';
+import { FormatAssignModal } from '@/components/events/FormatAssignModal';
 import { CHECKLIST_FILE_MODULE } from '@/lib/file-modules';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
+import { shortDate, shortDateTime } from '@/lib/format';
 import { openGeneratedTab } from '@/lib/open-tab';
 import { useAutosave } from '@/lib/use-autosave';
 import { useDirtyGuard } from '@/lib/use-dirty-guard';
 import { useSaveHotkey } from '@/lib/use-save-hotkey';
-import { DocStatusBadge, DocStatusControl } from '@/components/ui/DocStatusControl';
+import { DocStatusBadge, DocStatusControl, canUnsealDoc } from '@/components/ui/DocStatusControl';
 import { checklistProgress, isEventDone } from '@/components/events/checklist-progress';
 import {
   isCheckItem,
@@ -59,7 +64,7 @@ type EventChecklistsPanelProps = {
   onOpenChecklist: (c: Checklist) => Promise<void>;
   onClearChecklist: () => void;
   onSaveChecklist: () => Promise<void>;
-  /** Cambiar el estado del formato (Borrador → Revisión → Aprobado → Sellado). */
+  /** Cambiar el estado del formato (Borrador → Por autorizar → Autorizado → Sellado). */
   onChangeStatus?: (next: DocStatus, reason?: string) => Promise<void> | void;
   /** Rol de quien mira: decide qué botones de estado tienen sentido enseñar. */
   roleKey?: string;
@@ -85,9 +90,39 @@ type EventChecklistsPanelProps = {
  * no van aquí: viven al final del documento (junta del 23-10-2026).
  */
 type Drawer = 'pdf' | 'archivos' | 'historial' | null;
+type Mode = 'sheet' | 'form';
+type Notice = { text: ReactNode; variant: 'success' | 'error' | 'info' } | null;
 
 /** `?ver=` de la URL → grupo de la lista de formatos. */
 const VER_BUCKET: Record<string, ChecklistBucket> = { pendientes: 'todo', revision: 'review', listos: 'ready' };
+
+const MODE_KEY = 'formato.modo';
+
+/**
+ * Cómo abre un formato: lo último que eligió esta persona en este aparato o, si
+ * nunca eligió, «Lista» en el teléfono (campos apilados de 16 px) y «Documento» en
+ * escritorio (la hoja con la marca).
+ */
+function preferredMode(): Mode {
+  if (typeof window === 'undefined') return 'sheet';
+  try {
+    const saved = window.localStorage.getItem(MODE_KEY);
+    if (saved === 'sheet' || saved === 'form') return saved;
+  } catch {
+    /* almacenamiento bloqueado: se decide por el ancho */
+  }
+  return window.matchMedia?.('(max-width: 768px)').matches ? 'form' : 'sheet';
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden focusable="false">
+      <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 /** Casilla con nota corta opcional (proveedor, quién, cuándo…). */
 function CheckRow({
@@ -128,7 +163,12 @@ function CheckRow({
           }}
         />
       ) : !readOnly ? (
-        <button type="button" className="hub-check__add-note" onClick={() => setNoting(true)} aria-label={`Agregar nota a ${item.label}`}>
+        <button
+          type="button"
+          className="hub-check__add-note"
+          onClick={() => setNoting(true)}
+          aria-label={`Agregar nota a ${item.label}`}
+        >
           + nota
         </button>
       ) : null}
@@ -136,15 +176,21 @@ function CheckRow({
   );
 }
 
+/** Tipos cuyo control es un solo campo: llevan `<label for>`; los demás son un grupo con nombre. */
+const SINGLE_CONTROL = new Set(['longtext', 'number', 'date', 'time', 'select', 'text', undefined, '']);
+
 /** El control de captura de cada tipo de campo. */
 function FieldControl({
   item,
+  id,
   readOnly,
   files,
   onPatch,
   onUpload,
 }: {
   item: Item;
+  /** Id del control, para la etiqueta del campo. */
+  id: string;
   readOnly: boolean;
   files: EventFile[];
   onPatch: (patch: Partial<Item>) => void;
@@ -155,10 +201,11 @@ function FieldControl({
     case 'longtext':
       return (
         <textarea
+          id={id}
           rows={3}
           disabled={readOnly}
           value={value}
-          placeholder={item.placeholder || 'Escribe aquí…'}
+          placeholder={item.placeholder || ''}
           onChange={(e) => {
             onPatch({ value: e.target.value });
             const el = e.target;
@@ -172,10 +219,12 @@ function FieldControl({
     case 'time':
       return (
         <input
+          id={id}
           type={item.type}
+          inputMode={item.type === 'number' ? 'decimal' : undefined}
           disabled={readOnly}
           value={value}
-          placeholder={item.placeholder || (item.type === 'date' ? 'Fecha' : item.type === 'time' ? 'Hora' : 'Cantidad')}
+          placeholder={item.placeholder || ''}
           onChange={(e) =>
             onPatch({
               value: item.type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value,
@@ -199,6 +248,7 @@ function FieldControl({
       return (
         <>
           <select
+            id={id}
             disabled={readOnly}
             value={choice}
             onChange={(e) => {
@@ -218,6 +268,7 @@ function FieldControl({
             <input
               disabled={readOnly}
               placeholder="Especifica…"
+              aria-label={`${item.label}: especifica`}
               value={custom}
               onChange={(e) => onPatch({ value: e.target.value.trim() || otra })}
             />
@@ -229,11 +280,11 @@ function FieldControl({
       // `text` y cualquier tipo desconocido: una línea que crece con lo escrito.
       return (
         <GrowingText
+          id={id}
           className="hub-field__grow"
           disabled={readOnly}
           value={String(value)}
-          placeholder={item.placeholder || 'Respuesta…'}
-          ariaLabel={item.label}
+          placeholder={item.placeholder || ''}
           onChange={(v) => onPatch({ value: v })}
         />
       );
@@ -243,10 +294,10 @@ function FieldControl({
 /**
  * Formatos del evento.
  *
- * Dos pantallas y nada más: la lista de formatos con su avance, y el formato
- * abierto con sus secciones y, al final, sus renglones de firma. PDF, adjuntos
- * e historial viven en «Más» y se abren como un cajón, para que capturar no
- * compita con tres bloques siempre desplegados.
+ * Dos pantallas y nada más: la lista de formatos (un mosaico de tinta con lo que
+ * falta y un renglón por formato), y el formato abierto con un solo botón relleno —
+ * el paso que sigue según su estado — y, al final, sus renglones de firma. PDF,
+ * adjuntos e historial viven en «Más» y se abren como un cajón.
  */
 export function EventChecklistsPanel({
   event,
@@ -272,44 +323,52 @@ export function EventChecklistsPanel({
 }: EventChecklistsPanelProps) {
   const searchParams = useSearchParams();
   // Cada aviso y mosaico abre su grupo: `?ver=pendientes` → «Por completar», `?ver=revision` →
-  // «Por autorizar» (entregados, falta la firma de autorización), `?ver=listos` → «Listos».
+  // «Por autorizar» (entregados, falta la autorización), `?ver=listos` → «Listos».
   const verBucket = VER_BUCKET[searchParams?.get('ver') ?? ''] ?? null;
   const [bucket, setBucket] = useState<ChecklistBucket | 'all'>(() => verBucket ?? 'all');
   useEffect(() => {
     if (verBucket) setBucket(verBucket);
   }, [verBucket]);
   const eventDone = isEventDone(event);
+  const canManage = !closed && canCreateFormats(access, event.entity);
   // A quién se le puede asignar un formato: la gente activa que trabaja en la entidad del evento.
   const [people, setPeople] = useState<Array<{ id: string; fullName: string }>>([]);
-  const canAssign = !closed && canCreateFormats(access, event.entity);
   useEffect(() => {
-    if (!canAssign) return;
+    if (!canManage) return;
     let alive = true;
     api<Array<{ id: string; fullName: string }>>(`/users/directory?entity=${encodeURIComponent(event.entity)}`)
       .then((rows) => alive && setPeople(rows.map((r) => ({ id: r.id, fullName: r.fullName }))))
-      .catch(() => undefined);
+      // Sin directorio no se ofrece asignar a nadie; el resto de la lista sirve igual.
+      .catch(() => alive && setPeople([]));
     return () => {
       alive = false;
     };
-  }, [canAssign, event.entity]);
+  }, [canManage, event.entity]);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [annotating, setAnnotating] = useState(false);
   /**
    * «Documento»: la hoja con la marca, editable en sitio (lo acordado: el
    * formato es un Word hasta que sale en PDF). «Lista»: captura compacta.
    */
-  const [mode, setMode] = useState<'sheet' | 'form'>('sheet');
+  const [mode, setModeState] = useState<Mode>('sheet');
+  const setMode = (next: Mode) => {
+    setModeState(next);
+    try {
+      window.localStorage.setItem(MODE_KEY, next);
+    } catch {
+      /* sin almacenamiento: solo dura esta visita */
+    }
+  };
   const [q, setQ] = useState('');
   const [onlyPending, setOnlyPending] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [previewAttach, setPreviewAttach] = useState<EventFile | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [templates, setTemplates] = useState<Array<{ id: string; name: string }>>([]);
-  const [selectedTemplate, setSelectedTemplate] = useState<string>('');
-  const [addMsg, setAddMsg] = useState('');
-  const [addBusy, setAddBusy] = useState(false);
+  const [adding, setAdding] = useState(() => searchParams?.get('agregar') === '1');
+  const [assigning, setAssigning] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
   const [histBusy, setHistBusy] = useState(false);
   const [histMsg, setHistMsg] = useState('');
+  const moreRef = useRef<HTMLDetailsElement | null>(null);
 
   const checklistFiles = useMemo(() => {
     if (!activeChecklist) return [] as EventFile[];
@@ -318,8 +377,8 @@ export function EventChecklistsPanel({
 
   // Abrir visor inline desde AttachmentField (botón nombre)
   useEffect(() => {
-    function onOpenAttach(e: any) {
-      const id = e?.detail?.fileId as string | undefined;
+    function onOpenAttach(e: Event) {
+      const id = (e as CustomEvent<{ fileId?: string }>).detail?.fileId;
       if (!id) return;
       const f = checklistFiles.find((x) => x.id === id);
       if (f) {
@@ -327,8 +386,8 @@ export function EventChecklistsPanel({
         setPreviewAttach(f);
       }
     }
-    window.addEventListener('arta-open-attach', onOpenAttach as EventListener);
-    return () => window.removeEventListener('arta-open-attach', onOpenAttach as EventListener);
+    window.addEventListener('arta-open-attach', onOpenAttach);
+    return () => window.removeEventListener('arta-open-attach', onOpenAttach);
   }, [checklistFiles]);
 
   /** Sección e ítem para Campos adicionales (tabla Etiqueta/Valor). */
@@ -368,9 +427,9 @@ export function EventChecklistsPanel({
   }
 
   /*
-   * Un formato aprobado o sellado no se edita. `REVIEW` sí: es una bandera
-   * para pedir revisión, no un candado — si bloqueara, nadie cerraría su
-   * formato de noche porque quien aprueba está dormido.
+   * Un formato autorizado o sellado no se edita. `REVIEW` sí: es una bandera
+   * para pedir autorización, no un candado — si bloqueara, nadie cerraría su
+   * formato de noche porque quien autoriza está dormido.
    */
   const status = (activeChecklist?.status || 'DRAFT') as DocStatus;
   const lockedByStatus = status === 'APPROVED' || status === 'SEALED';
@@ -384,8 +443,10 @@ export function EventChecklistsPanel({
   // El historial en PDF (`/audit/resource/CHECKLIST/:id/pdf`) es de dirección, como en el API.
   const canHistoryPdf = userHasPermission(access.roleKey, access.permissions ?? [], ['users.manage', 'everything']);
   const checklistSlot =
-    activeChecklist &&
-    (event.slots || []).find((s) => s.kind === 'CHECKLIST' && s.checklistTemplateId === (activeChecklist.template?.id || null)) ||
+    (activeChecklist &&
+      (event.slots || []).find(
+        (s) => s.kind === 'CHECKLIST' && s.checklistTemplateId === (activeChecklist.template?.id || null),
+      )) ||
     null;
   const replacedByExternal = !!checklistSlot && checklistSlot.status === 'REPLACED';
 
@@ -397,7 +458,7 @@ export function EventChecklistsPanel({
     setCollapsed(new Set());
     setDrawer(null);
     setPreviewAttach(null);
-    setMode('sheet');
+    setModeState(preferredMode());
   }, [activeChecklist?.id]);
 
   const sections = useMemo(
@@ -406,7 +467,7 @@ export function EventChecklistsPanel({
   );
   /** Nombre de cada firma (el Compromiso de horarios firma Producción externa / Auditorio). */
   const sigLabels = useMemo(() => signatureLabels(activeChecklist?.dataJson), [activeChecklist?.dataJson]);
-  /** Misma regla que el API: «Autorizado» lo firma quien aprueba este formato. */
+  /** Misma regla que el API: «Autorizado» lo firma quien autoriza este formato. */
   const canSign = useMemo<SignPermissions>(
     () => ({
       delivered: canEditFormat(access, event.entity, activeChecklist?.template?.key ?? ''),
@@ -460,23 +521,31 @@ export function EventChecklistsPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision]);
 
-  const confirmLeave = useDirtyGuard(
-    autosave.dirty,
-    'El formato tiene cambios sin guardar. ¿Salir de todas formas?',
-  );
+  const confirmLeave = useDirtyGuard(autosave.dirty, 'El formato tiene cambios sin guardar. ¿Salir de todas formas?');
 
   useSaveHotkey(!!activeChecklist && !readOnly && !saving, async () => {
     await onSaveChecklist();
     autosave.reset(activeChecklist?.dataJson ?? null);
   });
 
+  function closeMore() {
+    moreRef.current?.removeAttribute('open');
+  }
+
   async function saveNow() {
+    closeMore();
     await onSaveChecklist();
     autosave.reset(activeChecklist?.dataJson ?? null);
   }
+
   async function replaceWithExternal(file: File) {
     if (!activeChecklist) return;
-    const note = await askPrompt({ title: 'Reemplazar por documento externo', label: 'Motivo', confirmLabel: 'Reemplazar' });
+    closeMore();
+    const note = await askPrompt({
+      title: 'Reemplazar por documento externo',
+      label: 'Motivo',
+      confirmLabel: 'Reemplazar',
+    });
     if (note === null) return;
     try {
       const fd = new FormData();
@@ -490,20 +559,27 @@ export function EventChecklistsPanel({
         body: JSON.stringify({ kind: 'CHECKLIST', checklistTemplateId: activeChecklist.template?.id || null, fileId: f.id, note }),
       });
       await onFilesChanged();
+      setNotice({ text: `Listo: el formato quedó reemplazado por «${file.name}».`, variant: 'success' });
     } catch (e) {
-      // ignore bubble; toast set at caller
-      throw e;
+      setNotice({ text: userMessage(e, 'reemplazar el formato'), variant: 'error' });
     }
   }
+
   async function restoreInternalChecklist() {
     if (!activeChecklist) return;
+    closeMore();
     const note = await askPrompt({ title: 'Reactivar el formato interno', label: 'Motivo (dirección)', confirmLabel: 'Reactivar' });
     if (note === null) return;
-    await api(`/slots/event/${event.id}/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ kind: 'CHECKLIST', checklistTemplateId: activeChecklist.template?.id || null, note }),
-    });
-    await onFilesChanged();
+    try {
+      await api(`/slots/event/${event.id}/restore`, {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'CHECKLIST', checklistTemplateId: activeChecklist.template?.id || null, note }),
+      });
+      await onFilesChanged();
+      setNotice({ text: 'Listo: el formato interno vuelve a ser el que vale.', variant: 'success' });
+    } catch (e) {
+      setNotice({ text: userMessage(e, 'reactivar el formato interno'), variant: 'error' });
+    }
   }
 
   function toggleSection(sectionId: string) {
@@ -523,11 +599,13 @@ export function EventChecklistsPanel({
       return next;
     });
     requestAnimationFrame(() => {
-      document.getElementById(`chk-sec-${sectionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const target = document.getElementById(`chk-sec-${sectionId}`) || document.getElementById(`sec-${sectionId}`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
   function openDrawer(next: Drawer) {
+    closeMore();
     setDrawer((cur) => (cur === next ? null : next));
   }
 
@@ -545,7 +623,7 @@ export function EventChecklistsPanel({
         'Generando el PDF del historial…',
       );
     } catch (e) {
-      setHistMsg(e instanceof Error && e.message ? e.message : 'No se pudo generar el PDF del historial');
+      setHistMsg(userMessage(e, 'generar el PDF del historial'));
     } finally {
       setHistBusy(false);
     }
@@ -553,11 +631,17 @@ export function EventChecklistsPanel({
 
   /** Las firmas están al final del documento: «Más → Firmas» lleva hasta ellas. */
   function goToSignatures() {
-    document.querySelector('details.hub-more')?.removeAttribute('open');
+    closeMore();
     requestAnimationFrame(() => {
       document.getElementById('fmt-firmas')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   }
+
+  const flash = notice ? (
+    <FlashMessage variant={notice.variant} onDismiss={() => setNotice(null)}>
+      {notice.text}
+    </FlashMessage>
+  ) : null;
 
   /* ── Lista de formatos ──────────────────────────────────────────────── */
 
@@ -569,119 +653,214 @@ export function EventChecklistsPanel({
       review: all.filter((c) => checklistBucket(c, eventDone) === 'review').length,
       ready: all.filter((c) => checklistBucket(c, eventDone) === 'ready').length,
     };
+    const toFill = all.filter((c) => checklistBucket(c, eventDone) === 'todo');
+    const noOwner = toFill.filter((c) => !c.owner && !c.ownerId).length;
     const list = bucket === 'all' ? all : all.filter((c) => checklistBucket(c, eventDone) === bucket);
+    const canApproveOf = (c: Checklist) => !closed && canApproveFormat(access, event.entity, formatRuleKey(c.template));
+    const reviewForMe = all.filter((c) => checklistBucket(c, eventDone) === 'review' && canApproveOf(c)).length;
+
+    const addModal = canManage ? (
+      <FormatAddModal
+        open={adding}
+        eventId={event.id}
+        entity={event.entity}
+        existing={all}
+        onClose={() => setAdding(false)}
+        onAdded={async (count) => {
+          setAdding(false);
+          await onFilesChanged();
+          setBucket('all');
+          setNotice({
+            text: `Se ${count === 1 ? 'agregó 1 formato' : `agregaron ${count} formatos`}. Ahora asigna a quién le toca cada uno.`,
+            variant: 'success',
+          });
+        }}
+      />
+    ) : null;
+
+    if (!all.length) {
+      return (
+        <div className="sx-stack fmt-screen">
+          <section className="surface surface--pad fmt-tile">
+            <EmptyLite
+              icon="▤"
+              title="Este evento aún no tiene formatos"
+              text={
+                canManage
+                  ? 'Agrega los formatos que el equipo debe llenar: rider, hospedaje, seguridad…'
+                  : 'Quien dirige el evento los agrega; aquí aparecerán para llenarlos.'
+              }
+            >
+              {canManage ? (
+                <button className="btn" type="button" onClick={() => setAdding(true)}>
+                  Agregar formatos
+                </button>
+              ) : null}
+            </EmptyLite>
+          </section>
+          {addModal}
+          {flash}
+        </div>
+      );
+    }
+
+    const filters: Array<{ key: ChecklistBucket | 'all'; label: string; count: number }> = [
+      { key: 'all', label: 'Todos', count: counts.all },
+      { key: 'todo', label: 'Por completar', count: counts.todo },
+      { key: 'review', label: 'Por autorizar', count: counts.review },
+      { key: 'ready', label: 'Listos', count: counts.ready },
+    ];
+
+    const heroSub = counts.review
+      ? reviewForMe
+        ? `${plural(reviewForMe, 'espera', 'esperan')} tu autorización`
+        : `${plural(counts.review, 'espera', 'esperan')} autorización`
+      : counts.todo
+        ? `${plural(counts.todo, 'falta por llenar', 'faltan por llenar')}`
+        : 'Todos entregados y autorizados';
 
     return (
-      <div className="sx-stack">
-        <SectionHead
-          title="Formatos"
-          sub={
-            all.length
-              ? `${counts.ready} de ${all.length} listos${counts.review ? ` · ${counts.review} por autorizar` : ''}`
-              : undefined
-          }
-        >
-          {!closed && canCreateFormats(access, event.entity) ? (
-            <button
-              className={`btn btn-sm ${adding ? 'ghost' : ''}`}
-              type="button"
-              aria-pressed={adding}
-              onClick={async () => {
-                setAdding((v) => !v);
-                setAddMsg('');
-                if (!templates.length) {
-                  try {
-                    // Plantillas generales + las de la entidad del evento (Arta o Auditorio).
-                    const tpls = await api<Array<{ id: string; name: string }>>(
-                      `/checklists/templates?entity=${encodeURIComponent(event.entity)}`,
-                    );
-                    setTemplates(tpls.map((t) => ({ id: t.id, name: t.name })));
-                  } catch {
-                    setTemplates([]);
-                  }
-                }
-              }}
-            >
-              {adding ? 'Cerrar' : 'Agregar formato'}
-            </button>
-          ) : null}
-        </SectionHead>
-        {adding ? (
-          <div className="surface surface--pad">
-            <div className="row">
-              <select
-                aria-label="Plantilla"
-                value={selectedTemplate}
-                onChange={(e) => setSelectedTemplate(e.target.value)}
-              >
-                <option value="">Selecciona plantilla…</option>
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                className="btn"
-                type="button"
-                disabled={!selectedTemplate || addBusy}
-                onClick={async () => {
-                  setAddBusy(true);
-                  setAddMsg('');
-                  try {
-                    await api(`/checklists/event/${event.id}/from-template`, {
-                      method: 'POST',
-                      body: JSON.stringify({ templateId: selectedTemplate }),
-                    });
-                    setAddMsg('Formato agregado al evento');
-                    setSelectedTemplate('');
-                    setAdding(false);
-                    await onFilesChanged();
-                  } catch (e) {
-                    setAddMsg(e instanceof Error ? e.message : 'No se pudo agregar');
-                  } finally {
-                    setAddBusy(false);
-                  }
-                }}
-              >
-                {addBusy ? 'Agregando…' : 'Agregar'}
-              </button>
-            </div>
-            {addMsg ? <p className="muted kpi-sub">{addMsg}</p> : null}
-          </div>
-        ) : null}
-        {all.length ? (
-          <Seg
-            label="Filtrar formatos"
-            value={bucket}
-            onChange={setBucket}
-            options={[
-              { key: 'all', label: 'Todos', count: counts.all },
-              { key: 'todo', label: 'Por completar', count: counts.todo },
-              { key: 'review', label: 'Por autorizar', count: counts.review },
-              { key: 'ready', label: 'Listos', count: counts.ready },
-            ]}
+      <div className="sx-stack fmt-screen">
+        <div className="tiles fmt-tiles">
+          <Tile
+            label="Formatos listos"
+            value={
+              <>
+                {counts.ready}
+                <span className="fmt-tiles__of"> de {counts.all}</span>
+              </>
+            }
+            sub={
+              <>
+                <span className="fmt-tiles__bar" aria-hidden>
+                  <span style={{ width: `${Math.round((counts.ready / counts.all) * 100)}%` }} />
+                </span>
+                {heroSub}
+                {/* En el teléfono el segundo mosaico se esconde: su dato va aquí, en una línea. */}
+                {counts.todo ? (
+                  <span className="fmt-tiles__phone">
+                    {plural(counts.todo, 'por llenar', 'por llenar')}
+                    {noOwner ? `, ${noOwner} sin responsable` : ''}
+                  </span>
+                ) : null}
+              </>
+            }
           />
-        ) : null}
-        <div className="surface surface--pad">
-          <ChecklistPicker
-            checklists={list}
-            onSelect={(c) => {
-              onOpenChecklist(c).catch(console.error);
-            }}
-            assign={
-              !closed && canCreateFormats(access, event.entity)
-                ? {
-                    people,
-                    onAssign: async (c, patch) => {
-                      await api(`/checklists/${c.id}/assignment`, { method: 'PATCH', body: JSON.stringify(patch) });
-                      await onFilesChanged();
-                    },
-                  }
-                : undefined
+          <Tile
+            label="Por llenar"
+            value={counts.todo}
+            sub={
+              counts.todo
+                ? noOwner
+                  ? `${plural(noOwner, 'sin responsable', 'sin responsable')}`
+                  : 'Todos tienen responsable'
+                : 'Nada pendiente'
             }
           />
         </div>
+
+        <div className="fmt-bar">
+          <Seg label="Filtrar formatos" value={bucket} onChange={setBucket} options={filters} />
+          {/* En el teléfono el mismo filtro es un selector compacto: cuatro pestañas no caben. */}
+          <select
+            className="fmt-bar__select"
+            aria-label="Filtrar formatos"
+            value={bucket}
+            onChange={(e) => setBucket(e.target.value as ChecklistBucket | 'all')}
+          >
+            {filters.map((f) => (
+              <option key={f.key} value={f.key}>
+                {f.label} ({f.count})
+              </option>
+            ))}
+          </select>
+          {canManage ? (
+            <div className="fmt-bar__acts">
+              {toFill.length && people.length ? (
+                <button className="btn ghost btn-sm" type="button" onClick={() => setAssigning(true)}>
+                  Asignar responsables
+                </button>
+              ) : null}
+              <button className="btn ghost btn-sm" type="button" onClick={() => setAdding(true)}>
+                Agregar formatos
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <section className="surface surface--pad fmt-tile" aria-label="Formatos del evento">
+          {list.length ? (
+            <ChecklistPicker
+              checklists={list}
+              eventDone={eventDone}
+              onSelect={(c) => {
+                onOpenChecklist(c).catch((e) => setNotice({ text: userMessage(e, 'abrir el formato'), variant: 'error' }));
+              }}
+              assign={
+                canManage
+                  ? {
+                      people,
+                      onAssign: async (c, patch) => {
+                        await api(`/checklists/${c.id}/assignment`, { method: 'PATCH', body: JSON.stringify(patch) });
+                        await onFilesChanged();
+                      },
+                    }
+                  : undefined
+              }
+              authorize={{
+                can: canApproveOf,
+                onAuthorize: async (c) => {
+                  await api(`/checklists/${c.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'APPROVED' }) });
+                  await onFilesChanged();
+                  const left = all.filter((x) => x.id !== c.id && checklistBucket(x, eventDone) === 'review').length;
+                  setNotice({
+                    text: `«${c.title}» quedó autorizado. ${left ? `${plural(left, 'queda', 'quedan')} por autorizar.` : 'Ya no queda nada por autorizar.'}`,
+                    variant: 'success',
+                  });
+                },
+              }}
+            />
+          ) : (
+            <EmptyLite
+              icon="✓"
+              title={
+                bucket === 'review'
+                  ? 'Nada espera autorización'
+                  : bucket === 'todo'
+                    ? 'No queda nada por llenar'
+                    : 'Aún no hay formatos listos'
+              }
+              text={bucket === 'ready' ? 'Aparecen aquí cuando se autorizan o se sellan.' : undefined}
+            >
+              <button className="btn ghost" type="button" onClick={() => setBucket('all')}>
+                Ver todos
+              </button>
+            </EmptyLite>
+          )}
+        </section>
+
+        {addModal}
+        {canManage ? (
+          <FormatAssignModal
+            open={assigning}
+            checklists={toFill}
+            people={people}
+            eventStartsAt={event.startsAt}
+            onClose={() => setAssigning(false)}
+            onAssign={(c, patch) => api(`/checklists/${c.id}/assignment`, { method: 'PATCH', body: JSON.stringify(patch) })}
+            onDone={async ({ count, person, due }) => {
+              setAssigning(false);
+              await onFilesChanged();
+              setNotice({
+                text: `${count === 1 ? '1 formato asignado' : `${count} formatos asignados`} a ${person.split(' ')[0]}${
+                  due ? ` para el ${shortDate(`${due}T12:00:00`)}` : ''
+                }. Ya le llegó el aviso.`,
+                variant: 'success',
+              });
+            }}
+          />
+        ) : null}
+        {flash}
       </div>
     );
   }
@@ -689,15 +868,56 @@ export function EventChecklistsPanel({
   /* ── Formato abierto ────────────────────────────────────────────────── */
 
   /*
-   * Terminado y mandado (firma de entrega, en revisión, aprobado…) cuenta
+   * Terminado y mandado (firma de entrega, por autorizar, autorizado…) cuenta
    * 100 % aunque no se haya palomeado todo: cada evento usa solo parte de
-   * cada checklist. Lo capturado de verdad se enseña al lado.
+   * cada formato. Lo capturado de verdad se enseña al lado.
    */
   const progress = checklistProgress(activeChecklist, sections, eventDone);
   const progressPct = progress.pct;
+  const showStatus = !!onChangeStatus && !closed && (canEditThis || canApproveThis);
+  const canUnseal = canUnsealDoc(roleKey, canApproveThis);
+  const pdfUrl = activeChecklist.pdfUrl;
+
+  /** Una línea que dice en qué está el formato y qué sigue (en vez de un botón muerto). */
+  const statusNote: string | null =
+    status === 'SEALED'
+      ? `Sellado${activeChecklist.sealedBy ? ` por ${activeChecklist.sealedBy.fullName}` : ''}${
+          activeChecklist.sealedAt ? ` el ${shortDate(activeChecklist.sealedAt)}` : ''
+        }. Es evidencia: ${canUnseal ? 'si hace falta corregirlo, reábrelo con motivo.' : 'solo dirección lo reabre.'}`
+      : status === 'APPROVED'
+        ? canApproveThis
+          ? 'Autorizado. Séllalo para dejarlo como evidencia o regrésalo a borrador para cambiarlo.'
+          : 'Autorizado. Para cambiarlo, pide a dirección que lo regrese a borrador.'
+        : status === 'REVIEW' && !canApproveThis && canEditThis
+          ? 'Entregado. Lo revisa quien autoriza; si te lo regresan, te avisamos.'
+          : null;
+
+  const primary =
+    status === 'SEALED' && pdfUrl ? (
+      <a className="btn btn-sm" href={pdfUrl} target="_blank" rel="noreferrer" download>
+        Descargar PDF
+      </a>
+    ) : null;
+
+  const statusActions =
+    showStatus || primary ? (
+      <div className="hub-doc__acts">
+        {showStatus ? (
+          <DocStatusControl
+            status={status}
+            roleKey={roleKey}
+            canApprove={canApproveThis}
+            canEdit={canEditThis}
+            busy={saving}
+            onChange={onChangeStatus!}
+          />
+        ) : null}
+        {primary}
+      </div>
+    ) : null;
 
   return (
-    <div className="sx-stack">
+    <div className={`sx-stack fmt-open ${statusActions ? 'has-acts' : ''}`}>
       <header className="hub-doc">
         <button
           type="button"
@@ -711,37 +931,32 @@ export function EventChecklistsPanel({
 
         <div className="hub-doc__row">
           <div className="hub-doc__title">
-            <h2 className="sx-head__title">{activeChecklist.title}</h2>
-            <DocStatusBadge status={status} />
-            {checklistSlot ? (
-              <span className="pill pill--small" aria-label="Origen del documento">
-                {replacedByExternal ? 'Reemplazado por externo' : 'Interno'}
-              </span>
-            ) : null}
+            <h2 className="sx-head__title hub-doc__name" title={activeChecklist.title}>
+              {activeChecklist.title}
+            </h2>
           </div>
           <div className="sx-actions">
-            {!readOnly ? (
-              <SaveStatus status={autosave.status} savedAt={autosave.savedAt} error={autosave.error} />
-            ) : null}
-            {canEditThis ? (
-              <button
-                className="btn btn-sm"
-                type="button"
-                disabled={saving || readOnly}
-                onClick={saveNow}
-                title="Ctrl+S · guarda y regenera el PDF"
-              >
-                {saving ? 'Guardando…' : 'Guardar y generar PDF'}
-              </button>
-            ) : null}
-            <details className="ev-more hub-more">
-              <summary className="btn ghost btn-sm">Más</summary>
-              <div className="ev-more__menu" role="menu">
-                <button type="button" onClick={goToSignatures}>
-                  Firmas (al final)
-                </button>
+            {statusActions}
+            <details className="ev-more hub-more" ref={moreRef}>
+              <summary className="btn ghost btn-sm" aria-label="Más acciones del formato">
+                Más
+              </summary>
+              <div className="ev-more__menu hub-more__menu">
+                {canEditThis && !readOnly ? (
+                  <button type="button" disabled={saving} onClick={() => void saveNow()} title="Ctrl+S">
+                    {saving ? 'Guardando…' : 'Guardar y generar PDF'}
+                  </button>
+                ) : null}
                 <button type="button" onClick={() => openDrawer('pdf')}>
-                  {activeChecklist.pdfUrl ? 'Ver el PDF' : 'Generar el PDF'}
+                  {pdfUrl ? 'Ver el PDF' : 'Generar el PDF'}
+                </button>
+                {pdfUrl ? (
+                  <a href={pdfUrl} target="_blank" rel="noreferrer" onClick={closeMore}>
+                    Abrir PDF en otra pestaña
+                  </a>
+                ) : null}
+                <button type="button" onClick={goToSignatures}>
+                  Ir a las firmas
                 </button>
                 <button type="button" onClick={() => openDrawer('archivos')}>
                   Adjuntos ({checklistFiles.length})
@@ -749,34 +964,34 @@ export function EventChecklistsPanel({
                 <button type="button" onClick={() => openDrawer('historial')}>
                   Historial de versiones
                 </button>
+                {!readOnly && !hasExtras ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMore();
+                      void ensureExtrasSection();
+                    }}
+                  >
+                    Agregar campos adicionales
+                  </button>
+                ) : null}
                 {!locked ? (
                   replacedByExternal ? (
-                    <button
-                      type="button"
-                      onClick={() => void restoreInternalChecklist()}
-                    >
+                    <button type="button" onClick={() => void restoreInternalChecklist()}>
                       Revertir a interno
                     </button>
                   ) : (
-                    <label className="btn-quiet hub-upload" role="menuitem">
+                    <UploadButton
+                      variant="quiet"
+                      className="hub-more__upload"
+                      accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,.pdf"
+                      onPick={([f]) => {
+                        if (f) void replaceWithExternal(f);
+                      }}
+                    >
                       Reemplazar por externo (.docx o PDF)
-                      <input
-                        type="file"
-                        hidden
-                        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,.pdf"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = '';
-                          if (f) void replaceWithExternal(f);
-                        }}
-                      />
-                    </label>
+                    </UploadButton>
                   )
-                ) : null}
-                {activeChecklist.pdfUrl ? (
-                  <a href={activeChecklist.pdfUrl} target="_blank" rel="noreferrer" role="menuitem">
-                    <button type="button">Abrir PDF en otra pestaña</button>
-                  </a>
                 ) : null}
               </div>
             </details>
@@ -784,52 +999,30 @@ export function EventChecklistsPanel({
         </div>
 
         <div className="hub-doc__meta">
+          <DocStatusBadge status={status} />
+          {checklistSlot ? (
+            <span className="pill doc-pill" aria-label="Origen del documento">
+              {replacedByExternal ? 'Reemplazado por externo' : 'Interno'}
+            </span>
+          ) : null}
           <span
             className="hub-doc__progress"
-            title={
-              progress.sent
-                ? 'Terminado y mandado: cuenta 100 % aunque no se haya palomeado todo'
-                : undefined
-            }
+            title={progress.sent ? 'Terminado y mandado: cuenta 100 % aunque no se haya palomeado todo' : undefined}
           >
             <span className={`hub-bar ${progressPct >= 100 ? 'is-done' : ''}`} aria-hidden>
               <span style={{ width: `${progressPct}%` }} />
             </span>
             {progressPct}%{progress.sent ? ' · mandado' : ''} · {progress.done}/{progress.total} campos
           </span>
-          {activeChecklist.lastEditedBy ? <span>Última edición: {activeChecklist.lastEditedBy.fullName}</span> : null}
-          {activeChecklist.sealedAt ? (
-            <span>
-              Sellado el{' '}
-              {new Date(activeChecklist.sealedAt).toLocaleDateString('es-MX', { dateStyle: 'medium' })}
-              {activeChecklist.sealedBy ? ` por ${activeChecklist.sealedBy.fullName}` : ''}
-            </span>
-          ) : null}
-          {onChangeStatus && !closed && (canEditThis || canApproveThis) ? (
-            <span className="hub-doc__status">
-              <DocStatusControl status={status} roleKey={roleKey} canApprove={canApproveThis} busy={saving} onChange={onChangeStatus} />
-            </span>
-          ) : null}
-          {!locked && !hasExtras ? (
-            <button
-              className="btn-quiet"
-              type="button"
-              title="Agregar una tabla de Etiqueta/Valor al final del formato"
-              onClick={() => void ensureExtrasSection()}
-            >
-              + Campos adicionales
-            </button>
-          ) : null}
+          {!readOnly ? <SaveStatus status={autosave.status} savedAt={autosave.savedAt} error={autosave.error} /> : null}
         </div>
-      </header>
 
-      {lockedByStatus ? (
-        <p className="inline-note">
-          {status === 'SEALED'
-            ? 'Sellado: queda como evidencia. Solo dirección lo reabre, con motivo.'
-            : 'Aprobado: para editarlo, regrésalo a borrador.'}
-        </p>
-      ) : null}
+        {statusNote ? (
+          <p className={`hub-doc__note hub-doc__note--${status.toLowerCase()}`} role="status">
+            {statusNote}
+          </p>
+        ) : null}
+      </header>
 
       {/* ── Cajones ── */}
 
@@ -838,33 +1031,27 @@ export function EventChecklistsPanel({
           <div className="surface__head">
             <h3 className="surface__title">{annotating ? 'Escribiendo sobre el PDF' : 'PDF del formato'}</h3>
             <div className="sx-actions">
-              {activeChecklist.pdfUrl && !locked ? (
-                <button
-                  className="btn-quiet"
-                  type="button"
-                  aria-pressed={annotating}
-                  onClick={() => setAnnotating((v) => !v)}
-                >
+              {pdfUrl && !locked ? (
+                <button className="btn-quiet" type="button" aria-pressed={annotating} onClick={() => setAnnotating((v) => !v)}>
                   {annotating ? 'Solo ver' : 'Escribir encima'}
                 </button>
               ) : null}
-              {!activeChecklist.pdfUrl ? (
-                <button className="btn btn-sm" type="button" onClick={onRegeneratePdf}>
-                  Generar PDF
-                </button>
-              ) : null}
-              <button className="icon-btn" type="button" aria-label="Cerrar" onClick={() => setDrawer(null)}>
-                ×
+              <button className="icon-btn" type="button" aria-label="Cerrar el PDF" onClick={() => setDrawer(null)}>
+                <CloseIcon />
               </button>
             </div>
           </div>
           <div className="surface__body">
-            {!activeChecklist.pdfUrl ? (
-              <EmptyLite icon="▤" title="Aún no hay PDF" text="Se genera al guardar el formato." />
+            {!pdfUrl ? (
+              <EmptyLite icon="▤" title="Aún no hay PDF" text="Se genera al guardar el formato.">
+                <button className="btn ghost" type="button" onClick={() => void onRegeneratePdf()}>
+                  Generar PDF
+                </button>
+              </EmptyLite>
             ) : annotating ? (
               <PdfEditor
                 key={activeChecklist.id}
-                url={activeChecklist.pdfUrl}
+                url={pdfUrl}
                 fileName={`${activeChecklist.title} — anotado.pdf`}
                 canEdit={!readOnly}
                 saveLabel="Guardar copia anotada"
@@ -881,7 +1068,7 @@ export function EventChecklistsPanel({
               />
             ) : (
               <FileViewer
-                url={activeChecklist.pdfUrl}
+                url={pdfUrl}
                 fileName={`${activeChecklist.title}.pdf`}
                 kind="pdf"
                 cacheKey={activeChecklist.pdfGeneratedAt || undefined}
@@ -897,22 +1084,23 @@ export function EventChecklistsPanel({
             <h3 className="surface__title">Adjuntos del formato</h3>
             <div className="sx-actions">
               {canAttach ? (
-                <label className="btn-quiet hub-upload">
+                <UploadButton
+                  variant="quiet"
+                  accept={canEditThis ? '.pdf,.xlsx,.xls,.csv,image/*' : 'image/*'}
+                  onPick={async ([f]) => {
+                    if (!f) return;
+                    try {
+                      await onUpload(f);
+                    } catch (e) {
+                      setNotice({ text: userMessage(e, 'subir el archivo'), variant: 'error' });
+                    }
+                  }}
+                >
                   {canEditThis ? 'Subir archivo' : 'Subir imagen'}
-                  <input
-                    type="file"
-                    hidden
-                    accept={canEditThis ? '.pdf,.xlsx,.xls,.csv,image/*' : 'image/*'}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) void onUpload(f);
-                    }}
-                  />
-                </label>
+                </UploadButton>
               ) : null}
-              <button className="icon-btn" type="button" aria-label="Cerrar" onClick={() => setDrawer(null)}>
-                ×
+              <button className="icon-btn" type="button" aria-label="Cerrar los adjuntos" onClick={() => setDrawer(null)}>
+                <CloseIcon />
               </button>
             </div>
           </div>
@@ -926,20 +1114,17 @@ export function EventChecklistsPanel({
                     <FileRow
                       kind={/\.pdf$/i.test(f.fileName) ? 'pdf' : /\.xlsx?$/i.test(f.fileName) ? 'xlsx' : 'file'}
                       name={f.fileName}
-                      meta={f.createdAt ? new Date(f.createdAt).toLocaleDateString('es-MX') : undefined}
+                      meta={f.createdAt ? shortDate(f.createdAt) : undefined}
                     >
                       <button
                         className="btn-quiet"
                         type="button"
+                        aria-expanded={previewAttach?.id === f.id}
                         onClick={() => setPreviewAttach(previewAttach?.id === f.id ? null : f)}
                       >
                         {previewAttach?.id === f.id ? 'Ocultar' : 'Ver'}
                       </button>
-                      {/\.(xlsx?)$/i.test(f.fileName) ? (
-                        <button className="btn-quiet" type="button" onClick={() => setPreviewAttach(previewAttach?.id === f.id ? null : f)}>
-                          Abrir
-                        </button>
-                      ) : (
+                      {/\.(xlsx?)$/i.test(f.fileName) ? null : (
                         <a className="btn-quiet" href={`/api/files/${f.id}/inline`} target="_blank" rel="noreferrer">
                           Abrir
                         </a>
@@ -948,7 +1133,13 @@ export function EventChecklistsPanel({
                     {previewAttach?.id === f.id ? (
                       <div className="surface hub-pane">
                         <div className="hub-pane__body">
-                          <FileViewer url={`/api/files/${f.id}/inline`} fileName={f.fileName} kind={f.kind} cacheKey={f.createdAt} fileId={f.id} />
+                          <FileViewer
+                            url={`/api/files/${f.id}/inline`}
+                            fileName={f.fileName}
+                            kind={f.kind}
+                            cacheKey={f.createdAt}
+                            fileId={f.id}
+                          />
                         </div>
                       </div>
                     ) : null}
@@ -964,14 +1155,16 @@ export function EventChecklistsPanel({
         <section className="surface hub-drawer">
           <div className="surface__head">
             <h3 className="surface__title">Historial de versiones</h3>
-            {activeChecklist && canHistoryPdf ? (
-              <button className="btn-quiet" type="button" disabled={histBusy} onClick={() => void exportHistoryPdf()}>
-                {histBusy ? 'Generando…' : 'Exportar historial PDF'}
+            <div className="sx-actions">
+              {canHistoryPdf ? (
+                <button className="btn-quiet" type="button" disabled={histBusy} onClick={() => void exportHistoryPdf()}>
+                  {histBusy ? 'Generando…' : 'Exportar historial PDF'}
+                </button>
+              ) : null}
+              <button className="icon-btn" type="button" aria-label="Cerrar el historial" onClick={() => setDrawer(null)}>
+                <CloseIcon />
               </button>
-            ) : null}
-            <button className="icon-btn" type="button" aria-label="Cerrar" onClick={() => setDrawer(null)}>
-              ×
-            </button>
+            </div>
           </div>
           <div className="surface__body sx-stack">
             {histMsg ? (
@@ -987,29 +1180,27 @@ export function EventChecklistsPanel({
             {(activeChecklist.versions || []).length && !locked ? (
               <details className="disclose">
                 <summary>Restaurar una versión anterior</summary>
-                <div className="dtable-wrap">
-                  <table className="dtable">
-                    <tbody>
-                      {(activeChecklist.versions || []).map((v) => (
-                        <tr key={v.id}>
-                          <td className="is-muted t-small">{new Date(v.createdAt).toLocaleString('es-MX')}</td>
-                          <td>{v.editedBy?.fullName || '—'}</td>
-                          <td className="is-muted">{v.note || '—'}</td>
-                          <td className="col-act">
-                            <button
-                              className="btn-quiet"
-                              type="button"
-                              disabled={saving}
-                              onClick={() => onRestoreVersion(v.id)}
-                            >
-                              Restaurar
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ul className="fmt-versions" role="list">
+                  {(activeChecklist.versions || []).map((v) => (
+                    <li key={v.id} className="fmt-versions__row">
+                      <span className="fmt-versions__main">
+                        <span className="fmt-versions__who">{v.editedBy?.fullName || 'Sin nombre'}</span>
+                        <span className="fmt-versions__meta">
+                          {shortDateTime(v.createdAt)}
+                          {v.note ? `, ${v.note}` : ''}
+                        </span>
+                      </span>
+                      <button
+                        className="btn-quiet"
+                        type="button"
+                        disabled={saving}
+                        onClick={() => onRestoreVersion(v.id)}
+                      >
+                        Restaurar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </details>
             ) : null}
           </div>
@@ -1018,31 +1209,30 @@ export function EventChecklistsPanel({
 
       {/* ── Captura ── */}
 
-      <div className="toolbar-row">
+      <div className="toolbar-row hub-tools">
         <div className="hub-toolbar__group">
-          <input
-            className="hub-search"
-            type="search"
-            placeholder="Buscar campo…"
-            aria-label="Buscar campo dentro del formato"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <button
-            className="btn-quiet"
-            type="button"
-            aria-pressed={onlyPending}
-            onClick={() => setOnlyPending((v) => !v)}
-          >
-            Solo pendientes
-          </button>
+          {!readOnly ? (
+            <>
+              <input
+                className="hub-search"
+                type="search"
+                placeholder="Buscar campo…"
+                aria-label="Buscar campo dentro del formato"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+              <button
+                className={`btn-quiet hub-pending ${onlyPending ? 'is-on' : ''}`}
+                type="button"
+                aria-pressed={onlyPending}
+                onClick={() => setOnlyPending((v) => !v)}
+              >
+                Solo pendientes
+              </button>
+            </>
+          ) : null}
           {stats.perSection.length > 1 ? (
-            <select
-              className="hub-jump"
-              aria-label="Ir a una sección"
-              value=""
-              onChange={(e) => jumpTo(e.target.value)}
-            >
+            <select className="hub-jump" aria-label="Ir a una sección" value="" onChange={(e) => jumpTo(e.target.value)}>
               <option value="">Ir a sección…</option>
               {stats.perSection.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1087,9 +1277,20 @@ export function EventChecklistsPanel({
             <div className="surface">
               <EmptyLite
                 icon="✓"
-                title={onlyPending ? 'No queda nada pendiente' : 'Sin coincidencias'}
-                text={onlyPending ? 'Guarda para regenerar el PDF y firmar.' : undefined}
-              />
+                title={onlyPending ? 'No queda nada pendiente' : `Ningún campo coincide con «${q}»`}
+                text={onlyPending ? 'Entrégalo para que lo autoricen.' : undefined}
+              >
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={() => {
+                    setQ('');
+                    setOnlyPending(false);
+                  }}
+                >
+                  Ver todos los campos
+                </button>
+              </EmptyLite>
             </div>
           ) : (
             visibleSections.map((section) => {
@@ -1108,7 +1309,9 @@ export function EventChecklistsPanel({
                       onClick={() => toggleSection(section.id)}
                     >
                       <span className="hub-sec__chev" aria-hidden>
-                        ›
+                        <svg viewBox="0 0 24 24" width="16" height="16" focusable="false">
+                          <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        </svg>
                       </span>
                       <h3 className="hub-sec__title">{section.title}</h3>
                       {stat ? (
@@ -1118,11 +1321,7 @@ export function EventChecklistsPanel({
                       ) : null}
                     </button>
                     {checkItems.length > 1 && !readOnly && !isCollapsed ? (
-                      <button
-                        className="btn-quiet"
-                        type="button"
-                        onClick={() => onUpdateSection(section.id, !allChecked)}
-                      >
+                      <button className="btn-quiet" type="button" onClick={() => onUpdateSection(section.id, !allChecked)}>
                         {allChecked ? 'Desmarcar todo' : 'Marcar todo'}
                       </button>
                     ) : null}
@@ -1138,32 +1337,54 @@ export function EventChecklistsPanel({
                             : ''
                       }`}
                     >
-                      {section.items.map((item) =>
-                        isParagraphItem(item) ? (
+                      {section.items.map((item) => {
+                        if (isParagraphItem(item)) {
                           // Texto fijo del documento (condiciones, aceptación): se lee, no se captura.
-                          <p key={item.id} className="hub-para">
+                          return (
+                            <p key={item.id} className="hub-para">
+                              {item.label}
+                            </p>
+                          );
+                        }
+                        if (isCheckItem(item)) {
+                          return (
+                            <CheckRow
+                              key={item.id}
+                              item={item}
+                              readOnly={readOnly}
+                              onPatch={(patch) => onUpdateItem(section.id, item.id, patch)}
+                            />
+                          );
+                        }
+                        const fid = `fld-${section.id}-${item.id}`;
+                        const single = SINGLE_CONTROL.has(item.type);
+                        const labelText = (
+                          <>
                             {item.label}
-                          </p>
-                        ) : isCheckItem(item) ? (
-                          <CheckRow
-                            key={item.id}
-                            item={item}
-                            readOnly={readOnly}
-                            onPatch={(patch) => onUpdateItem(section.id, item.id, patch)}
-                          />
-                        ) : (
+                            {item.optional ? <span className="hub-field__opt"> · opcional</span> : null}
+                          </>
+                        );
+                        return (
                           <div
                             key={item.id}
                             className={`hub-field hub-field--${item.type || 'text'} ${item.optional ? 'is-optional' : ''}`}
                             style={item.cols ? { gridColumn: `span ${Math.min(12, Math.max(2, item.cols))}` } : undefined}
+                            role={single ? undefined : 'group'}
+                            aria-labelledby={single ? undefined : `${fid}-lbl`}
                           >
-                            <span className="hub-field__label">
-                              {item.label}
-                              {item.optional ? <span className="hub-field__opt"> · opcional</span> : null}
-                            </span>
+                            {single ? (
+                              <label className="hub-field__label" id={`${fid}-lbl`} htmlFor={fid}>
+                                {labelText}
+                              </label>
+                            ) : (
+                              <span className="hub-field__label" id={`${fid}-lbl`}>
+                                {labelText}
+                              </span>
+                            )}
                             <div className="hub-field__control">
                               <FieldControl
                                 item={item}
+                                id={fid}
                                 readOnly={readOnly}
                                 files={checklistFiles}
                                 onPatch={(patch) => onUpdateItem(section.id, item.id, patch)}
@@ -1171,8 +1392,8 @@ export function EventChecklistsPanel({
                               />
                             </div>
                           </div>
-                        ),
-                      )}
+                        );
+                      })}
                     </div>
                   ) : null}
                 </section>
@@ -1189,6 +1410,7 @@ export function EventChecklistsPanel({
                 delivered={activeChecklist.deliveredSignature}
                 authorized={activeChecklist.authorizedSignature}
                 readOnly={readOnly}
+                sealed={status === 'SEALED'}
                 signerName={userFullName}
                 canSign={canSign}
                 onSign={onSignChecklist}
@@ -1197,6 +1419,7 @@ export function EventChecklistsPanel({
           </section>
         </div>
       )}
+      {flash}
     </div>
   );
 }

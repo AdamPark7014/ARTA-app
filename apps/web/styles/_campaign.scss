@@ -64,24 +64,6 @@
   background: transparent;
 }
 
-/* ── Ahorro de la campaña (externo − interno) ───────────────────────────── */
-
-.campaign-table tfoot .campaign-savings td {
-  border-top: 1px solid var(--line);
-  font-weight: 500;
-}
-
-.campaign-savings__label {
-  color: var(--muted);
-}
-
-.campaign-savings__note {
-  margin-left: 0.5rem;
-  color: var(--text-3);
-  font-size: 0.78rem;
-  font-weight: 400;
-}
-
 /* ── Notas finales con fecha ─────────────────────────────────────────────── */
 
 .final-notes {
@@ -127,10 +109,6 @@
     grid-template-columns: 1fr;
   }
 
-  /* En tarjetas caben tres cifras por renglón: interna, externa y ahorro. */
-  .dtable--cards.campaigns-list td.num.c-count {
-    display: none;
-  }
 }
 
 /* ── Lista de precios para armar la campaña ─────────────────────────────── */
@@ -177,28 +155,4 @@
   color: var(--muted);
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
-}
-
-/* ── Cortesías por zona ─────────────────────────────────────────────────── */
-
-.zone-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.zone-chip {
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg-soft);
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.zone-chip strong {
-  margin-right: 0.3rem;
-  color: var(--text);
-  font-weight: 600;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { userMessage } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 
@@ -16,10 +16,13 @@ type Props = {
 
 export function SignaturePad({ label, signerName, onSign, disabled, existing, onCancel }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const helpId = useId();
   const drawing = useRef(false);
   const [name, setName] = useState(signerName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** Hay trazo (o firma escrita) en el lienzo: sin eso no se manda una firma en blanco. */
+  const [inked, setInked] = useState(false);
 
   useEffect(() => {
     setName(signerName);
@@ -66,6 +69,7 @@ export function SignaturePad({ label, signerName, onSign, disabled, existing, on
     const p = pos(e);
     ctx.lineTo(p.x, p.y);
     ctx.stroke();
+    if (!inked) setInked(true);
   }
 
   function onPointerUp() {
@@ -78,11 +82,45 @@ export function SignaturePad({ label, signerName, onSign, disabled, existing, on
     if (!canvas || !ctx) return;
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    setInked(false);
+  }
+
+  /**
+   * Firma escrita con el nombre, para quien no puede dibujar (teclado, lector de
+   * pantalla, pulso): el nombre en letra cursiva sobre la línea.
+   */
+  function typeName() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    const text = (name.trim() || signerName).trim();
+    if (!canvas || !ctx || !text) {
+      setError('Escribe tu nombre para firmar con él.');
+      return;
+    }
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    let size = Math.min(40, h * 0.5);
+    ctx.fillStyle = '#111';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    do {
+      ctx.font = `italic 500 ${size}px "Brush Script MT", "Segoe Script", "Snell Roundhand", cursive`;
+      size -= 2;
+    } while (ctx.measureText(text).width > w - 24 && size > 12);
+    ctx.fillText(text, w / 2, h / 2);
+    setInked(true);
+    setError('');
   }
 
   async function submit() {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (!inked) {
+      setError('Dibuja tu firma en el recuadro o usa «Firmar con mi nombre».');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -98,11 +136,12 @@ export function SignaturePad({ label, signerName, onSign, disabled, existing, on
   if (existing?.imageDataUrl) {
     return (
       <div className="sig-card">
-        <div className="sig-label">{label} · firmado</div>
-        <img src={existing.imageDataUrl} alt={`Firma ${label}`} className="sig-preview" />
-        <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+        <div className="sig-label">{label}, firmado</div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={existing.imageDataUrl} alt={`Firma: ${label}`} className="sig-preview" />
+        <div className="sig-meta">
           {existing.signerName}
-          {existing.signedAt ? ` · ${shortDateTime(existing.signedAt)}` : ''}
+          {existing.signedAt ? `, ${shortDateTime(existing.signedAt)}` : ''}
         </div>
       </div>
     );
@@ -111,13 +150,16 @@ export function SignaturePad({ label, signerName, onSign, disabled, existing, on
   return (
     <div className="sig-card">
       <div className="sig-label">{label}</div>
-      <label className="muted" style={{ fontSize: 12, display: 'grid', gap: 4, marginBottom: 8 }}>
-        Nombre del firmante
+      <label className="sig-name">
+        <span>Nombre de quien firma</span>
         <input value={name} onChange={(e) => setName(e.target.value)} disabled={disabled || busy} />
       </label>
       <canvas
         ref={canvasRef}
         className="sig-canvas"
+        role="img"
+        aria-label={`Recuadro de firma para ${label}: dibuja con el dedo o el ratón`}
+        aria-describedby={helpId}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -126,20 +168,30 @@ export function SignaturePad({ label, signerName, onSign, disabled, existing, on
         // el siguiente toque seguía la línea desde donde se quedó.
         onPointerCancel={onPointerUp}
       />
-      <div className="row" style={{ marginTop: 8 }}>
+      <p className="sig-help" id={helpId}>
+        Dibuja tu firma con el dedo o el ratón. Si no puedes dibujarla, firma con tu nombre.
+      </p>
+      <div className="sig-actions">
         {onCancel ? (
-          <button type="button" className="btn ghost" onClick={onCancel} disabled={busy}>
+          <button type="button" className="btn-quiet" onClick={onCancel} disabled={busy}>
             Cancelar
           </button>
         ) : null}
-        <button type="button" className="btn ghost" onClick={clear} disabled={disabled || busy}>
+        <button type="button" className="btn-quiet" onClick={clear} disabled={disabled || busy || !inked}>
           Limpiar
         </button>
-        <button type="button" className="btn" onClick={submit} disabled={disabled || busy}>
+        <button type="button" className="btn ghost" onClick={typeName} disabled={disabled || busy}>
+          Firmar con mi nombre
+        </button>
+        <button type="button" className="btn" onClick={submit} disabled={disabled || busy} aria-busy={busy || undefined}>
           {busy ? 'Guardando…' : `Firmar ${label.toLowerCase()}`}
         </button>
       </div>
-      {error ? <div className="form-error" role="alert" style={{ marginTop: 8 }}>{error}</div> : null}
+      {error ? (
+        <p className="form-error sig-error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,1 +1,1059 @@
 // Megapasadas 22-11-2026: mp-calendario. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+// Megapasadas 20 y 21 (29-11-2026): Calendario, Avisos y Enviados en Mosaico.
+
+/* ═══ Calendario ══════════════════════════════════════════════════════════════
+   Mes en un mosaico blanco con casillas sueltas sobre --tile-soft (sin líneas de hoja de cálculo),
+   el mosaico de tinta con los shows del mes y el que sigue, y la agenda del día elegido. En el
+   teléfono: tinta compacta, mes con puntos y la agenda debajo. Nada se escribe dentro de una casilla. */
+
+/* Las semanas son filas para el lector (role=row) sin romper la rejilla: sus casillas y barras
+   se colocan en la rejilla del mes. */
+.mcal__row {
+  display: contents;
+}
+
+.cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+  grid-template-areas:
+    'month ink'
+    'month day';
+  grid-template-rows: auto 1fr;
+  gap: var(--gap-tile);
+  align-items: start;
+}
+
+.cal-month {
+  grid-area: month;
+  min-width: 0;
+}
+
+.cal-ink {
+  grid-area: ink;
+}
+
+.cal-day {
+  grid-area: day;
+}
+
+/* ── Mes ─────────────────────────────────────────────────────────────────── */
+
+.mcal.mcal--pick {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: none;
+}
+
+.mcal--pick .mcal__head {
+  min-height: 72px;
+  padding: var(--sp-16) var(--sp-16) var(--sp-8) var(--sp-24);
+  border-bottom: 0;
+}
+
+.mcal--pick .mcal__head .sx-actions {
+  gap: var(--sp-4);
+}
+
+.mcal--pick .mcal__grid {
+  --mcal-row: minmax(108px, auto);
+  --mcal-lane: 26px;
+  --mcal-bar-top: 40px;
+  --cal-cell: var(--tile-soft);
+  --cal-chip: var(--card-bg);
+  gap: var(--sp-4);
+  padding: 0 var(--sp-12) var(--sp-12);
+}
+
+[data-entity='EXPLANADA'] .mcal--pick .mcal__grid {
+  --cal-chip: rgba(255, 255, 255, 0.1);
+}
+
+.mcal--pick .mcal__dow {
+  padding: var(--sp-4) var(--sp-8) var(--sp-4);
+  border: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-12);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mcal--pick .mcal__day,
+.mcal--pick .mcal__day:nth-child(7n + 6),
+.mcal--pick .mcal__day:nth-child(7n) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-4);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--sp-8);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-item, 12px);
+  background: var(--cal-cell);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.mcal--pick .mcal__day.is-out {
+  background: transparent;
+}
+
+.mcal--pick .mcal__day.is-clickable:hover {
+  background: color-mix(in srgb, var(--text) 7%, var(--cal-cell));
+}
+
+.mcal--pick .mcal__day.is-out.is-clickable:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.mcal--pick .mcal__day:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--text));
+  outline-offset: 2px;
+  background: var(--cal-cell);
+}
+
+/* Elegido (o el día del aviso): un anillo de tinta, distinto de «hoy», que rellena el número. */
+.mcal--pick .mcal__day.is-selected,
+.mcal--pick .mcal__day.is-today.is-selected {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.mcal--pick .mcal__day.is-today {
+  box-shadow: none;
+}
+
+.mcal--pick .mcal__num {
+  align-self: flex-start;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 1;
+}
+
+.mcal--pick .mcal__day.is-out .mcal__num {
+  color: var(--text-3);
+}
+
+.mcal--pick .mcal__day.is-today .mcal__num {
+  width: auto;
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+  font-weight: var(--fw-600);
+}
+
+.mcal--pick .mcal__lanes {
+  flex: 0 0 auto;
+}
+
+/* Show: ficha blanca sobre la casilla gris, 12/500, una marca de tinta a la izquierda. */
+.mcal--pick .mcal__chip,
+.mcal--pick .mcal__chip--show {
+  position: relative;
+  display: block;
+  padding: 4px 8px 4px 12px;
+  border-radius: 6px;
+  background: var(--cal-chip);
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+
+.mcal--pick .mcal__chip::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.mcal--pick .mcal__bar {
+  height: calc(var(--mcal-lane) - 4px);
+  margin-inline: var(--sp-8);
+}
+
+.mcal--pick .mcal__bar.is-continued {
+  margin-left: 0;
+}
+
+.mcal--pick .mcal__bar.is-continues {
+  margin-right: 0;
+}
+
+.mcal--pick a.mcal__chip:hover {
+  background: color-mix(in srgb, var(--text) 8%, var(--cal-chip));
+}
+
+.mcal--pick .mcal__more {
+  align-self: flex-start;
+  min-height: 20px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-12);
+}
+
+.mcal--pick .mcal__more:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Notas en la casilla: una línea gris, sin círculo; el detalle va en la agenda del día. */
+.mcal__notes {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mcal--pick .mcal__notes .mcal__note {
+  display: block;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-400);
+  line-height: var(--lh-12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: inherit;
+}
+
+.mcal--pick .mcal__notes .mcal__note::before {
+  content: none;
+}
+
+.mcal__note-more {
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+/* Puntos: solo en el teléfono. */
+.mcal__dots {
+  display: none;
+}
+
+/* Mientras llegan los shows, la rejilla ya está y cada día espera con una raya suave. */
+.mcal__skel {
+  display: block;
+  width: 64%;
+  height: 6px;
+  margin-top: var(--sp-8);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  animation: cal-wait 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes cal-wait {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mcal__skel {
+    animation: none;
+  }
+}
+
+/* ── Mosaico de tinta: shows del mes y el que sigue ─────────────────────── */
+
+.cal-ink {
+  display: grid;
+  grid-template-areas:
+    'label'
+    'value'
+    'next';
+  align-content: start;
+  gap: var(--sp-8);
+  min-width: 0;
+  padding: var(--tile-pad);
+  border-radius: var(--radius-lg);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+}
+
+.cal-ink * {
+  --focus-ring: var(--tile-ink-fg);
+}
+
+.cal-ink__label {
+  grid-area: label;
+  margin: 0;
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.cal-ink__label::first-letter {
+  text-transform: uppercase;
+}
+
+.cal-ink__value {
+  grid-area: value;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-40);
+  font-weight: var(--fw-600);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-ink__next {
+  grid-area: next;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  margin-top: var(--sp-16);
+  padding-top: var(--sp-16);
+  border-top: 1px solid color-mix(in srgb, var(--tile-ink-fg) 16%, transparent);
+}
+
+.cal-ink__muted {
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.cal-ink__name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+  text-decoration: none;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+a.cal-ink__name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cal-ink__when {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tile-ink-muted);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--tile-ink-fg) 30%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cal-ink__when:hover {
+  color: var(--tile-ink-fg);
+}
+
+/* ── Agenda del día ──────────────────────────────────────────────────────── */
+
+.cal-day {
+  display: grid;
+  gap: var(--sp-12);
+  min-width: 0;
+  padding: var(--tile-pad);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+.cal-day__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-width: 0;
+}
+
+.cal-day__title {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-20);
+  letter-spacing: -0.01em;
+}
+
+.cal-day__today {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--tile-soft);
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-12);
+}
+
+.cal-day__list {
+  display: grid;
+  gap: 2px;
+  margin: 0 calc(var(--sp-8) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.cal-day__item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-12);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--sp-8);
+  border: 0;
+  border-radius: var(--radius-item, 12px);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+:is(a, button).cal-day__item {
+  cursor: pointer;
+}
+
+:is(a, button).cal-day__item:hover {
+  background: var(--tile-soft);
+}
+
+.cal-day__time {
+  padding-top: 2px;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-day__time--note {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+}
+
+.cal-day__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cal-day__name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cal-day__note {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.cal-day__sub {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.cal-day__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.cal-day__skel {
+  display: grid;
+  gap: var(--sp-12);
+}
+
+.cal-day__skel span {
+  display: block;
+  height: 40px;
+  border-radius: var(--radius-item, 12px);
+  background: var(--tile-soft);
+}
+
+.cal-day__foot {
+  display: flex;
+}
+
+/* ── Ventana de la nota ──────────────────────────────────────────────────── */
+
+.cal-note {
+  display: grid;
+  gap: var(--sp-8);
+}
+
+html[data-entity] .cal-note__text {
+  width: 100%;
+  min-height: 120px;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  resize: vertical;
+}
+
+.cal-note__remove {
+  margin-right: auto;
+}
+
+/* ── Anchos intermedios: el mes a todo lo ancho, tinta y día lado a lado ─── */
+
+@media (max-width: 1180px) {
+  .cal-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'month month'
+      'ink day';
+    grid-template-rows: auto auto;
+  }
+}
+
+/* ── Teléfono ────────────────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  /* «Eventos» ya está en la barra de abajo: en el teléfono el renglón se queda para el mes. */
+  .cal-ph .ph__actions {
+    display: none;
+  }
+
+  .cal-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'ink'
+      'month'
+      'day';
+  }
+
+  .cal-ink {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'label label'
+      'value next';
+    align-items: center;
+    column-gap: var(--sp-16);
+    row-gap: var(--sp-4);
+  }
+
+  .cal-ink__next {
+    margin: 0;
+    padding: 0 0 0 var(--sp-16);
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--tile-ink-fg) 16%, transparent);
+  }
+
+  .cal-ink__name {
+    -webkit-line-clamp: 1;
+  }
+
+  .cal-ink__when {
+    min-height: 44px;
+    margin: -10px 0;
+  }
+
+  .mcal--pick .mcal__head {
+    min-height: 60px;
+    padding: var(--sp-8) var(--sp-8) var(--sp-4) var(--sp-16);
+  }
+
+  .mcal--pick .mcal__grid {
+    --mcal-row: minmax(48px, auto);
+    gap: 2px;
+    padding: 0 var(--sp-8) var(--sp-8);
+  }
+
+  .mcal--pick .mcal__dow {
+    padding: var(--sp-4) 0;
+    text-align: center;
+  }
+
+  .mcal--pick .mcal__day,
+  .mcal--pick .mcal__day:nth-child(7n + 6),
+  .mcal--pick .mcal__day:nth-child(7n) {
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 6px 2px;
+    border-radius: 10px;
+  }
+
+  .mcal--pick .mcal__num {
+    align-self: center;
+    min-width: 28px;
+    height: 28px;
+    font-size: var(--fs-14);
+    font-weight: var(--fw-600);
+  }
+
+  /* En el teléfono cada show es un punto de tinta y cada nota uno gris; el detalle va en la agenda. */
+  .mcal--pick :is(.mcal__bar, .mcal__lanes, .mcal__notes, .mcal__more, .mcal__chip) {
+    display: none;
+  }
+
+  .mcal--pick .mcal__dots {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    height: 6px;
+  }
+
+  .mcal__dot {
+    display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+
+  .mcal__dot--note {
+    background: var(--text-3);
+  }
+
+  .mcal--pick .mcal__skel {
+    width: 14px;
+    height: 6px;
+    margin: 0;
+  }
+
+  .cal-day__item {
+    min-height: 56px;
+  }
+
+  .cal-day__foot .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ═══ Avisos ══════════════════════════════════════════════════════════════════
+   El segmentado de siempre (el de la campana) con las cuatro vistas y los temas en un selector;
+   arriba, en tinta, lo que espera tu decisión con su botón; abajo el historial por día. */
+
+.nt-page__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8) var(--sp-12);
+  min-width: 0;
+}
+
+.nt-page__bar > .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nt-page__bar > .seg::-webkit-scrollbar {
+  display: none;
+}
+
+.nt-page__bar > .seg .seg__btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+html[data-entity] .nt-page__topic select.field {
+  width: auto;
+  min-width: 184px;
+}
+
+.nt-page__empty {
+  padding: var(--sp-32) var(--tile-pad);
+}
+
+/* ── Renglón de aviso (también en la campana) ───────────────────────────── */
+
+.nt-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-4);
+}
+
+html[data-entity] .nt-row__open {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: var(--sp-12);
+  padding: var(--sp-12) var(--sp-8) var(--sp-12) var(--sp-12);
+}
+
+.nt-row__title {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+}
+
+.nt-row.is-unread .nt-row__title {
+  font-weight: var(--fw-600);
+}
+
+/* Sin leer: un punto de tinta pegado al título, donde se lee. */
+.nt-row__unread {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--sp-8) 1px 0;
+  border-radius: 50%;
+  background: var(--text);
+  vertical-align: middle;
+}
+
+.nt-row__body {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.nt-row__meta {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-12);
+}
+
+.nt-row__side {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-8) var(--sp-8) 0 0;
+}
+
+/* El siguiente paso, en contorno: el relleno de la pantalla es otro. */
+html[data-entity] .nt-row__act {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--sp-12);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+html[data-entity] .nt-row__act:hover {
+  background: var(--hover-strong);
+}
+
+html[data-entity] .nt-row__dot {
+  position: static;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+html[data-entity] .nt-row__dot::after {
+  content: none;
+}
+
+html[data-entity] .nt-row__dot:hover {
+  background: var(--hover-strong);
+  color: var(--text);
+}
+
+/* ── Mosaico de tinta: lo que espera tu decisión ─────────────────────────── */
+
+.nt-ink {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-24);
+  padding: var(--tile-pad);
+  border-radius: var(--radius-lg);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+}
+
+.nt-ink * {
+  --focus-ring: var(--tile-ink-fg);
+}
+
+.nt-ink__fig {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.nt-ink__value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-40);
+  font-weight: var(--fw-600);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.nt-ink__label {
+  margin: 0;
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-400);
+  line-height: var(--lh-14);
+}
+
+.nt-ink__rows {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: calc(var(--sp-8) * -1) calc(var(--sp-8) * -1) calc(var(--sp-8) * -1) 0;
+}
+
+.nt-ink .nt-row:hover,
+.nt-ink .nt-row:focus-within {
+  background: color-mix(in srgb, var(--tile-ink-fg) 8%, transparent);
+}
+
+.nt-ink :is(.nt-row__title) {
+  color: var(--tile-ink-fg);
+}
+
+.nt-ink :is(.nt-row__body, .nt-row__meta) {
+  color: var(--tile-ink-muted);
+}
+
+.nt-ink .nt-row__unread {
+  background: var(--tile-ink-fg);
+}
+
+html[data-entity] .nt-ink .nt-ico {
+  border-color: color-mix(in srgb, var(--tile-ink-fg) 28%, transparent);
+  background: transparent;
+  color: var(--tile-ink-fg);
+}
+
+html[data-entity] .nt-ink .nt-ico.is-action {
+  border-color: transparent;
+  background: var(--tile-ink-fg);
+  color: var(--tile-ink);
+}
+
+/* Sobre tinta el siguiente paso va en blanco: es lo que se hace aquí. */
+html[data-entity] .nt-ink .nt-row__act {
+  border-color: transparent;
+  background: var(--tile-ink-fg);
+  color: var(--tile-ink);
+  font-weight: var(--fw-600);
+}
+
+html[data-entity] .nt-ink .nt-row__act:hover {
+  background: color-mix(in srgb, var(--tile-ink-fg) 86%, var(--tile-ink));
+}
+
+html[data-entity] .nt-ink .nt-row__dot {
+  color: var(--tile-ink-muted);
+}
+
+html[data-entity] .nt-ink .nt-row__dot:hover {
+  background: color-mix(in srgb, var(--tile-ink-fg) 12%, transparent);
+  color: var(--tile-ink-fg);
+}
+
+.nt-ink__more {
+  justify-self: start;
+  min-height: 36px;
+  margin-left: var(--sp-12);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tile-ink-fg);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--tile-ink-fg) 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.nt-ink__calm {
+  margin: 0;
+  align-self: center;
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* ── Enviados ────────────────────────────────────────────────────────────── */
+
+.sent-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.sent-list .sent-row {
+  gap: var(--sp-8);
+  padding: var(--sp-16) var(--sp-8);
+}
+
+.sent-list .sent-row:first-child {
+  border-top: 0;
+}
+
+.sent-row__title {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+}
+
+.sent-row__people li {
+  gap: var(--sp-8);
+  font-size: var(--fs-14);
+}
+
+.sent-row__face {
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: 1;
+}
+
+.sent-row__when,
+.sent-row__time {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.sent-row__people li.is-unseen .sent-row__when {
+  font-weight: var(--fw-600);
+}
+
+@media (max-width: 768px) {
+  .nt-page__bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  html[data-entity] .nt-page__topic select.field {
+    width: 100%;
+  }
+
+  /* Las cuatro vistas caben a lo ancho en 390 (nada escondido tras un deslizamiento). */
+  .nt-page__bar > .seg {
+    display: flex;
+    gap: 2px;
+    width: 100%;
+  }
+
+  .nt-page__bar > .seg .seg__btn {
+    flex: 1 1 auto;
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  html[data-entity] .nt-row__act {
+    min-height: 44px;
+    padding: 0 var(--sp-16);
+  }
+
+  html[data-entity] .nt-row__dot {
+    width: 44px;
+    height: 44px;
+  }
+
+  .nt-row__side {
+    padding: var(--sp-4) var(--sp-4) 0 0;
+  }
+
+  .nt-ink {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-12);
+  }
+
+  .nt-ink__fig {
+    grid-auto-flow: column;
+    justify-content: start;
+    align-items: baseline;
+    gap: var(--sp-8);
+  }
+
+  .nt-ink__rows {
+    margin: 0 calc(var(--sp-8) * -1);
+  }
+
+  .nt-ink__more {
+    min-height: 44px;
+  }
+
+  /* Renglón de aviso con botón: el botón baja bajo el texto para que el título use todo el ancho. */
+  .nt-page .nt-row.has-act {
+    flex-wrap: wrap;
+  }
+
+  .nt-page .nt-row.has-act .nt-row__side {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    padding: 0 var(--sp-8) var(--sp-12) 54px;
+  }
+
+  .nt-page .nt-row.has-act .nt-row__open {
+    padding-bottom: var(--sp-8);
+  }
+}

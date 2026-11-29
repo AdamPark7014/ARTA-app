@@ -244,7 +244,12 @@ function EventsPageInner() {
 
   function body() {
     if (failed) {
-      return <ErrorState title="No pudimos cargar los eventos" detail={events.error ?? undefined} onRetry={events.reload} />;
+      // El genérico de `userMessage` repetiría el título: en su lugar, qué hacer. Un motivo concreto (permiso) se deja.
+      const detail =
+        events.error && !/^No pudimos cargar esto|^Algo salió mal/.test(events.error)
+          ? events.error
+          : 'Revisa tu conexión e inténtalo otra vez.';
+      return <ErrorState title="No pudimos cargar los eventos" detail={detail} onRetry={events.reload} />;
     }
     if (!loaded) return <Skeleton shape="list" count={6} label="Cargando eventos" />;
     if (!list.length && revision && !q) {
@@ -344,7 +349,10 @@ function EventsPageInner() {
               </div>
             </section>
 
-            <section className="mz-tile ev-sum" aria-label="Lo que viene">
+            <section className="mz-tile ev-sum" aria-labelledby="ev-sum-title">
+              <div className="mz-tile__head">
+                <h3 id="ev-sum-title">Lo que viene</h3>
+              </div>
               <dl className="ev-sum__list">
                 <div>
                   <dt>Próximos 7 días</dt>

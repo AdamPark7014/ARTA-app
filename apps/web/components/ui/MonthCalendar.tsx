@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export type CalendarItem = {
   key: string;
@@ -14,8 +14,25 @@ export type CalendarItem = {
 };
 
 const DOW = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const DOW_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const MONTHS_LONG = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
 /** Carriles de barras por semana; lo que no cabe queda en «+N más» del día. */
 const MAX_LANES = 3;
+/** Un show larguísimo (o mal capturado) no recorre años de días para pintar puntos. */
+const MAX_SPAN_DAYS = 62;
 
 type Normalized = CalendarItem & { fromDay: string; toDay: string };
 type Bar = { item: Normalized; week: number; col: number; span: number; lane: number; continues: boolean; continued: boolean };
@@ -65,7 +82,7 @@ function layoutBars(items: Normalized[], weeks: string[][]) {
   return { bars, overflow, lanesUsed };
 }
 
-function dayKey(d: Date) {
+export function dayKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -74,6 +91,23 @@ function toDay(value?: string | null): string | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : dayKey(d);
+}
+
+/** «2026-11-25» → fecha local a mediodía (sin saltos por horario de verano). */
+export function fromDayKey(key: string) {
+  return new Date(`${key}T12:00:00`);
+}
+
+function shiftDay(key: string, days: number) {
+  const d = fromDayKey(key);
+  d.setDate(d.getDate() + days);
+  return dayKey(d);
+}
+
+/** «miércoles 25 de noviembre»: el nombre completo de una casilla para el lector de pantalla. */
+export function longDayLabel(key: string) {
+  const d = fromDayKey(key);
+  return `${DOW_LONG[(d.getDay() + 6) % 7]} ${d.getDate()} de ${MONTHS_LONG[d.getMonth()]}`;
 }
 
 function Chevron({ dir }: { dir: 'left' | 'right' }) {
@@ -90,31 +124,61 @@ function Chevron({ dir }: { dir: 'left' | 'right' }) {
   );
 }
 
-/** Mes con los días de cada concepto y del show. Sin librerías. */
+/**
+ * Mes con los días de cada concepto y del show. Sin librerías.
+ *
+ * Con `onDayClick` el mes es para elegir un día (Calendario): rejilla de verdad (role=grid), una
+ * sola parada de Tab y flechas para moverse; el día elegido se marca y la pantalla enseña su agenda
+ * aparte, nunca un formulario dentro de la casilla. En el teléfono cada show es un punto.
+ */
 export function MonthCalendar({
   items,
   onDayClick,
   renderDay,
   focusDay,
+  selectedDay,
+  onMonthChange,
+  noteCount,
+  loading = false,
 }: {
   items: CalendarItem[];
   /** «YYYY-MM-DD» que un aviso pidió ver: abre en su mes y lo marca. */
   focusDay?: string | null;
-  /** El día completo (no un chip ni un enlace) se puede tocar — p. ej. para escribir una nota. */
+  /** Elegir un día (la casilla completa, con clic, Enter o flechas). */
   onDayClick?: (dayKey: string) => void;
   /** Contenido extra bajo los chips del show, por ejemplo notas del equipo. */
-  renderDay?: (dayKey: string) => import('react').ReactNode;
+  renderDay?: (dayKey: string) => ReactNode;
+  /** Día elegido: se marca, recibe el foco de la rejilla y, si es de otro mes, lo abre. */
+  selectedDay?: string | null;
+  /** El mes cambió con las flechas o «Hoy» (primer día del mes, «YYYY-MM-01»). */
+  onMonthChange?: (firstDay: string) => void;
+  /** Notas de un día: un punto gris en el teléfono y en el nombre de la casilla. */
+  noteCount?: (dayKey: string) => number;
+  /** Mientras llegan los shows la rejilla ya está; solo las casillas esperan. */
+  loading?: boolean;
 }) {
   const [month, setMonth] = useState(() => {
-    const d = focusDay && /^\d{4}-\d{2}-\d{2}$/.test(focusDay) ? new Date(`${focusDay}T12:00:00`) : new Date();
+    const start = focusDay || selectedDay;
+    const d = start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? fromDayKey(start) : new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   /** Días con «+N más» abierto: enseñan todos sus chips hasta que se vuelven a cerrar. */
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
   const toggleExpanded = (key: string) => setExpandedDays((prev) => ({ ...prev, [key]: !prev[key] }));
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  /** Tras moverse con flechas, el foco sigue al día elegido cuando ya se pintó. */
+  const wantFocus = useRef(false);
+  const picking = !!onDayClick;
+
+  function goMonth(d: Date) {
+    const first = new Date(d.getFullYear(), d.getMonth(), 1);
+    setMonth(first);
+    onMonthChange?.(dayKey(first));
+  }
+
   useEffect(() => {
     if (!focusDay || !/^\d{4}-\d{2}-\d{2}$/.test(focusDay)) return;
-    const d = new Date(`${focusDay}T12:00:00`);
+    const d = fromDayKey(focusDay);
     setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
     const t = window.setTimeout(
       () => document.querySelector(`[data-day="${focusDay}"]`)?.scrollIntoView({ block: 'center' }),
@@ -122,6 +186,19 @@ export function MonthCalendar({
     );
     return () => window.clearTimeout(t);
   }, [focusDay]);
+
+  // El día elegido es de otro mes (flechas, Inicio → Calendario): se abre su mes.
+  useEffect(() => {
+    if (!selectedDay || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDay)) return;
+    const d = fromDayKey(selectedDay);
+    setMonth((m) => (m.getFullYear() === d.getFullYear() && m.getMonth() === d.getMonth() ? m : new Date(d.getFullYear(), d.getMonth(), 1)));
+  }, [selectedDay]);
+
+  useEffect(() => {
+    if (!wantFocus.current || !selectedDay) return;
+    wantFocus.current = false;
+    gridRef.current?.querySelector<HTMLElement>(`[data-day="${selectedDay}"]`)?.focus();
+  });
 
   const normalized = useMemo(
     () =>
@@ -157,113 +234,203 @@ export function MonthCalendar({
   }, [cells]);
   const { bars, overflow, lanesUsed } = useMemo(() => layoutBars(normalized, weekKeys), [normalized, weekKeys]);
 
+  /** Shows por día (los de varios días cuentan en cada uno): puntos del teléfono y nombre de la casilla. */
+  const showsPerDay = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!picking) return map;
+    for (const it of normalized) {
+      let key = it.fromDay;
+      for (let i = 0; i < MAX_SPAN_DAYS && key <= it.toDay; i += 1) {
+        map.set(key, (map.get(key) || 0) + 1);
+        key = shiftDay(key, 1);
+      }
+    }
+    return map;
+  }, [normalized, picking]);
+
+  const monthKey = dayKey(month).slice(0, 7);
+  /** La única casilla en el orden de Tab: la elegida si está en este mes; si no, hoy; si no, el día 1. */
+  const tabDay =
+    selectedDay && selectedDay.slice(0, 7) === monthKey
+      ? selectedDay
+      : todayKey.slice(0, 7) === monthKey
+        ? todayKey
+        : dayKey(month);
+
+  function onGridKey(e: KeyboardEvent<HTMLDivElement>, key: string) {
+    if (!onDayClick) return;
+    const d = fromDayKey(key);
+    const dow = (d.getDay() + 6) % 7;
+    let next: string | null = null;
+    if (e.key === 'ArrowRight') next = shiftDay(key, 1);
+    else if (e.key === 'ArrowLeft') next = shiftDay(key, -1);
+    else if (e.key === 'ArrowDown') next = shiftDay(key, 7);
+    else if (e.key === 'ArrowUp') next = shiftDay(key, -7);
+    else if (e.key === 'Home') next = shiftDay(key, -dow);
+    else if (e.key === 'End') next = shiftDay(key, 6 - dow);
+    else if (e.key === 'PageDown' || e.key === 'PageUp') {
+      const m = new Date(d.getFullYear(), d.getMonth() + (e.key === 'PageDown' ? 1 : -1), 1);
+      const last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+      next = dayKey(new Date(m.getFullYear(), m.getMonth(), Math.min(d.getDate(), last)));
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onDayClick(key);
+      return;
+    }
+    if (!next) return;
+    e.preventDefault();
+    wantFocus.current = true;
+    onDayClick(next);
+  }
+
+  function cellLabel(key: string) {
+    const shows = showsPerDay.get(key) || 0;
+    const notes = noteCount?.(key) || 0;
+    const parts = [longDayLabel(key)];
+    if (key === todayKey) parts.push('hoy');
+    if (loading) parts.push('cargando');
+    else parts.push(shows ? `${shows} ${shows === 1 ? 'show' : 'shows'}` : 'sin shows');
+    if (notes) parts.push(`${notes} ${notes === 1 ? 'nota' : 'notas'}`);
+    return parts.join(', ');
+  }
+
+  const monthTitle = month.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+
   return (
-    <div className="mcal">
+    <div className={`mcal ${picking ? 'mcal--pick' : ''} ${loading ? 'is-loading' : ''}`}>
       <div className="mcal__head">
-        <h3 className="mcal__title">
-          {month.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' })}
+        <h3 className="mcal__title" aria-live={picking ? 'polite' : undefined}>
+          {monthTitle}
         </h3>
         <div className="sx-actions">
           <button
             className="icon-btn"
             type="button"
             aria-label="Mes anterior"
-            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+            onClick={() => goMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
           >
             <Chevron dir="left" />
           </button>
-          <button
-            className="btn-quiet"
-            type="button"
-            onClick={() => {
-              const d = new Date();
-              setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
-            }}
-          >
+          <button className="btn-quiet" type="button" onClick={() => goMonth(new Date())}>
             Hoy
           </button>
           <button
             className="icon-btn"
             type="button"
             aria-label="Mes siguiente"
-            onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+            onClick={() => goMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
           >
             <Chevron dir="right" />
           </button>
         </div>
       </div>
-      <div className="mcal__grid">
-        {DOW.map((d) => (
-          <div key={d} className="mcal__dow" style={{ gridRow: 1 }}>
-            {d}
-          </div>
-        ))}
-        {cells.map((d, idx) => {
-          const key = dayKey(d);
-          const week = Math.floor(idx / 7);
-          const extra = overflow.get(key) || [];
-          const out = d.getMonth() !== month.getMonth();
-          const expanded = !!expandedDays[key];
-          return (
+      <div
+        className="mcal__grid"
+        ref={gridRef}
+        role={picking ? 'grid' : undefined}
+        aria-label={picking ? `Días de ${monthTitle}` : undefined}
+        aria-busy={picking && loading ? true : undefined}
+        style={{ gridTemplateRows: `auto repeat(${weekKeys.length}, var(--mcal-row, minmax(0, auto)))` }}
+      >
+        <div role={picking ? 'row' : undefined} className="mcal__row">
+          {DOW.map((d, i) => (
             <div
-              key={key}
-              data-day={key}
-              style={{ gridRow: week + 2, gridColumn: (idx % 7) + 1 }}
-              className={`mcal__day ${out ? 'is-out' : ''} ${key === todayKey ? 'is-today' : ''} ${key === focusDay ? 'is-focus' : ''} ${onDayClick ? 'is-clickable' : ''}`}
-              aria-current={key === todayKey ? 'date' : undefined}
-              onClick={onDayClick ? () => onDayClick(key) : undefined}
-              role={onDayClick ? 'button' : undefined}
-              tabIndex={onDayClick ? 0 : undefined}
-              onKeyDown={
-                onDayClick
-                  ? (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onDayClick(key);
-                      }
-                    }
-                  : undefined
-              }
+              key={d}
+              className="mcal__dow"
+              style={{ gridRow: 1, gridColumn: i + 1 }}
+              role={picking ? 'columnheader' : undefined}
+              aria-label={picking ? DOW_LONG[i] : undefined}
             >
-              <span className="mcal__num">{d.getDate()}</span>
-              {/* Lugar para las barras de la semana, que se pintan encima de las casillas. */}
-              {lanesUsed[week] ? (
-                <span className="mcal__lanes" style={{ height: `calc(${lanesUsed[week]} * var(--mcal-lane))` }} aria-hidden />
-              ) : null}
-              {expanded
-                ? extra.map((it) => <CalendarChip key={it.key} it={it} />)
-                : null}
-              {extra.length ? (
-                <button
-                  type="button"
-                  className="mcal__more"
-                  aria-expanded={expanded}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleExpanded(key);
-                  }}
-                  onKeyDown={(e) => e.stopPropagation()}
-                >
-                  {expanded ? 'Ver menos' : `+${extra.length} más`}
-                </button>
-              ) : null}
-              {renderDay ? renderDay(key) : null}
+              {d}
             </div>
-          );
-        })}
-        {bars.map((b) => (
-          <CalendarChip
-            key={`${b.item.key}-${b.week}`}
-            it={b.item}
-            bar={b}
-          />
+          ))}
+        </div>
+        {weekKeys.map((days, week) => (
+          <div key={days[0]} role={picking ? 'row' : undefined} className="mcal__row">
+            {days.map((key, col) => {
+              const d = cells[week * 7 + col];
+              const extra = overflow.get(key) || [];
+              const out = d.getMonth() !== month.getMonth();
+              const expanded = !!expandedDays[key];
+              const selected = picking && key === selectedDay;
+              const shows = showsPerDay.get(key) || 0;
+              const notes = noteCount?.(key) || 0;
+              return (
+                <div
+                  key={key}
+                  data-day={key}
+                  style={{ gridRow: week + 2, gridColumn: col + 1 }}
+                  className={[
+                    'mcal__day',
+                    out ? 'is-out' : '',
+                    key === todayKey ? 'is-today' : '',
+                    key === focusDay ? 'is-focus' : '',
+                    selected ? 'is-selected' : '',
+                    picking ? 'is-clickable' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  aria-current={key === todayKey ? 'date' : undefined}
+                  role={picking ? 'gridcell' : undefined}
+                  aria-selected={picking ? selected : undefined}
+                  aria-label={picking ? cellLabel(key) : undefined}
+                  tabIndex={picking ? (key === tabDay ? 0 : -1) : undefined}
+                  onClick={onDayClick ? () => onDayClick(key) : undefined}
+                  onKeyDown={picking ? (e) => onGridKey(e, key) : undefined}
+                >
+                  <span className="mcal__num" aria-hidden={picking || undefined}>
+                    {d.getDate()}
+                  </span>
+                  {picking && (shows || notes) && !loading ? (
+                    <span className="mcal__dots" aria-hidden>
+                      {Array.from({ length: Math.min(shows, 3) }, (_, i) => (
+                        <i key={`s${i}`} className="mcal__dot" />
+                      ))}
+                      {notes && shows < 3 ? <i className="mcal__dot mcal__dot--note" /> : null}
+                    </span>
+                  ) : null}
+                  {loading && !out ? <span className="mcal__skel" aria-hidden /> : null}
+                  {/* Lugar para las barras de la semana, que se pintan encima de las casillas. */}
+                  {lanesUsed[week] ? (
+                    <span className="mcal__lanes" style={{ height: `calc(${lanesUsed[week]} * var(--mcal-lane))` }} aria-hidden />
+                  ) : null}
+                  {expanded ? extra.map((it) => <CalendarChip key={it.key} it={it} />) : null}
+                  {extra.length ? (
+                    <button
+                      type="button"
+                      className="mcal__more"
+                      aria-expanded={expanded}
+                      tabIndex={picking ? -1 : undefined}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleExpanded(key);
+                      }}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    >
+                      {expanded ? 'Ver menos' : `+${extra.length} más`}
+                    </button>
+                  ) : null}
+                  {renderDay ? renderDay(key) : null}
+                </div>
+              );
+            })}
+            {bars
+              .filter((b) => b.week === week)
+              .map((b) => (
+                <CalendarChip key={`${b.item.key}-${b.week}`} it={b.item} bar={b} hidden={picking} />
+              ))}
+          </div>
         ))}
       </div>
     </div>
   );
 }
 
-function CalendarChip({ it, bar }: { it: Normalized; bar?: Bar }) {
+/**
+ * `hidden`: en la rejilla para elegir día, la barra es un atajo del ratón; el teclado y el lector
+ * llegan al show por la agenda del día, que lo nombra con su hora (una sola parada por día).
+ */
+function CalendarChip({ it, bar, hidden = false }: { it: Normalized; bar?: Bar; hidden?: boolean }) {
   const cls = [
     'mcal__chip',
     it.tone === 'show' ? 'mcal__chip--show' : '',
@@ -281,9 +448,9 @@ function CalendarChip({ it, bar }: { it: Normalized; bar?: Bar }) {
       } as const)
     : undefined;
   const label = bar?.continued ? `› ${it.label}` : it.label;
+  const a11y = hidden ? ({ 'aria-hidden': true, tabIndex: -1 } as const) : {};
   return it.href ? (
-    // La barra vive sobre el día, que también se toca (la nota): abrir el show no debe abrir además
-    // el cuadro de la nota.
+    // La barra vive sobre el día, que también se toca (elegirlo): abrir el show no debe elegir además el día.
     <Link
       className={cls}
       style={style}
@@ -291,11 +458,12 @@ function CalendarChip({ it, bar }: { it: Normalized; bar?: Bar }) {
       title={it.label}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
+      {...a11y}
     >
       {label}
     </Link>
   ) : (
-    <span className={cls} style={style} title={it.label}>
+    <span className={cls} style={style} title={it.label} {...a11y}>
       {label}
     </span>
   );
