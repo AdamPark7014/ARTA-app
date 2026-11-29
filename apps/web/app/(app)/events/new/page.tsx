@@ -17,6 +17,19 @@ import { useUser } from '@/lib/user-context';
 
 type PastEvent = { venue?: string | null; promoter?: string | null; startsAt?: string | null; updatedAt?: string };
 
+/** Lo que se copia de un evento al duplicarlo: datos fijos y sus formatos, nunca la fecha ni los horarios. */
+type SourceEvent = {
+  id: string;
+  name: string;
+  venue?: string | null;
+  city?: string | null;
+  promoter?: string | null;
+  description?: string | null;
+  checklists?: Array<{ template?: { id?: string; key: string } | null }>;
+};
+
+type TemplateRow = { id: string; key: string };
+
 /** Los recintos y promotores ya usados, del más reciente al más viejo, sin repetir. */
 function recent(rows: PastEvent[], key: 'venue' | 'promoter'): string[] {
   const seen = new Set<string>();
@@ -42,7 +55,9 @@ export default function NewEventPage() {
 /**
  * Alta de evento: el botón principal nunca se apaga para validar. Al enviar con faltantes se marca cada
  * campo con su línea y el foco va al primero. `?date=YYYY-MM-DD` (desde el calendario) precarga la fecha.
- * Al crear abre los formatos del evento con el aviso «Evento creado».
+ * `?desde=<id>` («Duplicar evento» del menú «Más», flujos-36) precarga nombre, recinto, ciudad, promotor y
+ * descripción del original y, al crear, le copia sus formatos (sin responsables). Al crear abre los formatos
+ * del evento con el aviso «Evento creado».
  */
 function NewEventInner() {
   const { entity } = useUser();
@@ -59,6 +74,32 @@ function NewEventInner() {
   );
   const [suggest, setSuggest] = useState<{ venues: string[]; promoters: string[] }>({ venues: [], promoters: [] });
   const touchedVenue = useRef(false);
+  const fromId = searchParams.get('desde');
+  const [source, setSource] = useState<SourceEvent | null>(null);
+
+  // Duplicar: se llena con lo del original en cuanto llega; lo que la persona ya escribió no se pisa.
+  useEffect(() => {
+    if (!fromId) return;
+    let alive = true;
+    api<SourceEvent>(`/events/${encodeURIComponent(fromId)}`)
+      .then((ev) => {
+        if (!alive || !ev?.id) return;
+        setSource(ev);
+        touchedVenue.current = true;
+        setForm((f) => ({
+          ...f,
+          name: f.name || ev.name || '',
+          venue: ev.venue || f.venue,
+          city: ev.city || f.city,
+          promoter: f.promoter || ev.promoter || '',
+          description: f.description || ev.description || '',
+        }));
+      })
+      .catch(() => setError('No pudimos leer el evento original. Puedes crear este desde cero.'));
+    return () => {
+      alive = false;
+    };
+  }, [fromId]);
 
   // Recintos y promotores ya usados en esta entidad; en el Auditorio el recinto llega puesto.
   useEffect(() => {
@@ -107,12 +148,45 @@ function NewEventInner() {
           entity,
         }),
       });
-      // Lo que sigue tras crear: elegir sus formatos.
-      router.push(`/events/${created.id}?tab=checklists&nuevo=1`);
+      const copied = source ? await copyFormats(created.id, source) : null;
+      // Lo que sigue tras crear: elegir sus formatos (o, si se duplicó, asignarles responsables).
+      const next = new URLSearchParams({ tab: 'checklists', nuevo: '1' });
+      if (source && copied !== null) {
+        next.set('copiados', String(copied));
+        next.set('de', source.name);
+      }
+      router.push(`/events/${created.id}?${next.toString()}`);
     } catch (err) {
       setError(userMessage(err, 'crear el evento'));
       setBusy(false);
     }
+  }
+
+  /**
+   * Copia al evento nuevo los formatos del original, uno por plantilla. La lista del evento trae solo la
+   * clave de la plantilla: el id sale del catálogo de esta entidad. Lo que no se pueda copiar se omite
+   * (el evento ya quedó creado); el aviso dice cuántos sí.
+   */
+  async function copyFormats(eventId: string, from: SourceEvent): Promise<number> {
+    const keys = (from.checklists ?? []).map((c) => c.template).filter(Boolean) as Array<{ id?: string; key: string }>;
+    if (!keys.length) return 0;
+    const catalog = await api<TemplateRow[]>(`/checklists/templates?entity=${encodeURIComponent(entity)}`).catch(
+      () => [] as TemplateRow[],
+    );
+    const ids = [...new Set(keys.map((t) => t.id || catalog.find((row) => row.key === t.key)?.id).filter(Boolean))];
+    let copied = 0;
+    for (const templateId of ids) {
+      try {
+        await api(`/checklists/event/${eventId}/from-template`, {
+          method: 'POST',
+          body: JSON.stringify({ templateId }),
+        });
+        copied += 1;
+      } catch {
+        /* sigue con los demás */
+      }
+    }
+    return copied;
   }
 
   function cancel() {
@@ -121,12 +195,16 @@ function NewEventInner() {
   }
 
   return (
-    <AppShell title="Nuevo evento">
+    <AppShell title={fromId ? 'Duplicar evento' : 'Nuevo evento'}>
       <div className="page-workspace new-event">
         <form className="surface new-event__card" onSubmit={onSubmit} noValidate ref={formRef}>
           <header className="new-event__head">
-            <h2 className="new-event__title">Nuevo evento</h2>
-            <p className="new-event__lead">Nombre y fecha bastan para empezar; lo demás se completa después.</p>
+            <h2 className="new-event__title">{fromId ? 'Duplicar evento' : 'Nuevo evento'}</h2>
+            <p className="new-event__lead">
+              {source
+                ? `Con los datos y los formatos de «${source.name}». Solo faltan la fecha y los horarios.`
+                : 'Nombre y fecha bastan para empezar; lo demás se completa después.'}
+            </p>
           </header>
 
           <EventFields value={form} onChange={change} autoFocus errors={errors} suggest={suggest} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { askConfirm } from '@/components/ui/AskDialog';
+import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
@@ -54,6 +55,7 @@ import {
   type DocStatus,
   type EventDetail,
   type EventFile,
+  type FlashAction,
   type Tab,
   type Task,
 } from '@/components/events/event-detail.types';
@@ -106,6 +108,8 @@ function EventDetailInner() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [msgVariant, setMsgVariant] = useState<FlashVariant>('success');
+  /** Un enlace o una acción dentro del aviso («Abrir el siguiente» tras autorizar un formato, «Escribirle»). */
+  const [msgAction, setMsgAction] = useState<FlashAction | null>(null);
   const [directory, setDirectory] = useState<DirUser[]>([]);
   const [taskForm, setTaskForm] = useState({
     title: '',
@@ -153,6 +157,9 @@ function EventDetailInner() {
   const canApproveCampaign = REVIEW_APPROVER_ROLES.has(role);
   const canReopen = isDirectionRole(role);
   const canDeleteEvent = canReopen;
+  const canCreateEvent = canEditEvent && has(['event.create']);
+  // Los mismos permisos que abren Anticipos en el menú.
+  const canRequestAdvance = has(['checklist.edit', 'finance.view', 'finance.edit']);
   /** Dirección borra cualquier tarea del evento; los demás solo la que pidieron. */
   const canDeleteAnyTask = isDirectionRole(role);
 
@@ -209,10 +216,31 @@ function EventDetailInner() {
       .catch(() => setDirectory([]));
   }, [eventEntity]);
 
-  const flash = useCallback((text: string, variant: FlashVariant = 'success') => {
+  const flash = useCallback((text: string, variant: FlashVariant = 'success', action?: FlashAction) => {
     setMsg(text);
+    setMsgAction(action ?? null);
     setMsgVariant(variant);
   }, []);
+
+  // El alta llega con `?nuevo=1`: se confirma con el siguiente paso y se quita el parámetro (mismo path y
+  // pestaña), para que recargar no vuelva a decir «creado» (critica-1-38, flujos-08). `?desde=` trae su
+  // propio aviso con los formatos copiados.
+  useEffect(() => {
+    if (searchParams.get('nuevo') !== '1') return;
+    const copied = searchParams.get('copiados');
+    const origin = searchParams.get('de');
+    const formats = copied === '1' ? '1 formato' : `${copied} formatos`;
+    flash(
+      copied && copied !== '0'
+        ? `Evento creado con ${formats}${origin ? ` de «${origin}»` : ''}. Falta asignar responsables.`
+        : 'Evento creado. Siguiente: elige sus formatos.',
+    );
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of ['nuevo', 'copiados', 'de']) params.delete(key);
+    const qs = params.toString();
+    router.replace(qs ? `/events/${id}?${qs}` : `/events/${id}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   async function openChecklist(c: Checklist) {
     selectTab('checklists', { checklist: c.id });
@@ -255,11 +283,12 @@ function EventDetailInner() {
     const concepts = event.campaign?.dataJson?.concepts?.length || 0;
     const convenios = event.campaign?.dataJson?.convenios?.length || 0;
     // Orden del cliente (01-11-2026): Resumen, Corrida, Campaña, Formatos, OC; lo demás como estaba.
+    // El número de cada módulo sigue la regla escrita en TAB_GROUPS (EventTabBar): el total, como «Todas».
     const all: Array<{ key: Tab; label: string; count: number; show: boolean }> = [
       {
         key: 'finance',
         label: 'Corrida',
-        count: event.files.some((f) => f.module === FINANCE_FILE_MODULE) ? 1 : 0,
+        count: event.files.filter((f) => f.module === FINANCE_FILE_MODULE).length,
         show: canSeeFinance,
       },
       { key: 'campaign', label: 'Campaña', count: concepts, show: canSeeCampaign },
@@ -267,7 +296,7 @@ function EventDetailInner() {
       {
         key: 'ocs',
         label: 'Órdenes de compra',
-        count: event.purchaseOrders.filter((p) => p.status === 'PENDING_AUTH' || p.status === 'AUTHORIZED').length,
+        count: event.purchaseOrders.length,
         show: canPo,
       },
       { key: 'sponsors', label: 'Convenios', count: convenios + (event.sponsors?.length || 0), show: canSeeSponsors },
@@ -412,13 +441,18 @@ function EventDetailInner() {
       applyChecklist({ ...updated, versions: activeChecklist.versions });
       flash(
         next === 'SEALED'
-          ? 'Formato sellado — queda en solo lectura'
+          ? 'Formato sellado. Queda en solo lectura.'
           : next === 'APPROVED'
-            ? 'Formato aprobado'
+            ? 'Formato autorizado. Ya puedes sellarlo.'
             : next === 'REVIEW'
-              ? 'Mandado a revisión'
-              : 'De vuelta en borrador',
+              ? 'Formato entregado. Le avisamos a quien autoriza.'
+              : 'Regresado a borrador con tu comentario',
       );
+      // Quien autoriza suele revisar varios seguidos: el aviso ofrece el siguiente entregado (flujos-39).
+      if (next === 'APPROVED' && event) {
+        const following = event.checklists.find((c) => c.id !== updated.id && c.status === 'REVIEW');
+        if (following) setMsgAction({ label: 'Abrir el siguiente', run: () => void openChecklist(following) });
+      }
     } catch (e) {
       flash(userMessage(e), 'error');
     } finally {
@@ -555,7 +589,7 @@ function EventDetailInner() {
       await load();
       flash(
         activeChecklist
-          ? `${file.name} quedó en el checklist «${activeChecklist.title}»`
+          ? `${file.name} quedó en el formato «${activeChecklist.title}»`
           : `${file.name} quedó en Documentos generales`,
       );
       return created;
@@ -591,7 +625,7 @@ function EventDetailInner() {
     if (!(await askConfirm({ title: '¿Eliminar el evento?', body: 'Se borra con todo su contenido. No se puede deshacer.', confirmLabel: 'Eliminar evento', danger: true }))) return;
     try {
       await api(`/events/${id}`, { method: 'DELETE' });
-      window.location.href = '/events';
+      router.push('/events');
     } catch (e) {
       flash(userMessage(e), 'error');
     }
@@ -697,6 +731,10 @@ function EventDetailInner() {
     ...(tab !== 'overview' && closed && canReopen ? [{ label: 'Reabrir', phoneOnly: true, onClick: reopen }] : []),
     // El canal del evento en el chat (`/chat?event=` lo crea o lo abre).
     { label: 'Chat del evento', onClick: () => router.push(`/chat?event=${encodeURIComponent(id)}`) },
+    // Mismo recinto, promotor y formatos para la siguiente fecha (flujos-36): la fecha se pone en el alta.
+    ...(canCreateEvent
+      ? [{ label: 'Duplicar evento', onClick: () => router.push(`/events/new?desde=${encodeURIComponent(id)}`) }]
+      : []),
     ...(!closed && canClose
       ? [
           {
@@ -748,6 +786,28 @@ function EventDetailInner() {
         {msg ? (
           <FlashMessage variant={msgVariant} onDismiss={() => setMsg('')}>
             {msg}
+            {msgAction?.href ? (
+              <>
+                {' '}
+                <Link className="flash__action" href={msgAction.href} onClick={() => setMsg('')}>
+                  {msgAction.label}
+                </Link>
+              </>
+            ) : msgAction?.run ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="flash__action"
+                  onClick={() => {
+                    setMsg('');
+                    msgAction.run?.();
+                  }}
+                >
+                  {msgAction.label}
+                </button>
+              </>
+            ) : null}
           </FlashMessage>
         ) : null}
         {closed ? <FlashMessage variant="warn">Evento cerrado: todo queda en solo lectura.</FlashMessage> : null}
@@ -804,6 +864,7 @@ function EventDetailInner() {
               onSignChecklist={signChecklist}
               onRestoreVersion={restoreChecklistVersion}
               onFilesChanged={load}
+              directory={directory}
             />
           </div>
         )}
@@ -816,6 +877,7 @@ function EventDetailInner() {
               canAuthorize={canAuthorize}
               canMarkPaid={canMarkPaid}
               currentUserName={user?.fullName || ''}
+              canRequestAdvance={canRequestAdvance}
             />
           </div>
         )}

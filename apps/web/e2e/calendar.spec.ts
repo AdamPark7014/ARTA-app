@@ -106,11 +106,11 @@ test.describe('Calendario de eventos', () => {
       '/calendar/notes': [],
     });
     await page.goto('/calendar');
-    await expect(page.getByText('No pudimos cargar los shows de este mes.')).toBeVisible();
+    await expect(page.getByText('No pudimos cargar los eventos de este mes.')).toBeVisible();
     await expect(page.locator('.mcal__grid')).toBeVisible();
     fail = false;
     await page.getByRole('button', { name: 'Reintentar' }).click();
-    await expect(page.getByText('No pudimos cargar los shows de este mes.')).toHaveCount(0);
+    await expect(page.getByText('No pudimos cargar los eventos de este mes.')).toHaveCount(0);
   });
 });
 

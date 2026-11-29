@@ -42,6 +42,8 @@ type UploadButtonProps = {
   /** Nombre accesible cuando el texto visible no basta («Subir comprobante de la OC 12»). */
   'aria-label'?: string;
   title?: string;
+  /** `menuitem` para usarlo como opción de un menú «Más» (`components/ui/Menu`): se pinta como sus opciones. */
+  role?: 'menuitem';
 };
 
 function UploadIcon() {
@@ -73,6 +75,7 @@ export function UploadButton({
   className = '',
   'aria-label': ariaLabel,
   title,
+  role,
 }: UploadButtonProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [working, setWorking] = useState(false);
@@ -94,12 +97,13 @@ export function UploadButton({
     }
   }
 
-  const tone = variant === 'primary' ? 'btn' : variant === 'quiet' ? 'btn-quiet' : 'btn ghost';
+  const tone = role ? 'tk-menu__item' : variant === 'primary' ? 'btn' : variant === 'quiet' ? 'btn-quiet' : 'btn ghost';
   return (
-    <span className={`upbtn ${className}`.trim()}>
+    <span className={`upbtn ${className}`.trim()} role={role ? 'none' : undefined}>
       <button
         type="button"
-        className={`${tone} ${size === 'sm' ? 'btn-sm' : ''} upbtn__btn`.replace(/\s+/g, ' ').trim()}
+        role={role}
+        className={`${tone} ${size === 'sm' && !role ? 'btn-sm' : ''} upbtn__btn`.replace(/\s+/g, ' ').trim()}
         onClick={() => inputRef.current?.click()}
         disabled={disabled || isBusy}
         aria-busy={isBusy || undefined}

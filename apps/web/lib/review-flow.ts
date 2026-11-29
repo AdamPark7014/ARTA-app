@@ -1,5 +1,6 @@
 /**
- * Borrador → En revisión → Autorizada → Pagada.
+ * Borrador → Por autorizar → Autorizada → Pagada (textos-29: misma palabra que la barra de pasos
+ * y el segmentado). El API todavía guarda REVIEW; solo cambia la etiqueta.
  *
  * Lo comparten la campaña publicitaria y la campaña de convenios (junta
  * 11-09-2026: «enviar a revisión» y «mostrar el estatus de Pagada»).
@@ -10,7 +11,7 @@ export type ReviewStep = (typeof REVIEW_STEPS)[number];
 
 export const REVIEW_LABELS: Record<ReviewStep, string> = {
   DRAFT: 'Borrador',
-  REVIEW: 'En revisión',
+  REVIEW: 'Por autorizar',
   AUTHORIZED: 'Autorizada',
   PAID: 'Pagada',
 };

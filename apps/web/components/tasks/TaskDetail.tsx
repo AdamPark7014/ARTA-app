@@ -7,7 +7,7 @@ import { AssigneesPicker, type DirectoryUser } from '@/components/ui/AssigneesPi
 import { DueChip } from './DueChip';
 import { TaskActivityTimeline } from './TaskActivityTimeline';
 import { TaskApprovalActions } from './TaskApprovalActions';
-import { TaskMenu, type TaskMenuItem } from './TaskMenu';
+import { Menu as TaskMenu, type MenuItem as TaskMenuItem } from '@/components/ui/Menu';
 import { taskStateLabel } from './TaskRow';
 import { TASK_STATUS_LABEL, taskAssigneeIds, taskDueInfo, type TaskRecord } from './task-types';
 

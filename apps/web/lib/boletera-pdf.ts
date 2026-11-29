@@ -223,7 +223,7 @@ export async function buildBoleteraPdf({
     ['Horario', sheet.schedule, kit.regular],
   ];
   if (sheet.functions) fields.push(['Funciones', String(sheet.functions), kit.regular]);
-  fields.push(['Venue', upper(sheet.venue), kit.regular]);
+  fields.push(['Recinto', upper(sheet.venue), kit.regular]);
   fields.forEach(([label, value, font], i) => {
     if (i) y -= 20;
     drawField(kit, page, label, value, y, font);
@@ -279,7 +279,7 @@ export async function buildBoleteraPdf({
   const holds: Array<[string, number | null]> = [
     ['Artista', sheet.hold.artist],
     ['Promotor', sheet.hold.promoter],
-    ['Venue', sheet.hold.venue],
+    ['Recinto', sheet.hold.venue],
   ];
   for (const [label, value] of holds) {
     y -= 16;

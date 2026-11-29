@@ -3,8 +3,10 @@
 import type { ReviewStep } from '@/lib/review-flow';
 
 /**
- * Los botones que mueven una campaña por Borrador → En revisión → Autorizada →
- * Pagada. Solo aparece lo que la persona puede hacer en el estado actual.
+ * Los botones que mueven una campaña por Borrador → Por autorizar → Autorizada →
+ * Pagada. Solo aparece lo que la persona puede hacer en el estado actual. Sobre el
+ * mosaico de tinta queda un solo botón claro; regresar o deshacer van como texto
+ * (textos-29).
  */
 export function ReviewActions({
   step,
@@ -31,7 +33,7 @@ export function ReviewActions({
   if (step === 'DRAFT') {
     return canEdit ? (
       <button className="btn btn-sm" type="button" disabled={busy || !canSubmit} onClick={() => onMove('REVIEW')}>
-        Enviar a revisión
+        Entregar para autorizar
       </button>
     ) : null;
   }
@@ -40,8 +42,8 @@ export function ReviewActions({
     if (canApprove) {
       return (
         <>
-          <button className="btn ghost btn-sm" type="button" disabled={busy} onClick={() => onMove('DRAFT')}>
-            Regresar
+          <button className="btn-quiet" type="button" disabled={busy} onClick={() => onMove('DRAFT')}>
+            Regresar a borrador
           </button>
           <button className="btn btn-sm" type="button" disabled={busy} onClick={() => onMove('AUTHORIZED')}>
             Autorizar
@@ -61,12 +63,12 @@ export function ReviewActions({
       <>
         {canApprove ? (
           <button className="btn-quiet" type="button" disabled={busy} onClick={() => onMove('DRAFT')}>
-            Reabrir
+            Regresar a borrador
           </button>
         ) : null}
         {canApprove || canMarkPaid ? (
           <button className="btn btn-sm" type="button" disabled={busy} onClick={() => onMove('PAID')}>
-            Marcar pagada
+            Marcar como pagado
           </button>
         ) : null}
       </>

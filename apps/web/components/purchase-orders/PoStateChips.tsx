@@ -3,7 +3,7 @@
 import type { PoStateKey } from '@/lib/po-payment';
 
 /**
- * Chips por estado preciso de la OC («Autorizada · sin comprobante 2»), con su
+ * Chips por estado preciso de la OC («Por pagar sin comprobante 2»), con su
  * cuenta. Tocar el elegido lo quita. Los usan la torre de OC y la pestaña OC del
  * evento; solo se pintan cuando hay más de un estado que separar.
  */

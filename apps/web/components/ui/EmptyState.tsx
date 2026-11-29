@@ -2,35 +2,32 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { EmptyLite } from './Lite';
 
 type Props = {
   title: string;
   description?: string;
+  /** Ya no se pintan (el vacío dice una frase y la acción); se aceptan para no romper a quien los pasa. */
   steps?: string[];
   actionHref?: string;
   actionLabel?: string;
   children?: ReactNode;
 };
 
-export function EmptyState({ title, description, steps, actionHref, actionLabel, children }: Props) {
+/**
+ * Vacío de las pantallas viejas: es el mismo `EmptyLite` (icono de línea, título, una frase y la
+ * acción) dentro de la tarjeta `.empty-state`. Para pantallas nuevas, usar `EmptyLite` directo.
+ */
+export function EmptyState({ title, description, actionHref, actionLabel, children }: Props) {
   return (
-    <div className="empty-state">
-      <h3>{title}</h3>
-      {description ? <p className="muted">{description}</p> : null}
-      {steps?.length ? (
-        <ol>
-          {steps.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
-      ) : null}
+    <EmptyLite icon="▤" title={title} text={description} className="empty-state">
       {actionHref && actionLabel ? (
         <Link className="btn" href={actionHref}>
           {actionLabel}
         </Link>
       ) : null}
       {children}
-    </div>
+    </EmptyLite>
   );
 }
 
@@ -42,11 +39,14 @@ export function EmptyState({ title, description, steps, actionHref, actionLabel,
  */
 export function NoAccess({
   what,
+  title,
   ask = 'Si la necesitas, pídela a dirección.',
   backHref = '/dashboard',
   backLabel = 'Volver a Inicio',
 }: {
   what: string;
+  /** Título libre cuando «No tienes acceso a {what}» no cabe («Esta herramienta es solo para dirección»). */
+  title?: string;
   ask?: string;
   backHref?: string;
   backLabel?: string;
@@ -65,7 +65,7 @@ export function NoAccess({
           />
         </svg>
       </span>
-      <p className="empty-lite__title">No tienes acceso a {what}</p>
+      <p className="empty-lite__title">{title ?? `No tienes acceso a ${what}`}</p>
       <p>{ask}</p>
       <div className="empty-lite__actions">
         <Link className="btn ghost" href={backHref}>

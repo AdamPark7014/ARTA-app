@@ -55,7 +55,7 @@ export function buildSponsorConvenioWorkbook(input: SponsorConvenioInput) {
     [],
     ['Evento', input.eventName],
     ['Artista', input.artist || '—'],
-    ['Venue', input.venue || '—'],
+    ['Recinto', input.venue || '—'],
     ['Ciudad', input.city || '—'],
     ['Fecha del show', fmtDate(input.startsAt)],
     ['Promotor', input.promoter || 'ARTA PRODUCCIONES'],
@@ -125,7 +125,7 @@ export function buildSponsorsPortfolioWorkbook(
 ) {
   const rows: (string | number)[][] = [
     ['PORTAFOLIO DE PATROCINIOS · ' + event.eventName],
-    ['Venue', event.venue || '—', 'Fecha', fmtDate(event.startsAt)],
+    ['Recinto', event.venue || '—', 'Fecha', fmtDate(event.startsAt)],
     [],
     [
       'Marca',

@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
+import { Menu as TaskMenu, type MenuItem as TaskMenuItem } from '@/components/ui/Menu';
 import { fixMojibake } from '@/lib/text';
 
 /**

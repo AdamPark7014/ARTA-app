@@ -139,7 +139,7 @@ const OVERLAYS: Step[] = [
     name: 'carpeta-abierta',
     path: '/folders',
     action: async (page) => {
-      await page.locator('.folder-card').first().click();
+      await page.locator('.fd-row').first().click();
       await page.waitForTimeout(800);
     },
   },
@@ -155,7 +155,7 @@ const OVERLAYS: Step[] = [
     name: 'tareas-todas',
     path: '/tasks',
     action: async (page) => {
-      await page.getByRole('tab', { name: 'Todas las tareas' }).click();
+      await page.getByRole('tab', { name: 'Todas', exact: true }).click();
       await page.waitForTimeout(800);
     },
   },
@@ -163,8 +163,8 @@ const OVERLAYS: Step[] = [
     name: 'anticipo-detalle',
     path: '/advances',
     action: async (page) => {
-      await page.locator('.adv-card').first().click();
-      await page.locator('.modal-backdrop').waitFor();
+      await page.locator('.adv-row__main').first().click();
+      await page.locator('.layer-backdrop').waitFor();
     },
   },
   {

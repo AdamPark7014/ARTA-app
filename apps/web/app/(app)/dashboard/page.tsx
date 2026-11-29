@@ -78,24 +78,28 @@ function normalize(raw: unknown): Overview {
 /** Lo que el inicio lee de `/tasks/mine` para quien no ve las tareas del equipo. */
 type MineTask = { status: string; dueAt?: string | null };
 
+/** Lo que el inicio lee de `/finance/advances/pending`: solo lo que esta persona puede aprobar o pagar. */
+type PendingAdvance = { id: string; amount?: string | number | null; advanceStatus?: string | null };
+
 /**
  * Filas de OC en «Te toca a ti», una por lo que falta (junta 23-10-2026:
  * «más específicas, como sin pagar, sin tal»). Cada una lleva a la torre ya
  * filtrada. `who`: quién puede moverla (autoriza o paga).
  */
 const PO_APPROVAL_ROWS: Array<{ key: string; who: 'authorize' | 'pay'; title: string; hint: string; verb: string }> = [
-  { key: 'unauthorized', who: 'authorize', title: 'OC sin autorizar', hint: 'esperan tu visto bueno', verb: 'Autorizar' },
-  { key: 'no_proof', who: 'pay', title: 'OC autorizadas sin comprobante', hint: 'súbelo para poder pagar', verb: 'Subir' },
-  { key: 'unpaid', who: 'pay', title: 'OC autorizadas sin pagar', hint: 'listas para pagar hoy', verb: 'Pagar' },
+  // Las mismas palabras que la torre y el evento: «Por autorizar», «Por pagar», «Por comprobar» (textos-11).
+  { key: 'unauthorized', who: 'authorize', title: 'OC por autorizar', hint: 'esperan tu visto bueno', verb: 'Autorizar' },
+  { key: 'no_proof', who: 'pay', title: 'OC por pagar sin comprobante', hint: 'súbelo para poder pagar', verb: 'Subir' },
+  { key: 'unpaid', who: 'pay', title: 'OC por pagar', hint: 'listas para pagar hoy', verb: 'Pagar' },
   { key: 'off_pay_day', who: 'pay', title: 'OC fuera de día de cobro', hint: 'se pagan el próximo día de cobro', verb: 'Ver' },
-  { key: 'paid_no_proof', who: 'pay', title: 'OC pagadas sin comprobante', hint: 'falta subir el comprobante', verb: 'Subir' },
+  { key: 'paid_no_proof', who: 'pay', title: 'OC por comprobar', hint: 'pagadas; falta subir el comprobante', verb: 'Subir' },
 ];
 
 /** Qué hay detrás del monto comprometido: una barra por lo que le falta a cada grupo de órdenes. */
 const PO_BAR_LABEL: Record<string, string> = {
-  unauthorized: 'Sin autorizar',
-  no_proof: 'Sin comprobante',
-  unpaid: 'Sin pagar',
+  unauthorized: 'Por autorizar',
+  no_proof: 'Por pagar sin comprobante',
+  unpaid: 'Por pagar',
   off_pay_day: 'Fuera de día de cobro',
 };
 
@@ -308,12 +312,12 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
     <section className="mz-tile mz-days" aria-labelledby="home-days">
       <div className="mz-tile__head">
         <h3 id="home-days">Próximos 14 días</h3>
-        <span className="mz-tile__meta">{total === 0 ? 'Sin shows' : plural(total, 'show', 'shows')}</span>
+        <span className="mz-tile__meta">{total === 0 ? 'Sin eventos' : plural(total, 'evento', 'eventos')}</span>
       </div>
       <ol className="mz-days__row">
         {days.map(({ d, i, shows }) => {
           const label = `${d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}${
-            shows.length ? `, ${shows.length === 1 ? shows[0].name : `${shows.length} shows`}` : ', sin shows'
+            shows.length ? `, ${shows.length === 1 ? shows[0].name : `${shows.length} eventos`}` : ', sin eventos'
           }`;
           const href = shows.length === 1 ? `/events/${shows[0].id}` : `/calendar?date=${isoDay(d)}`;
           return (
@@ -451,6 +455,18 @@ export default function DashboardPage() {
   const mine = useLoad(() => api<MineTask[]>(`/tasks/mine?entity=${entity}`), [entity], {
     enabled: !!user && showMosaic && canSeeTasks && !team,
   });
+  // Entregas de tareas que pedí y esperan que las apruebe (flujos-17).
+  const requested = useLoad(() => api<MineTask[]>(`/tasks/requested?entity=${entity}`), [entity], {
+    enabled: !!user && showMosaic && canSeeTasks,
+  });
+  // Anticipos que esta persona aprueba o paga (flujos-18); la API ya filtra por quién puede moverlos.
+  const canSeeAdvances = useMemo(
+    () => (user ? visibleNavItems(user, entity).some((item) => item.href === '/advances') : false),
+    [user, entity],
+  );
+  const advances = useLoad(() => api<PendingAdvance[]>(`/finance/advances/pending?entity=${entity}`), [entity], {
+    enabled: !!user && showMosaic && canSeeAdvances,
+  });
 
   const now = useMemo(() => new Date(), []);
   const firstName = user?.fullName?.split(' ')[0] || 'equipo';
@@ -577,7 +593,26 @@ export default function DashboardPage() {
         })
       : null;
 
-    // «Formatos entregados → Autorizar»: con un solo evento por revisar, directo a sus formatos.
+    const deliveries = (requested.data ?? []).filter((t) => t.status === 'PENDING_APPROVAL').length;
+    // Anticipos: uno por aprobar y otro por pagar; con uno solo, la liga lo abre.
+    const advanceRows: Turn[] = (['PENDING', 'APPROVED'] as const).flatMap((status) => {
+      const rows = (advances.data ?? []).filter((a) => a.advanceStatus === status);
+      if (!rows.length) return [];
+      const amount = rows.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+      const approve = status === 'PENDING';
+      return [
+        {
+          key: `advances-${status}`,
+          title: approve ? 'Anticipos por aprobar' : 'Anticipos por pagar',
+          count: rows.length,
+          sub: moneyKpi(amount),
+          verb: approve ? 'Aprobar' : 'Pagar',
+          href: rows.length === 1 ? `/advances?advance=${encodeURIComponent(rows[0].id)}` : '/advances',
+        },
+      ];
+    });
+
+    // «Formatos por autorizar → Autorizar»: con un solo evento por revisar, directo a sus formatos.
     const reviewEvents = data.eventHealth.filter((e) => (e.reviewChecklists ?? 0) > 0);
     const formatsHref =
       reviewEvents.length === 1
@@ -599,15 +634,32 @@ export default function DashboardPage() {
             },
           ]
         : []),
+      ...advanceRows,
       ...(canApprove && k.pendingAuthorized > 0
         ? [
             {
               key: 'formats',
-              title: k.pendingAuthorized === 1 ? 'Formato entregado' : 'Formatos entregados',
+              // «Por autorizar», «Autorizado» y «Sellado»: las palabras de DocStatusControl.
+              title: 'Formatos por autorizar',
               count: k.pendingAuthorized,
-              sub: reviewEvents.length === 1 ? `Esperan tu visto bueno en ${reviewEvents[0].name}` : 'Esperan tu visto bueno',
+              sub:
+                reviewEvents.length === 1
+                  ? `Entregados en ${reviewEvents[0].name}`
+                  : 'Entregados; esperan tu autorización',
               verb: 'Autorizar',
               href: formatsHref,
+            },
+          ]
+        : []),
+      ...(deliveries > 0
+        ? [
+            {
+              key: 'deliveries',
+              title: deliveries === 1 ? 'Entrega por aprobar' : 'Entregas por aprobar',
+              count: deliveries,
+              sub: 'De tareas que pediste',
+              verb: 'Revisar',
+              href: '/tasks?filtro=por-aprobar&vista=pedidas',
             },
           ]
         : []),
@@ -632,13 +684,13 @@ export default function DashboardPage() {
     const noEvents = data.upcoming.length === 0 && data.eventHealth.length === 0 && k.eventsActive === 0;
     const heroEmpty = noEvents
       ? {
-          title: 'Aún no hay shows',
+          title: 'Aún no hay eventos',
           text: 'Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos.',
           action: canCreate ? { href: '/events/new', label: 'Crear el primer evento' } : undefined,
         }
       : {
-          title: 'Sin shows cerca',
-          text: 'No hay shows en los próximos 14 días.',
+          title: 'Sin eventos cerca',
+          text: 'No hay eventos en los próximos 14 días.',
           action: { href: '/events', label: 'Ver eventos' },
         };
 
@@ -869,7 +921,7 @@ export default function DashboardPage() {
             ) : (
               <p className="home-calm">
                 <span>Hoy no hay función.</span>
-                <small>Tampoco hay shows en los próximos 14 días.</small>
+                <small>Tampoco hay eventos en los próximos 14 días.</small>
               </p>
             )}
           </section>

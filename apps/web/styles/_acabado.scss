@@ -1571,10 +1571,6 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
     border-bottom-color: transparent;
     box-shadow: none;
   }
-
-  [data-entity='EXPLANADA'] .event-tabs {
-    background: #08080a;
-  }
 }
 
 /* Píldora de alerta: texto rojo pequeño y punto; el contorno se queda neutro. */
@@ -2279,19 +2275,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   }
 }
 
-/* ═══ 4b. Hoja tipo Excel: la selección conserva el verde de Excel (affordance), pero el botón
-   «+ Concepto» y la guía de primer uso no son decoración verde: acento y tonos neutros del tema. ═══ */
-.sheet-ribbon__btn--primary,
-.sheet-ribbon__btn--primary:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--accent-fill);
-  color: var(--on-accent);
-}
-
-.sheet-ribbon__btn--primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
+/* ═══ 4b. Hoja tipo Excel: la guía de primer uso no es decoración verde: tonos neutros del tema. ═══ */
 .editor-coach {
   border: 1px solid var(--line-strong);
   background: var(--bg-soft);

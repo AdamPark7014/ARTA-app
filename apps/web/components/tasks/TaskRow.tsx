@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { AvatarStack } from '@/components/ui/AvatarStack';
 import { Pill } from '@/components/ui/Lite';
 import { SelectCheck } from '@/components/ui/BulkBar';
-import { TaskMenu, type TaskMenuItem } from './TaskMenu';
+import { Menu as TaskMenu, type MenuItem as TaskMenuItem } from '@/components/ui/Menu';
 import { taskAssigneeIds, taskAssigneeNames, taskDueInfo, type TaskRecord } from './task-types';
 
 /** Estado que vale la pena decir en el renglón. Lo normal (pendiente, en curso, vista) va en gris sin punto. */

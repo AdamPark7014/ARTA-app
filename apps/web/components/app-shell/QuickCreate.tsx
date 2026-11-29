@@ -45,6 +45,10 @@ export function QuickCreate({ items, canCreatePo = false }: { items: NavItem[]; 
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
           <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
+        {/* Desde 1024 px el «+» es una píldora con su verbo (flujos-02); más angosto queda solo el icono. */}
+        <span className="qc__text" aria-hidden>
+          Crear
+        </span>
       </button>
       {open ? (
         <div ref={menu} className="qc__menu" role="menu" aria-label="Crear" onKeyDown={onMenuKeyDown}>

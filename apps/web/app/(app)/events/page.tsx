@@ -61,7 +61,7 @@ function nextLine(h: HealthItem | undefined): string {
 type Scope = 'active' | 'past' | 'all';
 
 const SCOPE_TITLE: Record<Scope, string> = {
-  active: 'Eventos actuales',
+  active: 'Eventos',
   past: 'Eventos pasados',
   all: 'Todos los eventos',
 };

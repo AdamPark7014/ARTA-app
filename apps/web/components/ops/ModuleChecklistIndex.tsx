@@ -12,6 +12,7 @@ import { FieldCheck, FieldSearch, FieldSelect, PageHeader } from '@/components/u
 import { api, userMessage } from '@/lib/api';
 import { useStickyState } from '@/lib/use-sticky-state';
 import { useUser } from '@/lib/user-context';
+import { RISK_LABEL } from '@/lib/risk-labels';
 
 type ChecklistData = {
   sections?: Array<{
@@ -87,7 +88,7 @@ function whenLabel(days: number | null) {
   return `En ${days} días`;
 }
 
-const RISK_TEXT: Record<OpsRow['risk'], string> = { critical: 'Crítico', watch: 'Por revisar', healthy: 'Al día' };
+const RISK_TEXT: Record<OpsRow['risk'], string> = RISK_LABEL;
 
 function pickValue(data: ChecklistData | undefined, field: FieldSpec) {
   for (const s of data?.sections || []) {

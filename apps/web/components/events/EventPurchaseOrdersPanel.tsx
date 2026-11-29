@@ -1,6 +1,7 @@
 'use client';
 
 import { askConfirm } from '@/components/ui/AskDialog';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   Fragment,
@@ -24,7 +25,7 @@ import { UploadButton } from '@/components/ui/UploadButton';
 import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
 import { PayDaysNote } from '@/components/purchase-orders/PoWindowBanner';
 import { PoStateChips } from '@/components/purchase-orders/PoStateChips';
-import { PoProofsBlock } from '@/components/purchase-orders/PoProofsBlock';
+import { PoProofsBlock, uploadPoProof } from '@/components/purchase-orders/PoProofsBlock';
 import type { EventPanelProps, Po } from '@/components/events/event-detail.types';
 import { groupAccount } from '@/components/events/EventAdendumPanel';
 import { findPrice, mxn, numOrNull, PRICE_LIST } from '@/lib/price-list';
@@ -847,6 +848,7 @@ export function EventPurchaseOrdersPanel({
   canAuthorize,
   canMarkPaid,
   currentUserName,
+  canRequestAdvance = false,
   onChanged,
   flash,
 }: EventPanelProps & {
@@ -854,6 +856,8 @@ export function EventPurchaseOrdersPanel({
   canAuthorize: boolean;
   canMarkPaid: boolean;
   currentUserName: string;
+  /** Puede pedir un anticipo para este evento («Pedir anticipo» lleva a /advances con el evento puesto). */
+  canRequestAdvance?: boolean;
 }) {
   const orders = useMemo(
     () =>
@@ -875,7 +879,9 @@ export function EventPurchaseOrdersPanel({
   const [handoff] = useState<Partial<PoDraft> | null>(() =>
     editable ? readDraft<Partial<PoDraft>>(poHandoffKey(event.id)) : null,
   );
-  const [creating, setCreating] = useState(() => !!handoff);
+  // `?nueva=1` (el selector de evento de la torre) abre solo el formulario de la orden nueva (flujos-11).
+  const searchParams = useSearchParams();
+  const [creating, setCreating] = useState(() => !!handoff || (editable && searchParams?.get('nueva') === '1'));
   useEffect(() => {
     clearDraft(poHandoffKey(event.id));
   }, [event.id]);
@@ -888,7 +894,7 @@ export function EventPurchaseOrdersPanel({
   const [stateFilter, setStateFilter] = useState<PoStateKey | null>(null);
 
   // El aviso de una OC (`?po=`) la abre aquí, a la vista, sin filtros que la escondan.
-  const focusPo = useSearchParams()?.get('po') ?? null;
+  const focusPo = searchParams?.get('po') ?? null;
   useEffect(() => {
     if (!focusPo || !orders.some((o) => o.id === focusPo)) return;
     setSection('all');
@@ -923,7 +929,13 @@ export function EventPurchaseOrdersPanel({
   ).length;
   const payAdendum = orders.filter((po) => po.status === 'AUTHORIZED' && po.paymentMethod === 'ADENDUM').length;
 
-  async function run(key: string, work: () => Promise<unknown>, ok: string, action: string) {
+  async function run(
+    key: string,
+    work: () => Promise<unknown>,
+    ok: string,
+    action: string,
+    next?: { label: string; href: string },
+  ) {
     setBusy(key);
     try {
       await work();
@@ -932,7 +944,7 @@ export function EventPurchaseOrdersPanel({
       setBusy(null);
       return false;
     }
-    flash(ok, 'success');
+    flash(ok, 'success', next);
     try {
       await onChanged();
     } finally {
@@ -970,7 +982,7 @@ export function EventPurchaseOrdersPanel({
             description: p.description || undefined,
           }),
         }),
-      `Orden de ${p.vendorName || p.rubro} creada por ${mxn(total)}. Ya está en «Por autorizar».`,
+      `Orden de ${p.vendorName || p.rubro} por ${mxn(total)} enviada. Dirección ya tiene el aviso.`,
       'crear la orden',
     );
     if (ok) {
@@ -990,18 +1002,36 @@ export function EventPurchaseOrdersPanel({
     if (ok) setEditingId(null);
   }
 
+  /** Cada aviso dice qué pasó con qué orden y qué sigue, como en la torre (flujos-12, flujos-14). */
   function setStatus(po: Po, status: 'AUTHORIZED' | 'PAID' | 'REJECTED') {
     const who = po.vendorName || 'este proveedor';
+    const payDays = payDaysLabel(win);
+    const asker = po.createdBy?.fullName?.split(' ')[0] || 'quien la pidió';
     const ok = {
-      AUTHORIZED: `Autorizaste la orden de ${who}. Ya está en «Por pagar».`,
-      PAID: `Orden de ${who} pagada.`,
-      REJECTED: `Orden de ${who} rechazada.`,
+      AUTHORIZED: `Autorizaste la orden de ${who}. Ya está en «Por pagar»${payDays ? `; se paga ${payDays}` : ''}.`,
+      PAID: `Registraste el pago de ${who} por ${mxn(Number(po.amount || 0))}. Ya está en «Pagadas».`,
+      REJECTED: `Orden rechazada. Dile a ${asker} qué cambiar.`,
     }[status];
+    const next =
+      status === 'REJECTED' && po.createdById
+        ? { label: 'Escribirle', href: `/chat?with=dm:${encodeURIComponent(po.createdById)}` }
+        : undefined;
     return run(
       po.id,
       () => api(`/purchase-orders/${po.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
       ok,
       'cambiar el estado de la orden',
+      next,
+    );
+  }
+
+  /** El comprobante se sube desde la fila; de paso se abre el detalle para ver qué falta (formularios-30). */
+  async function uploadProof(po: Po, file: File) {
+    await run(
+      po.id,
+      () => uploadPoProof({ poId: po.id, eventId: event.id, amount: Number(po.amount || 0), file }),
+      `Comprobante de ${po.vendorName || 'la orden'} subido. Ya se puede marcar como pagada.`,
+      'subir el comprobante',
     );
   }
 
@@ -1063,9 +1093,17 @@ export function EventPurchaseOrdersPanel({
     if (po.status === 'AUTHORIZED' && canMarkPaid) {
       if (poNeedsProof(po.paymentMethod || 'TRANSFERENCIA') && !po.proofs?.length) {
         return (
-          <button type="button" className="btn ghost btn-sm" onClick={() => setOpenId(po.id)}>
-            Comprobante
-          </button>
+          <span className="oc-upload" onClickCapture={() => setOpenId(po.id)}>
+            <UploadButton
+              size="sm"
+              accept="image/*,application/pdf"
+              busy={rowBusy}
+              aria-label={`Subir comprobante de ${who}`}
+              onPick={([file]) => uploadProof(po, file)}
+            >
+              Subir comprobante
+            </UploadButton>
+          </span>
         );
       }
       if (blocked) {
@@ -1176,6 +1214,11 @@ export function EventPurchaseOrdersPanel({
   return (
     <div className="sx-stack oc-panel">
       <SectionHead title="Órdenes de compra" sub={<PayDaysNote state={win} />}>
+        {canRequestAdvance && !closed ? (
+          <Link className="btn ghost btn-sm" href={`/advances?nuevo=1&event=${encodeURIComponent(event.id)}`}>
+            Pedir anticipo
+          </Link>
+        ) : null}
         {editable && orders.length > 0 ? newButton(false) : null}
       </SectionHead>
 

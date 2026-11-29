@@ -86,7 +86,7 @@ test.describe('Seguridad', () => {
     await mockAuthenticatedApi(page, { '/auth/sessions': [], '/devices': DEVICES });
     await page.goto('/security');
 
-    const list = page.getByRole('list', { name: 'Dispositivos con notificaciones' });
+    const list = page.getByRole('list', { name: 'Dispositivos que reciben avisos' });
     await expect(list).toBeVisible();
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list.getByText('iPhone de Ana')).toBeVisible();

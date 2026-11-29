@@ -9,7 +9,7 @@ import { EmptyLite } from '@/components/ui/Lite';
 import { ErrorState, Skeleton } from '@/components/ui/LoadState';
 import { Modal } from '@/components/ui/Modal';
 import { FieldCheck, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
+import { Menu as TaskMenu, type MenuItem as TaskMenuItem } from '@/components/ui/Menu';
 import { userHasPermission } from '@/lib/access-matrix';
 import { api, userMessage } from '@/lib/api';
 import { useUser } from '@/lib/user-context';

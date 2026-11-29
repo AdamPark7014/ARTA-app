@@ -62,7 +62,7 @@ export type NavItem = {
 };
 
 /** Grupo donde caen las vistas de portafolio que ya no viven en el menú. */
-export const HIDDEN_NAV_GROUP = 'Vistas de portafolio';
+export const HIDDEN_NAV_GROUP = 'Otras herramientas';
 
 /**
  * Menú lateral.
@@ -104,7 +104,7 @@ export const NAV_ITEMS: NavItem[] = [
   // ── Eventos: las cuatro entradas que pidió la junta ────────────────────────
   {
     href: '/events/new',
-    label: 'Crear evento',
+    label: 'Nuevo evento',
     permissions: ['event.create', 'everything'],
     group: 'Operación',
     requiresEventOps: true,
@@ -113,12 +113,12 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/events',
-    label: 'Eventos actuales',
+    label: 'Eventos',
     group: 'Operación',
     requiresEventOps: true,
     query: 'scope=active',
     queryIsDefault: true,
-    keywords: 'en curso proximos pipeline',
+    keywords: 'actuales en curso proximos pipeline',
   },
   {
     href: '/events',
@@ -209,7 +209,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/organizations',
-    label: 'Organizaciones',
+    label: 'Organización',
     permissions: ['users.manage', 'everything'],
     roles: ['dir_general', 'super_admin'],
     group: 'Admin',
@@ -229,10 +229,11 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/webhooks',
-    label: 'Webhooks',
+    label: 'Conexiones',
     permissions: ['users.manage', 'everything'],
     roles: ['dir_general', 'dir_adjunta', 'super_admin'],
     group: 'Admin',
+    keywords: 'webhooks integraciones',
   },
   {
     href: '/digests',

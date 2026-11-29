@@ -25,9 +25,9 @@ export type Figure = {
  * (`ink`, o la primera si ninguna lo pide). `value` null o undefined = sin dato (cargando o falló): se
  * pinta «—» en el mismo tamaño con la nota «Sin datos», nunca 0 ni $0. Estilos en `_sis-base.scss`.
  */
-export function FigureStrip({ items, label }: { items: Figure[]; label: string }) {
+export function FigureStrip({ items, label, className }: { items: Figure[]; label: string; className?: string }) {
   return (
-    <section className="fstrip" aria-label={label} data-count={items.length}>
+    <section className={className ? `fstrip ${className}` : 'fstrip'} aria-label={label} data-count={items.length}>
       {items.map((it) => {
         const empty = it.value === null || it.value === undefined;
         const cls = ['fstrip__item', it.ink ? 'fstrip__item--ink' : '', empty ? 'is-nodata' : ''].filter(Boolean).join(' ');

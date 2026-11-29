@@ -1,5 +1,6 @@
 /**
- * La auditoría, dicha en castellano.
+ * La auditoría, dicha en castellano y en pasado activo (textos-42): «Autorizó un formato»,
+ * «Cambió el acceso de…», nunca «Se cambió».
  *
  * La base guarda claves como `po.authorize` o `user.password.seeded`. Para quien
  * supervisa quién tocó qué, eso es ruido: aquí se traduce a lo que hizo la
@@ -10,15 +11,15 @@
 
 const ACTION_LABELS: Record<string, string> = {
   // Personas, sesión y seguridad
-  'auth.2fa.enable': 'Activó su segundo factor',
-  'auth.2fa.disable': 'Desactivó su segundo factor',
+  'auth.2fa.enable': 'Activó la verificación en dos pasos',
+  'auth.2fa.disable': 'Desactivó la verificación en dos pasos',
   'user.deactivate': 'Dio de baja a una persona',
   'user.password.seeded': 'Recibió su contraseña inicial',
-  'user.access.changed': 'Se cambió su acceso',
-  'user.access.junta_0911': 'Se cambió su acceso',
-  'user.sessions.revoked_access_change': 'Se cerraron sus sesiones por cambio de acceso',
-  'user.duplicate.merged': 'Se quitó una cuenta duplicada',
-  'user.removed': 'Se quitó una cuenta',
+  'user.access.changed': 'Cambió el acceso de una persona',
+  'user.access.junta_0911': 'Cambió el acceso de una persona',
+  'user.sessions.revoked_access_change': 'Cerró las sesiones de una persona por cambio de acceso',
+  'user.duplicate.merged': 'Unió una cuenta duplicada',
+  'user.removed': 'Quitó una cuenta',
   'org.invite': 'Invitó a alguien',
   'org.invite.create': 'Invitó a alguien',
   'org.invite.accept': 'Aceptó una invitación',
@@ -35,10 +36,10 @@ const ACTION_LABELS: Record<string, string> = {
   'checklist.update': 'Editó un formato',
   'checklist.restore': 'Restauró una versión del formato',
   'checklist.reopen': 'Reabrió un formato',
-  'checklist.status.review': 'Mandó un formato a revisión',
-  'checklist.status.approved': 'Aprobó un formato',
+  'checklist.status.review': 'Entregó un formato para autorizar',
+  'checklist.status.approved': 'Autorizó un formato',
   'checklist.status.sealed': 'Selló un formato',
-  'checklist.status.draft': 'Devolvió un formato a borrador',
+  'checklist.status.draft': 'Regresó un formato a llenado',
   'template.schema.update': 'Cambió una plantilla de formato',
   'template.restore': 'Restauró una versión de la plantilla',
 
@@ -73,7 +74,7 @@ const ACTION_LABELS: Record<string, string> = {
   'task.deleted': 'Eliminó una tarea',
 
   // Archivos
-  'file.delete': 'Borró un archivo',
+  'file.delete': 'Eliminó un archivo',
   'file.restore': 'Restauró una versión del archivo',
   'file.export_pdf': 'Sacó el PDF de un archivo',
 
@@ -81,7 +82,7 @@ const ACTION_LABELS: Record<string, string> = {
   'studio.upsert': 'Editó el sitio público',
   'ticketing.sync': 'Sincronizó la boletera',
   'digest.daily': 'Envió el resumen diario',
-  'automation.scan': 'Revisión automática',
+  'automation.scan': 'Hizo la revisión automática',
 };
 
 /** Para el «Movimiento en …» de una acción que todavía no tiene traducción. */
@@ -114,6 +115,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   EventDocument: 'Documento',
   PaymentProof: 'Comprobante',
   Campaign: 'Campaña',
+  Task: 'Tarea',
   TaskAssignment: 'Tarea',
   TicketingSetup: 'Boletera',
   SharedFolder: 'Carpeta',

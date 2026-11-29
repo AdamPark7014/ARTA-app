@@ -275,7 +275,7 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
     expect(anyFormula).toBeFalsy();
     // Contrastes mínimos en oscuro (celda activa y TODAS las acciones de toolbar y herramientas)
     await expectContrast(page, '.sheet__cell:focus', 4.5);
-    const enabledButtons = page.locator('.sheet-toolbar .btn:not([disabled]), .sheet-tools .btn:not([disabled])');
+    const enabledButtons = page.locator('.sheet-toolbar .sheet-tool:not([disabled]), .sheet-toolbar .btn:not([disabled])');
     const n = await enabledButtons.count();
     for (let i = 0; i < n; i += 1) {
       const handle = enabledButtons.nth(i);

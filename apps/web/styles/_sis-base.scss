@@ -11,7 +11,7 @@
 // 7 superficie · 8 cifra · 9 títulos · 10 tabla · 11 foco · 12 teléfono y toque · 13 Auditorio · 14 arreglos
 
 // Lo que es papel: ninguna pieza de aquí lo toca.
-$paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-ribbon, .sheet-toolbar, .fsign, .docedit, .pdfedit';
+$paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-editor, .sheet-ribbon, .sheet-toolbar, .fsign, .docedit, .pdfedit';
 
 /* ═══ 1 · Tokens ═════════════════════════════════════════════════════════════
    Escala cerrada: tamaños 12/14/16/20/28/40, pesos 400/500/600, interlineados en múltiplos de 4,
@@ -519,7 +519,8 @@ html[data-entity] .notif-panel__seg .seg__btn {
 
 .seg__btn.is-on,
 .task-layout .seg__btn.is-on,
-[data-entity='EXPLANADA'] .seg__btn.is-on {
+[data-entity='EXPLANADA'] .seg__btn.is-on,
+html[data-entity] .notif-panel__seg .seg__btn.is-on {
   background: var(--seg-on-bg);
   color: var(--text);
   font-weight: var(--fw-600);
@@ -920,19 +921,6 @@ html[data-entity] .kpi-grid-dense > .kpi {
   text-transform: none;
 }
 
-/* Vacío: título 16/600, texto 14 con interlineado 20 (tipografia-30). */
-.empty-state h3 {
-  font-size: var(--fs-16);
-  font-weight: var(--fw-600);
-  line-height: var(--lh-16);
-}
-
-.empty-state p {
-  max-width: 44ch;
-  font-size: var(--fs-14);
-  line-height: var(--lh-14);
-}
-
 /* ═══ 10 · Tabla ═════════════════════════════════════════════════════════════
    Encabezado 12/500 gris sin fondo con línea inferior; celda 14 con relleno 12×16 y 24 en los bordes;
    números tabulares; encima, el gris de hover. */
@@ -1004,6 +992,12 @@ html[data-entity] :focus-visible {
 /* El papel conserva su tinta de papel. */
 html[data-entity] :is(#{$paper}) {
   --focus-ring: #0c0c0d;
+}
+
+/* El ámbar del Auditorio (#fdb022) es para fondo oscuro: sobre la hoja de papel no se lee (1.7:1).
+   Solo dentro de .fsheet: las mismas firmas en modo Lista van sobre el fondo del tema. */
+html[data-entity] .fsheet .fsign__pending.is-warn {
+  color: #b54708;
 }
 
 /* ═══ 12 · Teléfono y toque ══════════════════════════════════════════════════
@@ -1295,5 +1289,19 @@ html [data-fade-x]:has(.fsheet, .sheet, .sheet--excel, .pdfedit) {
   html[data-entity] .event-tabs .tab-bar__btn.is-active .tab-bar__count {
     background: var(--fill-soft);
     color: var(--text);
+  }
+}
+
+/* Cifras en el teléfono: tres mosaicos en 390 px dejan ~90 px por nota. La nota baja a dos renglones
+   en vez de cortarse a la mitad («5 órdenes en …»); el mosaico crece igual en toda la fila. */
+@media (max-width: 560px) {
+  html[data-entity] .fstrip .fstrip__foot > .fstrip__sub {
+    display: -webkit-box;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 }

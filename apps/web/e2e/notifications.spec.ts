@@ -94,7 +94,7 @@ test.describe('Campana', () => {
     const panel = page.getByRole('dialog', { name: 'Avisos' });
     await expect(panel.getByRole('heading', { name: 'Hoy' })).toBeVisible();
     await expect(panel.getByRole('heading', { name: 'Antes' })).toBeVisible();
-    await expect(panel.getByText('Aprobaciones · hace 5 min')).toBeVisible();
+    await expect(panel.getByText('Por autorizar o aprobar · hace 5 min')).toBeVisible();
 
     // «Por atender» es lo sin leer que espera algo de ti; el archivo subido no.
     await panel.getByRole('tab', { name: /Por atender/ }).click();
@@ -250,7 +250,7 @@ test.describe('Pantalla de avisos', () => {
     // Página incompleta: ya no hay más.
     await expect(page.getByRole('button', { name: 'Ver avisos anteriores' })).toHaveCount(0);
 
-    await page.getByRole('tab', { name: 'Aprobaciones' }).click();
+    await page.getByRole('combobox', { name: 'Tema de los avisos' }).selectOption({ label: 'Por autorizar o aprobar' });
     await expect(page.getByText('Aviso 0', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Mateo R. pide autorizar la OC 4F2A9C')).toBeVisible();
   });

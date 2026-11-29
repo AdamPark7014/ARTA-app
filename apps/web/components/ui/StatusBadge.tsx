@@ -1,3 +1,5 @@
+import { RISK_LABEL } from '@/lib/risk-labels';
+
 const EVENT_STATUS: Record<string, { label: string; tone: string }> = {
   DRAFT: { label: 'Borrador', tone: 'muted' },
   ACTIVE: { label: 'Activo', tone: 'ok' },
@@ -6,9 +8,10 @@ const EVENT_STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 const RISK: Record<string, { label: string; tone: string }> = {
-  critical: { label: 'Crítico', tone: 'danger' },
-  watch: { label: 'Atención', tone: 'warn' },
-  healthy: { label: 'Saludable', tone: 'ok' },
+  // Mismo vocabulario que Riesgo y los índices de formatos (lib/risk-labels).
+  critical: { label: RISK_LABEL.critical, tone: 'danger' },
+  watch: { label: RISK_LABEL.watch, tone: 'warn' },
+  healthy: { label: RISK_LABEL.healthy, tone: 'ok' },
   high: { label: 'Alto', tone: 'danger' },
   medium: { label: 'Medio', tone: 'warn' },
   low: { label: 'Bajo', tone: 'ok' },

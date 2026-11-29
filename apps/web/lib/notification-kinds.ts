@@ -7,7 +7,7 @@ export type NoticeChannel = 'chat' | 'approvals' | 'tasks' | 'finance' | 'events
 
 export const CHANNEL_LABELS: Record<NoticeChannel, string> = {
   chat: 'Chat',
-  approvals: 'Aprobaciones',
+  approvals: 'Por autorizar o aprobar',
   tasks: 'Tareas',
   finance: 'Finanzas',
   events: 'Eventos',
@@ -93,8 +93,18 @@ const TASK_TO_DELIVER = new Set([
   'chat.ref.task',
 ]);
 
+/** El verbo del siguiente paso según el tipo (flujos-22); lo demás que espera visto bueno dice «Revisar». */
+const ACTION_VERB: Record<string, string> = {
+  'po.authorized': 'Pagar',
+  'po.to_pay': 'Pagar',
+  'advance.requested': 'Resolver',
+  'advance.approved': 'Resolver',
+  'checklist.assigned': 'Llenar',
+  'checklist.signature_needed': 'Firmar',
+};
+
 /**
- * El siguiente paso de un aviso sin leer, a un toque: entregar o revisar. Los mismos casos que los
+ * El siguiente paso de un aviso sin leer, a un toque: entregar, revisar, pagar, resolver, llenar o firmar. Los mismos casos que los
  * botones del push (docs/AVISOS.md § Casos). Lo que solo informa no lleva botón.
  */
 export function noticeAction(n: {
@@ -108,6 +118,7 @@ export function noticeAction(n: {
     n.targetKind === 'task' ? n.targetId : n.targetKind ? null : (/[?&]task=([^&#]+)/.exec(n.linkUrl ?? '')?.[1] ?? null);
   if (task && TASK_TO_DELIVER.has(t)) return { label: 'Entregar', href: `/tasks?task=${task}&do=deliver` };
   if (task && t === 'task.submitted') return { label: 'Revisar', href: `/tasks?task=${task}` };
+  if (n.linkUrl && ACTION_VERB[t]) return { label: ACTION_VERB[t], href: n.linkUrl };
   if (n.linkUrl && channelOf(t) === 'approvals' && !t.startsWith('campaign.') && !t.startsWith('convenios.')) {
     return { label: 'Revisar', href: n.linkUrl };
   }

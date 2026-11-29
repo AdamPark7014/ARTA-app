@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 const STAY_MS = 5000;
+/** Los errores de una acción también se van, pero con más tiempo para leerlos (estados-40). */
+const ERROR_STAY_MS = 8000;
 
 /**
  * Ver `FlashMessage` en PageChrome: es el que usan las pantallas.
  *
  * Con `onDismiss` es un aviso flotante (resultado de una acción): abajo al centro,
- * por encima de la barra inferior del teléfono, y se cierra solo a los 5 s salvo
- * los errores, que esperan a que se lean. Pasar el ratón o el foco encima detiene
+ * por encima de la barra inferior del teléfono, y se cierra solo a los 5 s (los
+ * errores a los 8 s, para que alcancen a leerse). Pasar el ratón o el foco encima detiene
  * el reloj. Sin `onDismiss` es un estado en su lugar, dentro del mosaico.
  */
 export function Flash({
@@ -25,14 +27,14 @@ export function Flash({
   dismiss.current = onDismiss;
   const [held, setHeld] = useState(false);
   const floats = !!onDismiss;
-  const closesAlone = floats && variant !== 'error';
+  const stay = variant === 'error' ? ERROR_STAY_MS : STAY_MS;
 
   // Otro mensaje vuelve a dar tiempo para leerlo.
   useEffect(() => {
-    if (!closesAlone || held) return;
-    const id = window.setTimeout(() => dismiss.current?.(), STAY_MS);
+    if (!floats || held) return;
+    const id = window.setTimeout(() => dismiss.current?.(), stay);
     return () => window.clearTimeout(id);
-  }, [closesAlone, held, children]);
+  }, [floats, held, stay, children]);
 
   return (
     <div

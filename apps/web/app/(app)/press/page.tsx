@@ -11,7 +11,7 @@ export default function PressPage() {
       templateKeys={['RUEDA_PRENSA']}
       titleMatch={new RegExp('rueda|prensa|rp', 'i')}
       fields={[
-        { id: 'venue', label: 'Venue' },
+        { id: 'venue', label: 'Recinto' },
         { id: 'hora', label: 'Hora' },
         { id: 'ciudad', label: 'Ciudad' },
       ]}

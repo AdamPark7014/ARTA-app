@@ -1072,6 +1072,8 @@
   padding: 0 20px;
   border: 1px solid color-mix(in srgb, var(--tile-ink-fg) 40%, transparent);
   border-radius: var(--radius-pill);
+  /* Fondo de la tinta (no transparente): el botón queda sobre el mosaico oscuro y así se mide. */
+  background: var(--tile-ink);
   color: var(--tile-ink-fg);
   font-size: var(--fs-14);
   font-weight: var(--fw-500);
@@ -1081,7 +1083,7 @@
 }
 
 .ad-ink__act:hover {
-  background: color-mix(in srgb, var(--tile-ink-fg) 12%, transparent);
+  background: color-mix(in srgb, var(--tile-ink-fg) 12%, var(--tile-ink));
 }
 
 .ad-ink__act:focus-visible {

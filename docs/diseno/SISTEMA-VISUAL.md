@@ -214,3 +214,12 @@ Adam vio tres direcciones (Editorial, Noche, Mosaico) y eligió Mosaico. Manda s
 - **Títulos:** Inter Tight 600, hasta 42 px, interletra apretada.
 - Estilos en `apps/web/styles/_mosaico.scss` (se importa al final).
 
+
+## Megapasadas (22 al 29-11-2026)
+
+Mosaico se volvió sistema: escala de letra 12/14/16/20/28/40 con pesos 400/500/600 en tokens, una sola medida de botón,
+campo, píldora, segmentado, pestaña, mosaico, cifra y tabla (`styles/_sis-base.scss`), foco visible sobre tinta y en oscuro,
+toques de 44 px en teléfono y el Auditorio con las mismas formas que ARTA, sin degradado. Ventanas con `Modal` (hoja desde
+abajo en teléfono), subidas con `UploadButton`, falla de carga con `LoadState` y «Reintentar», nunca un «sin datos» cuando
+falló. Cada módulo tiene su parcial `styles/_mp-<módulo>.scss`. Los botones no se apagan para validar: al enviar se marca el
+campo con `aria-invalid` y el foco va al primero.

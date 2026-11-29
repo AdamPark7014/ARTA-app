@@ -277,6 +277,8 @@ export type Po = {
   createdAt?: string;
   authorizedAt?: string | null;
   paidAt?: string | null;
+  /** Quién la pidió: con él, «Orden rechazada» ofrece escribirle por el chat. */
+  createdById?: string | null;
   createdBy?: { fullName: string } | null;
   authorizedBy?: { fullName: string } | null;
 };
@@ -537,8 +539,12 @@ export type EventPanelProps = {
   /** Evento cerrado o cancelado: todo en solo lectura. */
   closed: boolean;
   onChanged: () => Promise<void> | void;
-  flash: (text: string, variant?: 'success' | 'error' | 'info' | 'warn') => void;
+  /** `action`: un enlace o una acción dentro del aviso («Escribirle», «Abrir el siguiente»). */
+  flash: (text: string, variant?: 'success' | 'error' | 'info' | 'warn', action?: FlashAction) => void;
 };
+
+/** Enlace o acción que acompaña un aviso del evento. */
+export type FlashAction = { label: string; href?: string; run?: () => void };
 
 export const emptyFinance = (): FinanceData => ({
   rows: [

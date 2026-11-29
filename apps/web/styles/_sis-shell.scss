@@ -82,6 +82,32 @@ html[data-entity] .shell .account__btn {
   border-radius: 999px;
 }
 
+/* Desde 1024 px el «+» dice lo que hace: píldora de 40 en tinta con icono y «Crear» (flujos-02). */
+html[data-entity] .shell .qc__text {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  html[data-entity] .shell .qc__btn {
+    gap: 6px;
+    width: auto;
+    height: 40px;
+    padding: 0 16px 0 12px;
+  }
+
+  html[data-entity] .shell .qc__text {
+    display: inline;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  html[data-entity] .shell .qc__btn:hover {
+    transform: none;
+    filter: brightness(1.12);
+  }
+}
+
 html[data-entity] .shell .notif-btn {
   background: var(--card-bg);
   color: var(--text);

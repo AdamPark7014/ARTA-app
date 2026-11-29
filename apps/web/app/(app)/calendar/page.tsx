@@ -10,7 +10,8 @@ import { Modal } from '@/components/ui/Modal';
 import { MonthCalendar, dayKey, longDayLabel, type CalendarItem } from '@/components/ui/MonthCalendar';
 import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
 import { api, userMessage } from '@/lib/api';
-import { canAccessEventOps } from '@/lib/access-matrix';
+import { canAccessEventOps, userHasPermission } from '@/lib/access-matrix';
+import { canEditEventInfo } from '@arta/rbac';
 import { hhmm } from '@/lib/format';
 import { useUser } from '@/lib/user-context';
 import { DayAgenda, dayShort, type EventRow, type NoteRow } from './DayAgenda';
@@ -80,6 +81,12 @@ function EventsCalendarPageInner() {
   // Sin operación de eventos (practicante): solo lectura, sin entrar al evento ni dejar notas.
   const eventOps = user ? canAccessEventOps(user.roleKey, entity) : false;
   const readOnly = !!user && !eventOps;
+  // La misma regla que el «Nuevo evento» de Inicio.
+  const canCreateEvent =
+    !!user &&
+    eventOps &&
+    canEditEventInfo(user, entity) &&
+    userHasPermission(user.roleKey, user.permissions || [], ['event.create', 'everything']);
 
   const load = useLoad(
     () =>
@@ -236,8 +243,8 @@ function EventsCalendarPageInner() {
           className="cal-ph"
           description={
             readOnly
-              ? `Shows de ${entityName} · solo consulta, para preparar publicaciones del sitio`
-              : `Shows de ${entityName} · elige un día para ver su agenda`
+              ? `Eventos de ${entityName} · solo consulta, para preparar publicaciones del sitio`
+              : `Eventos de ${entityName} · elige un día para ver su agenda`
           }
         >
           {readOnly ? null : (
@@ -250,7 +257,7 @@ function EventsCalendarPageInner() {
         {failed ? (
           <ErrorState
             compact
-            title="No pudimos cargar los shows de este mes"
+            title="No pudimos cargar los eventos de este mes"
             detail={!load.error || /^No pudimos cargar esto/.test(load.error) ? 'Intenta de nuevo en un momento.' : load.error}
             onRetry={load.reload}
           />
@@ -258,7 +265,7 @@ function EventsCalendarPageInner() {
 
         <div className="cal-layout">
           <section className="cal-ink" aria-label="Resumen del mes">
-            <p className="cal-ink__label">Shows en {monthName}</p>
+            <p className="cal-ink__label">Eventos en {monthName}</p>
             <p className="cal-ink__value">
               {loading || failed ? (
                 <>
@@ -271,7 +278,7 @@ function EventsCalendarPageInner() {
             </p>
             <div className="cal-ink__next">
               {loading ? (
-                <span className="cal-ink__muted">Buscando el siguiente show…</span>
+                <span className="cal-ink__muted">Buscando el siguiente evento…</span>
               ) : failed ? (
                 <span className="cal-ink__muted">Sin datos</span>
               ) : nextShow ? (
@@ -293,7 +300,7 @@ function EventsCalendarPageInner() {
                   </button>
                 </>
               ) : (
-                <span className="cal-ink__muted">No hay shows próximos programados.</span>
+                <span className="cal-ink__muted">No hay eventos próximos programados.</span>
               )}
             </div>
           </section>
@@ -330,6 +337,7 @@ function EventsCalendarPageInner() {
             loading={loading}
             onAdd={() => openNew(selected)}
             onEdit={openEdit}
+            newEventHref={canCreateEvent ? `/events/new?date=${selected}` : undefined}
           />
         </div>
       </div>

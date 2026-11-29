@@ -48,11 +48,14 @@ export function Seg<K extends string>({
   options,
   onChange,
   label,
+  controls,
 }: {
   value: K;
   options: Array<SegOption<K>>;
   onChange: (key: K) => void;
   label: string;
+  /** id del panel que muestra la sección elegida (patrón tab → tabpanel): va en `aria-controls`. */
+  controls?: string;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const current = Math.max(
@@ -81,6 +84,7 @@ export function Seg<K extends string>({
           type="button"
           role="tab"
           aria-selected={value === o.key}
+          aria-controls={controls}
           tabIndex={i === current ? 0 : -1}
           className={`seg__btn ${value === o.key ? 'is-on' : ''}`}
           onClick={() => onChange(o.key)}
@@ -110,7 +114,7 @@ export function ReviewPill({ step }: { step: ReviewStep }) {
   return <Pill tone={REVIEW_TONES[step]}>{REVIEW_LABELS[step]}</Pill>;
 }
 
-/** Recorrido Borrador → En revisión → Autorizada → Pagada, en una línea. */
+/** Recorrido Borrador → Por autorizar → Autorizada → Pagada, en una línea. */
 export function ReviewFlow({ step }: { step: ReviewStep }) {
   const now = REVIEW_STEPS.indexOf(step);
   return (
@@ -150,14 +154,17 @@ export function EmptyLite({
   title,
   text,
   children,
+  className,
 }: {
   icon?: ReactNode;
   title: string;
   text?: ReactNode;
   children?: ReactNode;
+  /** Clase extra del contenedor (`empty-state` = dentro de tarjeta). */
+  className?: string;
 }) {
   return (
-    <div className="empty-lite">
+    <div className={className ? `empty-lite ${className}` : 'empty-lite'}>
       <span className="empty-lite__icon" aria-hidden>
         {typeof icon === 'string' && EMPTY_ICONS[icon] ? (
           <svg viewBox="0 0 24 24" width="20" height="20" focusable="false">
@@ -187,6 +194,7 @@ export function Tile({
   sub,
   onClick,
   tone,
+  ink,
   noDataSub = 'Sin datos',
 }: {
   label: string;
@@ -194,6 +202,11 @@ export function Tile({
   sub?: ReactNode;
   onClick?: () => void;
   tone?: 'warn' | 'ok' | 'accent';
+  /**
+   * La cifra que manda en la pantalla: mosaico de tinta. Con un mosaico marcado, el primero deja de ser
+   * tinta (`_sis-base`). Sin ninguno marcado, el primero sigue siéndolo.
+   */
+  ink?: boolean;
   /** Nota bajo el «—» cuando no hay dato. */
   noDataSub?: ReactNode;
 }) {
@@ -214,14 +227,15 @@ export function Tile({
       {empty ? (noDataSub ? <span className="tile__sub">{noDataSub}</span> : null) : sub ? <span className="tile__sub">{sub}</span> : null}
     </>
   );
+  const cls = ['tile', ink ? 'tile--ink' : '', empty ? 'tile--nodata' : ''].filter(Boolean).join(' ');
   if (onClick) {
     return (
-      <button type="button" className={`tile ${empty ? 'tile--nodata' : ''}`.trim()} onClick={onClick}>
+      <button type="button" className={cls} onClick={onClick}>
         {body}
       </button>
     );
   }
-  return <div className={`tile ${empty ? 'tile--nodata' : ''}`.trim()}>{body}</div>;
+  return <div className={cls}>{body}</div>;
 }
 
 /** Fila de archivo: tipo, nombre, metadato y acciones. */

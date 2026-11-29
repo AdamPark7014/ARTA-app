@@ -386,7 +386,8 @@ function AdvancesPageInner() {
   const figs: Figure[] = [
     {
       label: 'Por resolver',
-      value: pending && !pendingError ? moneyKpi(sum(pending)) : '—',
+      value: pending && !pendingError ? moneyKpi(sum(pending)) : null,
+      ink: true,
       sub: pendingError
         ? 'Sin datos'
         : !pending
@@ -399,7 +400,7 @@ function AdvancesPageInner() {
     },
     {
       label: 'Mis solicitudes',
-      value: mine && !mineError ? moneyKpi(sum(myOpen)) : '—',
+      value: mine && !mineError ? moneyKpi(sum(myOpen)) : null,
       sub: mineError
         ? 'Sin datos'
         : !mine
@@ -414,7 +415,7 @@ function AdvancesPageInner() {
   if (paidTotal !== null) {
     figs.push({
       label: 'Ya pagado',
-      value: paidTotal === undefined ? '—' : moneyKpi(paidTotal),
+      value: paidTotal === undefined ? null : moneyKpi(paidTotal),
       sub: paidTotal === undefined ? 'Cargando…' : 'En la entidad',
     });
   }

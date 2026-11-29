@@ -303,7 +303,7 @@ export default function TicketingPage() {
           <ErrorState title="No pudimos cargar la boletera" error={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
         ) : !merged.length ? (
           <div className="surface">
-            <EmptyLite icon="◷" title="Aún no hay shows próximos" text="Cuando un evento tenga fecha, aquí verás su boletera y sus vendidos.">
+            <EmptyLite icon="◷" title="Aún no hay eventos próximos" text="Cuando un evento tenga fecha, aquí verás su boletera y sus vendidos.">
               <Link className="btn ghost btn-sm" href="/events">
                 Ir a eventos
               </Link>

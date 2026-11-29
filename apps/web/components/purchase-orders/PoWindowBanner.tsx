@@ -1,16 +1,13 @@
 'use client';
 
-import { usePoWindow, type PoWindowState } from '@/lib/po-window';
+import { isPoWindowState, usePoWindow, type PoWindowState } from '@/lib/po-window';
 
 /**
  * Un dato auxiliar nunca tumba la pantalla: si `/purchase-orders/window` contesta algo
  * que no trae `config` (otra versión del API, un arreglo), se trata como «sin regla».
  */
 export function safePoWindow(state: unknown): PoWindowState | null {
-  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
-  const s = state as Partial<PoWindowState>;
-  if (!s.config || typeof s.config !== 'object' || typeof s.config.enabled !== 'boolean') return null;
-  return s as PoWindowState;
+  return isPoWindowState(state) ? state : null;
 }
 
 /**

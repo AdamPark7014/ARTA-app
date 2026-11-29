@@ -383,6 +383,17 @@ button.eq-row__name:hover {
     display: inline-flex !important;
   }
 
+  /* Los renglones de texto no son flex: en flex se pierden los espacios entre el texto y la fecha
+     («vence el4 dic») y el « · » del principio. */
+  .eq-row__mail.eq-only-phone,
+  .eq-row__sub.eq-only-phone {
+    display: block !important;
+  }
+
+  .eq-row__mail > .eq-only-phone {
+    display: inline !important;
+  }
+
   .eq-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

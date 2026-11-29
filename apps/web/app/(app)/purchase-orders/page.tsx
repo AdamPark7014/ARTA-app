@@ -51,7 +51,7 @@ type PoRow = {
   withIva?: boolean | null;
   proofCount?: number;
   status: string;
-  /** Qué le falta (API `po-state.ts`): «Autorizada · sin comprobante». */
+  /** Qué le falta (API `po-state.ts`): «Por pagar sin comprobante» (la etiqueta sale de PO_STATE_LABELS). */
   state?: PoStateView | null;
   amount: number;
   ageDays: number;

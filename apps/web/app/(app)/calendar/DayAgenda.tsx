@@ -71,6 +71,7 @@ function showSub(e: EventRow, day: string) {
 /**
  * La agenda del día elegido: los shows con su hora (enlace al evento) y las notas del equipo,
  * cada una con quién la dejó. Es donde se agrega o se cambia una nota: nunca dentro de la casilla.
+ * Al pie, junto a «Agregar nota», el alta de un evento en ese día para quien puede crearlos.
  */
 export function DayAgenda({
   day,
@@ -82,6 +83,7 @@ export function DayAgenda({
   loading,
   onAdd,
   onEdit,
+  newEventHref,
 }: {
   day: string;
   today: string;
@@ -92,6 +94,8 @@ export function DayAgenda({
   loading: boolean;
   onAdd: () => void;
   onEdit: (note: NoteRow) => void;
+  /** Alta de evento con este día ya puesto (flujos-09); solo para quien puede crear eventos. */
+  newEventHref?: string;
 }) {
   const shows = showsOnDay(events, day);
   const empty = !shows.length && !notes.length;
@@ -174,6 +178,11 @@ export function DayAgenda({
           <button type="button" className="btn ghost cal-day__add" onClick={onAdd}>
             Agregar nota
           </button>
+          {newEventHref ? (
+            <Link className="btn ghost cal-day__add" href={newEventHref}>
+              Nuevo evento este día
+            </Link>
+          ) : null}
         </div>
       )}
     </section>

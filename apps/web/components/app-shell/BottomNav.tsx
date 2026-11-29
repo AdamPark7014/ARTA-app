@@ -17,17 +17,19 @@ const T: Record<string, Tab> = {
   calendario: { href: '/calendar', label: 'Calendario' },
   carpetas: { href: '/folders', label: 'Carpetas' },
   avisos: { href: '/notifications', label: 'Avisos' },
+  testigos: { href: '/testigos', label: 'Testigos' },
 };
 
 /**
  * Los destinos de la barra según el trabajo de cada quien (flujos-20): compras y contabilidad
- * viven en órdenes y anticipos; los demás, en eventos y tareas. Se toman en orden los primeros
- * cuatro que la persona puede ver; si le faltan, los de reserva rellenan para que nunca
- * queden dos o tres.
+ * viven en órdenes y anticipos; el practicante, en los testigos de publicidad (flujos-19); los
+ * demás, en eventos y tareas. Se toman en orden los primeros cuatro que la persona puede ver;
+ * si le faltan, los de reserva rellenan para que nunca queden dos o tres.
  */
 const BY_ROLE: Record<string, Tab[]> = {
   compras: [T.inicio, T.ordenes, T.tareas, T.chat],
   contabilidad: [T.inicio, T.ordenes, T.anticipos, T.chat],
+  practicante: [T.inicio, T.testigos, T.calendario, T.chat],
 };
 const DEFAULT_TABS: Tab[] = [T.inicio, T.eventos, T.tareas, T.chat];
 const FALLBACK: Tab[] = [T.calendario, T.ordenes, T.carpetas, T.eventos, T.tareas, T.chat, T.avisos];

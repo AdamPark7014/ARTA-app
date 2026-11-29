@@ -205,7 +205,8 @@ export function poStatusPill(status: string): { label: string; tone: string } {
     case 'CANCELLED':
       return { label: 'Cancelada', tone: 'danger' };
     default:
-      return { label: status, tone: 'draft' };
+      // Un estado nuevo del API nunca se enseña como clave cruda.
+      return { label: 'Otro estado', tone: 'draft' };
   }
 }
 
@@ -293,7 +294,7 @@ export type PoStateKey =
 
 export type PoStateView = {
   key: PoStateKey;
-  /** «Autorizada · sin comprobante» */
+  /** «Por pagar sin comprobante» (de `PO_STATE_LABELS`, no del API). */
   label: string;
   /** «Falta el comprobante»; `null` si no falta nada. */
   missing: string | null;
@@ -314,13 +315,18 @@ export const PO_STATE_ORDER: PoStateKey[] = [
   'cancelled',
 ];
 
+/**
+ * Un solo vocabulario para el estado de la OC (textos-11), el mismo de Inicio, la torre y el evento:
+ * «Por autorizar», «Por pagar», «Por comprobar», «Pagada». Lo que falta va en `missing`/`hint`, no en la
+ * etiqueta con «·». Manda sobre el texto del API: la clave sí viene de allá.
+ */
 export const PO_STATE_LABELS: Record<PoStateKey, string> = {
-  unauthorized: 'Sin autorizar',
-  no_proof: 'Autorizada · sin comprobante',
-  unpaid: 'Autorizada · sin pagar',
+  unauthorized: 'Por autorizar',
+  no_proof: 'Por pagar sin comprobante',
+  unpaid: 'Por pagar',
   off_pay_day: 'Fuera de día de cobro',
-  paid_no_proof: 'Pagada · sin comprobante',
-  complete: 'Pagada · completa',
+  paid_no_proof: 'Por comprobar',
+  complete: 'Pagada',
   rejected: 'Rechazada',
   cancelled: 'Cancelada',
 };
@@ -351,7 +357,7 @@ type PoStateSource = {
 
 /** El estado que mandó el API o, si no vino, uno mínimo armado con el estatus (sin días de cobro). */
 export function poStateView(po: PoStateSource): PoStateView {
-  if (po.state && isPoStateKey(po.state.key)) return po.state;
+  if (po.state && isPoStateKey(po.state.key)) return { ...po.state, label: PO_STATE_LABELS[po.state.key] };
   const proofs = po.proofCount ?? po.proofs?.length ?? 0;
   const needsProof = poNeedsProof(po.paymentMethod || 'TRANSFERENCIA');
   const make = (key: PoStateKey, missing: string | null, hint: string): PoStateView => ({

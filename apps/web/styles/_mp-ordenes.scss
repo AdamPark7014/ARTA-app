@@ -121,11 +121,6 @@
   }
 }
 
-/* El título de la ventana recibe el foco por programa (no es un control): sin anillo. */
-.oc-layer .layer__title:focus {
-  outline: none;
-}
-
 /* ── 2. Encabezado y barra ──────────────────────────────────────────────────── */
 
 .oc-paydays-line {
@@ -1072,4 +1067,86 @@
   color: var(--danger);
   font-size: var(--fs-14);
   line-height: 20px;
+}
+
+/* ── Partidas del detalle en el teléfono ──────────────────────────────────────
+   Mismo patrón que la orden dentro del evento (_mp-dinero §2): concepto con «1 × $4,500» debajo y el total
+   a la derecha, sin las columnas de cantidad y precio (antes: 4 columnas apretadas a 390 px). */
+@media (max-width: 640px) {
+  .oc-page .oc-detail .oc-mini thead th:nth-child(1),
+  .oc-page .oc-detail .oc-mini thead th:nth-child(3),
+  .oc-page .oc-detail .oc-mini tbody td:nth-child(1),
+  .oc-page .oc-detail .oc-mini tbody td:nth-child(3) {
+    display: none;
+  }
+
+  .oc-page .oc-detail .oc-mini,
+  .oc-page .oc-detail .oc-mini :is(thead, tbody, tfoot) {
+    display: block;
+    width: 100%;
+  }
+
+  /* La tabla de la torre está en modo tarjeta (`.oc-page .dtable--cards tbody tr`): sus reglas alcanzan a
+     esta tabla anidada, así que aquí se anulan el relleno, el alto mínimo y el fondo de cada celda. */
+  .oc-page .oc-detail .oc-mini tr,
+  .oc-page .oc-detail .oc-mini tbody tr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+  }
+
+  .oc-page .oc-detail .oc-mini :is(th, td),
+  .oc-page .oc-detail .oc-mini tbody td,
+  .oc-page .oc-detail .oc-mini tbody tr:hover td {
+    display: block;
+    padding: 10px 0;
+    border: 0;
+    background: transparent;
+    font-size: var(--fs-14);
+  }
+
+  .oc-page .oc-detail .oc-mini tbody td:nth-child(2),
+  .oc-page .oc-detail .oc-mini thead th:nth-child(2) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .oc-page .oc-detail .oc-mini tfoot tr {
+    justify-content: flex-end;
+    border-bottom: 0;
+  }
+
+  .oc-page .oc-detail .oc-mini td.num {
+    padding-left: 12px;
+    font-weight: var(--fw-600);
+    white-space: nowrap;
+  }
+
+  .oc-page .oc-detail .oc-mini__concept {
+    display: block;
+    font-weight: var(--fw-500);
+  }
+
+  .oc-page .oc-detail .oc-mini__each {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    font-weight: var(--fw-400);
+  }
+
+  .oc-page .oc-detail .oc-mini tfoot td {
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .oc-page .oc-detail .oc-mini tfoot td:first-child {
+    color: var(--muted);
+  }
 }

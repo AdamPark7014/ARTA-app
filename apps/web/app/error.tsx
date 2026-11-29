@@ -8,8 +8,8 @@ import { reportClientError } from '@/lib/report-error';
 
 /**
  * Una pantalla que se rompió al abrir: mosaico con la marca, qué pasó en una línea, «Reintentar»
- * relleno y la salida a Inicio. El detalle técnico se reporta (`reportClientError`); a la vista
- * solo va una referencia corta para soporte, sin texto crudo del error.
+ * relleno y la salida a Inicio. El detalle técnico (con su `digest`) se reporta con
+ * `reportClientError`; a la vista no va ni el texto crudo ni la referencia.
  */
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -30,7 +30,6 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
             Ir a Inicio
           </Link>
         </div>
-        {error.digest ? <p className="acc__ref">Referencia para soporte: {error.digest}</p> : null}
       </AccessCard>
     </>
   );

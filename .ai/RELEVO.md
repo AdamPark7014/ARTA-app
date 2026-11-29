@@ -1,10 +1,25 @@
 # RELEVO
 
-- **Último turno:** cursor
-- **Fecha:** 2026-11-22
+- **Último turno:** claude-code
+- **Fecha:** 2026-11-29
 - **Rama:** main
   (Adam es el único programador).
 - **Producción:** sigue en `0f68a31` (2026-11-07). **NO desplegado / NO push este turno.**
+
+## Turno claude-code — 22 al 29-11-2026: 30 megapasadas con varios agentes
+
+- **Pedido de Adam:** «otras 30 megapasadas a todo el sistema», orquestando agentes, «que se vea hiperprofesional». Sin desplegar.
+- **Auditoría:** 14 agentes de solo lectura (piezas, letra, teléfono, Auditorio, estados, formularios, accesibilidad, textos,
+  flujos, rendimiento y crítica por pantalla): 673 hallazgos con evidencia.
+- **Sistema (1-6):** tokens de letra, pesos, espacios y radios; una medida por pieza (`styles/_sis-base.scss`); piezas nuevas en
+  `components/ui`: `Modal`, `UploadButton`, `LoadState` (falla con «Reintentar»), `Field`, `Meter`, `Menu`, `NoAccess`;
+  `userMessage` en `lib/api.ts` (errores en español sin códigos); marco en `_sis-shell.scss`; `app/(app)/error.tsx`.
+- **Módulos (7-23):** un parcial por módulo (`styles/_mp-*.scss`), cada pantalla con un mosaico de tinta, un botón principal,
+  teléfono compacto con toques de 44 px y vacío/carga/falla resueltos. «Duplicar evento» nuevo en el menú del evento.
+- **Cierre (24-30):** pendientes entre módulos, CSS muerto fuera, revisión cruzada de las 67 pantallas contra las de partida.
+- **Herramienta:** `apps/web/e2e/audit/captura.audit.ts` (capturas a pedido con plan JSON).
+- **Pruebas:** tipos verdes, build verde, e2e 316 en verde contra el build (dos del editor de hoja solo pasan en desarrollo, como antes).
+- **Para Adam:** «Convenios», «adendum/adenda», «Reemplazar por externo», foto del Auditorio para el acceso, «shows» → «eventos» en el panel.
 
 ## Turno claude-code — 25-11-2026: las personas del seed salen del repo público
 

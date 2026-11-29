@@ -530,6 +530,8 @@ a.cal-ink__name:hover {
 
 .cal-day__foot {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
 }
 
 /* ── Ventana de la nota ──────────────────────────────────────────────────── */

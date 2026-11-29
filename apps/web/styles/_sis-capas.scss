@@ -113,6 +113,29 @@
   width: min(760px, 100%);
 }
 
+/* Hoja lateral (`size="side"`): 560 px a toda la altura, pegada a la derecha. */
+.layer-backdrop--side {
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+}
+
+.layer--side {
+  width: min(560px, 100%);
+  max-height: none;
+  height: 100dvh;
+  border-width: 0 0 0 1px;
+  border-radius: var(--layer-radius) 0 0 var(--layer-radius);
+  animation: layer-side var(--layer-in);
+}
+
+@keyframes layer-side {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
 .layer__grip {
   display: none;
 }
@@ -206,8 +229,10 @@
 
   .layer,
   .layer--sm,
-  .layer--lg {
+  .layer--lg,
+  .layer--side {
     width: 100%;
+    height: auto;
     max-height: 92dvh;
     border-width: 1px 0 0;
     border-radius: var(--layer-radius) var(--layer-radius) 0 0;
@@ -454,8 +479,8 @@ html[data-entity] .flash__dismiss {
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 999px;
   opacity: 0.8;
@@ -483,11 +508,6 @@ html[data-entity] .flash__dismiss:focus-visible {
     bottom: calc(16px + var(--bnav-clear) + env(safe-area-inset-bottom, 0px));
     transform: none;
     animation-name: flash-rise-phone;
-  }
-
-  html[data-entity] .flash__dismiss {
-    width: 44px;
-    height: 44px;
   }
 }
 
@@ -840,7 +860,7 @@ html[data-entity] .seg {
   overflow-y: hidden;
 }
 
-/* Vacío único: icono de línea, título 16/600, una línea 14 y la acción. */
+/* Vacío en tarjeta (EmptyState = EmptyLite con .empty-state): el icono, el título y la acción son los de .empty-lite. */
 html[data-entity] .empty-state {
   display: grid;
   justify-items: center;
@@ -850,31 +870,6 @@ html[data-entity] .empty-state {
   border-radius: var(--radius-lg, 24px);
   background: var(--card-bg);
   text-align: center;
-}
-
-html[data-entity] .empty-state h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-html[data-entity] .empty-state p {
-  max-width: 44ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-html[data-entity] .empty-state ol {
-  margin: 4px auto 0;
-  font-size: 14px;
-}
-
-html[data-entity] .empty-state > .btn {
-  margin-top: 12px;
 }
 
 .noaccess .empty-lite__icon {

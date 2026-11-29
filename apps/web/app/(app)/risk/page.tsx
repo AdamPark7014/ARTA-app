@@ -9,6 +9,7 @@ import { ErrorState, Skeleton } from '@/components/ui/LoadState';
 import { PageHeader } from '@/components/ui/PageChrome';
 import { api, userMessage } from '@/lib/api';
 import { useUser } from '@/lib/user-context';
+import { RISK_LABEL, RISK_PLURAL, type RiskLevel } from '@/lib/risk-labels';
 
 const MODULES: Array<{ key: string; label: string; href: string; keys: string }> = [
   { key: 'hospitality', label: 'Hospedaje', href: '/hospitality', keys: 'HOSPEDAJE' },
@@ -24,7 +25,7 @@ type OpsRow = {
   progressPct: number;
   deliveredAt?: string | null;
   authorizedAt?: string | null;
-  risk: 'critical' | 'watch' | 'healthy';
+  risk: RiskLevel;
 };
 
 type ModuleRow = {
@@ -254,7 +255,7 @@ export default function RiskWorkspacePage() {
                         <span
                           className="op-split"
                           role="img"
-                          aria-label={`${r.critical} críticos, ${r.watch} por revisar y ${r.healthy} al día`}
+                          aria-label={`${r.critical} ${RISK_PLURAL.critical}, ${r.watch} ${RISK_PLURAL.watch} y ${r.healthy} ${RISK_PLURAL.healthy}`}
                         >
                           {r.critical ? <i className="op-split__crit" style={{ flexGrow: r.critical }} /> : null}
                           {r.watch ? <i className="op-split__watch" style={{ flexGrow: r.watch }} /> : null}
@@ -277,13 +278,13 @@ export default function RiskWorkspacePage() {
             </section>
             <p className="op-legend" aria-hidden>
               <span>
-                <i className="op-split__crit" /> Crítico
+                <i className="op-split__crit" /> {RISK_LABEL.critical}
               </span>
               <span>
-                <i className="op-split__watch" /> Por revisar
+                <i className="op-split__watch" /> {RISK_LABEL.watch}
               </span>
               <span>
-                <i className="op-split__ok" /> Al día
+                <i className="op-split__ok" /> {RISK_LABEL.healthy}
               </span>
             </p>
           </>

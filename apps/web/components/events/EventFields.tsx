@@ -170,12 +170,15 @@ export function EventFields({
   autoFocus,
   errors = {},
   suggest,
+  largeName = true,
 }: {
   value: EventFormValue;
   onChange: (next: EventFormValue) => void;
   autoFocus?: boolean;
   errors?: EventFormErrors;
   suggest?: { venues: string[]; promoters: string[] };
+  /** El nombre a 20 px en el alta; en la ventana «Editar datos» va a 16, como los demás campos (critica-1-40). */
+  largeName?: boolean;
 }) {
   const set = (patch: Partial<EventFormValue>) => onChange({ ...value, ...patch });
   const multiDay = Number(value.functions) > 1 || !!value.endDate;
@@ -192,7 +195,7 @@ export function EventFields({
     <div className="fx fx--event">
       <Field label="Nombre del evento" error={errors.name}>
         <input
-          className="field fx-input-lg"
+          className={largeName ? 'field fx-input-lg' : 'field'}
           required
           autoFocus={autoFocus}
           value={value.name}

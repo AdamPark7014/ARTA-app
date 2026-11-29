@@ -6,7 +6,7 @@ import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from '
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { FileGroup, FileItem, FileTile, fileDay, fileKindOf } from '@/components/files/FileList';
-import { TaskMenu } from '@/components/tasks/TaskMenu';
+import { Menu as TaskMenu } from '@/components/ui/Menu';
 import { EmptyLite, Pill } from '@/components/ui/Lite';
 import { ErrorState } from '@/components/ui/LoadState';
 import { LoadingBlock } from '@/components/ui/LoadingBlock';

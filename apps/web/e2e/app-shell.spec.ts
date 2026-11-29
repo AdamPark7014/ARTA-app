@@ -35,8 +35,8 @@ test.describe('App shell', () => {
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
     await expect(nav).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Inicio' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Crear evento' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Eventos actuales' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Nuevo evento' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Eventos pasados' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Tareas' })).toBeVisible();
     // Finanzas va arriba, junto a Inicio.
@@ -60,7 +60,7 @@ test.describe('App shell', () => {
     await openMenu(page);
 
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
-    await expect(nav.getByRole('link', { name: 'Eventos actuales' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
     // Al abrirse, el menú lleva el foco a la pantalla activa (AppShell lo hace a los 60 ms); se busca después.
     await expect(nav.getByRole('link', { name: 'Inicio' })).toBeFocused();
 
@@ -69,7 +69,7 @@ test.describe('App shell', () => {
     const results = page.getByRole('listbox', { name: 'Resultados' });
     await expect(results.getByRole('option', { name: /Corridas/ })).toBeVisible();
     // El menú no se mueve mientras se busca.
-    await expect(nav.getByRole('link', { name: 'Eventos actuales' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
 
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/finance/);
@@ -86,7 +86,7 @@ test.describe('App shell', () => {
 
     await page
       .getByRole('navigation', { name: 'Módulos del panel' })
-      .getByRole('link', { name: 'Eventos actuales' })
+      .getByRole('link', { name: 'Eventos', exact: true })
       .click();
 
     await page.waitForURL('**/events?scope=active');
@@ -158,9 +158,9 @@ test.describe('App shell', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
 
-    await pills.getByRole('link', { name: 'Eventos actuales' }).click();
+    await pills.getByRole('link', { name: 'Eventos', exact: true }).click();
     await page.waitForURL('**/events?scope=active');
-    await expect(pills.getByRole('link', { name: 'Eventos actuales' })).toHaveAttribute('aria-current', 'page');
+    await expect(pills.getByRole('link', { name: 'Eventos', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   test('el botón «+» crea tarea o evento desde cualquier pantalla y «n» abre la tarea nueva', async ({

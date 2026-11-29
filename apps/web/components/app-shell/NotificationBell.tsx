@@ -137,14 +137,24 @@ export function NotificationBell() {
     return () => window.clearTimeout(id);
   }, [ringing]);
 
+  /** Si el servidor no guarda la lectura, el aviso vuelve a «sin leer» y se dice (estados-44), sin campanazo. */
+  const failToast = useCallback((title: string) => {
+    const toast: LiveToast = { key: 'bell-error', type: 'system', title, onOpen: () => undefined };
+    setToasts((prev) => [toast, ...prev.filter((t) => t.key !== toast.key)].slice(0, 3));
+  }, []);
+
   const markRead = useCallback(
     async (n: Notice) => {
       if (n.readAt) return;
       setItems((prev) => prev.map((i) => (i.id === n.id ? { ...i, readAt: new Date().toISOString() } : i)));
       setCount((c) => Math.max(0, c - 1));
-      await api(`/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => null);
+      await api(`/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {
+        setItems((prev) => prev.map((i) => (i.id === n.id ? { ...i, readAt: null } : i)));
+        setCount((c) => c + 1);
+        failToast('No pudimos marcar el aviso como leído. Intenta de nuevo.');
+      });
     },
-    [],
+    [failToast],
   );
 
   useRealtime<{ notification?: Notice; unread?: number }>('notification:new', (p) => {
@@ -294,9 +304,14 @@ export function NotificationBell() {
   }
 
   async function markAll() {
+    const before = { items, count };
     setCount(0);
     setItems((prev) => prev.map((i) => ({ ...i, readAt: i.readAt || new Date().toISOString() })));
-    await api(`/notifications/read-all?entity=${entity}`, { method: 'POST' }).catch(() => null);
+    await api(`/notifications/read-all?entity=${entity}`, { method: 'POST' }).catch(() => {
+      setItems(before.items);
+      setCount(before.count);
+      failToast('No pudimos marcar los avisos como leídos. Intenta de nuevo.');
+    });
   }
 
   const unreadItems = items.filter((i) => !i.readAt);
@@ -395,7 +410,7 @@ export function NotificationBell() {
               Enviados
             </Link>
             <Link href="/settings#avisos" className="btn-quiet" onClick={() => setOpen(false)}>
-              Preferencias
+              Preferencias de avisos
             </Link>
           </div>
         </div>

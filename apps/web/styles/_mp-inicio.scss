@@ -554,6 +554,9 @@ a.mz-row:focus-visible {
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--tile-pad);
     scrollbar-width: none;
+    /* Desvanecido a la derecha: dice que la tira sigue (los 14 días no caben en 390 px). */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
 
   .home .mz-days__row::-webkit-scrollbar {

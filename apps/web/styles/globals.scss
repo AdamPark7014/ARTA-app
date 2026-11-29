@@ -372,26 +372,6 @@ time {
   height: auto;
 }
 
-.brand-wordmark {
-  display: grid;
-  gap: 7px;
-  line-height: 1;
-}
-
-/* «EXPLANADA» en Outfit 800, relleno con el degradado plata. */
-.brand-wordmark__mark {
-  font-family: var(--font-brand);
-  font-weight: 800;
-  font-size: 24px;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: var(--text);
-  background: linear-gradient(135deg, #ffffff 0%, #c7ccd4 60%, #8e95a0 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
 /* Segmentado Arta | Auditorio. */
 .entity-switch {
   display: grid;
@@ -1200,38 +1180,6 @@ time {
   font-size: 0.9rem;
 }
 
-.empty-state {
-  padding: 1.75rem 1rem;
-  max-width: 40rem;
-  text-align: center;
-  margin: 0 auto;
-}
-
-.empty-state h3 {
-  margin: 0 0 0.5rem;
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  font-weight: 560;
-}
-
-.empty-state p {
-  margin: 0 auto 1rem;
-  max-width: 28rem;
-}
-
-.empty-state ol {
-  margin: 0.75rem auto 1.25rem;
-  padding-left: 1.2rem;
-  color: var(--muted);
-  line-height: 1.55;
-  text-align: left;
-  max-width: 24rem;
-}
-
-.empty-state li {
-  margin-bottom: 0.35rem;
-}
-
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1588,19 +1536,6 @@ select.field option {
 .login-wordmark {
   display: grid;
   gap: 8px;
-}
-
-.login-wordmark .brand-wordmark__mark {
-  font-size: clamp(30px, 4vw, 40px);
-  letter-spacing: 2px;
-}
-
-.login-wordmark__sub {
-  color: var(--text-3);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 3px;
-  text-transform: uppercase;
 }
 
 .login-tagline {
@@ -4834,16 +4769,7 @@ body.site-nav-open {
   background: var(--bg-elev);
   border-bottom: 1px solid var(--line);
 }
-/* Botones secundarios de la hoja: claros como la hoja, en los dos temas.
-   El primario conserva el acento (tinta o plata) con su propio texto. */
-.sheet-toolbar .btn.ghost {
-  color: #1a2330 !important;
-  background-color: #ffffff !important;
-  border-color: #b8c2ce !important;
-}
-.sheet-toolbar .btn.ghost:hover {
-  background-color: #f0f3f6 !important;
-}
+/* Las herramientas de la hoja son .sheet-tool y sus colores viven en `_sheet-excel.scss`. */
 
 .sheet-tabs {
   display: flex;
@@ -4856,28 +4782,8 @@ body.site-nav-open {
 }
 
 .sheet-tab {
-  border: 1px solid #d0d7e0;
-  background: #fff;
-  color: #5b6b7c;
   font: inherit;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.7rem;
-  border-radius: 6px 6px 0 0;
   cursor: pointer;
-  line-height: 1.2;
-}
-
-.sheet-tab:focus-visible {
-  outline: 2px solid #217346;
-  outline-offset: 1px;
-}
-
-.sheet-tab.is-active {
-  color: #1a2330;
-  background: #fff;
-  border-color: #b7c4b8;
-  font-weight: 600;
-  box-shadow: 0 -2px 0 #217346 inset;
 }
 
 .sheet-toolbar__actions {
@@ -4908,9 +4814,6 @@ body.site-nav-open {
   grid-template-columns: 4.5rem auto minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
-  min-height: 2.25rem;
-  background: #fff;
-  border-top: 1px solid var(--line);
 }
 
 .sheet-fxbar__ref {
@@ -4921,9 +4824,6 @@ body.site-nav-open {
   font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #1a2330;
-  background: #eef2f6;
-  border-right: 1px solid #d5dde6;
   letter-spacing: 0.02em;
   min-width: 0;
 }
@@ -4933,12 +4833,7 @@ body.site-nav-open {
   align-items: center;
   justify-content: center;
   width: 1.9rem;
-  font-size: 0.72rem;
-  font-weight: 700;
   font-style: italic;
-  color: #5b6b7c;
-  background: #f7f9fc;
-  border-right: 1px solid #e6ebf1;
   user-select: none;
 }
 
@@ -4946,36 +4841,18 @@ body.site-nav-open {
   width: 100% !important;
   min-width: 0;
   margin: 0 !important;
-  padding: 0.45rem 0.7rem !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: #fff !important;
-  color: #1a2330 !important;
-  font-size: 0.86rem !important;
-  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   box-shadow: none !important;
 }
 
-.sheet-fxbar__input:focus {
-  outline: none;
-  background: #f3fbf6 !important;
-  box-shadow: inset 0 0 0 2px #217346 !important;
-}
-
+.sheet-fxbar__input:focus,
 .sheet-fxbar__input:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px #217346 !important;
 }
 
 .sheet-fxbar__input:disabled {
-  color: #8a96a3 !important;
-  background: #fafbfc !important;
   cursor: default;
-}
-
-/* Mejora de contraste del cursor en la barra de fórmulas */
-.sheet-fxbar__input {
-  caret-color: #1a2330;
 }
 
 /* Coach de primer uso (hoja / documento) */
@@ -5092,44 +4969,32 @@ body.site-nav-open {
 }
 
 .sheet-state {
-  padding: 1.35rem 1.1rem;
-  border: 1px dashed #c5cdd8;
-  border-radius: 8px;
-  background: #f7f9fc;
+  padding: 24px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card-bg);
   text-align: center;
 }
 
-.sheet-state--loading {
-  border-style: solid;
-  border-color: #d0d7e0;
-}
-
+/* Sin fondo rosa ni borde rojo: dentro va el ErrorState del sistema (estados-38). */
 .sheet-state--error {
-  border-color: #e2b4b4;
-  border-style: solid;
-  background: #fff6f6;
-}
-
-.sheet-state--empty {
-  background: #fafbfc;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .sheet-state__title {
-  margin: 0 0 0.35rem;
-  font-size: 0.95rem;
-  font-weight: 650;
-  color: #1a2330;
+  margin: 0 0 4px;
+  font-size: var(--fs-16, 16px);
+  font-weight: 600;
+  color: var(--text);
 }
 
 .sheet-state__hint {
-  margin: 0.2rem 0 0;
-  font-size: 0.84rem;
-  color: #5b6b7c;
+  margin: 4px 0 0;
+  font-size: var(--fs-14, 14px);
+  color: var(--muted);
   line-height: 1.4;
-}
-
-.sheet-state--error .sheet-state__title {
-  color: #8a2b2b;
 }
 
 /* La cinta de herramientas, el rango, el menú contextual y la barra de estado

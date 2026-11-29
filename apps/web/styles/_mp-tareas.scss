@@ -1604,6 +1604,9 @@ html[data-entity] .tk-page .board-card__move {
     grid-auto-columns: 85%;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--sp-16);
+    /* La columna que se asoma se desvanece: se lee como «sigue», no como un corte. */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
 
   html[data-entity] .tk-page .board-card__move {

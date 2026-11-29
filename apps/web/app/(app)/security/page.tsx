@@ -277,7 +277,7 @@ export default function SecurityPage() {
               ) : !devices.data.length ? (
                 <EmptyLite icon="✦" title="Aún no te llegan avisos" text="Abre la app en tu teléfono o activa los avisos en Configuración." />
               ) : (
-                <ul className="eq-list" aria-label="Dispositivos con notificaciones">
+                <ul className="eq-list" aria-label="Dispositivos que reciben avisos">
                   {devices.data.map((d) => (
                     <li key={d.id} className="eq-item">
                       <span className="eq-item__icon" aria-hidden>

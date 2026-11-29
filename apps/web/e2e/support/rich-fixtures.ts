@@ -2809,7 +2809,7 @@ const NOTIFICATIONS = [
   },
   {
     id: 'ntf-rich-2',
-    type: 'po.pending',
+    type: 'po.requested',
     title: 'Nueva orden de compra por autorizar: Audio Profesional del Centro y Renta de Equipo Escénico, S.A. de C.V.',
     body: `${EVT1.name} · ${PURCHASE_ORDERS[0].amount.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })} · Transferencia`,
     linkUrl: `/events/${EVT1_ID}?tab=ocs`,
@@ -2831,7 +2831,7 @@ const NOTIFICATIONS = [
   },
   {
     id: 'ntf-rich-4',
-    type: 'checklist.delivered',
+    type: 'checklist.submitted',
     title: 'Formato entregado para autorizar: Seguridad, protección civil y servicios médicos',
     body: 'Gerardo Treviño Salcedo lo mandó a revisión con 35 % de avance.',
     linkUrl: `/events/${EVT1_ID}?tab=checklists&checklist=chk-rich-seguridad`,
@@ -2842,7 +2842,7 @@ const NOTIFICATIONS = [
   },
   {
     id: 'ntf-rich-5',
-    type: 'advance.pending',
+    type: 'advance.requested',
     title: 'Anticipo por aprobar: Anticipo de hospedaje para la banda y staff técnico',
     body: '$48,500.00 · solicitado por Bernardo Sandoval Echeverría',
     linkUrl: '/advances?advance=adv-rich-1',

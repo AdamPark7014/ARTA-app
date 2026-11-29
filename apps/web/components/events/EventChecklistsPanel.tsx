@@ -83,6 +83,11 @@ type EventChecklistsPanelProps = {
   onRestoreVersion: (versionId: string) => Promise<void>;
   /** Recarga el evento cuando se guarda una copia anotada del PDF */
   onFilesChanged: () => void | Promise<void>;
+  /**
+   * La gente de la entidad del evento que la página ya pidió: con ella el panel no vuelve a pedir
+   * `/users/directory` (rendimiento-17). Sin la prop, el panel la pide por su cuenta.
+   */
+  directory?: ReadonlyArray<{ id: string; fullName: string }>;
 };
 
 /**
@@ -320,6 +325,7 @@ export function EventChecklistsPanel({
   onSignChecklist,
   onRestoreVersion,
   onFilesChanged,
+  directory,
 }: EventChecklistsPanelProps) {
   const searchParams = useSearchParams();
   // Cada aviso y mosaico abre su grupo: `?ver=pendientes` → «Por completar», `?ver=revision` →
@@ -332,9 +338,14 @@ export function EventChecklistsPanel({
   const eventDone = isEventDone(event);
   const canManage = !closed && canCreateFormats(access, event.entity);
   // A quién se le puede asignar un formato: la gente activa que trabaja en la entidad del evento.
-  const [people, setPeople] = useState<Array<{ id: string; fullName: string }>>([]);
+  const [fetchedPeople, setPeople] = useState<Array<{ id: string; fullName: string }>>([]);
+  const people = useMemo(
+    () => (directory ? directory.map((r) => ({ id: r.id, fullName: r.fullName })) : fetchedPeople),
+    [directory, fetchedPeople],
+  );
+  const hasDirectory = !!directory;
   useEffect(() => {
-    if (!canManage) return;
+    if (!canManage || hasDirectory) return;
     let alive = true;
     api<Array<{ id: string; fullName: string }>>(`/users/directory?entity=${encodeURIComponent(event.entity)}`)
       .then((rows) => alive && setPeople(rows.map((r) => ({ id: r.id, fullName: r.fullName }))))
@@ -343,7 +354,7 @@ export function EventChecklistsPanel({
     return () => {
       alive = false;
     };
-  }, [canManage, event.entity]);
+  }, [canManage, event.entity, hasDirectory]);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [annotating, setAnnotating] = useState(false);
   /**
@@ -687,7 +698,7 @@ export function EventChecklistsPanel({
               title="Este evento aún no tiene formatos"
               text={
                 canManage
-                  ? 'Agrega los formatos que el equipo debe llenar: rider, hospedaje, seguridad…'
+                  ? 'Elige de las plantillas los que lleva el evento.'
                   : 'Quien dirige el evento los agrega; aquí aparecerán para llenarlos.'
               }
             >

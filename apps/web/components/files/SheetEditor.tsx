@@ -23,6 +23,7 @@ import type { SaveFile } from '@/lib/file-save';
 import { api, userMessage } from '@/lib/api';
 import { openGeneratedTab } from '@/lib/open-tab';
 import { ExpandBox } from '@/components/ui/ExpandBox';
+import { ErrorState } from '@/components/ui/LoadState';
 import { RevisionHistory } from '@/components/ui/RevisionHistory';
 import { useSaveHotkey } from '@/lib/use-save-hotkey';
 import { useDirtyGuard } from '@/lib/use-dirty-guard';
@@ -263,6 +264,8 @@ export function SheetEditor({
   const [showHistory, setShowHistory] = useState(false);
   const [revKey, setRevKey] = useState(0);
   const [error, setError] = useState('');
+  /** Sube con «Reintentar» cuando la hoja no abrió: vuelve a pedir el archivo. */
+  const [openTry, setOpenTry] = useState(0);
   const [msg, setMsg] = useState('');
   const { user } = useUser();
   // El historial en PDF (`/audit/resource/FILE/:id/pdf`) es de dirección, como en el API.
@@ -684,7 +687,7 @@ export function SheetEditor({
       .catch((e) => {
         if (!cancelled) {
           console.warn('[SheetEditor] no se pudo abrir la hoja', e);
-          setError('No pudimos abrir esta hoja. Recarga la página; si sigue igual, descárgala desde «⋯».');
+          setError('No pudimos abrir la hoja.');
         }
       })
       .finally(() => {
@@ -693,7 +696,7 @@ export function SheetEditor({
     return () => {
       cancelled = true;
     };
-  }, [url, fileId, loadSheet]);
+  }, [url, fileId, loadSheet, openTry]);
 
   // Estilo real (merges, negritas, relleno, bordes, anchos) — sin esto la
   // hoja no revienta, solo se ve como antes: liso, un dato por celda.
@@ -1722,8 +1725,16 @@ export function SheetEditor({
   }
   if (error && !grid.length) {
     return (
-      <div className="sheet-state sheet-state--error" role="alert">
-        <p className="sheet-state__title">{error}</p>
+      <div className="sheet-state sheet-state--error">
+        <ErrorState
+          title="No pudimos abrir la hoja"
+          detail="Vuelve a intentarlo; si sigue igual, descarga el archivo y ábrelo en Excel."
+          onRetry={() => setOpenTry((n) => n + 1)}
+        >
+          <a className="btn-quiet" href={fileId ? `/api/files/${fileId}/inline` : url} download={fileName || true}>
+            Descargar archivo
+          </a>
+        </ErrorState>
       </div>
     );
   }
@@ -1916,7 +1927,8 @@ export function SheetEditor({
                 ) : null}
                 {fileId ? (
                   <button
-                    className="sheet-tool sheet-tool--primary sheet-toolbar__primary"
+                    // En Campaña el principal es el del mosaico de tinta («Entregar para autorizar»): aquí va en contorno.
+                    className={campaign ? 'sheet-tool sheet-toolbar__primary' : 'sheet-tool sheet-tool--primary sheet-toolbar__primary'}
                     type="button"
                     disabled={exporting || saving}
                     onClick={() => void exitAsPdf()}

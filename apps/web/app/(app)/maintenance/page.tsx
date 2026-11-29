@@ -23,7 +23,7 @@ type EventRow = {
 
 type Row = EventRow & { formats: Checklist[]; avg: number };
 
-const VENUE = 'Auditorio Arema Explanada';
+const VENUE = 'Auditorio';
 
 function isMaintenance(c: Checklist) {
   return c.template?.key === 'MANTENIMIENTO' || /manten/i.test(c.title);
@@ -103,7 +103,7 @@ export default function MaintenancePage() {
       <div className="stack page-workspace op-maint">
         <PageHeader
           title="Mantenimiento"
-          description="Formatos de mantenimiento de los eventos de renta del Auditorio Arema."
+          description="Formatos de mantenimiento de los eventos de renta del Auditorio."
           pending={!events && !error}
           lead={
             events && allFormats.length ? (
@@ -169,7 +169,7 @@ export default function MaintenancePage() {
                   <span className="eq-card__count">{q.trim() ? `${filtered.length} de ${rows.length}` : rows.length}</span>
                 </h2>
                 <div className="op-log__tools" role="search">
-                  <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento o sede" label="Buscar eventos" maxWidth={300} />
+                  <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento o recinto" label="Buscar eventos" maxWidth={300} />
                 </div>
               </header>
 

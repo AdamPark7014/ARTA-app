@@ -29,7 +29,9 @@ import { createPortal } from 'react-dom';
  * - `busy`: mientras guarda, ni Esc, ni clic fuera, ni la × la cierran.
  * - `initialFocus`: ref del control que recibe el foco; si no, `[data-autofocus]`, luego
  *   el primer campo y, si no hay, el título.
- * - `size`: 'sm' 420 px · 'md' 560 px (por defecto) · 'lg' 760 px.
+ * - `size`: 'sm' 420 px · 'md' 560 px (por defecto) · 'lg' 760 px · 'side' hoja lateral de 560 px
+ *   a toda la altura, pegada a la derecha (altas largas: persona, conexión). En el teléfono todas
+ *   salen como hoja desde abajo.
  * - Las preguntas de sí/no van con `askConfirm` (AskDialog), no con esta ventana.
  */
 
@@ -41,7 +43,7 @@ type Props = {
   /** Una línea bajo el título: qué se va a hacer. */
   description?: ReactNode;
   footer?: ReactNode;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'side';
   busy?: boolean;
   initialFocus?: RefObject<HTMLElement | null>;
   /** Texto accesible de la ×. */
@@ -204,7 +206,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="layer-backdrop"
+      className={size === 'side' ? 'layer-backdrop layer-backdrop--side' : 'layer-backdrop'}
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) requestClose();

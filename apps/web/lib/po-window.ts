@@ -57,14 +57,21 @@ export function savePoWindow(config: PoWindowConfig) {
   });
 }
 
-/** Estado de los días de cobro; `null` mientras carga o si falla. */
+/** ¿La respuesta tiene la forma esperada? Un proxy o un API viejo pueden mandar otra cosa. */
+export function isPoWindowState(value: unknown): value is PoWindowState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const config = (value as Partial<PoWindowState>).config;
+  return !!config && typeof config === 'object' && typeof config.enabled === 'boolean';
+}
+
+/** Estado de los días de cobro; `null` mientras carga, si falla o si la respuesta no tiene la forma esperada. */
 export function usePoWindow(): PoWindowState | null {
   const [state, setState] = useState<PoWindowState | null>(null);
   useEffect(() => {
     let cancelled = false;
     fetchPoWindow()
       .then((s) => {
-        if (!cancelled) setState(s);
+        if (!cancelled) setState(isPoWindowState(s) ? s : null);
       })
       .catch(() => undefined);
     return () => {
@@ -76,7 +83,7 @@ export function usePoWindow(): PoWindowState | null {
 
 /** Los días en palabras cuando la regla está activa. */
 export function payDaysLabel(state: PoWindowState | null | undefined): string | undefined {
-  return state?.config.enabled ? state.scheduleLabel : undefined;
+  return state?.config?.enabled ? state.scheduleLabel : undefined;
 }
 
 /**
@@ -84,7 +91,7 @@ export function payDaysLabel(state: PoWindowState | null | undefined): string | 
  * «Cobro el miércoles». `null` si hoy sí se puede (o aún no se sabe).
  */
 export function payBlockedLabel(state: PoWindowState | null | undefined): string | null {
-  if (!state || !state.config.enabled) return null;
+  if (!state?.config?.enabled) return null;
   const canPay = state.canPayNow ?? (state.open || !!state.bypass);
   if (canPay) return null;
   return state.nextOpenLabel ? `Cobro ${state.nextOpenLabel}` : 'Hoy no es día de cobro';

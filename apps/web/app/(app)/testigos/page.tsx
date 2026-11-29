@@ -77,7 +77,7 @@ export default function TestigosPage() {
             <EmptyLite
               icon="+"
               title="Aún no hay eventos con campaña"
-              text="Cuando haya shows en este negocio, aquí eliges el evento y subes sus testigos."
+              text="Cuando haya eventos en este negocio, aquí eliges uno y subes sus testigos."
             />
           </div>
         ) : selected ? (

@@ -80,7 +80,7 @@ export function EventEditModal({ event, open, onClose, onSaved, flash }: Props) 
           void save();
         }}
       >
-        <EventFields value={form} onChange={setForm} errors={errors} />
+        <EventFields value={form} onChange={setForm} errors={errors} largeName={false} />
         {error ? (
           <p className="fx-problem" role="alert">
             {error}

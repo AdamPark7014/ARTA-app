@@ -341,7 +341,7 @@ test.describe('Menú', () => {
     await expect(page.getByRole('heading', { name: 'Testigos de publicidad' }).first()).toBeVisible();
     await openMenu(page);
     await expect(nav(page).getByRole('link', { name: 'Testigos de publicidad' })).toHaveCount(1);
-    await expect(nav(page).getByRole('link', { name: 'Eventos actuales' })).toHaveCount(0);
+    await expect(nav(page).getByRole('link', { name: 'Eventos', exact: true })).toHaveCount(0);
     await expect(nav(page).getByRole('link', { name: 'Órdenes de compra' })).toHaveCount(0);
   });
 });
@@ -485,9 +485,11 @@ test.describe('Usuarios', () => {
     } as never);
     await page.goto('/users');
     // El alta se abre con el botón del encabezado.
-    await page.getByRole('button', { name: 'Nuevo integrante' }).click();
+    await page.getByRole('button', { name: 'Nueva persona' }).first().click();
     await page.getByRole('radio', { name: /Catering/ }).check({ force: true });
     await expect(page.getByText('Iliana: ve la información general y edita solo catering.')).toBeVisible();
+    // El detalle de lo que verá va plegado dentro de la hoja de alta.
+    await page.getByText('Ver qué podrá hacer').click();
     const preview = page.locator('.role-preview__entity').first();
     await expect(preview.getByText('En Arta')).toBeVisible();
     await expect(preview.locator('.role-preview__item', { hasText: 'Formatos' })).toContainText('Solo catering');

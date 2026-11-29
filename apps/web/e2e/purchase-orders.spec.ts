@@ -61,12 +61,12 @@ async function openOcs(
 }
 
 test.describe('Órdenes de compra · el comprobante', () => {
-  // Junta 23-10-2026: el estado dice qué falta («Autorizada · sin comprobante»),
+  // Junta 23-10-2026: el estado dice qué falta («Por pagar sin comprobante»),
   // no solo «Por pagar». Sin `state` del API, el panel lo arma con el estatus.
   test('en efectivo no se pide comprobante y se puede pagar', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, [po({ paymentMethod: 'EFECTIVO' })]);
 
-    await expect(page.getByRole('cell', { name: 'Autorizada · sin pagar' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Por pagar' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Marcar pagada' })).toBeEnabled();
   });
 
@@ -76,11 +76,11 @@ test.describe('Órdenes de compra · el comprobante', () => {
   }) => {
     await openOcs(page, baseURL!, [po({ paymentMethod: 'TRANSFERENCIA' })]);
 
-    await expect(page.getByRole('cell', { name: 'Autorizada · sin comprobante' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Por pagar sin comprobante' })).toBeVisible();
     // El botón no está: antes estaba deshabilitado y sin motivo a la vista.
     await expect(page.getByRole('button', { name: 'Marcar pagada' })).toHaveCount(0);
     // Al abrirla, el detalle dice qué falta y qué hacer.
-    await page.getByRole('button', { name: 'Comprobante' }).click();
+    await page.getByRole('button', { name: 'Subir comprobante' }).click();
     await expect(page.getByText(/Falta el comprobante: súbelo/i)).toBeVisible();
   });
 
@@ -92,14 +92,14 @@ test.describe('Órdenes de compra · el comprobante', () => {
       }),
     ]);
 
-    await expect(page.getByRole('cell', { name: 'Autorizada · sin pagar' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Por pagar' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Marcar pagada' })).toBeEnabled();
   });
 
   test('mientras no la autoricen, la orden espera', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, [po({ status: 'PENDING_AUTH' })]);
 
-    await expect(page.getByRole('cell', { name: 'Sin autorizar' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Por autorizar' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Marcar pagada' })).toHaveCount(0);
   });
 
@@ -134,8 +134,8 @@ test.describe('Órdenes de compra · el comprobante', () => {
     ]);
 
     const chips = page.getByRole('group', { name: 'Filtrar por lo que le falta' });
-    await expect(chips.getByRole('button', { name: /Autorizada · sin comprobante\s*2/ })).toBeVisible();
-    await chips.getByRole('button', { name: /Autorizada · sin pagar\s*1/ }).click();
+    await expect(chips.getByRole('button', { name: /Por pagar sin comprobante\s*2/ })).toBeVisible();
+    await chips.getByRole('button', { name: /^Por pagar\s*1/ }).click();
     await expect(page.getByRole('button', { name: /^Catering Sol/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Audio Puebla/ })).toHaveCount(0);
   });
@@ -170,7 +170,7 @@ test.describe('Órdenes de compra · torre', () => {
     });
     await page.goto('/purchase-orders?estado=no_proof');
 
-    await expect(page.getByRole('button', { name: /Autorizada · sin comprobante\s*1/, pressed: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Por pagar sin comprobante\s*1/, pressed: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Audio Puebla/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Luces Centro/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Catering Sol/ })).toHaveCount(0);
@@ -331,17 +331,17 @@ test.describe('Órdenes de compra · inicio', () => {
     await page.goto('/dashboard');
 
     const panel = page.locator('section[aria-labelledby="home-approvals"]');
-    await expect(panel.getByRole('link', { name: /OC sin autorizar/ })).toHaveAttribute(
+    await expect(panel.getByRole('link', { name: /OC por autorizar/ })).toHaveAttribute(
       'href',
       '/purchase-orders?estado=unauthorized',
     );
-    await expect(panel.getByRole('link', { name: /OC autorizadas sin comprobante/ })).toBeVisible();
-    await expect(panel.getByRole('link', { name: /OC sin autorizar/ })).toContainText('1 con más de 7 días');
+    await expect(panel.getByRole('link', { name: /OC por pagar sin comprobante/ })).toBeVisible();
+    await expect(panel.getByRole('link', { name: /OC por autorizar/ })).toContainText('1 con más de 7 días');
     // Lo pagado y completo no espera a nadie.
     await expect(panel.getByText(/completa/i)).toHaveCount(0);
     // El mosaico «Por pagar» desglosa el monto por lo que le falta a cada grupo.
     const bars = page.locator('.mz-bars');
-    await expect(bars.getByRole('link', { name: /Sin autorizar/ })).toContainText('2 órdenes');
-    await expect(bars.getByRole('link', { name: /Sin comprobante/ })).toContainText('1 orden');
+    await expect(bars.getByRole('link', { name: /Por autorizar/ })).toContainText('2 órdenes');
+    await expect(bars.getByRole('link', { name: /sin comprobante/ })).toContainText('1 orden');
   });
 });
