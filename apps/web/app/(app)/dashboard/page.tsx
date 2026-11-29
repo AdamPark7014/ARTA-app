@@ -1,15 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { EmptyLite } from '@/components/ui/Lite';
-import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { EmptyLite, Pill } from '@/components/ui/Lite';
+import { ErrorState, useLoad } from '@/components/ui/LoadState';
+import { PageHeader } from '@/components/ui/PageChrome';
 import { api } from '@/lib/api';
 import { canAccessEventOps, userHasPermission, visibleNavItems } from '@/lib/access-matrix';
-import { canEditEventInfo, canSeeModule } from '@arta/rbac';
+import { canApproveFormat, canEditEventInfo, canSeeModule } from '@arta/rbac';
 import { useUser } from '@/lib/user-context';
-import { moneyKpi } from '@/lib/format';
+import { moneyKpi, pct } from '@/lib/format';
 
 /** Lo que el inicio usa de `/analytics/overview` (la API trae más; aquí no se inventa nada). */
 type Overview = {
@@ -26,40 +27,80 @@ type Overview = {
   atRisk: Array<{ id: string; name: string; avgProgress: number; risk: string; daysToShow: number | null }>;
   upcoming: Array<{ id: string; name: string; artist?: string | null; startsAt: string; avgProgress: number }>;
   /** Activos y borradores con su fecha: de aquí salen los shows de hoy que ya empezaron. */
-  eventHealth?: Array<{
+  eventHealth: Array<{
     id: string;
     name: string;
     artist?: string | null;
     startsAt: string | null;
     avgProgress: number;
+    /** Formatos entregados que esperan visto bueno en ese evento. */
+    reviewChecklists?: number;
   }>;
   alerts: Array<{ severity: string; code: string; message: string; href?: string }>;
   /** OC por estado preciso (`po-state.ts`); un API viejo no lo manda. */
   poStates?: Array<{ key: string; count: number; amount: number; over7: number; oldestDays: number }>;
 };
 
+const ZERO_KPIS: Overview['kpis'] = {
+  eventsActive: 0,
+  upcoming14d: 0,
+  avgOpsProgress: 0,
+  pendingAuthorized: 0,
+  openTasks: 0,
+  overdueTasks: 0,
+  poPipelineAmount: 0,
+  poAgingOver7: 0,
+};
+
+const list = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+
 /**
- * Filas de OC en «Esperan tu visto bueno», una por lo que falta (junta 23-10-2026:
- * «más específicas, como sin pagar, sin tal»). Cada una lleva a la torre ya
- * filtrada. `who`: quién puede moverla (autoriza o paga); `fill`: hay algo que
- * hacer hoy (fuera de día de cobro solo se informa).
+ * La respuesta tal como llegue (organización nueva, API vieja o a medias): listas vacías y
+ * cifras en cero en vez de romper la pantalla («data.upcoming is not iterable»).
  */
-const PO_APPROVAL_ROWS: Array<{
-  key: string;
-  who: 'authorize' | 'pay';
-  title: string;
-  hint: string;
-  status: string;
-  tone: 'fill' | 'line';
-}> = [
-  { key: 'unauthorized', who: 'authorize', title: 'OC sin autorizar', hint: 'esperan tu visto bueno', status: 'Autorizar', tone: 'fill' },
-  { key: 'no_proof', who: 'pay', title: 'OC autorizadas sin comprobante', hint: 'súbelo para poder pagar', status: 'Subir', tone: 'fill' },
-  { key: 'unpaid', who: 'pay', title: 'OC autorizadas sin pagar', hint: 'listas para pagar hoy', status: 'Pagar', tone: 'fill' },
-  { key: 'off_pay_day', who: 'pay', title: 'OC fuera de día de cobro', hint: 'listas; se pagan el próximo día de cobro', status: 'Esperar', tone: 'line' },
-  { key: 'paid_no_proof', who: 'pay', title: 'OC pagadas sin comprobante', hint: 'falta subir el comprobante', status: 'Revisar', tone: 'line' },
+function normalize(raw: unknown): Overview {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<Overview>;
+  const kpis = { ...ZERO_KPIS };
+  for (const key of Object.keys(ZERO_KPIS) as Array<keyof Overview['kpis']>) {
+    const n = Number(o.kpis?.[key]);
+    kpis[key] = Number.isFinite(n) ? n : 0;
+  }
+  return {
+    kpis,
+    atRisk: list(o.atRisk),
+    upcoming: list<Overview['upcoming'][number]>(o.upcoming).filter((e) => !!e?.startsAt),
+    eventHealth: list(o.eventHealth),
+    alerts: list(o.alerts),
+    poStates: Array.isArray(o.poStates) ? o.poStates : undefined,
+  };
+}
+
+/** Lo que el inicio lee de `/tasks/mine` para quien no ve las tareas del equipo. */
+type MineTask = { status: string; dueAt?: string | null };
+
+/**
+ * Filas de OC en «Te toca a ti», una por lo que falta (junta 23-10-2026:
+ * «más específicas, como sin pagar, sin tal»). Cada una lleva a la torre ya
+ * filtrada. `who`: quién puede moverla (autoriza o paga).
+ */
+const PO_APPROVAL_ROWS: Array<{ key: string; who: 'authorize' | 'pay'; title: string; hint: string; verb: string }> = [
+  { key: 'unauthorized', who: 'authorize', title: 'OC sin autorizar', hint: 'esperan tu visto bueno', verb: 'Autorizar' },
+  { key: 'no_proof', who: 'pay', title: 'OC autorizadas sin comprobante', hint: 'súbelo para poder pagar', verb: 'Subir' },
+  { key: 'unpaid', who: 'pay', title: 'OC autorizadas sin pagar', hint: 'listas para pagar hoy', verb: 'Pagar' },
+  { key: 'off_pay_day', who: 'pay', title: 'OC fuera de día de cobro', hint: 'se pagan el próximo día de cobro', verb: 'Ver' },
+  { key: 'paid_no_proof', who: 'pay', title: 'OC pagadas sin comprobante', hint: 'falta subir el comprobante', verb: 'Subir' },
 ];
 
+/** Qué hay detrás del monto comprometido: una barra por lo que le falta a cada grupo de órdenes. */
+const PO_BAR_LABEL: Record<string, string> = {
+  unauthorized: 'Sin autorizar',
+  no_proof: 'Sin comprobante',
+  unpaid: 'Sin pagar',
+  off_pay_day: 'Fuera de día de cobro',
+};
+
 const ordenes = (n: number) => `${n} ${n === 1 ? 'orden' : 'órdenes'}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 type DayEvent = { id: string; name: string; artist?: string | null; startsAt: string; avgProgress: number };
 
@@ -85,10 +126,10 @@ function daysUntil(iso: string, now: Date) {
 }
 
 function daysLabel(days: number) {
-  if (days === 0) return 'Hoy';
-  if (days === 1) return 'Mañana';
-  if (days < 0) return 'Ya pasó';
-  return `En ${days} días`;
+  if (days === 0) return 'hoy';
+  if (days === 1) return 'mañana';
+  if (days < 0) return 'ya pasó';
+  return `en ${days} días`;
 }
 
 function greeting(now: Date) {
@@ -101,7 +142,7 @@ function greeting(now: Date) {
 function longDate(now: Date) {
   const weekday = now.toLocaleDateString('es-MX', { weekday: 'long' });
   const month = now.toLocaleDateString('es-MX', { month: 'long' });
-  return `${weekday} ${now.getDate()} de ${month}`;
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${now.getDate()} de ${month}`;
 }
 
 function hhmm(iso: string) {
@@ -109,53 +150,56 @@ function hhmm(iso: string) {
 }
 
 function shortDate(iso: string) {
-  return new Date(iso)
-    .toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
-    .replace('.', '');
+  return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '');
 }
 
-/** Mosaico de tinta: el saludo, el show que sigue, cómo va y un toque para entrar. */
+function shortWeekday(iso: string) {
+  const w = new Date(iso).toLocaleDateString('es-MX', { weekday: 'short' }).replace('.', '');
+  return `${w.charAt(0).toUpperCase()}${w.slice(1)}`;
+}
+
+const clampPct = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+
+/**
+ * Mosaico de tinta: el saludo, el show que sigue y cómo va. La hora es lo más grande (lo que más se
+ * consulta), el nombre debajo; un solo botón relleno en toda la pantalla.
+ */
 function HeroTile({
   show,
   now,
   hello,
   date,
-  children,
+  empty,
 }: {
   show: DayEvent | null;
   now: Date;
   hello: string;
   date: string;
-  children?: ReactNode;
+  /** Sin show cerca: título, línea y la acción que toca. */
+  empty: { title: string; text: string; action?: { href: string; label: string } };
 }) {
   const days = show ? daysUntil(show.startsAt, now) : 0;
-  const progress = show ? Math.max(0, Math.min(100, Math.round(show.avgProgress))) : 0;
+  const progress = show ? clampPct(show.avgProgress) : 0;
   const evening = show ? new Date(show.startsAt).getHours() >= 19 : false;
   const when = !show
     ? ''
     : days <= 0
-      ? `${evening ? 'Esta noche' : 'Hoy'}, ${hhmm(show.startsAt)}`
+      ? `${evening ? 'Esta noche' : 'Hoy'} a las ${hhmm(show.startsAt)}`
       : days === 1
-        ? `Mañana, ${hhmm(show.startsAt)}`
-        : `En ${days} días · ${shortDate(show.startsAt)}, ${hhmm(show.startsAt)}`;
+        ? `Mañana a las ${hhmm(show.startsAt)}`
+        : `${shortWeekday(show.startsAt)} ${shortDate(show.startsAt)}, ${hhmm(show.startsAt)}`;
   return (
     <section className="mz-tile mz-hero" aria-labelledby="home-hello">
-      <span className="mz-hero__ring mz-hero__ring--a" aria-hidden />
-      <span className="mz-hero__ring mz-hero__ring--b" aria-hidden />
       <div className="mz-hero__top">
-        <p className="mz-hero__eyebrow">
-          <span className="mz-hero__date">{date}</span>
-          <span aria-hidden> · </span>
-          <span id="home-hello" role="heading" aria-level={2}>
-            {hello}
-          </span>
+        <p className="mz-hero__hello" id="home-hello" role="heading" aria-level={2}>
+          {hello}
         </p>
-        {children ? <div className="mz-hero__actions">{children}</div> : null}
+        <p className="mz-hero__date">{date}</p>
       </div>
       {show ? (
         <>
           <p className="mz-hero__headline">
-            <span className="mz-hero__when">{when}</span>
+            <span className="mz-hero__when t-num">{when}</span>
             <span className="mz-hero__name" title={show.name}>
               {show.name}
             </span>
@@ -163,8 +207,8 @@ function HeroTile({
           <div className="mz-hero__foot">
             <div className="mz-hero__progress">
               <div className="mz-hero__progress-head">
-                <span>Formatos listos</span>
-                <span className="t-num">{progress} %</span>
+                <span>Avance de formatos{days > 1 ? `, ${daysLabel(days)}` : ''}</span>
+                <span className="t-num">{pct(progress)}</span>
               </div>
               <span className="mz-hero__bar" aria-hidden>
                 <i style={{ width: `${progress}%` }} />
@@ -181,53 +225,64 @@ function HeroTile({
           </div>
         </>
       ) : (
-        <p className="mz-hero__headline">
-          <span className="mz-hero__when">Sin shows cerca</span>
-          <span className="mz-hero__name">No hay shows en los próximos 14 días.</span>
-        </p>
+        <>
+          <p className="mz-hero__headline">
+            <span className="mz-hero__when">{empty.title}</span>
+            <span className="mz-hero__name">{empty.text}</span>
+          </p>
+          {empty.action ? (
+            <div className="mz-hero__foot mz-hero__foot--end">
+              <Link className="mz-hero__go" href={empty.action.href}>
+                {empty.action.label}
+              </Link>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );
 }
 
-/** Fila de «Te toca a ti»: cuántas, qué son y el botón que las resuelve. La primera va en tinta. */
-function TurnRow({
-  title,
-  count,
-  sub,
-  amount,
-  status,
-  href,
-  lead,
-}: {
+type Turn = {
+  key: string;
   title: string;
   count?: number;
   sub?: string;
-  amount?: string;
-  status: string;
+  verb: string;
   href?: string;
-  lead: boolean;
-}) {
-  const detail = [amount, sub].filter(Boolean).join(' · ');
+};
+
+/** Renglón de «Te toca a ti»: cuántas, qué son y el verbo que las resuelve (pista, no botón: el renglón entero es la liga). */
+function TurnRow({ title, count, sub, verb, href }: Omit<Turn, 'key'>) {
   const body = (
     <>
-      {count != null ? <span className="mz-turn__n t-num">{count}</span> : null}
+      {count != null ? (
+        <span className="mz-turn__n t-num">{count}</span>
+      ) : (
+        <span className="mz-turn__n mz-turn__n--mark" aria-hidden>
+          $
+        </span>
+      )}
       <span className="mz-turn__main">
         <span className="mz-turn__title">{title}</span>
-        {detail ? <small className="mz-turn__sub">{detail}</small> : null}
+        {sub ? <small className="mz-turn__sub">{sub}</small> : null}
       </span>
-      <span className="mz-turn__act">{status}</span>
+      <span className="mz-turn__act">
+        <span className="mz-turn__verb">{verb}</span>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden focusable="false">
+          <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
     </>
   );
-  const cls = `mz-turn ${lead ? 'is-lead' : ''}`;
   return (
     <li>
       {href ? (
-        <Link className={cls} href={href}>
+        <Link className="mz-turn" href={href}>
           {body}
         </Link>
       ) : (
-        <div className={cls}>{body}</div>
+        <div className="mz-turn">{body}</div>
       )}
     </li>
   );
@@ -253,9 +308,7 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
     <section className="mz-tile mz-days" aria-labelledby="home-days">
       <div className="mz-tile__head">
         <h3 id="home-days">Próximos 14 días</h3>
-        <span className="mz-tile__meta">
-          {total === 0 ? 'Sin shows' : total === 1 ? '1 show' : `${total} shows`} · toca un día para abrirlo
-        </span>
+        <span className="mz-tile__meta">{total === 0 ? 'Sin shows' : plural(total, 'show', 'shows')}</span>
       </div>
       <ol className="mz-days__row">
         {days.map(({ d, i, shows }) => {
@@ -269,7 +322,8 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
                 className={`mz-day ${i === 0 ? 'is-today' : ''} ${shows.length ? 'has-shows' : ''}`}
                 href={href}
                 aria-label={label}
-                title={shows.map((e) => e.name).join(' · ') || undefined}
+                aria-current={i === 0 ? 'date' : undefined}
+                title={shows.map((e) => e.name).join('\n') || undefined}
               >
                 <span className="mz-day__w" aria-hidden>
                   {DAY_LETTER[d.getDay()]}
@@ -291,57 +345,86 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
   );
 }
 
-/** Fila de «Esperan tu visto bueno»: monto (o «—») y estado lleno / borde. */
-function ApprovalRow({
-  title,
-  sub,
-  amount,
-  status,
-  tone,
-  href,
-}: {
-  title: string;
-  count?: number;
-  sub?: string;
-  amount?: string;
-  status: string;
-  /** `fill` = requiere acción; `line` = informativo. */
-  tone: 'fill' | 'line';
-  href?: string;
-}) {
+/** Renglón de «Requiere atención»: qué, cómo va y su estado en una píldora con punto (nunca relleno). */
+function AttentionRow({ title, sub, state, tone, href }: { title: string; sub?: string; state: string; tone: string; href?: string }) {
   const body = (
     <>
-      <span className="ap-row__main">
-        <span className="ap-row__title">{title}</span>
-        {sub ? <small className="ap-row__sub">{sub}</small> : null}
+      <span className="mz-row__main">
+        <span className="mz-row__title">{title}</span>
+        {sub ? <small className="mz-row__sub">{sub}</small> : null}
       </span>
-      <span className="ap-row__amount t-num">{amount ?? ''}</span>
-      <span className={`state state--${tone}`}>{status}</span>
+      <Pill tone={tone}>{state}</Pill>
     </>
   );
   return (
     <li>
       {href ? (
-        <Link className="ap-row" href={href}>
+        <Link className="mz-row" href={href}>
           {body}
         </Link>
       ) : (
-        <div className="ap-row">{body}</div>
+        <div className="mz-row">{body}</div>
       )}
     </li>
   );
 }
 
+function TileHead({ id, title, link }: { id: string; title: string; link?: { href: string; label: string } }) {
+  return (
+    <div className="mz-tile__head">
+      <h3 id={id}>{title}</h3>
+      {link ? (
+        <Link className="mz-tile__link" href={link.href}>
+          {link.label}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/** Esqueleto con la misma retícula que el inicio cargado: nada salta al llegar los datos. */
+function HomeSkeleton() {
+  return (
+    <div className="home-skeleton" aria-busy="true" aria-label="Cargando el inicio">
+      <div className="mz mz--top">
+        <div className="mz-tile mz-hero mz-skel">
+          <div className="skeleton skeleton--label" style={{ width: '38%' }} />
+          <div className="skeleton skeleton--value" style={{ width: '56%', height: 40, marginTop: 24 }} />
+          <div className="skeleton skeleton--value" style={{ width: '72%', height: 28, marginTop: 8 }} />
+        </div>
+        <div className="mz-tile mz-turns">
+          <div className="skeleton skeleton--label" style={{ width: '40%' }} />
+          <div className="skeleton-stack">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="skeleton skeleton--row" style={{ height: 40, marginTop: 16 }} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mz mz--figs" data-count={3}>
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="mz-tile mz-fig">
+            <div className="skeleton skeleton--label" />
+            <div className="skeleton skeleton--value" style={{ height: 40, width: '55%' }} />
+            <div className="skeleton skeleton--row" style={{ width: '100%', height: 12, marginTop: 'auto' }} />
+          </div>
+        ))}
+      </div>
+      <div className="mz-tile mz-days">
+        <div className="skeleton skeleton--label" style={{ width: '18%' }} />
+        <div className="skeleton skeleton--row" style={{ height: 64, borderRadius: 16, marginTop: 16 }} />
+      </div>
+    </div>
+  );
+}
+
 /**
- * Inicio (SISTEMA-VISUAL): saludo con la fecha, cuatro cifras, «Hoy» como línea
- * de tiempo y lo que espera tu visto bueno. Todo sale de `/analytics/overview`,
- * la misma llamada de siempre; si no hay dato, la pieza no se dibuja.
+ * Inicio (SISTEMA-VISUAL, «Mosaico»): el show que sigue en tinta, lo que te toca, tres cifras, la tira de
+ * 14 días, lo que requiere atención y hoy. Todo sale de `/analytics/overview`; quien no ve las tareas del
+ * equipo cuenta las suyas con `/tasks/mine`, para que la cifra coincida con la lista a la que lleva.
  */
 export default function DashboardPage() {
   const { entity, user } = useUser();
-  const [data, setData] = useState<Overview | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
 
   const role = user?.roleKey || '';
   const perms = user?.permissions || [];
@@ -351,35 +434,34 @@ export default function DashboardPage() {
   const canSeePo = !!user && canSeeModule(user, entity, 'po');
   const canAuthorizePo = userHasPermission(role, perms, ['po.authorize', 'everything']);
   const canPayPo = userHasPermission(role, perms, ['po.mark_paid', 'everything']);
+  // Quien no autoriza formatos no ve «Autorizar»: la hoja no le daría el botón (callejón).
+  const canApprove = !!user && canApproveFormat(user, entity, 'CUSTOM');
   const canSeeTasks = useMemo(
     () => (user ? visibleNavItems(user, entity).some((item) => item.href === '/tasks') : false),
     [user, entity],
   );
+  const team = TEAM_ROLES.has(role);
   // Las ligas a Tareas abren la vista que esa persona puede ver: el equipo o solo las suyas.
-  const tasksVista = TEAM_ROLES.has(role) ? 'equipo' : 'mias';
+  const tasksVista = team ? 'equipo' : 'mias';
+  const showMosaic = eventOps && role !== 'practicante';
 
-  useEffect(() => {
-    if (!eventOps) {
-      setData(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    api<Overview>(`/analytics/overview?entity=${entity}`)
-      .then(setData)
-      .catch((e) => setError(e instanceof Error ? e.message : 'No se pudo cargar el inicio'))
-      .finally(() => setLoading(false));
-  }, [entity, eventOps]);
+  const load = useLoad(() => api<unknown>(`/analytics/overview?entity=${entity}`).then(normalize), [entity], {
+    enabled: !!user && showMosaic,
+  });
+  const mine = useLoad(() => api<MineTask[]>(`/tasks/mine?entity=${entity}`), [entity], {
+    enabled: !!user && showMosaic && canSeeTasks && !team,
+  });
 
   const now = useMemo(() => new Date(), []);
   const firstName = user?.fullName?.split(' ')[0] || 'equipo';
+  const data = load.data;
 
   const agenda = useMemo(() => {
     if (!data) return { today: [] as DayEvent[], next: [] as DayEvent[] };
     const seen = new Set<string>();
     const all: DayEvent[] = [];
-    for (const e of [...data.upcoming, ...(data.eventHealth ?? [])]) {
-      if (!e.startsAt || seen.has(e.id)) continue;
+    for (const e of [...data.upcoming, ...data.eventHealth]) {
+      if (!e?.startsAt || seen.has(e.id)) continue;
       seen.add(e.id);
       all.push({ id: e.id, name: e.name, artist: e.artist, startsAt: e.startsAt, avgProgress: e.avgProgress });
     }
@@ -390,106 +472,20 @@ export default function DashboardPage() {
     const next = data.upcoming
       .filter((e) => !todayIds.has(e.id) && daysUntil(e.startsAt, now) > 0)
       .map((e) => ({ id: e.id, name: e.name, artist: e.artist, startsAt: e.startsAt, avgProgress: e.avgProgress }))
-      .sort(byTime)
-      .slice(0, 5);
+      .sort(byTime);
     return { today, next };
   }, [data, now]);
 
-  const k = data?.kpis;
-  const riskIds = new Set((data?.atRisk ?? []).map((e) => `/events/${e.id}`));
-  const otherAlerts = (data?.alerts ?? []).filter(
-    (a) => !COVERED_ALERTS.has(a.code) && !(a.href && riskIds.has(a.href)),
-  );
-  // Con estados precisos, una fila por lo que falta y solo lo que esta persona puede mover.
-  const poRows = data?.poStates
-    ? PO_APPROVAL_ROWS.flatMap((row) => {
-        const st = data.poStates?.find((x) => x.key === row.key);
-        if (!st || st.count === 0) return [];
-        if (row.who === 'authorize' ? !canAuthorizePo : !canPayPo) return [];
-        return [
-          {
-            key: `po-${row.key}`,
-            title: row.title,
-            count: st.count,
-            sub: `${st.over7 ? `${st.over7} con más de 7 días` : row.hint}`,
-            amount: moneyKpi(st.amount),
-            status: row.status,
-            tone: row.tone,
-            href: `/purchase-orders?estado=${row.key}`,
-          },
-        ];
-      })
-    : null;
-  const approvals = k
-    ? [
-        ...(poRows ?? []),
-        !poRows && canSeePo && k.poPipelineAmount > 0
-          ? {
-              key: 'po',
-              title: 'Órdenes de compra',
-              count: undefined as number | undefined,
-              sub: k.poAgingOver7 ? `${k.poAgingOver7} con más de 7 días` : 'Por autorizar o pagar',
-              amount: moneyKpi(k.poPipelineAmount),
-              status: 'Revisar',
-              tone: 'fill' as const,
-              // Con órdenes viejas se ve todo; si no, lo que falta autorizar.
-              href: k.poAgingOver7 ? '/purchase-orders?seccion=all' : '/purchase-orders?seccion=auth',
-            }
-          : null,
-        k.pendingAuthorized > 0
-          ? {
-              key: 'formats',
-              title: 'Formatos entregados',
-              count: k.pendingAuthorized as number | undefined,
-              sub: 'Esperan tu autorización',
-              status: 'Autorizar',
-              tone: 'fill' as const,
-              href: '/events?scope=active&ver=revision',
-            }
-          : null,
-        canSeeTasks && k.overdueTasks > 0
-          ? {
-              key: 'tasks',
-              title: 'Tareas vencidas',
-              count: k.overdueTasks as number | undefined,
-              sub: `de ${k.openTasks} abiertas`,
-              status: 'Atender',
-              tone: 'fill' as const,
-              href: `/tasks?filtro=vencidas&vista=${tasksVista}`,
-            }
-          : null,
-      ].filter(<T,>(x: T | null): x is T => x !== null)
-    : [];
-  const hasRisks = !!data && (data.atRisk.length > 0 || otherAlerts.length > 0);
-  const singleToday = agenda.today.length === 1 ? agenda.today[0] : null;
-  // El que sigue: hoy el que aún no empieza; si ya pasaron todos, el próximo.
-  const nextShow =
-    agenda.today.find((e) => new Date(e.startsAt).getTime() > now.getTime()) ?? agenda.next[0] ?? agenda.today[0] ?? null;
+  // Tareas: las del equipo para quien lo ve; las propias para los demás (la cifra = la lista a la que lleva).
+  const tasks = useMemo(() => {
+    if (!data) return null;
+    if (team) return { open: data.kpis.openTasks, overdue: data.kpis.overdueTasks };
+    if (!mine.data) return null;
+    const today = todayInMexico(now);
+    const open = mine.data.filter((t) => t.status !== 'DONE');
+    return { open: open.length, overdue: open.filter((t) => !!t.dueAt && t.dueAt.slice(0, 10) < today).length };
+  }, [data, team, mine.data, now]);
 
-  // La frase del encabezado: cuánto espera a esta persona y qué show sigue hoy.
-  const waiting =
-    (data?.poStates
-      ? PO_APPROVAL_ROWS.reduce((n, row) => {
-          if (row.who === 'authorize' ? !canAuthorizePo : !canPayPo) return n;
-          return n + (data.poStates?.find((x) => x.key === row.key)?.count ?? 0);
-        }, 0)
-      : 0) +
-    (k && k.pendingAuthorized > 0 ? k.pendingAuthorized : 0) +
-    (k && canSeeTasks ? k.overdueTasks : 0);
-  // Qué hay detrás del monto por pagar: una barra por lo que le falta a cada grupo de órdenes.
-  const PO_BAR_LABEL: Record<string, string> = {
-    unauthorized: 'Sin autorizar',
-    no_proof: 'Sin comprobante',
-    unpaid: 'Sin pagar',
-    off_pay_day: 'Fuera de día de cobro',
-  };
-  const poBars = (data?.poStates ?? [])
-    .filter((x) => PO_BAR_LABEL[x.key] && x.amount > 0)
-    .map((x) => ({ key: x.key, label: PO_BAR_LABEL[x.key], amount: x.amount, count: x.count }));
-  const poBarMax = Math.max(1, ...poBars.map((b) => b.amount));
-  const onTime = k ? Math.max(0, k.openTasks - k.overdueTasks) : 0;
-  const stripEvents = [...agenda.today, ...(data?.upcoming ?? []).filter((e) => daysUntil(e.startsAt, now) > 0)];
-  const mosaic = !!data && !!k && eventOps && role !== 'practicante' && !loading && !error;
   const actions = (
     <>
       {canSeeTasks ? (
@@ -499,16 +495,394 @@ export default function DashboardPage() {
       ) : null}
       {canCreate ? (
         <Link className="btn" href="/events/new">
-          {entity === 'EXPLANADA' ? 'Nuevo show' : 'Nuevo evento'}
+          Nuevo evento
         </Link>
       ) : null}
     </>
   );
 
+  function content(): ReactNode {
+    if (role === 'practicante') {
+      // Junta 23-10-2026: el practicante prepara el sitio (Studio) y sube los testigos de publicidad.
+      return (
+        <section className="surface">
+          <EmptyLite
+            icon="✎"
+            title="El sitio y los testigos"
+            text="Prepara noticias, eventos destacados y slides en Studio; dirección los publica. Sube los testigos de publicidad de cada show en cuanto los tengas."
+          >
+            <Link className="btn btn-sm" href="/studio">
+              Abrir Studio
+            </Link>
+            <Link className="btn ghost btn-sm" href="/testigos">
+              Subir testigos
+            </Link>
+            <Link className="btn ghost btn-sm" href="/calendar">
+              Ver calendario
+            </Link>
+          </EmptyLite>
+        </section>
+      );
+    }
+    if (!eventOps) {
+      return (
+        <section className="surface">
+          <EmptyLite
+            icon="▤"
+            title="Tus carpetas"
+            text={
+              role === 'solo_carpetas'
+                ? 'Tu acceso es a las carpetas generales de Arta y del Auditorio.'
+                : 'En esta entidad tu acceso es a las carpetas generales.'
+            }
+          >
+            <Link className="btn btn-sm" href="/folders">
+              Abrir carpetas
+            </Link>
+          </EmptyLite>
+        </section>
+      );
+    }
+    if (load.status === 'error' && !data) {
+      return (
+        <ErrorState
+          title="No pudimos cargar tu inicio"
+          detail="Revisa tu conexión e inténtalo otra vez."
+          onRetry={load.reload}
+        />
+      );
+    }
+    if (!data) return <HomeSkeleton />;
+
+    const k = data.kpis;
+    const riskIds = new Set(data.atRisk.map((e) => `/events/${e.id}`));
+    const otherAlerts = data.alerts.filter((a) => !COVERED_ALERTS.has(a.code) && !(a.href && riskIds.has(a.href)));
+
+    // Con estados precisos, un renglón por lo que falta y solo lo que esta persona puede mover.
+    const poRows: Turn[] | null = data.poStates
+      ? PO_APPROVAL_ROWS.flatMap((row) => {
+          const st = data.poStates?.find((x) => x.key === row.key);
+          if (!st || st.count === 0) return [];
+          if (row.who === 'authorize' ? !canAuthorizePo : !canPayPo) return [];
+          return [
+            {
+              key: `po-${row.key}`,
+              title: row.title,
+              count: st.count,
+              sub: `${moneyKpi(st.amount)}; ${st.over7 ? `${st.over7} con más de 7 días` : row.hint}`,
+              verb: row.verb,
+              href: `/purchase-orders?estado=${row.key}`,
+            },
+          ];
+        })
+      : null;
+
+    // «Formatos entregados → Autorizar»: con un solo evento por revisar, directo a sus formatos.
+    const reviewEvents = data.eventHealth.filter((e) => (e.reviewChecklists ?? 0) > 0);
+    const formatsHref =
+      reviewEvents.length === 1
+        ? `/events/${reviewEvents[0].id}?tab=checklists&ver=revision`
+        : '/events?scope=active&ver=revision';
+
+    const approvals: Turn[] = [
+      ...(poRows ?? []),
+      ...(!poRows && canSeePo && (canAuthorizePo || canPayPo) && k.poPipelineAmount > 0
+        ? [
+            {
+              key: 'po',
+              title: 'Órdenes por autorizar o pagar',
+              sub: `${moneyKpi(k.poPipelineAmount)} en total${
+                k.poAgingOver7 ? `; ${plural(k.poAgingOver7, 'lleva', 'llevan')} más de 7 días` : ''
+              }`,
+              verb: 'Ver órdenes',
+              // Con órdenes viejas se ve todo; si no, lo que falta autorizar.
+              href: k.poAgingOver7 ? '/purchase-orders?seccion=all' : '/purchase-orders?seccion=auth',
+            },
+          ]
+        : []),
+      ...(canApprove && k.pendingAuthorized > 0
+        ? [
+            {
+              key: 'formats',
+              title: k.pendingAuthorized === 1 ? 'Formato entregado' : 'Formatos entregados',
+              count: k.pendingAuthorized,
+              sub: reviewEvents.length === 1 ? `Esperan tu visto bueno en ${reviewEvents[0].name}` : 'Esperan tu visto bueno',
+              verb: 'Autorizar',
+              href: formatsHref,
+            },
+          ]
+        : []),
+      ...(canSeeTasks && tasks && tasks.overdue > 0
+        ? [
+            {
+              key: 'tasks',
+              title: team ? 'Vencidas del equipo' : tasks.overdue === 1 ? 'Tarea vencida' : 'Tareas vencidas',
+              count: tasks.overdue,
+              sub: `de ${tasks.open} abiertas`,
+              verb: 'Ver vencidas',
+              href: `/tasks?filtro=vencidas&vista=${tasksVista}`,
+            },
+          ]
+        : []),
+    ];
+    const waiting = approvals.reduce((n, a) => n + (a.count ?? 0), 0);
+
+    // El que sigue: hoy el que aún no empieza; si ya pasaron todos, el próximo.
+    const nextShow =
+      agenda.today.find((e) => new Date(e.startsAt).getTime() > now.getTime()) ?? agenda.next[0] ?? agenda.today[0] ?? null;
+    const noEvents = data.upcoming.length === 0 && data.eventHealth.length === 0 && k.eventsActive === 0;
+    const heroEmpty = noEvents
+      ? {
+          title: 'Aún no hay shows',
+          text: 'Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos.',
+          action: canCreate ? { href: '/events/new', label: 'Crear el primer evento' } : undefined,
+        }
+      : {
+          title: 'Sin shows cerca',
+          text: 'No hay shows en los próximos 14 días.',
+          action: { href: '/events', label: 'Ver eventos' },
+        };
+
+    const poBars = (data.poStates ?? [])
+      .filter((x) => PO_BAR_LABEL[x.key] && x.amount > 0)
+      .map((x) => ({ key: x.key, label: PO_BAR_LABEL[x.key], amount: x.amount, count: x.count }));
+    const poBarMax = Math.max(1, ...poBars.map((b) => b.amount));
+    const onTime = tasks ? Math.max(0, tasks.open - tasks.overdue) : 0;
+    const stripEvents = [...agenda.today, ...data.upcoming.filter((e) => daysUntil(e.startsAt, now) > 0)];
+    const hasRisks = data.atRisk.length > 0 || otherAlerts.length > 0;
+    const figCount = 1 + (canSeePo ? 1 : 0) + (canSeeTasks ? 1 : 0);
+    const nextAfterToday = agenda.next[0];
+
+    return (
+      <>
+        <div className="mz mz--top">
+          <HeroTile
+            show={nextShow}
+            now={now}
+            hello={`${greeting(now)}, ${firstName}`}
+            date={longDate(now)}
+            empty={heroEmpty}
+          />
+
+          <section className="mz-tile mz-turns" aria-labelledby="home-approvals">
+            <div className="mz-tile__head">
+              <h3 id="home-approvals">Te toca a ti</h3>
+              <span className="mz-tile__meta">
+                {waiting ? plural(waiting, 'pendiente', 'pendientes') : approvals.length ? '' : 'Al día'}
+              </span>
+            </div>
+            {approvals.length ? (
+              <ul className="mz-turns__list">
+                {approvals.map(({ key, ...row }) => (
+                  <TurnRow key={key} {...row} />
+                ))}
+              </ul>
+            ) : (
+              <div className="home-calm">
+                <span>Nada espera tu visto bueno.</span>
+                <small>Las órdenes, formatos y tareas que te toquen aparecen aquí.</small>
+                {(canCreate && !noEvents) || canSeeTasks ? (
+                  <span className="home-calm__actions">
+                    {canCreate && !noEvents ? (
+                      <Link className="btn ghost btn-sm" href="/events/new">
+                        Nuevo evento
+                      </Link>
+                    ) : null}
+                    {canSeeTasks ? (
+                      <Link className="btn ghost btn-sm" href="/tasks?nueva=1">
+                        Nueva tarea
+                      </Link>
+                    ) : null}
+                  </span>
+                ) : null}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="mz mz--figs" data-count={figCount}>
+          {canSeePo ? (
+            <section className="mz-tile mz-fig" aria-labelledby="home-fig-po">
+              <Link className="mz-fig__head" href="/purchase-orders">
+                <span className="mz-fig__label" id="home-fig-po">
+                  Comprometido sin pagar
+                </span>
+                <span className="mz-fig__value t-num">{moneyKpi(k.poPipelineAmount)}</span>
+              </Link>
+              {poBars.length ? (
+                <ul className="mz-bars">
+                  {poBars.map((b) => (
+                    <li key={b.key}>
+                      <Link className="mz-bars__row" href={`/purchase-orders?estado=${b.key}`}>
+                        <span className="mz-bars__top">
+                          <span>
+                            {b.label} <small>{ordenes(b.count)}</small>
+                          </span>
+                          <span className="t-num">{moneyKpi(b.amount)}</span>
+                        </span>
+                        <span className="mz-bars__bar" aria-hidden>
+                          <i style={{ width: `${Math.max(4, Math.round((b.amount / poBarMax) * 100))}%` }} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="mz-fig__foot">
+                  <p className="mz-fig__sub">
+                    {k.poPipelineAmount
+                      ? `Órdenes por autorizar o pagar${
+                          k.poAgingOver7 ? `; ${plural(k.poAgingOver7, 'lleva', 'llevan')} más de 7 días` : ''
+                        }.`
+                      : 'No hay órdenes por autorizar ni por pagar.'}
+                  </p>
+                  <Link className="mz-tile__link" href="/purchase-orders">
+                    Ver órdenes
+                  </Link>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {canSeeTasks ? (
+            <Link className="mz-tile mz-fig" href={`/tasks?filtro=abiertas&vista=${tasksVista}`}>
+              <span className="mz-fig__label">{team ? 'Tareas abiertas del equipo' : 'Tus tareas abiertas'}</span>
+              <span className="mz-fig__line">
+                <span className="mz-fig__value t-num">{tasks ? tasks.open : '—'}</span>
+                {!tasks ? (
+                  <span className="mz-fig__calm">Sin datos</span>
+                ) : tasks.overdue ? (
+                  <span className="mz-fig__flag">{plural(tasks.overdue, 'vencida', 'vencidas')}</span>
+                ) : (
+                  <span className="mz-fig__calm">Al día</span>
+                )}
+              </span>
+              {tasks && tasks.open ? (
+                <>
+                  <span className="mz-seg" aria-hidden>
+                    {tasks.overdue ? <i className="is-late" style={{ flexGrow: tasks.overdue }} /> : null}
+                    {onTime ? <i style={{ flexGrow: onTime }} /> : null}
+                  </span>
+                  <span className="mz-legend">
+                    <span>
+                      <i className="is-late" aria-hidden />
+                      Vencidas {tasks.overdue}
+                    </span>
+                    <span>
+                      <i aria-hidden />
+                      En tiempo {onTime}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <span className="mz-fig__sub mz-fig__sub--end">
+                  {tasks ? 'No hay tareas abiertas.' : 'No pudimos contar tus tareas.'}
+                </span>
+              )}
+            </Link>
+          ) : null}
+
+          <Link
+            className="mz-tile mz-fig"
+            href={canApprove && k.pendingAuthorized > 0 ? formatsHref : '/events?scope=active'}
+          >
+            <span className="mz-fig__label">Avance de formatos</span>
+            <span className="mz-ringrow">
+              <span className="mz-ring" style={{ ['--pct' as string]: clampPct(k.avgOpsProgress) }} aria-hidden>
+                <span className="mz-ring__in t-num">{pct(clampPct(k.avgOpsProgress))}</span>
+              </span>
+              <span className="mz-ringrow__list">
+                <strong>{k.pendingAuthorized ? `${k.pendingAuthorized} por autorizar` : 'Nada por autorizar'}</strong>
+                <span>{plural(data.atRisk.length, 'evento en riesgo', 'eventos en riesgo')}</span>
+                <span>{plural(k.eventsActive, 'evento activo', 'eventos activos')}</span>
+              </span>
+            </span>
+            <span className="sr-only">{pct(clampPct(k.avgOpsProgress))} de avance de formatos</span>
+          </Link>
+        </div>
+
+        <FortnightStrip events={stripEvents} now={now} />
+
+        <div className={`mz mz--bottom ${hasRisks ? '' : 'is-single'}`}>
+          {hasRisks ? (
+            <section className="mz-tile mz-attn" aria-labelledby="home-risks">
+              <TileHead id="home-risks" title="Requiere atención" link={{ href: '/events?scope=active', label: 'Ver eventos en riesgo' }} />
+              <ul className="mz-rows">
+                {data.atRisk.slice(0, 4).map((e) => (
+                  <AttentionRow
+                    key={e.id}
+                    title={e.name}
+                    sub={`${pct(clampPct(e.avgProgress))} de avance${
+                      e.daysToShow != null && e.daysToShow >= 0 ? `, función ${daysLabel(e.daysToShow)}` : ''
+                    }`}
+                    state={e.risk === 'critical' ? 'Urgente' : 'En riesgo'}
+                    tone={e.risk === 'critical' ? 'review' : 'quiet'}
+                    href={`/events/${e.id}?tab=checklists&ver=pendientes`}
+                  />
+                ))}
+                {otherAlerts.slice(0, 3).map((a) => (
+                  <AttentionRow
+                    key={`${a.code}-${a.message}`}
+                    title={a.message}
+                    state={a.severity === 'critical' ? 'Urgente' : 'Aviso'}
+                    tone={a.severity === 'critical' ? 'review' : 'quiet'}
+                    href={a.href}
+                  />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <section className="mz-tile mz-today" aria-labelledby="home-today">
+            <TileHead id="home-today" title="Hoy" link={{ href: `/calendar?date=${todayInMexico(now)}`, label: 'Abrir calendario' }} />
+            {agenda.today.length ? (
+              <ol className="tl mz-tl">
+                {agenda.today.map((e) => {
+                  const started = new Date(e.startsAt).getTime() <= now.getTime();
+                  return (
+                    <li key={e.id}>
+                      <Link className="tl__row" href={`/events/${e.id}`}>
+                        <span className="tl__time t-num">{hhmm(e.startsAt)}</span>
+                        <span className={`tl__dot ${started ? 'is-on' : ''}`} aria-hidden />
+                        <span className="tl__body">
+                          <span className="tl__title">{e.name}</span>
+                          <small>
+                            {e.artist && !e.name.toLowerCase().includes(e.artist.toLowerCase()) ? `${e.artist}. ` : ''}
+                            {pct(clampPct(e.avgProgress))} de avance
+                          </small>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            ) : nextAfterToday ? (
+              <p className="home-calm">
+                <span>Hoy no hay función.</span>
+                <small>
+                  La siguiente es <Link href={`/events/${nextAfterToday.id}`}>{nextAfterToday.name}</Link>,{' '}
+                  {daysLabel(daysUntil(nextAfterToday.startsAt, now))}.
+                </small>
+              </p>
+            ) : (
+              <p className="home-calm">
+                <span>Hoy no hay función.</span>
+                <small>Tampoco hay shows en los próximos 14 días.</small>
+              </p>
+            )}
+          </section>
+        </div>
+      </>
+    );
+  }
+
+  // La cabecera aparte solo cuando no hay mosaico (el saludo vive en el mosaico de tinta).
+  const header = !showMosaic || (load.status === 'error' && !data);
+
   return (
     <AppShell title="Inicio">
       <div className="page-workspace home">
-        {mosaic || (loading && eventOps && role !== 'practicante') ? null : (
+        {header ? (
           <PageHeader
             eyebrow={longDate(now)}
             title={
@@ -517,307 +891,10 @@ export default function DashboardPage() {
               </>
             }
           >
-            {actions}
+            {showMosaic ? actions : null}
           </PageHeader>
-        )}
-
-        {role === 'practicante' ? (
-          // Junta 23-10-2026: el practicante entra al sitio (Studio) y al calendario, nada más.
-          <section className="surface">
-            <EmptyLite
-              icon="✎"
-              title="El sitio de Arta"
-              text="Prepara noticias, eventos destacados y slides en Studio. Quedan como borrador: cuando estén listos, mándalos a revisión y dirección los publica."
-            >
-              <Link className="btn btn-sm" href="/studio">
-                Abrir Studio
-              </Link>
-              <Link className="btn ghost btn-sm" href="/calendar">
-                Ver calendario
-              </Link>
-            </EmptyLite>
-          </section>
-        ) : !eventOps ? (
-          <section className="surface">
-            <EmptyLite
-              icon="▤"
-              title="Tus carpetas"
-              text={
-                role === 'solo_carpetas'
-                  ? 'Tu acceso es a las carpetas generales de Arta y del Auditorio.'
-                  : 'En esta entidad tu acceso es a las carpetas generales.'
-              }
-            >
-              <Link className="btn btn-sm" href="/folders">
-                Abrir carpetas
-              </Link>
-            </EmptyLite>
-          </section>
-        ) : loading ? (
-          <div className="home-skeleton" aria-busy="true" aria-label="Cargando el inicio">
-            <div className="mz mz--top">
-              <div className="mz-tile mz-hero mz-skel">
-                <div className="skeleton skeleton--label" style={{ width: '38%' }} />
-                <div className="skeleton skeleton--value" style={{ width: '70%', height: 38, marginTop: 18 }} />
-                <div className="skeleton skeleton--value" style={{ width: '52%', height: 38, marginTop: 8 }} />
-              </div>
-              <div className="mz-tile mz-turns">
-                <div className="skeleton skeleton--label" style={{ width: '40%' }} />
-                <div className="skeleton-stack">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="skeleton skeleton--row" style={{ height: 58, borderRadius: 16 }} />
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="mz mz--figs">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="mz-tile mz-fig">
-                  <div className="skeleton skeleton--label" />
-                  <div className="skeleton skeleton--value" style={{ height: 40, width: '55%' }} />
-                  <div className="skeleton skeleton--row" style={{ width: '100%', height: 12, marginTop: 'auto' }} />
-                </div>
-              ))}
-            </div>
-            <div className="mz-tile mz-days">
-              <div className="skeleton skeleton--label" style={{ width: '18%' }} />
-              <div className="skeleton skeleton--row" style={{ height: 62, borderRadius: 14 }} />
-            </div>
-          </div>
-        ) : error ? (
-          <FlashMessage variant="error">{error}</FlashMessage>
-        ) : data && k ? (
-          <>
-            <div className="mz mz--top">
-              <HeroTile show={nextShow} now={now} hello={`${greeting(now)}, ${firstName}`} date={longDate(now)} />
-
-              <section className="mz-tile mz-turns" aria-labelledby="home-approvals">
-                <div className="mz-tile__head">
-                  <h3 id="home-approvals">Te toca a ti</h3>
-                  <span className="mz-tile__meta">
-                    {waiting ? `${waiting} ${waiting === 1 ? 'pendiente' : 'pendientes'}` : 'Al día'}
-                  </span>
-                </div>
-                {approvals.length ? (
-                  <ul className="mz-turns__list">
-                    {approvals.map(({ key, tone: _tone, ...row }, i) => (
-                      <TurnRow key={key} {...row} lead={i === 0} />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="home-calm">
-                    <span>Nada espera tu visto bueno.</span>
-                    <small>Las órdenes, formatos y tareas por revisar aparecen aquí.</small>
-                  </p>
-                )}
-              </section>
-            </div>
-
-            <div className="mz mz--figs">
-              {canSeePo ? (
-                <section className="mz-tile mz-fig" aria-labelledby="home-fig-po">
-                  <Link className="mz-fig__head" href="/purchase-orders?seccion=pay">
-                    <span className="mz-fig__label" id="home-fig-po">
-                      Por pagar
-                    </span>
-                    <span className="mz-fig__value t-num">{moneyKpi(k.poPipelineAmount)}</span>
-                  </Link>
-                  {poBars.length ? (
-                    <ul className="mz-bars">
-                      {poBars.map((b) => (
-                        <li key={b.key}>
-                          <Link className="mz-bars__row" href={`/purchase-orders?estado=${b.key}`}>
-                            <span className="mz-bars__top">
-                              <span>
-                                {b.label} <small>{ordenes(b.count)}</small>
-                              </span>
-                              <span className="t-num">{moneyKpi(b.amount)}</span>
-                            </span>
-                            <span className="mz-bars__bar" aria-hidden>
-                              <i style={{ width: `${Math.max(4, Math.round((b.amount / poBarMax) * 100))}%` }} />
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mz-fig__sub">
-                      {k.poAgingOver7 ? `${k.poAgingOver7} con más de 7 días` : 'Órdenes de compra por autorizar o pagar'}
-                    </p>
-                  )}
-                </section>
-              ) : null}
-
-              {canSeeTasks ? (
-                <Link className="mz-tile mz-fig" href={`/tasks?filtro=abiertas&vista=${tasksVista}`}>
-                  <span className="mz-fig__label">Tareas abiertas</span>
-                  <span className="mz-fig__line">
-                    <span className="mz-fig__value t-num">{k.openTasks}</span>
-                    {k.overdueTasks ? (
-                      <span className="mz-fig__flag">
-                        {k.overdueTasks} {k.overdueTasks === 1 ? 'vencida' : 'vencidas'}
-                      </span>
-                    ) : (
-                      <span className="mz-fig__calm">Al día</span>
-                    )}
-                  </span>
-                  <span className="mz-seg" aria-hidden>
-                    {k.overdueTasks ? <i className="is-late" style={{ flexGrow: k.overdueTasks }} /> : null}
-                    {onTime || !k.overdueTasks ? <i style={{ flexGrow: onTime || 1 }} /> : null}
-                  </span>
-                  <span className="mz-legend">
-                    <span>
-                      <i className="is-late" aria-hidden />
-                      Vencidas {k.overdueTasks}
-                    </span>
-                    <span>
-                      <i aria-hidden />
-                      En tiempo {onTime}
-                    </span>
-                  </span>
-                </Link>
-              ) : null}
-
-              <Link
-                className="mz-tile mz-fig"
-                href={k.pendingAuthorized > 0 ? '/events?scope=active&ver=revision' : '/events?scope=active'}
-              >
-                <span className="mz-fig__label">Formatos al día</span>
-                <span className="mz-ringrow">
-                  <span
-                    className="mz-ring"
-                    style={{ ['--pct' as string]: Math.max(0, Math.min(100, k.avgOpsProgress)) }}
-                    aria-hidden
-                  >
-                    <span className="mz-ring__in t-num">{k.avgOpsProgress} %</span>
-                  </span>
-                  <span className="mz-ringrow__list">
-                    <strong>
-                      {k.pendingAuthorized ? `${k.pendingAuthorized} por autorizar` : 'Nada por autorizar'}
-                    </strong>
-                    <span>
-                      {data.atRisk.length === 1 ? '1 evento en riesgo' : `${data.atRisk.length} eventos en riesgo`}
-                    </span>
-                    <span>{k.eventsActive === 1 ? '1 evento activo' : `${k.eventsActive} eventos activos`}</span>
-                  </span>
-                </span>
-                <span className="sr-only">{k.avgOpsProgress} % de formatos al día</span>
-              </Link>
-            </div>
-
-            <FortnightStrip events={stripEvents} now={now} />
-
-            <div className="home-panels">
-              {hasRisks ? (
-                <section className="home-panel" aria-labelledby="home-risks">
-                  <div className="home-panel__head">
-                    <h3 id="home-risks">Requiere atención</h3>
-                    <Link className="home-panel__link" href="/events?scope=active">
-                      Ver eventos
-                    </Link>
-                  </div>
-                  <ul className="ap-list">
-                    {data.atRisk.slice(0, 4).map((e) => (
-                      <ApprovalRow
-                        key={e.id}
-                        title={e.name}
-                        sub={`${e.avgProgress}% de formatos${
-                          e.daysToShow != null && e.daysToShow >= 0 ? ` · ${daysLabel(e.daysToShow).toLowerCase()}` : ''
-                        }`}
-                        status={e.risk === 'critical' ? 'Urgente' : 'Revisar'}
-                        tone={e.risk === 'critical' ? 'fill' : 'line'}
-                        href={`/events/${e.id}?tab=checklists&ver=pendientes`}
-                      />
-                    ))}
-                    {otherAlerts.slice(0, 3).map((a) => (
-                      <ApprovalRow
-                        key={`${a.code}-${a.message}`}
-                        title={a.message}
-                        status={a.severity === 'critical' ? 'Urgente' : 'Aviso'}
-                        tone={a.severity === 'critical' ? 'fill' : 'line'}
-                        href={a.href}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-              <section className="home-panel" aria-labelledby="home-today">
-                <div className="home-panel__head">
-                  <h3 id="home-today">{singleToday ? `Hoy · ${singleToday.name}` : 'Hoy'}</h3>
-                  <Link className="home-panel__link" href={`/calendar?date=${todayInMexico(now)}`}>
-                    Ver eventos
-                  </Link>
-                </div>
-
-                {agenda.today.length ? (
-                  <ol className="tl">
-                    {agenda.today.map((e) => {
-                      const started = new Date(e.startsAt).getTime() <= now.getTime();
-                      return (
-                        <li key={e.id}>
-                          <Link className="tl__row" href={`/events/${e.id}`}>
-                            <span className="tl__time t-num">{hhmm(e.startsAt)}</span>
-                            <span className={`tl__dot ${started ? 'is-on' : ''}`} aria-hidden />
-                            <span className="tl__body">
-                              <span className="tl__title">{singleToday ? 'Show' : e.name}</span>
-                              <small>
-                                {e.artist ? `${e.artist} · ` : ''}
-                                {e.avgProgress}% de formatos
-                              </small>
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                ) : agenda.next[0] ? (
-                  <p className="home-calm">
-                    <span>Sin shows hoy.</span>
-                    <small>
-                      El próximo es <Link href={`/events/${agenda.next[0].id}`}>{agenda.next[0].name}</Link>,{' '}
-                      {daysLabel(daysUntil(agenda.next[0].startsAt, now)).toLowerCase()}.
-                    </small>
-                  </p>
-                ) : (
-                  <EmptyLite icon="◷" title="Sin shows hoy" text="Tampoco hay shows en los próximos 14 días.">
-                    {canCreate ? (
-                      <Link className="btn btn-sm" href="/events/new">
-                        Crear evento
-                      </Link>
-                    ) : null}
-                  </EmptyLite>
-                )}
-
-                {agenda.next.length ? (
-                  <>
-                    <p className="cap home-panel__sub">Próximos 14 días</p>
-                    <ol className="tl">
-                      {agenda.next.map((e) => (
-                        <li key={e.id}>
-                          <Link className="tl__row" href={`/events/${e.id}`}>
-                            <span className="tl__time t-num">{shortDate(e.startsAt)}</span>
-                            <span className="tl__dot" aria-hidden />
-                            <span className="tl__body">
-                              <span className="tl__title">{e.name}</span>
-                              <small>{daysLabel(daysUntil(e.startsAt, now))}</small>
-                            </span>
-                            <span className="tl__meter" aria-label={`${e.avgProgress} % de formatos`}>
-                              <span className="tl__bar" aria-hidden>
-                                <i style={{ width: `${Math.max(0, Math.min(100, e.avgProgress))}%` }} />
-                              </span>
-                              <span className="t-num">{Math.round(e.avgProgress)} %</span>
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ol>
-                  </>
-                ) : null}
-              </section>
-
-            </div>
-          </>
         ) : null}
+        {content()}
       </div>
     </AppShell>
   );

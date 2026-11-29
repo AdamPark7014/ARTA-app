@@ -29,6 +29,18 @@ import { RefCards } from './RefCard';
 import { Avatar, Menu } from './chat-ui';
 import { EmojiPicker } from './EmojiPicker';
 
+/** Teclado de la barra de acciones: ← → Inicio Fin mueven el foco entre sus botones visibles. */
+function rovingKeys(e: React.KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.offsetParent !== null);
+  if (!items.length) return;
+  const at = items.indexOf(document.activeElement as HTMLButtonElement);
+  const last = items.length - 1;
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? last : e.key === 'ArrowRight' ? (at >= last ? 0 : at + 1) : at <= 0 ? last : at - 1;
+  e.preventDefault();
+  items[next].focus();
+}
+
 export type MessageActions = {
   meId: string | null;
   canManage: boolean;
@@ -382,6 +394,7 @@ export function MessageItem({
             <button
               type="button"
               className="chat-reaction chat-reaction--add"
+              tabIndex={-1}
               aria-label="Agregar reacción"
               data-tip="Agregar reacción"
               onClick={(e) => {
@@ -430,28 +443,37 @@ export function MessageItem({
       </div>
 
       {!local && !isEditing && !deleted ? (
-        <div className="chat-actions" role="toolbar" aria-label="Acciones del mensaje" onClick={(e) => e.stopPropagation()}>
+        // Una sola parada de Tab por mensaje: se entra al primer botón y se recorre con ← → (accesibilidad-14).
+        <div
+          className="chat-actions"
+          role="toolbar"
+          aria-label="Acciones del mensaje"
+          aria-orientation="horizontal"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={rovingKeys}
+        >
           {QUICK_REACTIONS.slice(0, 3).map((e) => (
-            <button key={e} type="button" className="chat-actions__emoji" title={`Reaccionar con ${e}`} aria-label={`Reaccionar con ${e}`} onClick={() => x.react(m, e)}>
+            <button key={e} type="button" className="chat-actions__emoji" tabIndex={-1} title={`Reaccionar con ${e}`} aria-label={`Reaccionar con ${e}`} onClick={() => x.react(m, e)}>
               {e}
             </button>
           ))}
-          <button type="button" aria-label="Agregar reacción" title="Agregar reacción" onClick={(e) => openEmoji(e.currentTarget)}>
+          <button type="button" data-roving-first aria-label="Agregar reacción" title="Agregar reacción" onClick={(e) => openEmoji(e.currentTarget)}>
             <Icon d={ICONS.smile} size={16} />
           </button>
           <span className="chat-actions__sep" aria-hidden />
           {x.canPost ? (
-            <button type="button" aria-label="Responder citando" title="Responder citando" onClick={() => x.reply(m)}>
+            <button type="button" tabIndex={-1} aria-label="Responder citando" title="Responder citando" onClick={() => x.reply(m)}>
               <Icon d={ICONS.reply} size={16} />
             </button>
           ) : null}
           {!x.inThread ? (
-            <button type="button" aria-label="Responder en hilo" title="Responder en hilo" onClick={() => x.openThread(m)}>
+            <button type="button" tabIndex={-1} aria-label="Responder en hilo" title="Responder en hilo" onClick={() => x.openThread(m)}>
               <Icon d={ICONS.thread} size={16} />
             </button>
           ) : null}
           <button
             type="button"
+            tabIndex={-1}
             className={m.saved ? 'is-on' : undefined}
             aria-label={m.saved ? 'Quitar de guardados' : 'Guardar'}
             title={m.saved ? 'Quitar de guardados' : 'Guardar para después'}
@@ -459,7 +481,7 @@ export function MessageItem({
           >
             <Icon d={ICONS.bookmark} size={16} />
           </button>
-          <button type="button" aria-label="Más acciones" title="Más" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget.getBoundingClientRect())}>
+          <button type="button" tabIndex={-1} aria-label="Más acciones" title="Más" onClick={(e) => setMenuAt(menuAt ? null : e.currentTarget.getBoundingClientRect())}>
             <Icon d={ICONS.more} size={16} />
           </button>
         </div>
@@ -560,7 +582,7 @@ export function MessageStream({
               <div key={m.id} className="chat-group__row">
                 {m.id === unreadFrom ? (
                   <div ref={dividerRef} className="chat-unread" role="separator" data-unread>
-                    <span>Mensajes nuevos</span>
+                    <span>Nuevos</span>
                   </div>
                 ) : null}
                 <MessageItem m={m} x={x} first={i === 0 || m.id === unreadFrom} receipt={m.id === lastMineId ? r : null} />

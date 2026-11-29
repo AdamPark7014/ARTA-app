@@ -10,7 +10,7 @@ import { useEventTab } from '@/components/events/useEventTab';
 import { EventHero, type HeroMenuItem } from '@/components/ui/EventHero';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FlashMessage } from '@/components/ui/PageChrome';
-import { api, isRevisionConflict, type RevisionConflict } from '@/lib/api';
+import { api, isRevisionConflict, userMessage, type RevisionConflict } from '@/lib/api';
 import { ConflictNotice } from '@/components/ui/ConflictNotice';
 import { useUser } from '@/lib/user-context';
 import { userHasPermission } from '@/lib/access-matrix';
@@ -359,7 +359,7 @@ function EventDetailInner() {
         setConflict(e.body);
         return;
       }
-      flash(e instanceof Error ? e.message : 'Error al guardar', 'error');
+      flash(userMessage(e), 'error');
     } finally {
       setSaving(false);
     }
@@ -385,7 +385,7 @@ function EventDetailInner() {
               : 'De vuelta en borrador',
       );
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo cambiar el estado', 'error');
+      flash(userMessage(e), 'error');
     } finally {
       setSaving(false);
     }
@@ -401,7 +401,7 @@ function EventDetailInner() {
       setConflict(null);
       flash('Se cargó la versión guardada');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo recargar', 'error');
+      flash(userMessage(e), 'error');
     } finally {
       setResolvingConflict(false);
     }
@@ -427,7 +427,7 @@ function EventDetailInner() {
       applyChecklist(updated);
       flash(`Firma ${kind.toLowerCase()} guardada`);
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al firmar', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -438,7 +438,7 @@ function EventDetailInner() {
       applyChecklist({ ...updated, versions: activeChecklist.versions });
       flash('PDF regenerado');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al regenerar PDF', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -455,7 +455,7 @@ function EventDetailInner() {
       applyChecklist({ ...updated, versions: full.versions });
       flash('Versión restaurada · PDF regenerado');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al restaurar', 'error');
+      flash(userMessage(e), 'error');
     } finally {
       setSaving(false);
     }
@@ -525,7 +525,7 @@ function EventDetailInner() {
       );
       return created;
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al subir archivo', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -537,7 +537,7 @@ function EventDetailInner() {
       flash('Archivo eliminado');
       await load();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al eliminar archivo', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -548,7 +548,7 @@ function EventDetailInner() {
       flash(ok);
       await load();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo completar', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -558,7 +558,7 @@ function EventDetailInner() {
       await api(`/events/${id}`, { method: 'DELETE' });
       window.location.href = '/events';
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al eliminar evento', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -596,7 +596,7 @@ function EventDetailInner() {
       flash(who ? `Tarea asignada a ${who} — le llega el aviso en su panel` : 'Tarea creada');
       setEvent((prev) => (prev ? { ...prev, tasks: [created, ...(prev.tasks || [])] } : prev));
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Error al crear tarea', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -607,7 +607,7 @@ function EventDetailInner() {
       setEvent((prev) => (prev ? { ...prev, tasks: (prev.tasks || []).filter((t) => t.id !== taskId) } : prev));
       flash('Tarea eliminada');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo eliminar la tarea', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 
@@ -622,7 +622,7 @@ function EventDetailInner() {
       if (ok) flash(ok);
     } catch (e) {
       setEvent((prev) => (prev ? { ...prev, tasks: snapshot } : prev));
-      flash(e instanceof Error ? e.message : 'Error al actualizar la tarea', 'error');
+      flash(userMessage(e), 'error');
     }
   }
 

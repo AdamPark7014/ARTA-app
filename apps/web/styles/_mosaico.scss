@@ -52,9 +52,10 @@
     height: auto;
     max-height: calc(100vh - 102px);
     padding: 14px 12px 12px;
-    border: 0;
+    border: 1px solid var(--layer-line, transparent);
     border-radius: 24px;
-    box-shadow: 0 24px 60px rgba(12, 12, 13, 0.28);
+    background: var(--layer-bg, var(--card-bg));
+    box-shadow: var(--layer-shadow, 0 24px 60px rgba(12, 12, 13, 0.18));
     overflow: hidden;
     opacity: 0;
     visibility: hidden;
@@ -1305,9 +1306,10 @@ a.mz-turn.is-lead:focus-visible {
   gap: 4px;
   width: 260px;
   padding: 8px;
-  border-radius: 20px;
-  background: var(--bg-elev);
-  box-shadow: 0 24px 60px rgba(12, 12, 13, 0.22);
+  border: 1px solid var(--layer-line, transparent);
+  border-radius: var(--layer-radius-menu, 16px);
+  background: var(--layer-bg, var(--bg-elev));
+  box-shadow: var(--layer-shadow, 0 24px 60px rgba(12, 12, 13, 0.18));
 }
 
 .qc__item {
@@ -1336,12 +1338,7 @@ a.mz-turn.is-lead:focus-visible {
   font-size: 12px;
 }
 
-@media (max-width: 768px) {
-  .qc__btn {
-    width: 36px;
-    height: 36px;
-  }
-}
+/* En el teléfono el «+» conserva sus 44 px de toque (telefono-01; _sis-shell). */
 
 /* Carga del Inicio con la misma forma que el Inicio ya cargado: nada salta. */
 .home-skeleton {

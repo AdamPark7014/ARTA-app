@@ -45,13 +45,45 @@ const IDLE_TASKS = 4;
 /** Tareas, OC, formatos, documentos y anticipos se buscan en el servidor, con mis permisos. */
 const REMOTE_KINDS = 'task,po,format,doc,advance';
 const SECTION_OF = Object.fromEntries(REF_GROUPS.map((g) => [g.kind, g.title]));
+/** Cada grupo sale una sola vez y siempre en este orden (formularios-47, textos-45). */
+const SECTION_ORDER = ['Próximos eventos', 'Tus tareas', 'Eventos', 'Tareas', 'Órdenes de compra', 'Anticipos', 'Formatos', 'Documentos', 'Personas', 'Pantallas'];
+
+/** Eventos y directorio de la entidad, compartidos entre pantallas: el marco se monta en cada una (rendimiento-33). */
+const CACHE_MS = 5 * 60_000;
+const cache = new Map<string, { at: number; events: EventHit[]; people: PersonHit[] }>();
+
+/** Ordena por grupo sin perder el orden de relevancia dentro de cada uno, y quita repetidos. */
+function grouped(results: Result[]): Result[] {
+  const seen = new Set<string>();
+  const unique = results.filter((r) => {
+    const id = r.href || r.key;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const rank = (section: string) => {
+    const at = SECTION_ORDER.indexOf(section);
+    return at < 0 ? SECTION_ORDER.length : at;
+  };
+  return unique
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => rank(a.r.section) - rank(b.r.section) || a.i - b.i)
+    .map((x) => x.r);
+}
+
+/** «Vencida · venció ayer» dice dos veces lo mismo: si el detalle ya lo cuenta, el estado sobra. */
+function statusAndDetail(status?: string | null, subtitle?: string | null): Array<string | null | undefined> {
+  if (status && subtitle && folded(subtitle).includes(folded(status).slice(0, 4))) return [subtitle];
+  return [status, subtitle];
+}
 
 function refResult(r: ChatRef): Result {
+  const [first, ...rest] = statusAndDetail(r.statusLabel, r.subtitle);
   return {
     key: `ref-${r.kind}-${r.id}`,
     section: SECTION_OF[r.kind] ?? 'Resultados',
     title: r.title || r.label,
-    detail: [r.statusLabel, r.amount, r.subtitle].filter(Boolean).join(' · '),
+    detail: [first, r.amount, ...rest].filter(Boolean).join(' · '),
     // Sin liga no hay a dónde ir: el resultado se descarta más abajo en vez de mandar a la portada.
     href: r.href || '',
     icon: '/',
@@ -157,24 +189,44 @@ export function TopbarSearch({ items }: Props) {
   const load = useCallback(() => {
     if (loaded === entity) return;
     setLoaded(entity);
+    const hit = cache.get(entity);
+    if (hit && Date.now() - hit.at < CACHE_MS) {
+      setEvents(hit.events);
+      setPeople(hit.people);
+      return;
+    }
+    const entry = { at: Date.now(), events: [] as EventHit[], people: [] as PersonHit[] };
+    cache.set(entity, entry);
     api<EventHit[]>(`/events?entity=${entity}&scope=all`)
-      .then((rows) => setEvents(Array.isArray(rows) ? rows : []))
-      .catch(() => setEvents([]));
+      .then((rows) => {
+        entry.events = Array.isArray(rows) ? rows : [];
+        setEvents(entry.events);
+      })
+      .catch(() => {
+        cache.delete(entity);
+        setEvents([]);
+      });
     api<PersonHit[]>(`/users/directory?entity=${entity}`)
-      .then((rows) => setPeople(Array.isArray(rows) ? rows : []))
-      .catch(() => setPeople([]));
+      .then((rows) => {
+        entry.people = Array.isArray(rows) ? rows : [];
+        setPeople(entry.people);
+      })
+      .catch(() => {
+        cache.delete(entity);
+        setPeople([]);
+      });
   }, [entity, loaded]);
 
   const results = useMemo<Result[]>(() => {
     if (!query) {
       const now = Date.now();
-      return events
+      return grouped(events
         .filter((e) => e.startsAt && new Date(e.startsAt).getTime() >= now - 86_400_000 && e.status !== 'CANCELLED')
         .sort((a, b) => new Date(a.startsAt!).getTime() - new Date(b.startsAt!).getTime())
         .slice(0, IDLE_EVENTS)
         .map((e) => eventResult(e, 'Próximos eventos'))
         .concat(remote.slice(0, IDLE_TASKS).map((r) => ({ ...refResult(r), section: 'Tus tareas' })))
-        .filter(hasHref);
+        .filter(hasHref));
     }
     const words = folded(query).split(/\s+/).filter(Boolean);
     const best = <T,>(rows: T[], text: (row: T) => string) =>
@@ -184,7 +236,7 @@ export function TopbarSearch({ items }: Props) {
         .sort((a, b) => b.points - a.points)
         .slice(0, PER_SECTION)
         .map((hit) => hit.row);
-    return [
+    return grouped([
       ...best(events, (e) => [e.name, e.artist, e.venue, e.city].filter(Boolean).join(' ')).map((e) =>
         eventResult(e, 'Eventos'),
       ),
@@ -206,11 +258,10 @@ export function TopbarSearch({ items }: Props) {
           key: `nav-${navKey(item)}`,
           section: 'Pantallas',
           title: item.label,
-          detail: item.group,
           href: navHref(item),
           icon: item.href,
         })),
-    ].filter(hasHref);
+    ].filter(hasHref));
   }, [query, events, people, items, remote]);
 
   useEffect(() => {
@@ -309,6 +360,10 @@ export function TopbarSearch({ items }: Props) {
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
+        onBlur={(e) => {
+          // Salir con Tab cierra la lista: no se queda tapando la pantalla (accesibilidad-02).
+          if (!boxRef.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
+        }}
         role="combobox"
         aria-expanded={showList}
         aria-controls={showList ? listId : undefined}
@@ -320,7 +375,15 @@ export function TopbarSearch({ items }: Props) {
       </kbd>
 
       {showList ? (
-        <div ref={listRef} className="topbar-search__results" id={listId} role="listbox" aria-label="Resultados">
+        <div
+          ref={listRef}
+          className="topbar-search__results"
+          id={listId}
+          role="listbox"
+          aria-label="Resultados"
+          // Tocar la lista (un encabezado, el margen) no le quita el foco al campo ni la cierra.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {results.length ? (
             results.map((result, i) => (
               <div key={result.key} role="presentation">
@@ -332,6 +395,8 @@ export function TopbarSearch({ items }: Props) {
                 <button
                   type="button"
                   id={`${listId}-${i}`}
+                  // Las opciones se recorren con las flechas desde el campo; Tab sale de la lista y la cierra.
+                  tabIndex={-1}
                   role="option"
                   aria-selected={i === active}
                   className={`topbar-search__item ${i === active ? 'is-active' : ''}`}

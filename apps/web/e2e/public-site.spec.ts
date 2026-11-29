@@ -36,9 +36,11 @@ test.describe('Sitio público SSR', () => {
     expect(await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/inter tight/i);
   });
 
+  // Por encabezado y no por texto: con la metadata en streaming, el `<title>` («… no encontrada · Arta
+  // Producciones») puede llegar dentro del body cuando el servidor va lento y `getByText` casaba dos veces.
   test('una noticia que no existe lo dice, no enseña una página rota', async ({ page }) => {
     await page.goto('/p/arta/noticias/no-existe');
-    await expect(page.getByText('Noticia no encontrada')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Noticia no encontrada' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver todas las noticias' })).toHaveAttribute('href', '/p/arta/noticias');
   });
 
@@ -72,9 +74,9 @@ test.describe('Sitio público SSR', () => {
 
   test('lo que no existe lo dice, no enseña una página rota', async ({ page }) => {
     await page.goto('/p/arta/servicios/no-existe');
-    await expect(page.getByText('Servicio no encontrado')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Servicio no encontrado' })).toBeVisible();
     await page.goto('/p/arta/cartelera/no-existe');
-    await expect(page.getByText('Show no encontrado')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Show no encontrado' })).toBeVisible();
   });
 
   test('el menú lleva a páginas y navegar no recarga todo', async ({ page, isMobile }) => {
@@ -122,6 +124,6 @@ test.describe('Sitio público SSR', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Noticias' })).toBeVisible();
 
     await page.goto('/p/arta/cartelera/no-existe');
-    await expect(page.getByText('Show no encontrado')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Show no encontrado' })).toBeVisible();
   });
 });

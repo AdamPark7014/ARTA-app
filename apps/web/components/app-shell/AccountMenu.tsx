@@ -1,8 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { initials } from '@/components/ui/UserChip';
+import { SHORTCUTS_EVENT } from './Shortcuts';
+import { useAnchoredMenu } from './useAnchoredMenu';
 
 type Props = {
   name: string;
@@ -10,30 +13,24 @@ type Props = {
   onLogout: () => void;
 };
 
-/** Avatar con iniciales de la barra superior y su menú corto: seguridad de la cuenta y salir. */
+/**
+ * Avatar con iniciales de la barra superior y su menú corto: seguridad de la cuenta, los
+ * atajos del teclado (donde también se apagan) y salir.
+ */
 export function AccountMenu({ name, title, onLogout }: Props) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const onMenuKeyDown = useAnchoredMenu({ open, setOpen, wrap, button, menu });
 
-  useEffect(() => {
-    if (!open) return;
-    function onDocClick(e: MouseEvent) {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    }
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onEsc);
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onEsc);
-    };
-  }, [open]);
+  useEffect(() => setOpen(false), [pathname]);
 
   return (
-    <div className="account" ref={wrapRef}>
+    <div className="account" ref={wrap}>
       <button
+        ref={button}
         type="button"
         className="account__btn"
         aria-haspopup="menu"
@@ -42,11 +39,13 @@ export function AccountMenu({ name, title, onLogout }: Props) {
         title={name}
         onClick={() => setOpen((v) => !v)}
       >
-        {initials(name)}
+        <span className="account__face" aria-hidden>
+          {initials(name)}
+        </span>
       </button>
 
       {open ? (
-        <div className="account__menu" role="menu" aria-label="Cuenta">
+        <div ref={menu} className="account__menu" role="menu" aria-label="Cuenta" onKeyDown={onMenuKeyDown}>
           <div className="account__who">
             <strong>{name}</strong>
             {title ? <span>{title}</span> : null}
@@ -54,6 +53,17 @@ export function AccountMenu({ name, title, onLogout }: Props) {
           <Link role="menuitem" className="account__item" href="/security" onClick={() => setOpen(false)}>
             Seguridad de la cuenta
           </Link>
+          <button
+            type="button"
+            role="menuitem"
+            className="account__item account__item--keys"
+            onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new Event(SHORTCUTS_EVENT));
+            }}
+          >
+            Atajos del teclado
+          </button>
           <button type="button" role="menuitem" className="account__item" onClick={onLogout}>
             Salir
           </button>

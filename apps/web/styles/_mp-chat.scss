@@ -1,1 +1,1157 @@
 // Megapasadas 22-11-2026: mp-chat. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Chat a la altura de Inicio (megapasada 19). Se importa después de _chat, _chat-extra, _premium y _sis-*,
+// así que gana por orden; las reglas van con `.chat` delante (0,2,0) para pasar por encima de las piezas
+// sueltas de _chat sin !important.
+//
+// Índice: 1 marco (dos mosaicos y el ancho del panel) · 2 lista · 3 cabecera · 4 mensajes · 5 tarjetas ligadas
+// · 6 redactor · 7 paneles y reportes · 8 capas · 9 teléfono (lista e inmersivo) · 10 modo app · 11 Auditorio
+
+/* ═══ 1 · Marco ═══════════════════════════════════════════════════════════════
+   Mismo ancho que el resto de pantallas (68 a 1468 en 1536, tipografia-19). La lista y la conversación son dos
+   mosaicos blancos de 24 px separados 16 px sobre el fondo; sin borde ni sombra. */
+
+.chat.chat {
+  --chat-side: 320px;
+  --chat-panel: 360px;
+  --chat-gold-soft: var(--fill-soft);
+  --chat-gold-line: var(--line-strong);
+
+  gap: var(--gap-tile, 16px);
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.chat .chat__side,
+.chat .chat__main,
+.chat .chat-panel {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-tile, 24px);
+  background: var(--card-bg);
+}
+
+.chat .chat__side {
+  padding-bottom: 8px;
+}
+
+/* ═══ 2 · Lista ═══════════════════════════════════════════════════════════════ */
+
+.chat .chat-side-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 16px 12px 8px 16px;
+}
+
+.chat .chat-search {
+  flex: 1;
+  min-width: 0;
+  margin: 0 4px 0 0;
+}
+
+.chat .chat-search__icon {
+  left: 14px;
+}
+
+.chat .chat-search input.chat-search__input {
+  width: 100%;
+  height: var(--control-h, 40px);
+  padding: 0 14px 0 38px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--tile-soft) !important;
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+
+  &::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  &:hover {
+    border-color: transparent;
+  }
+
+  &:focus {
+    border-color: var(--focus-ring);
+    outline: none;
+  }
+
+  &::-webkit-search-cancel-button {
+    cursor: pointer;
+  }
+}
+
+/* Herramientas: círculos de 40 (44 en teléfono), como .icon-btn del sistema. */
+.chat .chat-tool,
+.chat-panel .chat-tool {
+  width: var(--control-h, 40px);
+  height: var(--control-h, 40px);
+  border-radius: var(--radius-pill, 999px);
+  color: var(--muted);
+
+  &:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  &.is-on {
+    background: var(--fill-soft);
+    color: var(--text);
+  }
+}
+
+.chat .chat-dnd {
+  gap: 8px;
+  margin: 0 16px 8px;
+  padding: 0 12px;
+  min-height: 32px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--fill-soft);
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+}
+
+/* Guardados y Reportes: píldoras en una fila, no tres renglones (critica-3-43). */
+.chat .chat-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0 8px 12px;
+  border-bottom: 0;
+}
+
+.chat .chat-nav__item {
+  display: inline-flex;
+  gap: 8px;
+  width: auto;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+
+  svg {
+    color: var(--muted);
+  }
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.is-active {
+    border-color: var(--tile-ink);
+    background: var(--tile-ink);
+    color: var(--tile-ink-fg);
+
+    svg {
+      color: var(--tile-ink-fg);
+    }
+  }
+}
+
+.chat .chat-nav__badge {
+  min-width: 20px;
+  height: 20px;
+  margin-left: 0;
+  padding: 0 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+.chat .chat-nav__item.is-active .chat-nav__badge {
+  background: var(--tile-ink-fg);
+  color: var(--tile-ink);
+}
+
+.chat .chat-list {
+  padding: 0 8px 8px;
+}
+
+.chat .chat-section + .chat-section {
+  margin-top: 12px;
+}
+
+.chat .chat-section__title {
+  min-height: 32px;
+  padding: 0 0 0 12px;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.chat .chat-section__add {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill, 999px);
+  color: var(--muted);
+
+  &:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+
+.chat .chat-row {
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: var(--radius-inner, 16px);
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  /* El dato que manda en la lista: la conversación abierta, en tinta (un solo mosaico de tinta). */
+  &.is-active,
+  &.is-active:hover {
+    background: var(--tile-ink);
+    color: var(--tile-ink-fg);
+
+    .chat-row__name {
+      color: var(--tile-ink-fg);
+    }
+
+    .chat-row__preview,
+    .chat-row__time,
+    .chat-row__muted {
+      color: var(--tile-ink-muted);
+    }
+
+    .chat-avatar,
+    .chat-stack .chat-avatar {
+      background: color-mix(in srgb, var(--tile-ink-fg) 14%, transparent);
+      box-shadow: none;
+      color: var(--tile-ink-fg);
+    }
+  }
+}
+
+.chat .chat-row__name {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+}
+
+.chat .chat-row.has-unread .chat-row__name {
+  font-weight: var(--fw-600);
+}
+
+.chat .chat-row__preview {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.chat .chat-row__time {
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat .chat-row__badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+  line-height: 20px;
+}
+
+.chat .chat-list__hint {
+  margin: 4px 12px 8px;
+  font-size: var(--fs-12);
+}
+
+.chat .chat-list__empty {
+  padding: 16px 8px;
+
+  .empty-lite {
+    padding: 8px 0;
+  }
+}
+
+.chat .chat-search-more {
+  min-height: 40px;
+  border-radius: var(--radius-pill, 999px);
+}
+
+/* Avatares: personas en círculo, canales en cuadro redondeado; sin aro ni sombra. */
+.chat-avatar.chat-avatar {
+  border-radius: 50%;
+  box-shadow: none;
+  background: var(--fill-soft);
+  font-weight: var(--fw-600);
+  letter-spacing: 0;
+}
+
+.chat-avatar.chat-avatar--general {
+  border-radius: 12px;
+}
+
+.chat-avatar.chat-avatar--general.chat-avatar--sm {
+  border-radius: 8px;
+}
+
+/* ═══ 3 · Cabecera de la conversación ═════════════════════════════════════════ */
+
+.chat .chat-head {
+  min-height: 72px;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chat .chat-head__id {
+  border-radius: var(--radius-row, 12px);
+}
+
+/* El nombre se corta con «…», no a hachazo (critica-3-18). */
+.chat .chat-head__title {
+  display: flex;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-16);
+}
+
+.chat .chat-head__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat .chat-head__muted {
+  flex: none;
+}
+
+.chat .chat-head__sub {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+
+  &.is-typing {
+    color: var(--text);
+  }
+}
+
+.chat .chat-head__tools {
+  gap: 4px;
+}
+
+.chat .chat-head__members {
+  height: 32px;
+  margin-right: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill, 999px);
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    border-color: var(--text);
+  }
+}
+
+/* «Ir a escribir»: invisible hasta que llega el foco del teclado (accesibilidad-14). */
+.chat .chat-skip {
+  position: absolute;
+  z-index: 8;
+  top: 80px;
+  left: 20px;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+
+  &:focus-visible {
+    clip-path: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.chat .chat__main {
+  position: relative;
+}
+
+/* ═══ 4 · Mensajes ════════════════════════════════════════════════════════════ */
+
+.chat .chat-msg {
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+/* Mención: raya de tinta de 2 px, sin fondo. Resaltado (al llegar desde un aviso): superficie suave que se
+   funde sola en 200 ms, no gris medio (critica-3-23). */
+.chat .chat-msg.is-mention {
+  background: transparent;
+  box-shadow: inset 2px 0 0 var(--text);
+}
+
+.chat .chat-msg.is-mention:hover,
+.chat .chat-msg.is-mention.is-open {
+  background: var(--hover);
+}
+
+.chat .chat-msg.is-highlight {
+  background: var(--tile-soft);
+  transition: background-color 200ms ease;
+}
+
+/* Fecha: en escritorio queda fija con una franja opaca del ancho del hilo, así no tapa media palabra;
+   en teléfono es un separador en línea (critica-3-19, telefono-25). */
+.chat .chat-day {
+  margin: 16px 0 4px;
+  padding: 4px 24px;
+  background: var(--card-bg);
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+
+  span {
+    padding: 2px 12px;
+    border: 0;
+    border-radius: var(--radius-pill, 999px);
+    background: var(--tile-soft);
+    color: var(--text);
+  }
+}
+
+/* «Nuevos» en tinta: el rojo es solo para lo vencido (critica-3-22). */
+.chat .chat-unread {
+  margin: 8px 24px 4px;
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+  letter-spacing: 0;
+
+  &::before {
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+  }
+
+  span {
+    padding: 2px 10px;
+    border-radius: var(--radius-pill, 999px);
+    background: var(--tile-soft);
+  }
+}
+
+.chat .chat-system {
+  font-size: var(--fs-12);
+}
+
+.chat .chat-older {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: var(--fs-12);
+}
+
+/* Barra de acciones del mensaje: menú flotante del sistema (radio 16, sin borde, sombra de capa). */
+.chat .chat-actions {
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--layer-line, transparent);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--layer-bg, var(--card-bg));
+  box-shadow: 0 8px 24px rgba(12, 12, 13, 0.12);
+
+  button {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-pill, 999px);
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &.is-on {
+      color: var(--text);
+    }
+  }
+}
+
+/* «Agregar reacción» de la fila de reacciones: visible con el puntero encima o con foco dentro del mensaje
+   (accesibilidad-13). */
+.chat .chat-msg:focus-within .chat-reaction--add,
+.chat .chat-reaction--add:focus-visible {
+  opacity: 1;
+}
+
+.chat .chat-reaction {
+  border-radius: var(--radius-pill, 999px);
+}
+
+/* Foto: el hueco 4:3 se reserva antes de que llegue (rendimiento-13). */
+.chat .chat-att--image {
+  aspect-ratio: 4 / 3;
+  max-height: 380px;
+  overflow: hidden;
+  border-radius: var(--radius-inner, 16px);
+  background: var(--tile-soft);
+
+  img {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+  }
+}
+
+/* Inicio de la conversación: título 20/600 y, vacía, las dos acciones; sin caja de icono (critica-3-24). */
+.chat .chat-intro {
+  gap: 4px;
+  padding: 24px 24px 16px;
+}
+
+.chat .chat-intro.is-empty {
+  margin-top: auto;
+  padding-bottom: 24px;
+}
+
+.chat .chat-intro__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-20);
+  letter-spacing: -0.01em;
+}
+
+.chat .chat-intro__name {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat .chat-intro__text {
+  max-width: 60ch;
+  margin: 4px 0 0;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.chat .chat-intro__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chat .chat-empty {
+  padding: 24px;
+}
+
+.chat .chat-empty .errstate {
+  max-width: 420px;
+}
+
+.chat .chat-kbd {
+  margin-left: 8px;
+}
+
+/* ═══ 5 · Tarjetas ligadas ═════════════════════════════════════════════════════
+   Superficie suave de 16 sin borde; la acción en contorno (dentro del chat el principal es enviar). */
+
+.chat .ref-card {
+  gap: 8px 12px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius-inner, 16px);
+  background: var(--tile-soft);
+
+  &.is-action {
+    border: 0;
+  }
+}
+
+.chat .ref-card__ico {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--text);
+}
+
+.chat .ref-card__title {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-14);
+}
+
+.chat .ref-card__meta {
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.chat .ref-card__amount {
+  color: var(--text);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat .ref-card__do {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+
+  &:hover:not(:disabled) {
+    border-color: var(--text);
+  }
+}
+
+.chat .ref-card__bar {
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+
+  span {
+    background: var(--text);
+  }
+}
+
+.chat .chat-ref {
+  border-radius: var(--radius-pill, 999px);
+}
+
+/* ═══ 6 · Redactor ════════════════════════════════════════════════════════════
+   Una sola fila: [clip] [texto] [Aa @ / emoji] [enviar]. Superficie suave sin borde, radio 24; el foco se
+   marca con contorno de tinta. El formato aparece con «Aa» (critica-3-20). */
+
+.chat .chat-composer {
+  padding: 0 24px 16px;
+}
+
+.chat .chat-composer--compact {
+  padding: 0 12px 12px;
+}
+
+.chat .chat-composer__inner--bar {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-end;
+  gap: 0 4px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tile, 24px);
+  background: var(--tile-soft);
+
+  /* El cursor ya dice dónde se escribe; el contorno de foco es tenue para no quedarse negro todo el día
+     (en escritorio el campo arranca enfocado). */
+  &:focus-within {
+    border-color: color-mix(in srgb, var(--text) 32%, transparent);
+  }
+
+  .chat-composer__field {
+    flex: 1 1 0;
+    order: 2;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+}
+
+.chat .chat-composer__bar,
+.chat .chat-composer__tools {
+  display: contents;
+}
+
+.chat .chat-composer__inner--bar .chat-tool--sm {
+  width: var(--control-h, 40px);
+  height: var(--control-h, 40px);
+  border-radius: var(--radius-pill, 999px);
+  color: var(--muted);
+
+  &:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  &.is-on {
+    background: var(--card-bg);
+    color: var(--text);
+  }
+}
+
+.chat .chat-tool--clip {
+  order: 1;
+}
+
+.chat .chat-composer__fmt {
+  display: flex;
+  flex-basis: 100%;
+  order: 0;
+  gap: 2px;
+  padding: 0 0 4px 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+.chat .chat-tool--aa {
+  order: 3;
+  font-size: var(--fs-14);
+}
+
+.chat .chat-tool--at {
+  order: 4;
+}
+
+.chat .chat-tool--slash {
+  order: 5;
+}
+
+.chat .chat-tool--emoji {
+  order: 6;
+}
+
+.chat .chat-composer__inner--bar .chat-send {
+  order: 7;
+  width: var(--control-h, 40px);
+  height: var(--control-h, 40px);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+
+  &:disabled {
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
+  }
+}
+
+.chat .chat-composer__inner--bar .chat-send--mic {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.chat .chat-composer__task {
+  flex-basis: 100%;
+  order: 8;
+  margin: 4px 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-row, 12px);
+  background: var(--card-bg);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+html[data-entity] .chat textarea.chat-composer__input {
+  min-height: 40px;
+  padding: 10px 8px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-size: var(--fs-14);
+  line-height: 20px;
+
+  &::placeholder {
+    opacity: 1;
+  }
+}
+
+.chat .chat-replybar {
+  border-left: 2px solid var(--text);
+  border-radius: 0 12px 12px 0;
+  background: var(--tile-soft);
+}
+
+.chat .chat-composer__locked {
+  border: 0;
+  border-radius: var(--radius-tile, 24px);
+  background: var(--tile-soft);
+  font-size: var(--fs-14);
+}
+
+/* Barra de grabación con la misma superficie. */
+.chat .chat-recording .chat-send {
+  border-radius: var(--radius-pill, 999px);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+}
+
+/* ═══ 7 · Paneles y reportes ═══════════════════════════════════════════════════ */
+
+.chat .chat-panel {
+  border-left: 0;
+}
+
+.chat .chat-panel__head {
+  min-height: 72px;
+  padding: 12px 12px 12px 20px;
+}
+
+.chat .chat-panel__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+}
+
+.chat .chat-reports {
+  gap: 0;
+  padding: 0;
+}
+
+.chat .chat-reports__tabs {
+  padding: 0 0 12px;
+}
+
+/* Cada reporte es un renglón de la lista, no otra caja (critica-3-25). */
+.chat .chat-report-card {
+  gap: 8px;
+  padding: 16px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.chat .chat-report-card__time {
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat .chat-report-card__excerpt {
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--line-strong);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.chat .chat-report-card__actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+/* ═══ 8 · Capas ═══════════════════════════════════════════════════════════════
+   Menú contextual, selector de @ y emojis con los tokens de capa del sistema. */
+
+.chat-menu,
+.chat .chat-mentions,
+.chat-emoji {
+  border: 1px solid var(--layer-line, transparent);
+  border-radius: var(--layer-radius-menu, 16px);
+  background: var(--layer-bg, var(--card-bg));
+  box-shadow: var(--layer-shadow);
+}
+
+.chat-menu {
+  width: 256px;
+  padding: 6px;
+}
+
+/* Bloquear, eliminar: gris en reposo y rojo solo encima o con foco, como el resto del sistema. */
+.chat-menu .chat-menu__item.is-danger {
+  color: var(--text);
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    color: var(--danger);
+  }
+}
+
+.chat-menu__item {
+  min-height: 40px;
+  border-radius: var(--radius-row, 12px);
+  font-size: var(--fs-14);
+}
+
+.chat-menu__title {
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+}
+
+.chat-toast {
+  border-radius: var(--radius-pill, 999px);
+}
+
+/* Nuevo mensaje directo / canal y crear tarea (ventana del sistema). */
+.chat-new__mode {
+  margin-bottom: 16px;
+}
+
+.chat-new .chat-modal__form {
+  padding: 0 0 12px;
+}
+
+.chat-new .chat-modal__list {
+  max-height: min(320px, 40vh);
+  margin: 0 -8px;
+  overflow-y: auto;
+}
+
+.chat-new .chat-row {
+  min-height: 48px;
+  border-radius: var(--radius-row, 12px);
+}
+
+.layer.chat-new .layer__foot,
+.layer.task-from .layer__foot {
+  align-items: center;
+}
+
+.layer.chat-new .chat-modal__hint {
+  flex: 1;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+/* Las teclas solo donde hay teclado. */
+@media (hover: none) {
+  .chat kbd,
+  .chat .chat-kbd {
+    display: none;
+  }
+}
+
+/* ═══ 9 · Teléfono ════════════════════════════════════════════════════════════ */
+
+@media (max-width: 759px) {
+  .chat.chat {
+    gap: 0;
+    border-radius: 0;
+  }
+
+  .chat .chat__side,
+  .chat .chat__main {
+    border-radius: 20px;
+  }
+
+  .chat .chat-side-head {
+    padding: 12px 8px 8px 12px;
+  }
+
+  .chat .chat-tool,
+  .chat-panel .chat-tool,
+  .chat .chat-composer__inner--bar .chat-tool--sm,
+  .chat .chat-composer__inner--bar .chat-send {
+    width: var(--tap, 44px);
+    height: var(--tap, 44px);
+  }
+
+  .chat .chat-search input.chat-search__input {
+    height: var(--tap, 44px);
+    font-size: 16px;
+  }
+
+  .chat .chat-nav {
+    padding: 0 4px 8px;
+  }
+
+  .chat .chat-nav__item {
+    position: relative;
+    height: 36px;
+
+    &::after {
+      position: absolute;
+      inset: -4px 0;
+      content: '';
+    }
+  }
+
+  .chat .chat-section__title {
+    min-height: var(--tap, 44px);
+  }
+
+  .chat .chat-section__add {
+    width: var(--tap, 44px);
+    height: var(--tap, 44px);
+  }
+
+  .chat .chat-row {
+    min-height: 60px;
+  }
+
+  .chat .chat-list {
+    padding: 0 4px 8px;
+  }
+
+  /* Formato, comandos y emoji se quedan en el escritorio: en el teléfono el teclado ya trae emoji y la /
+     se descubre escribiendo. La @ sí queda: es la forma visible de mencionar o ligar. */
+  .chat .chat-tool--aa,
+  .chat .chat-composer__fmt,
+  .chat .chat-tool--slash,
+  .chat .chat-tool--emoji {
+    display: none;
+  }
+
+  .chat .chat-composer {
+    padding: 8px 10px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .chat .chat-msg {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .chat .chat-unread {
+    margin-right: 16px;
+    margin-left: 16px;
+  }
+
+  /* Fecha en línea, sin quedarse fija encima del texto. */
+  .chat .chat-day {
+    position: static;
+    padding: 4px 16px;
+  }
+
+  .chat .chat-intro {
+    padding: 20px 16px 12px;
+  }
+
+  .chat .chat-intro__actions .btn {
+    min-height: var(--tap, 44px);
+  }
+
+  /* ── Dentro de una conversación: pantalla completa, sin barra de arriba ni de abajo (critica-3-17,
+     telefono-26). La cabecera hace de barra (‹ de 44, nombre, ⋯) y el redactor queda pegado abajo. */
+
+  .shell:has(.chat--thread) > .main > .topbar,
+  .shell:has(.chat--thread) > .bnav {
+    display: none !important;
+  }
+
+  html body .shell:has(.chat--thread) .content:not(.x) {
+    padding: 0 !important;
+  }
+
+  .chat.chat--thread {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .chat.chat--thread .chat__main {
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .chat.chat--thread .chat-head {
+    min-height: 56px;
+    padding: 6px 4px 6px 4px;
+  }
+
+  .chat .chat-back {
+    display: grid;
+    width: var(--tap, 44px);
+    height: var(--tap, 44px);
+    margin-left: 0;
+  }
+
+  .chat .chat-head__title {
+    font-size: var(--fs-16);
+  }
+
+  .chat .chat-head__sub {
+    font-size: var(--fs-12);
+  }
+
+  .chat .chat-head__tools .chat-tool {
+    width: var(--tap, 44px);
+    height: var(--tap, 44px);
+  }
+
+  .chat .chat-skip {
+    top: 64px;
+    left: 16px;
+  }
+
+  /* Paneles (hilo, detalles, ligados) a pantalla completa dentro de la conversación. */
+  .chat .chat-panel {
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .chat.chat--list .chat-panel {
+    border-radius: 20px;
+    padding-top: 0;
+  }
+}
+
+/* ═══ 10 · Modo app (WebView «ArtaApp»): sin barras del panel ═════════════════
+   La lista ocupa lo que dejan los márgenes del contenido; la conversación, la pantalla entera con la zona
+   segura (telefono-39). */
+
+@media (max-width: 759px) {
+  [data-shell='app'] .chat.chat--list {
+    height: calc(100dvh - max(0.75rem, env(safe-area-inset-top)) - 1.5rem - env(safe-area-inset-bottom));
+  }
+
+  [data-shell='app'] .chat.chat--thread {
+    height: 100dvh;
+  }
+
+  [data-shell='app'] .chat .chat-composer {
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ═══ 11 · Auditorio ═══════════════════════════════════════════════════════════
+   En oscuro el mosaico es #111114 sobre #08080a; la tinta es carbón. La superficie suave es blanca al 6 %. */
+
+[data-entity='EXPLANADA'] .chat .chat-actions {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+[data-entity='EXPLANADA'] .chat .ref-card__ico {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-entity='EXPLANADA'] .chat .chat-row.is-active .chat-avatar {
+  background: rgba(255, 255, 255, 0.1);
+}

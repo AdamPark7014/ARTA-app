@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, type DragEvent } from 'react';
-import { TASK_STATUS_LABEL, taskAssigneeNames, type TaskRecord } from './task-types';
+import { TASK_STATUS_PLURAL, taskAssigneeNames, taskDueInfo, type TaskRecord } from './task-types';
 
-const COLUMNS: Array<{ key: string; label: string }> = [
-  { key: 'OPEN', label: 'Pendientes' },
-  { key: 'IN_PROGRESS', label: 'En curso' },
-  { key: 'BLOCKED', label: 'Bloqueadas' },
-  { key: 'PENDING_APPROVAL', label: 'Por aprobar' },
-  { key: 'DONE', label: 'Hechas' },
+const COLUMNS: Array<{ key: string; label: string; empty: string }> = [
+  { key: 'OPEN', label: TASK_STATUS_PLURAL.OPEN, empty: 'Nada pendiente.' },
+  { key: 'IN_PROGRESS', label: TASK_STATUS_PLURAL.IN_PROGRESS, empty: 'Arrastra aquí lo que ya empezaste.' },
+  { key: 'BLOCKED', label: TASK_STATUS_PLURAL.BLOCKED, empty: 'Nada detenido.' },
+  { key: 'PENDING_APPROVAL', label: TASK_STATUS_PLURAL.PENDING_APPROVAL, empty: 'Ninguna entrega espera visto bueno.' },
+  { key: 'DONE', label: TASK_STATUS_PLURAL.DONE, empty: 'Arrastra aquí lo que ya terminaste.' },
 ];
 
 /** Lo terminado no se come la pantalla: las más recientes y el resto en la lista. */
@@ -17,13 +17,6 @@ const COLUMN_MAX = 30;
 function initials(name: string) {
   const parts = name.trim().split(/\s+/);
   return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
-}
-
-function dueText(iso?: string | null) {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 /**
@@ -79,13 +72,12 @@ export function TaskBoard({
             </header>
             <div className="board-col__cards">
               {shown.map((t) => {
-                const key = t.dueAt ? t.dueAt.slice(0, 10) : '';
-                const late = !!key && key < today && t.status !== 'DONE';
+                const due = taskDueInfo(t, today);
                 const names = taskAssigneeNames(t);
                 return (
                   <article
                     key={t.id}
-                    className={`board-card ${dragging === t.id ? 'is-dragging' : ''}`}
+                    className={`board-card ${dragging === t.id ? 'is-dragging' : ''} ${due?.late ? 'is-late' : ''}`}
                     draggable
                     onDragStart={(e) => {
                       e.dataTransfer.setData('text/plain', t.id);
@@ -111,11 +103,9 @@ export function TaskBoard({
                           <span className="sr-only">{names.join(', ')}</span>
                         </span>
                       ) : (
-                        <span className="board-card__nobody">Sin dueño</span>
+                        <span className="board-card__nobody">Sin responsable</span>
                       )}
-                      {t.dueAt ? (
-                        <span className={`board-card__due ${late ? 'is-late' : ''}`}>{dueText(t.dueAt)}</span>
-                      ) : null}
+                      {due ? <span className={`board-card__due ${due.late ? 'is-late' : ''}`}>{due.text}</span> : null}
                       <select
                         className="board-card__move"
                         aria-label={`Mover ${t.title}`}
@@ -124,7 +114,7 @@ export function TaskBoard({
                       >
                         {COLUMNS.map((c) => (
                           <option key={c.key} value={c.key}>
-                            {TASK_STATUS_LABEL[c.key] || c.label}
+                            {c.key === t.status ? `En ${c.label.toLowerCase()}` : `Mover a ${c.label.toLowerCase()}`}
                           </option>
                         ))}
                       </select>
@@ -135,7 +125,7 @@ export function TaskBoard({
               {all.length > shown.length ? (
                 <p className="board-col__more">Y {all.length - shown.length} más en la lista</p>
               ) : null}
-              {!all.length ? <p className="board-col__empty">Nada aquí</p> : null}
+              {!all.length ? <p className="board-col__empty">{col.empty}</p> : null}
             </div>
           </section>
         );

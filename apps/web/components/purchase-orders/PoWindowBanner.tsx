@@ -3,24 +3,31 @@
 import { usePoWindow, type PoWindowState } from '@/lib/po-window';
 
 /**
- * «Días de cobro: lunes, miércoles y viernes» en una línea, con un punto verde
- * cuando hoy es uno de ellos. Sin banner: la regla se ve, no estorba.
- * Solo usa `<span>`, así que cabe dentro del `sub` de `SectionHead`.
+ * Un dato auxiliar nunca tumba la pantalla: si `/purchase-orders/window` contesta algo
+ * que no trae `config` (otra versión del API, un arreglo), se trata como «sin regla».
+ */
+export function safePoWindow(state: unknown): PoWindowState | null {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+  const s = state as Partial<PoWindowState>;
+  if (!s.config || typeof s.config !== 'object' || typeof s.config.enabled !== 'boolean') return null;
+  return s as PoWindowState;
+}
+
+/**
+ * «Días de cobro: lunes y jueves de 10:00 a 14:00. Hoy toca.» en una línea, en texto:
+ * sin punto de color (el verde es de estado, no de adorno). Solo usa `<span>`, así que
+ * cabe dentro del `sub` de `SectionHead` y de la descripción de `PageHeader`.
  */
 export function PayDaysNote({ state }: { state: PoWindowState | null | undefined }) {
-  if (!state || !state.config.enabled) return null;
-  const hint = state.open
-    ? 'Hoy es día de cobro'
-    : state.nextOpenLabel
-      ? `Próximo cobro: ${state.nextOpenLabel}`
-      : 'Hoy no es día de cobro';
+  const win = safePoWindow(state);
+  if (!win || !win.config.enabled) return null;
+  const hint = win.open ? 'Hoy toca.' : win.nextOpenLabel ? `Próximo: ${win.nextOpenLabel}.` : 'Hoy no toca.';
   return (
-    <span className="inline-note oc-paydays" title={hint}>
-      <span className={`oc-dot ${state.open ? 'is-on' : ''}`} aria-hidden />
+    <span className="inline-note oc-paydays">
       <span>
-        Días de cobro: <strong>{state.scheduleLabel}</strong>
-      </span>
-      <span className="sr-only">. {hint}.</span>
+        Días de cobro: <strong>{win.scheduleLabel}</strong>.
+      </span>{' '}
+      <span className="oc-paydays__hint">{hint}</span>
     </span>
   );
 }

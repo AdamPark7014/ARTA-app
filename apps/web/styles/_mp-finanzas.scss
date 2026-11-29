@@ -1,1 +1,536 @@
 // Megapasadas 22-11-2026: mp-finanzas. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Finanzas (pagos) y Corridas, al nivel de Inicio:
+//   1. Frase del encabezado con enlaces de texto y el periodo como un solo control en píldora.
+//   2. Tablas de Finanzas: orden en dos renglones fijos, evento a un renglón, acción de comprobante.
+//   3. Teléfono: cada pestaña es una lista en un mosaico, renglones de ~72 px con el monto a la derecha.
+//   4. Corridas: búsqueda dentro del mosaico de la tabla, fila entera como enlace y lista de 72 px.
+
+/* ── 1. Encabezado ───────────────────────────────────────────────────────── */
+
+.fin-lead__link {
+  color: var(--text);
+  font-weight: var(--fw-500);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.fin-lead__link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.fin-lead__btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fin-pagos .ph__actions,
+.fin-page .ph__actions {
+  align-self: flex-end;
+}
+
+.fin-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fin-period__pick {
+  position: relative;
+  display: block;
+}
+
+/* El periodo en una píldora de contorno: «Este mes · 1 – 22 nov», nunca mm/dd/aaaa. */
+.fin-period__pick select {
+  height: 36px;
+  min-height: 0;
+  padding: 0 36px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background-color: var(--card-bg);
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  cursor: pointer;
+}
+
+.fin-period .btn-sm {
+  height: 36px;
+}
+
+.fin-custom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.fin-custom label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+}
+
+.fin-custom input {
+  min-height: var(--tap);
+  font-size: var(--fs-14);
+}
+
+/* ── 2. Tablas de Finanzas ───────────────────────────────────────────────── */
+
+.fin-list {
+  border: 0;
+  box-shadow: none;
+}
+
+.fin-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fin-who__name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: 20px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-who__name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fin-who__sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* El evento es la columna flexible y va a un renglón; el nombre completo queda en el title. */
+.fin-event {
+  display: block;
+  overflow: hidden;
+  color: var(--text-2, var(--text));
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-event:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fin-list .dtable {
+  table-layout: fixed;
+}
+
+.fin-orders th:nth-child(1) {
+  width: 26%;
+}
+
+.fin-orders th:nth-child(3) {
+  width: 128px;
+}
+
+.fin-orders th:nth-child(4) {
+  width: 104px;
+}
+
+.fin-orders th:nth-child(5) {
+  width: 132px;
+}
+
+.fin-orders th:nth-child(6) {
+  width: 168px;
+}
+
+.fin-adendums th:nth-child(1) {
+  width: 24%;
+}
+
+.fin-adendums th:nth-child(2) {
+  width: 220px;
+}
+
+.fin-adendums th:nth-child(4) {
+  width: 132px;
+}
+
+.fin-adendums th:nth-child(5) {
+  width: 22%;
+}
+
+.fin-advances th:nth-child(3),
+.fin-advances th:nth-child(4) {
+  width: 160px;
+}
+
+.fin-by-event th:nth-child(2),
+.fin-by-event th:nth-child(3) {
+  width: 200px;
+}
+
+.fin-list td.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fin-cell-amount {
+  font-weight: var(--fw-600);
+}
+
+.fin-account {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fin-file {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.fin-proof__up .upbtn__btn {
+  padding-inline: 8px;
+}
+
+/* ── 3. Teléfono: listas en un mosaico ───────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .fin-period {
+    width: 100%;
+  }
+
+  .fin-period__pick {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .fin-period__pick select {
+    width: 100%;
+    height: var(--tap);
+  }
+
+  .fin-period .btn-sm {
+    height: var(--tap);
+    min-height: var(--tap);
+  }
+
+  .fin-pagos .ph__actions {
+    width: 100%;
+  }
+
+  .fin-list.surface {
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--card-bg);
+  }
+
+  .fin-list .dtable--cards > tbody {
+    gap: 0;
+  }
+
+  .fin-list .dtable--cards > tbody > tr.fin-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'who amount'
+      'event proof';
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 72px;
+    padding: 12px 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .fin-list .dtable--cards > tbody > tr.fin-row:first-child {
+    border-top: 0;
+  }
+
+  .fin-list .dtable--cards .fin-cell-who {
+    grid-area: who;
+    grid-column: auto;
+    min-width: 0;
+  }
+
+  .fin-list .dtable--cards .fin-cell-event {
+    grid-area: event;
+    min-width: 0;
+  }
+
+  .fin-list .dtable--cards .fin-cell-event .fin-event {
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+
+  .fin-list .dtable--cards :is(.fin-cell-meta, .fin-cell-date) {
+    display: none;
+  }
+
+  .fin-list .dtable--cards td.fin-cell-amount {
+    grid-area: amount;
+    display: block;
+    justify-self: end;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+    text-align: right;
+  }
+
+  .fin-list .dtable--cards td.fin-cell-amount::before {
+    content: none;
+  }
+
+  .fin-list .dtable--cards .fin-cell-proof {
+    grid-area: proof;
+    justify-self: end;
+  }
+
+  .fin-who__name {
+    font-size: var(--fs-16);
+    line-height: 22px;
+  }
+
+  .fin-proof__up .upbtn__btn {
+    min-height: var(--tap);
+  }
+
+  /* Adendums: la cuenta ocupa el renglón del evento. */
+  .fin-adendums .fin-cell-event {
+    display: none;
+  }
+
+  .fin-list .fin-adendums .fin-account {
+    display: block;
+    grid-area: event;
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+
+  .fin-adendums .fin-file {
+    max-width: 140px;
+    min-height: var(--tap);
+    line-height: var(--tap);
+  }
+
+  /* Por evento: lo pagado debajo de lo por pagar, con su rótulo corto. */
+  .fin-by-event > tbody > tr.fin-row {
+    grid-template-areas:
+      'who amount'
+      'who paid';
+  }
+
+  .fin-list .fin-by-event td.fin-cell-paid {
+    grid-area: paid;
+    display: block;
+    justify-self: end;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    text-align: right;
+  }
+
+  .fin-list .fin-by-event td.fin-cell-paid::before {
+    content: 'Pagado ';
+    color: inherit;
+    font-size: inherit;
+    font-weight: var(--fw-400);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .fin-by-event .fin-who__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+}
+
+/* ── 4. Corridas ─────────────────────────────────────────────────────────── */
+
+.fin-empty .empty-lite {
+  max-width: 480px;
+  margin-inline: auto;
+  padding-block: 40px;
+}
+
+.fin-board {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.fin-board__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px var(--tile-pad);
+  border-bottom: 1px solid var(--line);
+}
+
+.fin-board .dtable-wrap {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.fin-board .fin-table tr.is-link {
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.fin-board .fin-table tr.is-link:hover td {
+  background: var(--hover, transparent);
+}
+
+.fin-board .fin-table tr.is-link:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--text));
+  outline-offset: -2px;
+}
+
+.fin-table__meta {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 16px;
+}
+
+.fin-table .fin-bars--sm,
+.fin-table .fin-cell-net__pct {
+  display: none;
+}
+
+.fin-table tr.fin-none td {
+  padding: 24px;
+}
+
+@media (max-width: 640px) {
+  .fin-board__head {
+    padding: 12px 16px;
+  }
+
+  .fin-board__head .fin-legend {
+    display: none;
+  }
+
+  .fin-board__head > * {
+    flex: 1 1 100%;
+    max-width: none !important;
+  }
+
+  .fin-board .dtable--cards > tbody {
+    gap: 0;
+  }
+
+  /* Renglón de 72 px: evento y fecha a la izquierda; utilidad y margen a la derecha; barras debajo. */
+  .fin-board .fin-table.dtable--cards > tbody > tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'who net';
+    align-items: start;
+    gap: 4px 12px;
+    min-height: 72px;
+    padding: 12px 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .fin-board .fin-table.dtable--cards > tbody > tr:first-child {
+    border-top: 0;
+  }
+
+  .fin-board .fin-table .fin-cell-who {
+    grid-area: who;
+    grid-column: auto;
+  }
+
+  .fin-board .fin-table .fin-table__name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-500);
+    line-height: 22px;
+  }
+
+  .fin-board .fin-table :is(.fin-cell-in, .fin-cell-out) {
+    display: none;
+  }
+
+  .fin-board .fin-table td.fin-cell-net {
+    grid-area: net;
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+    text-align: right;
+  }
+
+  .fin-board .fin-table td.fin-cell-net::before {
+    content: none;
+  }
+
+  .fin-board .fin-table .fin-cell-net__pct {
+    display: block;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    font-weight: var(--fw-400);
+  }
+
+  .fin-board .fin-table .fin-bars--sm {
+    display: grid;
+    width: 100%;
+    max-width: 220px;
+    margin-top: 8px;
+  }
+
+  .fin-board .fin-table tr.fin-table__total {
+    min-height: 0;
+    background: var(--bg-soft, transparent);
+  }
+
+  .fin-board .fin-table tr.fin-table__total td.card-full {
+    font-weight: var(--fw-600);
+  }
+
+  .fin-board .fin-table tr.fin-none {
+    display: block;
+    padding: 0;
+  }
+}

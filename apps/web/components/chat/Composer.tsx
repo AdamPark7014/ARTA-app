@@ -112,6 +112,10 @@ export function Composer({
   const [remote, setRemote] = useState<MentionPerson[]>([]);
   const [refs, setRefs] = useState<ChatRef[]>([]);
   const [emojiAt, setEmojiAt] = useState<DOMRect | null>(null);
+  /** B, I, S y código salen con «Aa»: casi nadie formatea en un chat de trabajo (critica-3-20). */
+  const [formatting, setFormatting] = useState(false);
+  /** Al tocar un botón de la barra el campo pierde el foco; su cierre diferido no debe borrar la @ recién abierta. */
+  const blurTimer = useRef<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -240,6 +244,10 @@ export function Composer({
 
   /** Botones @ y /: escriben el carácter y abren el selector, como en Slack. */
   const typeTrigger = (mark: '@' | '/') => {
+    if (blurTimer.current !== null) {
+      window.clearTimeout(blurTimer.current);
+      blurTimer.current = null;
+    }
     const el = ref.current;
     const s = el?.selectionStart ?? value.length;
     const e = el?.selectionEnd ?? value.length;
@@ -436,7 +444,18 @@ export function Composer({
                 detect(e.target);
               }}
               onSelect={(e) => detect(e.currentTarget)}
-              onBlur={() => window.setTimeout(() => setMention(null), 120)}
+              onBlur={() => {
+                blurTimer.current = window.setTimeout(() => {
+                  blurTimer.current = null;
+                  setMention(null);
+                }, 120);
+              }}
+              onFocus={() => {
+                if (blurTimer.current !== null) {
+                  window.clearTimeout(blurTimer.current);
+                  blurTimer.current = null;
+                }
+              }}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
             />
@@ -455,42 +474,61 @@ export function Composer({
               )}
             </div>
           ) : null}
-          <div className="chat-composer__bar">
+          {/* Los botones no se llevan el foco del campo: así la @ abre su lista y el formato envuelve lo
+              seleccionado (flujos-21). */}
+          <div
+            className="chat-composer__bar"
+            onMouseDown={(e) => {
+              if ((e.target as HTMLElement).closest('button')) e.preventDefault();
+            }}
+          >
             <div className="chat-composer__tools">
-              <button type="button" className="chat-tool chat-tool--sm" aria-label="Adjuntar foto, video o documento" title="Adjuntar" onClick={onFiles}>
-                <Icon d={ICONS.clip} size={17} />
+              <button type="button" className="chat-tool chat-tool--sm chat-tool--clip" aria-label="Adjuntar foto, video o documento" title="Adjuntar" onClick={onFiles}>
+                <Icon d={ICONS.clip} size={18} />
               </button>
-              <span className="chat-composer__sep chat-tool--fmt" aria-hidden />
-              <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Negrita" title="Negrita (Ctrl+B)" onClick={() => wrap('*')}>
-                <strong>B</strong>
+              {formatting ? (
+                <span className="chat-composer__fmt" role="group" aria-label="Formato">
+                  <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Negrita" title="Negrita (Ctrl+B)" onClick={() => wrap('*')}>
+                    <strong>B</strong>
+                  </button>
+                  <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Cursiva" title="Cursiva (Ctrl+I)" onClick={() => wrap('_')}>
+                    <em>I</em>
+                  </button>
+                  <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Tachado" title="Tachado (Ctrl+Shift+X)" onClick={() => wrap('~')}>
+                    <s>S</s>
+                  </button>
+                  <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Código" title="Código" onClick={() => wrap('`')}>
+                    <code>{'</>'}</code>
+                  </button>
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className={`chat-tool chat-tool--sm chat-tool--text chat-tool--aa${formatting ? ' is-on' : ''}`}
+                aria-label="Formato"
+                aria-pressed={formatting}
+                title="Negrita, cursiva, tachado y código"
+                onClick={() => setFormatting((f) => !f)}
+              >
+                Aa
               </button>
-              <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Cursiva" title="Cursiva (Ctrl+I)" onClick={() => wrap('_')}>
-                <em>I</em>
-              </button>
-              <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Tachado" title="Tachado (Ctrl+Shift+X)" onClick={() => wrap('~')}>
-                <s>S</s>
-              </button>
-              <button type="button" className="chat-tool chat-tool--sm chat-tool--fmt chat-tool--text" aria-label="Código" title="Código" onClick={() => wrap('`')}>
-                <code>{'</>'}</code>
-              </button>
-              <span className="chat-composer__sep chat-tool--fmt" aria-hidden />
-              <button type="button" className="chat-tool chat-tool--sm chat-tool--text" aria-label="Mencionar o ligar" title="Mencionar a alguien o ligar una tarea, evento u OC" onClick={() => typeTrigger('@')}>
+              <button type="button" className="chat-tool chat-tool--sm chat-tool--text chat-tool--at" aria-label="Mencionar o ligar" title="Mencionar a alguien o ligar una tarea, evento u OC" onClick={() => typeTrigger('@')}>
                 @
               </button>
               {taskPeople ? (
-                <button type="button" className="chat-tool chat-tool--sm chat-tool--text" aria-label="Comandos" title="Comandos: /tarea" onClick={() => typeTrigger('/')}>
+                <button type="button" className="chat-tool chat-tool--sm chat-tool--text chat-tool--slash" aria-label="Comandos" title="Comandos: /tarea" onClick={() => typeTrigger('/')}>
                   /
                 </button>
               ) : null}
               <button
                 ref={emojiBtn}
                 type="button"
-                className={`chat-tool chat-tool--sm${emojiAt ? ' is-on' : ''}`}
+                className={`chat-tool chat-tool--sm chat-tool--emoji${emojiAt ? ' is-on' : ''}`}
                 aria-label="Emoji"
                 title="Emoji"
                 onClick={() => setEmojiAt(emojiAt ? null : (emojiBtn.current?.getBoundingClientRect() ?? null))}
               >
-                <Icon d={ICONS.smile} size={17} />
+                <Icon d={ICONS.smile} size={18} />
               </button>
             </div>
             {!canSend && onMic ? (

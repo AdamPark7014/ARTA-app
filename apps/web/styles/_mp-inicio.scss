@@ -1,1 +1,601 @@
 // Megapasadas 22-11-2026: mp-inicio. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Inicio es la pantalla de referencia del sistema «Mosaico». Retícula de 12 columnas con 16 de hueco:
+// fila 1 = 8 + 4 (tinta + «Te toca a ti»), fila 2 = 4 + 4 + 4 (cifras), tira de 14 días, fila 4 = 8 + 4
+// («Requiere atención» + «Hoy»). Así los cortes de las filas 1 y 4 caen sobre el segundo corte de la 2.
+// Relleno 24 en todos los mosaicos (16 en teléfono), incluido el de tinta. Un solo botón relleno:
+// «Abrir evento». Los verbos de «Te toca a ti» son pistas en texto; el renglón entero es la liga.
+
+/* ── Retícula ─────────────────────────────────────────────────────────────── */
+
+.home {
+  gap: var(--gap-tile);
+}
+
+.home .mz {
+  gap: var(--gap-tile);
+}
+
+.home .mz-tile {
+  padding: var(--tile-pad);
+}
+
+.home .mz-hero {
+  grid-column: span 8;
+}
+
+.home .mz-turns {
+  grid-column: span 4;
+}
+
+.home .mz--figs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.home .mz--figs[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home .mz--figs[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home .mz--bottom .mz-attn {
+  grid-column: span 8;
+}
+
+.home .mz--bottom .mz-today {
+  grid-column: span 4;
+}
+
+.home .mz--bottom.is-single .mz-today {
+  grid-column: 1 / -1;
+}
+
+/* Encabezado de mosaico: título 20/600 Inter Tight y, a la derecha, el dato o la liga. */
+.home .mz-tile__head {
+  align-items: center;
+  min-height: 28px;
+  margin-bottom: var(--sp-8);
+}
+
+.home .mz-tile__meta {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* Liga de encabezado: 14/500 con zona de toque de 44 sin mover el diseño. */
+.home .mz-tile__link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap);
+  margin: -8px -8px -8px 0;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  text-decoration: none;
+  transition: color var(--motion);
+}
+
+.home .mz-tile__link:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Mosaico de tinta ─────────────────────────────────────────────────────── */
+
+.home .mz-hero {
+  min-height: 320px;
+}
+
+.home .mz-hero__top {
+  display: grid;
+  gap: 2px;
+}
+
+.home .mz-hero__hello {
+  margin: 0;
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+}
+
+.home .mz-hero__date {
+  margin: 0;
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.home .mz-hero__headline {
+  gap: var(--sp-8);
+  max-width: 640px;
+  margin: var(--sp-24) 0 var(--sp-32);
+  font-size: var(--fs-28);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+/* La hora es el dato que manda: 40 en blanco; el nombre del show debajo a 28. */
+.home .mz-hero__when {
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-40);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.home .mz-hero__name {
+  color: var(--tile-ink-fg);
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.home .mz-hero__foot {
+  gap: var(--sp-24);
+}
+
+.home .mz-hero__foot--end {
+  justify-content: flex-end;
+}
+
+.home .mz-hero__progress {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.home .mz-hero__note {
+  margin-top: var(--sp-8);
+}
+
+.home .mz-hero__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 var(--sp-24);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-600);
+}
+
+/* ── Te toca a ti: renglones planos, separados por una línea ──────────────── */
+
+.home .mz-turns__list {
+  gap: 0;
+}
+
+.home .mz-turns__list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.home .mz-turn {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: 64px;
+  margin: 0 -12px;
+  padding: var(--sp-12);
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--text);
+  transition: background var(--motion);
+}
+
+.home a.mz-turn:hover {
+  background: var(--tile-soft);
+  box-shadow: none;
+}
+
+.home a.mz-turn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.home .mz-turn__n {
+  min-width: 0;
+  font-size: var(--fs-28);
+  line-height: 1;
+  text-align: left;
+}
+
+/* Renglón sin conteo (OC sin desglose): la marca de monto ocupa la misma columna. */
+.home .mz-turn__n--mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--tile-soft);
+  color: var(--text);
+  font-size: var(--fs-16);
+}
+
+.home .mz-turn__title {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+}
+
+.home .mz-turn__sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* El verbo es una pista en texto, nunca un botón relleno (un solo principal por pantalla). */
+html[data-entity] .home .mz-turn .mz-turn__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-600);
+  white-space: nowrap;
+}
+
+.home .mz-turn__act svg {
+  color: var(--muted);
+  transition: transform var(--motion);
+}
+
+.home a.mz-turn:hover .mz-turn__act svg {
+  transform: translateX(2px);
+}
+
+.home .home-calm {
+  gap: var(--sp-4, 4px);
+  padding: var(--sp-8) 0 0;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+}
+
+.home .home-calm small {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.home .home-calm a {
+  color: var(--text);
+  font-weight: var(--fw-500);
+}
+
+.home .home-calm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin-top: var(--sp-16);
+}
+
+/* ── Cifras ───────────────────────────────────────────────────────────────── */
+
+.home .mz-fig {
+  gap: var(--sp-8);
+  min-height: 232px;
+}
+
+.home .mz-fig__label {
+  color: var(--muted);
+}
+
+.home .mz-fig__flag {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+}
+
+.home .mz-fig__calm,
+.home .mz-fig__sub {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* Sin desglose: la nota y la liga bajan al pie, como la barra y el anillo de los vecinos. */
+.home .mz-fig__foot {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-4, 4px);
+  margin-top: auto;
+}
+
+.home .mz-fig__foot .mz-tile__link {
+  margin: 0 0 -12px -8px;
+}
+
+.home .mz-fig__sub--end {
+  margin-top: auto;
+}
+
+.home .mz-bars__top,
+.home .mz-legend,
+.home .mz-ringrow__list {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.home .mz-ringrow__list {
+  gap: var(--sp-4, 4px);
+}
+
+.home .mz-ring__in {
+  background: var(--card-bg);
+}
+
+/* ── Próximos 14 días ─────────────────────────────────────────────────────── */
+
+.home .mz-days {
+  padding-block: var(--sp-16) var(--sp-16);
+}
+
+.home .mz-day {
+  min-height: 64px;
+  justify-content: center;
+  border-radius: var(--radius-inner);
+}
+
+.home .mz-day__w {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.home .mz-day__n {
+  font-size: var(--fs-20);
+  line-height: 1;
+}
+
+/* ── Requiere atención y Hoy ──────────────────────────────────────────────── */
+
+.mz-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mz-rows > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.mz-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-16);
+  min-height: 56px;
+  margin: 0 -12px;
+  padding: var(--sp-12);
+  border-radius: var(--radius-row);
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--motion);
+}
+
+a.mz-row:hover {
+  background: var(--tile-soft);
+}
+
+a.mz-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.mz-row__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mz-row__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.mz-row__sub {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.home .mz-tl {
+  gap: 0;
+}
+
+.home .mz-tl > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.home .mz-tl .tl__row {
+  grid-template-columns: 52px 12px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--sp-12);
+  min-height: 56px;
+  margin: 0 -12px;
+  padding: var(--sp-12);
+  border-radius: var(--radius-row);
+  color: var(--text);
+  font-size: var(--fs-16);
+  text-decoration: none;
+}
+
+.home .mz-tl a.tl__row:hover {
+  background: var(--tile-soft);
+}
+
+.home .mz-tl .tl__time {
+  padding-top: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-16);
+}
+
+.home .mz-tl .tl__dot {
+  margin-top: 6px;
+  border-color: var(--text);
+  background: var(--card-bg);
+}
+
+.home .mz-tl .tl__dot.is-on {
+  background: var(--text);
+}
+
+.home .mz-tl .tl__title {
+  display: -webkit-box;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.home .mz-tl .tl__body small {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* ── Escritorio angosto y tableta ─────────────────────────────────────────── */
+
+@media (max-width: 1100px) {
+  .home .mz-hero,
+  .home .mz-turns,
+  .home .mz--bottom .mz-attn,
+  .home .mz--bottom .mz-today {
+    grid-column: 1 / -1;
+  }
+
+  .home .mz-hero {
+    min-height: 280px;
+  }
+}
+
+@media (max-width: 900px) {
+  .home .mz--figs,
+  .home .mz--figs[data-count='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Teléfono: tinta + tres pendientes dentro de los 844 px ───────────────── */
+
+@media (max-width: 760px) {
+  .home .mz-hero {
+    min-height: 0;
+  }
+
+  .home .mz-hero__top {
+    flex-direction: initial;
+  }
+
+  .home .mz-hero__headline {
+    margin: var(--sp-16) 0 var(--sp-16);
+    gap: var(--sp-4, 4px);
+    font-size: var(--fs-20);
+  }
+
+  .home .mz-hero__when {
+    font-size: var(--fs-28);
+  }
+
+  /* El artista ya va en el nombre o en «Hoy»; aquí solo ocupaba un renglón. */
+  .home .mz-hero__note {
+    display: none;
+  }
+
+  .home .mz-hero__foot {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--sp-16);
+  }
+
+  .home .mz-hero__go {
+    min-height: var(--tap);
+    padding: 0 var(--sp-16);
+  }
+
+  .home .mz-turn {
+    min-height: 56px;
+    padding-block: var(--sp-8);
+  }
+
+  .home .mz-fig {
+    min-height: 0;
+  }
+
+  /* La tira es un solo renglón que se desliza; hoy queda al inicio. */
+  .home .mz-days__row {
+    display: flex;
+    gap: var(--sp-4, 4px);
+    margin: 0 calc(var(--tile-pad) * -1);
+    padding: 0 var(--tile-pad);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--tile-pad);
+    scrollbar-width: none;
+  }
+
+  .home .mz-days__row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home .mz-days__row > li {
+    flex: 0 0 44px;
+    scroll-snap-align: start;
+  }
+
+  .home .mz-day {
+    width: 44px;
+    min-height: 60px;
+  }
+
+  .home .mz-tile__head h3 {
+    font-size: var(--fs-20);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home .mz-turn__act svg,
+  .home a.mz-turn:hover .mz-turn__act svg {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* En el teléfono el verbo se queda en la flecha: el texto se come la nota del renglón. El renglón sigue
+   siendo la liga y su nombre accesible ya incluye el título. */
+@media (max-width: 560px) {
+  .home .mz-turn__verb {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .home .mz-turn {
+    grid-template-columns: 36px minmax(0, 1fr) 16px;
+  }
+}

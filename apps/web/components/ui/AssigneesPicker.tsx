@@ -41,6 +41,9 @@ export function AssigneesPicker({
   const [draft, setDraft] = useState<string[]>(value);
   const [q, setQ] = useState('');
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  // En el teléfono la lista es hoja desde abajo a todo el ancho, no un globo de 280 px.
+  const [sheet, setSheet] = useState(false);
+  const [root, setRoot] = useState<HTMLElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const listId = useId();
@@ -66,6 +69,9 @@ export function AssigneesPicker({
     if (disabled) return;
     setDraft(value);
     setQ('');
+    setSheet(window.matchMedia('(max-width: 768px)').matches);
+    // Dentro de una ventana del sistema, la lista va en su capa (el resto del documento queda inerte).
+    setRoot((buttonRef.current?.closest('.layer-host') as HTMLElement | null) ?? document.body);
     place();
     setOpen(true);
   }
@@ -105,6 +111,10 @@ export function AssigneesPicker({
     // close/place leen el estado más reciente en cada render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draft]);
+
+  useEffect(() => {
+    if (open && sheet) popRef.current?.focus({ preventScroll: true });
+  }, [open, sheet]);
 
   function toggle(id: string) {
     const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
@@ -147,18 +157,31 @@ export function AssigneesPicker({
           ▾
         </span>
       </button>
-      {open && pos
+      {open && pos && root
         ? createPortal(
+        <>
+        {sheet ? <div className="assignees-veil" aria-hidden onMouseDown={(e) => e.preventDefault()} /> : null}
         <div
           ref={popRef}
-          className="assignees-pop"
-          style={{ top: pos.top, left: pos.left, width: POP_WIDTH }}
+          className={`assignees-pop ${sheet ? 'assignees-pop--sheet' : ''}`}
+          style={sheet ? undefined : { top: pos.top, left: pos.left, width: POP_WIDTH }}
           role="dialog"
           aria-label={label}
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            // La ventana de abajo atrapa el Tab: aquí se recorre la lista sin que salte.
+            if (e.key === 'Tab') e.stopPropagation();
+          }}
         >
+          {sheet ? (
+            <div className="assignees-pop__head">
+              <span className="assignees-pop__grip" aria-hidden />
+              <p className="assignees-pop__heading">{label}</p>
+            </div>
+          ) : null}
           <input
             className="assignees-pop__search"
-            autoFocus
+            autoFocus={!sheet}
             value={q}
             placeholder="Buscar persona…"
             aria-label="Buscar persona"
@@ -211,8 +234,9 @@ export function AssigneesPicker({
               Listo
             </button>
           </div>
-        </div>,
-            document.body,
+        </div>
+        </>,
+            root,
           )
         : null}
     </>

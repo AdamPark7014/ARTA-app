@@ -1,1 +1,471 @@
 // Megapasadas 22-11-2026: mp-operacion-evento. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Tareas y testigos del evento (megapasada 16) y la pantalla /testigos. Las tareas usan las piezas de
+// /tasks (tk-compose, tk-row, DueChip, TaskMenu: estilos en _mp-tareas.scss); aquí solo lo propio del
+// evento: la franja de cifras compacta, la lista en un mosaico y el detalle abierto bajo el renglón.
+// Testigos: clases `wt-*`.
+
+/* ═══ 1 · Tareas del evento ═════════════════════════════════════════════════ */
+
+.et-panel {
+  --tk-late: var(--danger);
+  --tk-late-on-ink: #ff9b8f;
+}
+
+[data-entity='ARTA'] .et-panel {
+  /* Sobre blanco, la versión oscura del rojo (4.5:1). */
+  --tk-late: #b42318;
+}
+
+/* Franja de cifras como filtro: más baja que en un módulo (96 px), la tinta para lo abierto. */
+.et-figs .fstrip .fstrip__item {
+  min-height: 96px;
+  padding: var(--sp-16) var(--sp-24);
+}
+
+.et-figs .fstrip__sub {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.et-late {
+  color: var(--tk-late-on-ink);
+  font-weight: var(--fw-600);
+}
+
+.et-list {
+  padding: var(--sp-8);
+  border-radius: var(--radius-tile);
+  background: var(--card-bg);
+}
+
+/* El renglón abierto y su detalle se leen como un bloque. */
+.et-row.is-open {
+  background: var(--tile-soft);
+  border-radius: var(--radius-row) var(--radius-row) 0 0;
+}
+
+.et-row.is-open:hover {
+  background: var(--tile-soft);
+}
+
+.et-detail {
+  display: grid;
+  gap: var(--sp-16);
+  margin: 0 0 var(--sp-8);
+  padding: var(--sp-4) var(--sp-16) var(--sp-16) 52px;
+  border-radius: 0 0 var(--radius-row) var(--radius-row);
+  background: var(--tile-soft);
+}
+
+.et-detail + .tk-row::before {
+  opacity: 0;
+}
+
+.et-detail__text {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  white-space: pre-line;
+}
+
+.et-detail__text--warn {
+  color: var(--text);
+  font-weight: var(--fw-500);
+}
+
+.et-detail__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-16) var(--sp-24);
+}
+
+.et-detail__control {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.et-detail__control > span:first-child {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-12);
+}
+
+.et-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+}
+
+.et-detail__actions .btn-quiet {
+  color: var(--text);
+}
+
+.et-detail__from {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+@media (max-width: 760px) {
+  /* Tres cifras en un renglón de 80 px: la tinta un poco más ancha. */
+  .et-figs .fstrip {
+    grid-auto-flow: column;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--sp-8);
+  }
+
+  .et-figs .fstrip .fstrip__item,
+  .et-figs .fstrip .fstrip__item:first-child,
+  .et-figs .fstrip .fstrip__item:last-child:nth-child(even) {
+    grid-column: auto;
+    min-height: 80px;
+    padding: var(--sp-12);
+    gap: var(--sp-4);
+  }
+
+  .et-figs .fstrip__label,
+  .et-figs .fstrip__sub {
+    font-size: var(--fs-12);
+    line-height: var(--lh-12);
+  }
+
+  .et-figs .fstrip__value,
+  .et-figs .fstrip__item:first-child .fstrip__value {
+    font-size: var(--fs-28);
+    line-height: var(--lh-28);
+  }
+
+  /* La nota bajo la cifra solo va en la tinta; en las otras dos sobra. */
+  .et-figs .fstrip__item:not(:first-child) .fstrip__sub {
+    display: none;
+  }
+
+  .et-list {
+    padding: var(--sp-4);
+  }
+
+  .et-detail {
+    padding: var(--sp-4) var(--sp-12) var(--sp-16);
+  }
+
+  .et-detail__from {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .et-detail__actions .btn-quiet,
+  .et-detail__actions .btn {
+    min-height: var(--tap);
+  }
+}
+
+/* ═══ 2 · Testigos ═══════════════════════════════════════════════════════════ */
+
+.wt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8) var(--sp-16);
+}
+
+.wt-bar__lead {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: var(--sp-12);
+  min-width: 0;
+}
+
+.wt-bar__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-left: auto;
+}
+
+/* Selector de evento como píldora de 44 px: etiqueta corta y el nombre del show. */
+.wt-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--sp-8) 0 var(--sp-16);
+  border-radius: var(--radius-pill);
+  background: var(--card-bg);
+}
+
+.wt-picker > span {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-14);
+}
+
+html[data-entity] .wt-picker select {
+  --field-bg: transparent;
+  min-width: 0;
+  max-width: 520px;
+  min-height: 40px;
+  padding: 0 var(--sp-32, 32px) 0 var(--sp-4);
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  text-overflow: ellipsis;
+}
+
+.wt-ink {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: var(--sp-4) var(--sp-24);
+  padding: var(--sp-16) var(--sp-24);
+  border-radius: var(--radius-tile);
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+}
+
+.wt-ink__value {
+  grid-row: 1 / span 2;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-40);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-40);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-ink__label {
+  margin: 0;
+  color: var(--tile-ink-fg);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+}
+
+.wt-ink__sub {
+  margin: 0;
+  color: var(--tile-ink-muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.wt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--gap-tile);
+  align-items: start;
+}
+
+/* Tres testigos o menos: que llenen el ancho en vez de dejar columnas vacías. */
+.wt-grid:not(:has(> :nth-child(4))) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.wt-card {
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: var(--card-bg);
+}
+
+.wt-card__media {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--tile-soft);
+}
+
+.wt-card__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 200ms ease;
+}
+
+.wt-card__media:hover img {
+  transform: scale(1.02);
+}
+
+.wt-card__body {
+  display: grid;
+  gap: var(--sp-8);
+  padding: var(--sp-16) var(--sp-16) var(--sp-12) var(--sp-24);
+}
+
+.wt-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-12);
+  min-width: 0;
+}
+
+.wt-card__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tile-soft);
+  color: var(--muted);
+}
+
+.wt-card__copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wt-card__title {
+  margin: 0;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: var(--lh-16);
+  letter-spacing: 0;
+}
+
+.wt-card__meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+
+.wt-card__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.wt-card__more {
+  flex: none;
+  margin: -4px -4px 0 auto;
+}
+
+.wt-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8);
+  margin-left: -12px;
+}
+
+.wt-card__foot .btn-quiet {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Alta de testigo (ventana): la foto primero, en zona grande; lo demás debajo. */
+.wt-form {
+  display: grid;
+  gap: var(--sp-16);
+}
+
+.wt-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-16);
+}
+
+.wt-form__check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: var(--tap);
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  cursor: pointer;
+}
+
+.wt-form__check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--text);
+}
+
+.wt-form__problem {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.wt-form .fl-error {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .wt-bar__lead {
+    flex-basis: 100%;
+  }
+
+  .wt-bar__acts {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .wt-bar__acts > .btn {
+    flex: 1 1 auto;
+    min-height: var(--tap);
+  }
+
+  .wt-picker {
+    flex: 1 1 auto;
+  }
+
+  html[data-entity] .wt-picker select {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .wt-ink {
+    padding: var(--sp-16);
+  }
+
+  .wt-ink__value {
+    font-size: var(--fs-28);
+    line-height: var(--lh-28);
+  }
+
+  .wt-grid {
+    gap: var(--gap-tile);
+  }
+
+  .wt-card__body {
+    padding: var(--sp-12) var(--sp-12) var(--sp-8) var(--sp-16);
+  }
+
+  .wt-card__foot .btn-quiet {
+    min-height: var(--tap);
+  }
+
+  .wt-form__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

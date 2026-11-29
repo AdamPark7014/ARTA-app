@@ -66,8 +66,11 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     await mockAuthenticatedApi(page, { '/tasks/mine': rows, '/tasks/requested': rows, '/tasks/workload': rows });
     await page.goto('/tasks?filtro=vencidas&vista=equipo');
 
-    await expect(page.getByRole('tab', { name: 'Todas las tareas' })).toHaveAttribute('aria-selected', 'true');
-    const chips = page.getByRole('group', { name: 'Filtro rápido' });
+    // La vista es un segmentado con roles de pestaña («De quién son las tareas»); «Todas» es la del equipo.
+    const views = page.getByRole('tablist', { name: 'De quién son las tareas' });
+    await expect(views.getByRole('tab', { name: 'Todas', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(views.getByRole('tab', { name: 'Mías', exact: true })).toHaveAttribute('aria-selected', 'false');
+    const chips = page.getByRole('group', { name: 'Filtrar por estado' });
     await expect(chips.getByRole('button', { name: /^Vencidas/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(chips.getByRole('button', { name: /^Pendientes/ })).toHaveAttribute('aria-pressed', 'false');
     // Solo la vencida queda en la lista; el título abre la tarea arriba.
@@ -80,7 +83,7 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     await mockAuthenticatedApi(page, { '/tasks/mine': [], '/tasks/requested': [], '/tasks/workload': [] });
     await page.goto('/tasks?nueva=1');
     await expect(page.getByRole('textbox', { name: 'Tarea', exact: true })).toBeFocused();
-    await expect(page.locator('.composer')).toHaveClass(/is-open/);
+    await expect(page.getByRole('region', { name: 'Nueva tarea' })).toHaveClass(/is-open/);
   });
 
   test('/purchase-orders?seccion=pay abre la torre en «Por pagar» aunque haya algo por autorizar', async ({ page, baseURL }) => {
@@ -92,8 +95,10 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     });
     await page.goto('/purchase-orders?seccion=pay');
 
-    await expect(page.getByRole('tab', { name: /^Por pagar/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tab', { name: /^Por autorizar/ })).toHaveAttribute('aria-selected', 'false');
+    // Las secciones son los mosaicos de cifras (botones que se prenden), ya sin pestañas duplicadas.
+    const sections = page.getByRole('region', { name: 'Secciones de órdenes de compra' });
+    await expect(sections.getByRole('button', { name: /^Por pagar/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(sections.getByRole('button', { name: /^Por autorizar/ })).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('button', { name: /^Audio Puebla/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Catering Sol/ })).toHaveCount(0);
     // La liga del evento abre esa orden dentro de su evento.
@@ -112,7 +117,7 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     await page.goto('/events?scope=active&ver=revision');
 
     await expect(page.getByRole('heading', { name: 'Formatos por autorizar' }).first()).toBeVisible();
-    const grid = page.locator('.ev-grid');
+    const grid = page.locator('.ev-list');
     await expect(grid.getByRole('link')).toHaveCount(2);
     const card = grid.getByRole('link', { name: /Noche de Bandas/ });
     await expect(card).toContainText('2 por autorizar');
@@ -127,6 +132,6 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
 
     await expect(page.getByText('Nada espera autorización')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver eventos actuales' })).toHaveAttribute('href', '/events?scope=active');
-    await expect(page.locator('.ev-grid')).toHaveCount(0);
+    await expect(page.locator('.ev-list')).toHaveCount(0);
   });
 });

@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal } from '@/components/ui/Modal';
 import { navHref, type NavItem } from '@/lib/access-matrix';
 
 /** `g` + letra: las pantallas que más se usan. Solo las que esta persona tiene en su menú. */
@@ -16,6 +17,10 @@ const GO_TO: Array<{ key: string; href: string; label: string }> = [
 ];
 
 const CHORD_MS = 1200;
+/** Quien dicta por voz o teclea con un solo dedo puede apagar los atajos de una letra (WCAG 2.1.4). */
+const LETTERS_KEY = 'arta.shortcuts.letters';
+/** El menú de la cuenta abre esta lista aunque los atajos estén apagados. */
+export const SHORTCUTS_EVENT = 'arta:shortcuts';
 
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
@@ -23,13 +28,23 @@ function isTyping(target: EventTarget | null) {
   return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
 }
 
+function readLetters(): boolean {
+  try {
+    return localStorage.getItem(LETTERS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Atajos del teclado en todo el panel: `?` los enseña y `g` + letra lleva a una pantalla.
- * Nunca estorban al escribir: dentro de un campo no hacen nada.
+ * Nunca estorban al escribir: dentro de un campo no hacen nada. Se pueden apagar desde la
+ * misma lista (Cuenta → Atajos del teclado); Ctrl K sigue funcionando.
  */
 export function Shortcuts({ items }: { items: NavItem[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [letters, setLetters] = useState(true);
   const chord = useRef(0);
   const reachable = useMemo(() => {
     const hrefs = new Set(items.map((i) => navHref(i).split('?')[0]));
@@ -38,13 +53,28 @@ export function Shortcuts({ items }: { items: NavItem[] }) {
 
   const canTask = reachable.some((g) => g.href === '/tasks');
 
+  useEffect(() => setLetters(readLetters()), []);
+
   useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(SHORTCUTS_EVENT, show);
+    return () => window.removeEventListener(SHORTCUTS_EVENT, show);
+  }, []);
+
+  // Esc cierra aunque el foco todavía no haya entrado a la ventana.
+  useEffect(() => {
+    if (!open) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [open]);
+
+  useEffect(() => {
+    if (!letters) return;
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
-      if (e.key === 'Escape') {
-        setOpen(false);
-        return;
-      }
       if (e.key === '?') {
         e.preventDefault();
         setOpen((v) => !v);
@@ -71,55 +101,68 @@ export function Shortcuts({ items }: { items: NavItem[] }) {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [reachable, router, canTask]);
+  }, [reachable, router, canTask, letters]);
 
-  if (!open) return null;
+  function toggleLetters() {
+    const next = !letters;
+    setLetters(next);
+    try {
+      localStorage.setItem(LETTERS_KEY, next ? 'on' : 'off');
+    } catch {
+      /* sin almacenamiento: vale para esta visita */
+    }
+  }
+
   return (
-    <div className="modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
-      <div
-        className="modal panel shortcuts"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shortcuts-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="panel-head">
-          <h2 id="shortcuts-title">Atajos del teclado</h2>
-          <button className="btn ghost btn-sm" type="button" onClick={() => setOpen(false)}>
-            Cerrar
-          </button>
+    <Modal open={open} title="Atajos del teclado" size="sm" onClose={() => setOpen(false)} className="shortcuts">
+      <dl className={`shortcuts__list ${letters ? '' : 'is-off'}`}>
+        <div>
+          <dt>
+            <kbd>Ctrl</kbd> <kbd>K</kbd>
+          </dt>
+          <dd>Buscar en todo el panel</dd>
         </div>
-        <dl className="shortcuts__list">
+        {reachable.map((g) => (
+          <div key={g.key}>
+            <dt>
+              <kbd>g</kbd> <kbd>{g.key}</kbd>
+            </dt>
+            <dd>{g.label}</dd>
+          </div>
+        ))}
+        {canTask ? (
           <div>
             <dt>
-              <kbd>Ctrl</kbd> <kbd>K</kbd>
+              <kbd>n</kbd>
             </dt>
-            <dd>Buscar en todo el panel</dd>
+            <dd>Nueva tarea</dd>
           </div>
-          {reachable.map((g) => (
-            <div key={g.key}>
-              <dt>
-                <kbd>g</kbd> <kbd>{g.key}</kbd>
-              </dt>
-              <dd>{g.label}</dd>
-            </div>
-          ))}
-          {canTask ? (
-            <div>
-              <dt>
-                <kbd>n</kbd>
-              </dt>
-              <dd>Nueva tarea</dd>
-            </div>
-          ) : null}
-          <div>
-            <dt>
-              <kbd>?</kbd>
-            </dt>
-            <dd>Ver esta lista</dd>
-          </div>
-        </dl>
+        ) : null}
+        <div>
+          <dt>
+            <kbd>?</kbd>
+          </dt>
+          <dd>Ver esta lista</dd>
+        </div>
+      </dl>
+      <div className="shortcuts__toggle">
+        <span>
+          <strong>Atajos de una letra</strong>
+          <small>{letters ? 'Encendidos. Ctrl K funciona siempre.' : 'Apagados. Ctrl K funciona siempre.'}</small>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={letters}
+          aria-label="Atajos de una letra"
+          className={`oc-switch nt-switch ${letters ? 'is-on' : ''}`}
+          onClick={toggleLetters}
+        >
+          <span className="oc-switch__track" aria-hidden>
+            <span className="oc-switch__knob" />
+          </span>
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

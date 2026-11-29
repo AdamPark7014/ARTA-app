@@ -15,9 +15,11 @@ import {
   type ReactNode,
 } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState } from '@/components/ui/LoadState';
 import { api } from '@/lib/api';
 import { joinChannel, leaveChannel, sendTyping, useRealtime, useRealtimeStatus } from '@/lib/realtime';
 import { useUser } from '@/lib/user-context';
@@ -31,7 +33,6 @@ import {
   type ChatRef,
   type RefAction,
 } from '@/components/chat/chat-refs';
-import { TaskDeliveryModal } from '@/components/tasks/TaskDeliveryModal';
 import type { TaskRecord } from '@/components/tasks/task-types';
 import {
   ACCEPT,
@@ -86,7 +87,11 @@ import {
 import { Composer, type MentionPerson } from '@/components/chat/Composer';
 import { MessageStream, type MessageActions } from '@/components/chat/MessageList';
 import { ChannelInfo, LinkedList, MessageResult, PinsList, ReportsList, SavedList } from '@/components/chat/ChatPanels';
-import { NewConversation, QuickSwitcher, TaskFromMessage } from '@/components/chat/ChatDialogs';
+// Ventanas que no se ven al abrir el chat: se cargan al pedirlas (rendimiento-35).
+const NewConversation = dynamic(() => import('@/components/chat/ChatDialogs').then((m) => m.NewConversation), { ssr: false });
+const QuickSwitcher = dynamic(() => import('@/components/chat/ChatDialogs').then((m) => m.QuickSwitcher), { ssr: false });
+const TaskFromMessage = dynamic(() => import('@/components/chat/ChatDialogs').then((m) => m.TaskFromMessage), { ssr: false });
+const TaskDeliveryModal = dynamic(() => import('@/components/tasks/TaskDeliveryModal').then((m) => m.TaskDeliveryModal), { ssr: false });
 
 /*
  * Chat en canales, el mismo que las apps de Android e iPhone: #general, #anuncios,
@@ -196,6 +201,16 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
+/** Reloj de la nota de voz: se repinta solo él cada segundo, no la página. */
+function RecordingClock({ since }: { since: number }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), 1_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <span className="chat-recording__time">{mmss((Date.now() - since) / 1000)}</span>;
+}
+
 function StreamGhost() {
   return (
     <div className="chat-stream chat-stream--ghost" aria-busy="true" aria-label="Cargando mensajes">
@@ -271,7 +286,7 @@ function ChatInner() {
   const [upload, setUpload] = useState<UploadState | null>(null);
   const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
-  const [, setTick] = useState(0);
+  const [typingTick, setTypingTick] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [picker, setPicker] = useState<null | 'dm' | 'channel'>(null);
   const [switcher, setSwitcher] = useState(false);
@@ -380,12 +395,15 @@ function ChatInner() {
   /* canales */
 
   // Canales de la entidad activa (Arta o Auditorio) + los directos, que son personales.
-  const loadChannels = useCallback(async () => {
+  const loadChannels = useCallback(async (): Promise<ChannelSummary[] | null> => {
     try {
-      setChannels(await api<ChannelSummary[]>(`/chat/channels?entity=${entity}`));
+      const list = await api<ChannelSummary[]>(`/chat/channels?entity=${entity}`);
+      setChannels(list);
       setChannelsError(false);
+      return list;
     } catch {
       setChannelsError(true);
+      return null;
     }
   }, [entity]);
 
@@ -845,32 +863,55 @@ function ChatInner() {
     if (activeId) void loadLatest(activeId).catch(() => undefined);
   });
 
-  // Red de seguridad si el socket no conecta (proxy corporativo, etc.).
+  // Red de seguridad si el socket no conecta (proxy corporativo, etc.). Cada 15 s y, mientras no cambie
+  // nada, 30 y luego 60 s; el detalle del canal solo se pide cuando su actividad cambió (rendimiento-38).
   useEffect(() => {
     if (connected || !meId) return;
-    const id = window.setInterval(() => {
-      if (document.hidden) return;
-      void loadChannels();
-      if (!activeId) return;
-      void loadLatest(activeId).catch(() => undefined);
-      api<ChannelDetail>(`/chat/channels/${activeId}`).then(setDetail).catch(() => undefined);
-    }, 8_000);
-    return () => window.clearInterval(id);
+    const signature = (list: ChannelSummary[] | null | undefined) =>
+      (list ?? []).map((c) => `${c.id}:${c.lastMessageAt ?? ''}:${c.unreadCount}`).join('|');
+    let delay = 15_000;
+    let timer = 0;
+    let stopped = false;
+    const tick = async () => {
+      if (stopped) return;
+      if (!document.hidden) {
+        const before = channelsRef.current;
+        const activeBefore = before?.find((c) => c.id === activeId)?.lastMessageAt ?? null;
+        const after = await loadChannels();
+        if (stopped) return;
+        const changed = after !== null && signature(after) !== signature(before);
+        delay = changed ? 15_000 : Math.min(delay * 2, 60_000);
+        if (activeId && after) {
+          void loadLatest(activeId).catch(() => undefined);
+          const activeAfter = after.find((c) => c.id === activeId)?.lastMessageAt ?? null;
+          if (activeAfter !== activeBefore) api<ChannelDetail>(`/chat/channels/${activeId}`).then(setDetail).catch(() => undefined);
+        }
+      }
+      timer = window.setTimeout(() => void tick(), delay);
+    };
+    timer = window.setTimeout(() => void tick(), delay);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
   }, [connected, meId, activeId, loadChannels, loadLatest]);
 
-  // «Escribiendo…» caduca solo.
+  // «Escribiendo…» caduca solo: un único temporizador al vencer el aviso más próximo vuelve a evaluar la
+  // lista (antes un intervalo de 1 s repintaba toda la página y la lista no caducaba; rendimiento-21).
   const typingNames = useMemo(() => {
     const now = Date.now();
     return Object.values(typing[activeId ?? ''] ?? {})
       .filter((t) => now - t.at < TYPING_TTL)
       .map((t) => t.name.split(/\s+/)[0]);
-  }, [typing, activeId]);
-  const recording = recordingSince !== null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typing, activeId, typingTick]);
   useEffect(() => {
-    if (!typingNames.length && !recording) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), 1_000);
-    return () => window.clearInterval(id);
-  }, [typingNames.length, recording]);
+    const live = Object.values(typing[activeId ?? ''] ?? {}).map((t) => t.at + TYPING_TTL - Date.now()).filter((ms) => ms > 0);
+    if (!live.length) return;
+    const id = window.setTimeout(() => setTypingTick((n) => n + 1), Math.min(...live) + 50);
+    return () => window.clearTimeout(id);
+  }, [typing, activeId, typingTick]);
+  const recording = recordingSince !== null;
 
   /* menciones: miembros del canal + quien se eligió del directorio */
 
@@ -1370,7 +1411,7 @@ function ChatInner() {
       const mutedUntil = muted && hours ? new Date(Date.now() + hours * HOUR).toISOString() : null;
       setDetail((d) => (d ? { ...d, muted, mutedUntil } : d));
       setChannels((cs) => cs?.map((c) => (c.id === head.id ? { ...c, muted, mutedUntil } : c)) ?? cs);
-      showToast(muted ? (mutedUntil ? `Silenciado ${untilLabel(mutedUntil)}` : 'Silenciado') : 'Avisos activados');
+      showToast(muted ? (mutedUntil ? `Conversación silenciada ${untilLabel(mutedUntil)}` : 'Conversación silenciada') : 'Ya no está silenciada');
     } catch (e) {
       showToast(errorText(e));
     }
@@ -1530,19 +1571,20 @@ function ChatInner() {
     },
     dndActive ? { label: 'Desactivar', icon: ICONS.bell, onSelect: () => void setDnd(null) } : null,
   ];
+  // En escritorio «Ver evento», «Ligados» y «Detalles» ya están a la vista en la cabecera.
   const moreItems: (MenuItem | null)[] = [
-    head?.eventId ? { label: 'Ver evento', icon: ICON_EVENT, onSelect: () => router.push(`/events/${head.eventId}`) } : null,
-    { label: 'Ligados', icon: ICONS.link, onSelect: () => setPanel({ kind: 'refs' }) },
+    narrow && head?.eventId ? { label: 'Ver evento', icon: ICON_EVENT, onSelect: () => router.push(`/events/${head.eventId}`) } : null,
+    narrow ? { label: 'Ligados', icon: ICONS.link, onSelect: () => setPanel({ kind: 'refs' }) } : null,
     { label: 'Mensajes fijados', icon: ICONS.pin, onSelect: () => openPins() },
     {
-      label: head?.muted ? 'Silenciado' : 'Silenciar',
+      label: head?.muted ? 'Silenciada' : 'Silenciar esta conversación',
       icon: head?.muted ? ICONS.bellOff : ICONS.bell,
       onSelect: () => {
         const anchor = menu?.anchor;
         if (anchor) window.setTimeout(() => setMenu({ kind: 'mute', anchor }), 0);
       },
     },
-    { label: 'Detalles', icon: ICONS.info, onSelect: () => setPanel({ kind: 'info' }) },
+    narrow ? { label: 'Detalles', icon: ICONS.info, onSelect: () => setPanel({ kind: 'info' }) } : null,
     dmPeer
       ? { label: peerBlocked ? `Desbloquear a ${peerFirst}` : `Bloquear a ${peerFirst}`, icon: ICONS.ban, danger: !peerBlocked, onSelect: () => void toggleBlock() }
       : null,
@@ -1551,7 +1593,7 @@ function ChatInner() {
     { label: 'Silenciar 8 horas', icon: ICONS.bellOff, onSelect: () => void setMute(8) },
     { label: 'Silenciar 1 semana', icon: ICONS.bellOff, onSelect: () => void setMute(168) },
     { label: 'Silenciar siempre', icon: ICONS.bellOff, onSelect: () => void setMute(null) },
-    head?.muted ? { label: 'Activar avisos', icon: ICONS.bell, onSelect: () => void setMute(false) } : null,
+    head?.muted ? { label: 'Quitar silencio', icon: ICONS.bell, onSelect: () => void setMute(false) } : null,
   ];
 
   const runSearch = async () => {
@@ -1747,7 +1789,8 @@ function ChatInner() {
       <ChannelRow
         key={c.id}
         c={c}
-        active={c.id === activeId}
+        // En teléfono, con la lista en pantalla, nada está «abierto» (critica-3-43).
+        active={open && c.id === activeId}
         now={now}
         online={c.kind === 'DIRECT' && c.peer ? online.has(c.peer.id) : undefined}
         onSelect={(id) => selectChannel(id)}
@@ -1774,30 +1817,43 @@ function ChatInner() {
     </div>
   ) : null;
 
-  const intro = (
-    <div className="chat-intro">
-      {head || summary ? <ChannelGlyph c={(head ?? summary)!} size="lg" online={isDirect ? peerOnline : undefined} /> : null}
+  /** Inicio de la conversación. Vacía, invita a escribir (y en un evento, a abrirlo); sin caja de icono (critica-3-24). */
+  const introBody =
+    head?.description ||
+    (eventChannel
+      ? `Aquí van avisos, archivos y decisiones del evento.${head ? ` Lo ven ${head.memberCount === 1 ? 'tú y nadie más' : `las ${head.memberCount} personas del equipo`}.` : ''}`
+      : null) ||
+    head?.topic ||
+    (isDirect
+      ? 'Lo que escriban aquí solo lo ven ustedes dos.'
+      : isGroup
+        ? 'Solo las personas de este grupo ven estos mensajes.'
+        : 'Comparte avisos, archivos y decisiones con el equipo.');
+  const intro = (empty: boolean) => (
+    <div className={`chat-intro${empty ? ' is-empty' : ''}`}>
       <h3 className="chat-intro__title">
         {isDirect
           ? `Tu conversación con ${title}`
           : isGroup
             ? title
             : eventChannel
-              ? `Aquí empieza el canal de ${title}`
+              ? 'Canal del evento'
               : `Este es el inicio de #${title}`}
       </h3>
-      <p className="chat-intro__text">
-        {head?.description ||
-          (eventChannel
-            ? `${label.context ? `${label.context}. ` : ''}Avisos, archivos y decisiones del evento, con el equipo que lo produce.`
-            : null) ||
-          head?.topic ||
-          (isDirect
-            ? 'Lo que escriban aquí solo lo ven ustedes dos.'
-            : isGroup
-              ? 'Solo las personas de este grupo ven estos mensajes.'
-              : 'Comparte avisos, archivos y decisiones con el equipo.')}
-      </p>
+      {eventChannel && title ? <p className="chat-intro__name">{label.context ? `${label.context} · ${title}` : title}</p> : null}
+      <p className="chat-intro__text">{introBody}</p>
+      {empty && canPost && !peerBlocked ? (
+        <div className="chat-intro__actions">
+          {head?.eventId ? (
+            <Link className="btn ghost" href={`/events/${head.eventId}`}>
+              Ver evento
+            </Link>
+          ) : null}
+          <button type="button" className="btn" onClick={() => inputRef.current?.focus()}>
+            {eventChannel ? 'Escribir el primer aviso' : 'Escribir el primer mensaje'}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 
@@ -1807,19 +1863,48 @@ function ChatInner() {
     <AppShell title="Chat">
       <div className={`chat ${view === 'convo' ? 'chat--thread' : 'chat--list'}${panel ? ' has-panel' : ''}`}>
         <aside className="chat__side" aria-label="Conversaciones">
+          {/* Una sola fila: la barra de arriba ya dice «Chat» (critica-3-21, telefono-50). El buscador hace lo
+              que hacía «Ir a…»; Guardados y Reportes van como píldoras abajo. */}
+          <h2 className="sr-only">Conversaciones</h2>
           <div className="chat-side-head">
-            <strong className="chat-side-head__title">Chat</strong>
+            <div className="chat-search">
+              <span className="chat-search__icon">
+                <Icon d={ICONS.search} size={16} />
+              </span>
+              <input
+                className="chat-search__input"
+                type="search"
+                enterKeyHint="search"
+                value={query}
+                placeholder="Buscar"
+                aria-label="Buscar"
+                autoComplete="off"
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (!e.target.value) setResults(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    setQuery('');
+                    setResults(null);
+                  }
+                  if (e.key === 'Enter') void runSearch();
+                }}
+              />
+            </div>
             <button
               type="button"
               className={`chat-tool${dndActive ? ' is-on' : ''}`}
-              title={dndActive && prefs?.dndUntil ? `No molestar ${untilLabel(prefs.dndUntil)}` : 'No molestar'}
-              aria-label="No molestar"
+              title={dndActive && prefs?.dndUntil ? `No molestar ${untilLabel(prefs.dndUntil)}` : 'No molestar (todo el chat)'}
+              aria-label="No molestar (todo el chat)"
+              aria-pressed={dndActive}
               onClick={(e) => setMenu({ kind: 'dnd', anchor: e.currentTarget.getBoundingClientRect() })}
             >
-              <Icon d={ICONS.moon} size={17} />
+              <Icon d={ICONS.moon} size={18} />
             </button>
-            <button type="button" className="chat-tool" title="Nueva conversación" aria-label="Nueva conversación" onClick={() => setPicker('dm')}>
-              <Icon d={ICONS.compose} size={17} />
+            <button type="button" className="chat-tool" title="Nuevo mensaje directo" aria-label="Nuevo mensaje directo" onClick={() => setPicker('dm')}>
+              <Icon d={ICONS.compose} size={18} />
             </button>
           </div>
           {dndActive && prefs?.dndUntil ? (
@@ -1827,50 +1912,28 @@ function ChatInner() {
               <Icon d={ICONS.moon} size={14} /> No molestar {untilLabel(prefs.dndUntil)}
             </button>
           ) : null}
-          <div className="chat-search">
-            <span className="chat-search__icon">
-              <Icon d={ICONS.search} size={15} />
-            </span>
-            <input
-              className="chat-search__input"
-              type="text"
-              value={query}
-              placeholder="Buscar canal, persona o mensaje"
-              aria-label="Buscar"
-              autoComplete="off"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (!e.target.value) setResults(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  setQuery('');
-                  setResults(null);
-                }
-                if (e.key === 'Enter') void runSearch();
-              }}
-            />
-          </div>
-
           <div className="chat-list">
-            <div className="chat-nav">
-              <button type="button" className={`chat-nav__item${panel?.kind === 'saved' ? ' is-active' : ''}`} onClick={() => (panel?.kind === 'saved' ? setPanel(null) : openSaved())}>
+            <div className="chat-nav" role="group" aria-label="Atajos">
+              <button
+                type="button"
+                className={`chat-nav__item${panel?.kind === 'saved' ? ' is-active' : ''}`}
+                aria-pressed={panel?.kind === 'saved'}
+                onClick={() => (panel?.kind === 'saved' ? setPanel(null) : openSaved())}
+              >
                 <Icon d={ICONS.bookmark} size={15} /> Guardados
-              </button>
-              <button type="button" className="chat-nav__item" onClick={() => setSwitcher(true)}>
-                <Icon d={ICONS.search} size={15} /> Ir a…
-                <kbd className="chat-nav__kbd">Ctrl K</kbd>
               </button>
               {isDirection ? (
                 <button
                   type="button"
                   className={`chat-nav__item${panel?.kind === 'reports' ? ' is-active' : ''}`}
+                  aria-pressed={panel?.kind === 'reports'}
                   onClick={() => (panel?.kind === 'reports' ? setPanel(null) : openReportsPanel('OPEN'))}
                 >
                   <Icon d={ICONS.flag} size={15} /> Reportes
                   {openReports ? (
-                    <span className="chat-row__badge chat-nav__badge">{openReports > 99 ? '99+' : openReports}</span>
+                    <span className="chat-nav__badge" aria-label={`${openReports} abiertos`}>
+                      {openReports > 99 ? '99+' : openReports}
+                    </span>
                   ) : null}
                 </button>
               ) : null}
@@ -1895,11 +1958,7 @@ function ChatInner() {
               </div>
             ) : sections === null ? (
               channelsError ? (
-                <EmptyLite icon="!" title="No se pudo cargar">
-                  <button type="button" className="btn ghost btn-sm" onClick={() => void loadChannels()}>
-                    Reintentar
-                  </button>
-                </EmptyLite>
+                <ErrorState title="No pudimos cargar tus conversaciones" onRetry={() => loadChannels()} />
               ) : (
                 <div className="chat-list__skeleton" aria-busy="true">
                   {Array.from({ length: 6 }).map((_, i) => (
@@ -1913,6 +1972,14 @@ function ChatInner() {
                   ))}
                 </div>
               )
+            ) : !q && !channels?.length ? (
+              <div className="chat-list__empty">
+                <EmptyLite icon={<Icon d={ICONS.bubble} size={20} />} title="Aún no tienes conversaciones" text="Cada evento tiene su canal; también puedes escribirle a alguien del equipo.">
+                  <button type="button" className="btn ghost" onClick={() => setPicker('dm')}>
+                    Nuevo mensaje directo
+                  </button>
+                </EmptyLite>
+              </div>
             ) : (
               <>
                 {sections.teams.length || !q ? (
@@ -1932,12 +1999,12 @@ function ChatInner() {
                   <Section
                     title="Mensajes directos"
                     action={
-                      <button type="button" className="chat-section__add" aria-label="Nuevo mensaje" title="Nuevo mensaje" onClick={() => setPicker('dm')}>
+                      <button type="button" className="chat-section__add" aria-label="Nuevo mensaje directo" title="Nuevo mensaje directo" onClick={() => setPicker('dm')}>
                         <Icon d={ICONS.plus} size={14} />
                       </button>
                     }
                   >
-                    {sections.directs.length ? renderRows(sections.directs) : <p className="chat-list__hint">Escribe a alguien del equipo con +</p>}
+                    {sections.directs.length ? renderRows(sections.directs) : <p className="chat-list__hint">Aún no hay mensajes directos.</p>}
                   </Section>
                 ) : null}
                 {q.length >= 2 ? (
@@ -1967,13 +2034,21 @@ function ChatInner() {
           onDrop={onDrop}
         >
           {!activeId ? (
-            <div className="chat-empty">
-              <EmptyLite icon={<Icon d={ICONS.bubble} size={20} />} title="Elige una conversación">
-                <button type="button" className="btn ghost btn-sm" onClick={() => setSwitcher(true)}>
-                  Ir a… (Ctrl K)
-                </button>
-              </EmptyLite>
-            </div>
+            // Con la lista en falla no hay nada que elegir: el panel queda en blanco (estados-32).
+            channelsError && !channels ? null : (
+              <div className="chat-empty">
+                <EmptyLite
+                  icon={<Icon d={ICONS.bubble} size={20} />}
+                  title="Elige una conversación"
+                  text="O busca a alguien del equipo para escribirle."
+                >
+                  <button type="button" className="btn ghost" onClick={() => setSwitcher(true)}>
+                    Ir a una conversación
+                    <kbd className="chat-kbd">Ctrl K</kbd>
+                  </button>
+                </EmptyLite>
+              </div>
+            )
           ) : (
             <>
               <header className="chat-head">
@@ -1994,7 +2069,7 @@ function ChatInner() {
                   )}
                   <span className="chat-head__copy">
                     <span className="chat-head__title">
-                      {title}
+                      <span className="chat-head__name">{title}</span>
                       {muted ? (
                         <span className="chat-head__muted" aria-label="Silenciado">
                           <Icon d={ICONS.bellOff} size={13} />
@@ -2005,79 +2080,66 @@ function ChatInner() {
                   </span>
                 </button>
                 <div className="chat-head__tools">
-                  {narrow ? (
-                    <button
-                      type="button"
-                      className="chat-tool chat-head__more"
-                      aria-label="Más opciones de la conversación"
-                      title="Más"
-                      onClick={(e) => setMenu({ kind: 'more', anchor: e.currentTarget.getBoundingClientRect() })}
-                    >
-                      <Icon d={ICONS.more} size={18} />
-                    </button>
-                  ) : null}
-                  {head?.eventId ? (
+                  {/* A la vista solo lo que se usa a diario; fijados, avisos y bloquear viven en «Más» (critica-3-26). */}
+                  {!narrow && head?.eventId ? (
                     <Link className="chat-tool" href={`/events/${head.eventId}`} title="Ver evento" aria-label="Ver evento">
-                      <Icon d={ICON_EVENT} size={17} />
+                      <Icon d={ICON_EVENT} size={18} />
                     </Link>
                   ) : null}
-                  {head && !directLike ? (
-                    <button type="button" className="chat-head__members" title="Miembros" onClick={() => setPanel({ kind: 'info' })}>
-                      <Icon d={ICONS.users} size={15} /> {head.memberCount}
-                    </button>
-                  ) : null}
-                  {dmPeer && blocks ? (
+                  {!narrow && head && !directLike ? (
                     <button
                       type="button"
-                      className={`chat-tool${peerBlocked ? ' is-on' : ''}`}
-                      title={peerBlocked ? 'Desbloquear' : 'Bloquear'}
-                      aria-label={peerBlocked ? `Desbloquear a ${dmPeer.fullName}` : `Bloquear a ${dmPeer.fullName}`}
-                      onClick={() => void toggleBlock()}
+                      className="chat-head__members"
+                      title="Miembros"
+                      aria-label={`${head.memberCount} ${head.memberCount === 1 ? 'miembro' : 'miembros'}`}
+                      onClick={() => setPanel({ kind: 'info' })}
                     >
-                      <Icon d={ICONS.ban} size={17} />
+                      <Icon d={ICONS.users} size={16} /> {head.memberCount}
                     </button>
+                  ) : null}
+                  {!narrow ? (
+                    <>
+                      <button
+                        type="button"
+                        className={`chat-tool${panel?.kind === 'refs' ? ' is-on' : ''}`}
+                        title="Ligados"
+                        aria-label="Tareas, eventos y OC ligados a esta conversación"
+                        aria-pressed={panel?.kind === 'refs'}
+                        onClick={() => setPanel((p) => (p?.kind === 'refs' ? null : { kind: 'refs' }))}
+                      >
+                        <Icon d={ICONS.link} size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        className={`chat-tool${panel?.kind === 'info' ? ' is-on' : ''}`}
+                        title="Detalles"
+                        aria-label="Detalles de la conversación"
+                        aria-pressed={panel?.kind === 'info'}
+                        onClick={() => setPanel((p) => (p?.kind === 'info' ? null : { kind: 'info' }))}
+                      >
+                        <Icon d={ICONS.info} size={18} />
+                      </button>
+                    </>
                   ) : null}
                   <button
                     type="button"
-                    className={`chat-tool${panel?.kind === 'refs' ? ' is-on' : ''}`}
-                    title="Ligados"
-                    aria-label="Tareas, eventos y OC ligados a esta conversación"
-                    onClick={() => setPanel((p) => (p?.kind === 'refs' ? null : { kind: 'refs' }))}
+                    className="chat-tool chat-head__more"
+                    aria-label="Más opciones de la conversación"
+                    aria-haspopup="menu"
+                    title="Más"
+                    onClick={(e) => setMenu({ kind: 'more', anchor: e.currentTarget.getBoundingClientRect() })}
                   >
-                    <Icon d={ICONS.link} size={17} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`chat-tool${panel?.kind === 'pins' ? ' is-on' : ''}`}
-                    title="Fijados"
-                    aria-label="Mensajes fijados"
-                    onClick={() => (panel?.kind === 'pins' ? setPanel(null) : openPins())}
-                  >
-                    <Icon d={ICONS.pin} size={17} />
-                  </button>
-                  {head ? (
-                    <button
-                      type="button"
-                      className={`chat-tool${head.muted ? ' is-on' : ''}`}
-                      title={head.muted ? 'Silenciado' : 'Avisos'}
-                      aria-label="Avisos de la conversación"
-                      onClick={(e) => setMenu({ kind: 'mute', anchor: e.currentTarget.getBoundingClientRect() })}
-                    >
-                      <Icon d={head.muted ? ICONS.bellOff : ICONS.bell} size={17} />
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={`chat-tool${panel?.kind === 'info' ? ' is-on' : ''}`}
-                    title="Detalles"
-                    aria-label="Detalles de la conversación"
-                    onClick={() => setPanel((p) => (p?.kind === 'info' ? null : { kind: 'info' }))}
-                  >
-                    <Icon d={ICONS.info} size={17} />
+                    <Icon d={ICONS.more} size={18} />
                   </button>
                 </div>
               </header>
 
+              {narrow ? <h1 className="sr-only">{title || 'Conversación'}</h1> : null}
+              {canPost ? (
+                <button type="button" className="chat-skip" onClick={() => inputRef.current?.focus()}>
+                  Ir a escribir
+                </button>
+              ) : null}
               <div className="chat-viewport">
                 {dividerAbove && unreadFrom ? (
                   <div className="chat-pill chat-pill--top" role="status">
@@ -2093,18 +2155,14 @@ function ChatInner() {
                   {messages === undefined ? (
                     loadError === activeId ? (
                       <div className="chat-empty">
-                        <EmptyLite icon="!" title="No se pudo cargar la conversación">
-                          <button type="button" className="btn ghost btn-sm" onClick={() => setReloadKey((k) => k + 1)}>
-                            Reintentar
-                          </button>
-                        </EmptyLite>
+                        <ErrorState title="No pudimos cargar la conversación" onRetry={() => setReloadKey((k) => k + 1)} />
                       </div>
                     ) : (
                       <StreamGhost />
                     )
                   ) : messages.length === 0 ? (
                     <div className="chat-stream">
-                      {intro}
+                      {intro(true)}
                       {blockedNotice}
                     </div>
                   ) : (
@@ -2114,7 +2172,7 @@ function ChatInner() {
                           {loadingOlder ? 'Cargando…' : 'Mensajes anteriores'}
                         </button>
                       ) : (
-                        intro
+                        intro(false)
                       )}
                       <MessageStream list={messages} x={actions} unreadFrom={unreadFrom} receipt={receipt} />
                       {blockedNotice}
@@ -2172,7 +2230,7 @@ function ChatInner() {
                     <Icon d={ICONS.close} size={18} />
                   </button>
                   <span className="chat-recording__dot" aria-hidden />
-                  <span className="chat-recording__time">{mmss((Date.now() - (recordingSince ?? Date.now())) / 1000)}</span>
+                  <RecordingClock since={recordingSince ?? Date.now()} />
                   <span className="chat-recording__hint">Grabando nota de voz…</span>
                   <button type="button" className="chat-send" aria-label="Enviar nota de voz" onClick={() => void finishRecording()}>
                     <Icon d={ICONS.check} size={18} />
@@ -2393,7 +2451,15 @@ function ChatInner() {
       {menu ? (
         <Menu
           anchor={menu.anchor}
-          title={menu.kind === 'dnd' ? (dndActive && prefs?.dndUntil ? `No molestar ${untilLabel(prefs.dndUntil)}` : 'No molestar') : 'Avisos'}
+          title={
+            menu.kind === 'dnd'
+              ? dndActive && prefs?.dndUntil
+                ? `No molestar ${untilLabel(prefs.dndUntil)}`
+                : 'No molestar (todo el chat)'
+              : menu.kind === 'more'
+                ? undefined
+                : 'Silenciar esta conversación'
+          }
           items={menu.kind === 'dnd' ? dndItems : menu.kind === 'more' ? moreItems : muteItems}
           onClose={() => setMenu(null)}
         />

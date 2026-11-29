@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 
 import { mockAuthenticatedApi, seedSession, TEST_OVERVIEW } from './support/mock-api';
 
@@ -175,21 +175,105 @@ test.describe('Órdenes de compra · torre', () => {
     await expect(page.getByRole('button', { name: /^Luces Centro/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Catering Sol/ })).toHaveCount(0);
   });
+  // Megapasada 22: los mosaicos son el filtro, la acción de fila es la que el botón nombra
+  // y la falla nunca se pinta como lista vacía.
+  const mixed = [
+    row({ id: 'po-1', vendorName: 'Audio Puebla' }),
+    row({ id: 'po-2', vendorName: 'Luces Centro', proofCount: 1 }),
+    row({ id: 'po-3', vendorName: 'Catering Sol', status: 'PENDING_AUTH', ageDays: 9 }),
+  ];
+
+  test('los mosaicos son el filtro y la fila trae «Subir comprobante»', async ({ page, baseURL }) => {
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, { '/analytics/purchase-orders': { orders: mixed } });
+    await page.goto('/purchase-orders');
+
+    await expect(page.getByRole('button', { name: /^Por autorizar/, pressed: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Autorizar la orden de Catering Sol' })).toBeVisible();
+    // Ya no hay pestañas que repitan los mosaicos.
+    await expect(page.getByRole('tablist', { name: 'Secciones de órdenes de compra' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Por pagar/ }).click();
+    await expect(page.getByRole('button', { name: /^Por pagar/, pressed: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Subir comprobante de la orden de Audio Puebla' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Marcar pagada la orden de Luces Centro' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Autorizar la orden/ })).toHaveCount(0);
+  });
+
+  test('autorizar dice qué orden y qué sigue', async ({ page, baseURL }) => {
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/analytics/purchase-orders': { orders: mixed },
+      '/purchase-orders/po-3/status': { id: 'po-3', status: 'AUTHORIZED' },
+    });
+    await page.goto('/purchase-orders');
+
+    await page.getByRole('button', { name: 'Autorizar la orden de Catering Sol' }).click();
+    await expect(page.getByText(/Autorizaste la orden de Catering Sol\. Ya está en «Por pagar»/)).toBeVisible();
+  });
+
+  test('si la lista no carga, lo dice y deja reintentar (nunca «Sin órdenes»)', async ({ page, baseURL }) => {
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/analytics/purchase-orders': (route: Route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Internal server error' }) }),
+    });
+    await page.goto('/purchase-orders');
+
+    await expect(page.getByText('No pudimos cargar las órdenes de compra')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    await expect(page.getByText('Sin órdenes de compra')).toHaveCount(0);
+    await expect(page.getByText(/Internal server error/)).toHaveCount(0);
+  });
+});
+
+test.describe('Anticipos', () => {
+  test('si la bandeja no carga, no dice «Nada pendiente»', async ({ page, baseURL }) => {
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/finance/advances/pending': (route: Route) =>
+        route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Internal server error' }) }),
+    });
+    await page.goto('/advances');
+
+    await expect(page.getByText('No pudimos cargar los anticipos')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    await expect(page.getByText('Nada pendiente')).toHaveCount(0);
+    await expect(page.getByText('Nada por resolver')).toHaveCount(0);
+  });
 });
 
 test.describe('Órdenes de compra · crear', () => {
+  /** Cuenta los POST de alta: el botón no se apaga para validar, así que lo que importa es que no se mande nada. */
+  async function countCreates(page: import('@playwright/test').Page) {
+    const posted: Array<Record<string, unknown>> = [];
+    await page.route('**/api/purchase-orders', async (route: Route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posted.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"po-new"}' });
+    });
+    return posted;
+  }
+
   test('el formulario vacío no crea una OC de $0, y dice qué falta', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
-    await page.getByRole('button', { name: '+ Nueva orden' }).first().click();
+    const posted = await countCreates(page);
+    await page.getByRole('button', { name: 'Nueva orden de compra' }).first().click();
 
     const crear = page.getByRole('button', { name: /^Crear orden/ });
-    await expect(crear).toBeDisabled();
     await expect(page.getByText('Agrega una partida')).toBeVisible();
+    // Al enviar vacío se marca el error en la primera partida y no se manda la orden.
+    await crear.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Agrega una partida' })).toBeVisible();
+    await expect(page.getByLabel('Descripción, partida 1')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Descripción, partida 1')).toBeFocused();
+    expect(posted).toHaveLength(0);
   });
 
-  test('con concepto e importe se habilita, y el botón dice cuánto', async ({ page, baseURL }) => {
+  test('con concepto e importe el botón dice cuánto, y sin proveedor no se manda', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
-    await page.getByRole('button', { name: '+ Nueva orden' }).first().click();
+    const posted = await countCreates(page);
+    await page.getByRole('button', { name: 'Nueva orden de compra' }).first().click();
 
     // Por nombre accesible y no por `placeholder`: el texto de ayuda ya cambió
     // una vez y dejó la prueba roja sin que nada se hubiera roto.
@@ -199,17 +283,27 @@ test.describe('Órdenes de compra · crear', () => {
 
     // Sin proveedor (o con dos letras) todavía no: así se colaban las órdenes «Sin proveedor».
     const crear = page.getByRole('button', { name: /^Crear orden · \$/ });
-    await expect(crear).toBeDisabled();
+    const proveedor = page.getByLabel('Nombre de proveedor');
     await expect(page.getByText('Escribe el nombre del proveedor')).toBeVisible();
-    await page.getByLabel('Nombre de proveedor').fill('pa');
-    await expect(crear).toBeDisabled();
-    await page.getByLabel('Nombre de proveedor').fill('Audio Puebla');
-    await expect(crear).toBeEnabled();
+    await crear.click();
+    await expect(proveedor).toHaveAttribute('aria-invalid', 'true');
+    await expect(proveedor).toBeFocused();
+    await proveedor.fill('pa');
+    await crear.click();
+    await expect(proveedor).toHaveAttribute('aria-invalid', 'true');
+    expect(posted).toHaveLength(0);
+
+    await proveedor.fill('Audio Puebla');
+    await expect(page.getByText('Escribe el nombre del proveedor')).toHaveCount(0);
+    await expect(proveedor).not.toHaveAttribute('aria-invalid', 'true');
+    await crear.click();
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({ vendorName: 'Audio Puebla' });
   });
 
   test('elegir efectivo avisa que no habrá comprobante', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
-    await page.getByRole('button', { name: '+ Nueva orden' }).first().click();
+    await page.getByRole('button', { name: 'Nueva orden de compra' }).first().click();
 
     await expect(page.getByText(/al liquidar se pedirá/i)).toBeVisible();
 

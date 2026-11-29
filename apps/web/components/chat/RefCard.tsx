@@ -7,6 +7,7 @@ import { Icon } from './ChatAttachment';
 import { plainText } from './chat-model';
 import { REF_GROUPS, REF_ICON, type ChatRef, type RefAction } from './chat-refs';
 import { Avatar } from './chat-ui';
+import { Pill } from '@/components/ui/Lite';
 
 const stop = (e: MouseEvent) => e.stopPropagation();
 
@@ -45,6 +46,9 @@ export function RefChip({ r }: { r: ChatRef }) {
   );
 }
 
+/** Estado de la tarjeta con la píldora del sistema (la misma de Tareas): rojo solo para lo vencido. */
+const PILL_TONE: Record<NonNullable<ChatRef['tone']>, string> = { action: 'review', late: 'danger', info: 'quiet', done: 'ok' };
+
 /** Tarjeta en vivo: qué es, cómo va y lo que te toca hacer ahí mismo. */
 export function RefCard({
   r,
@@ -72,7 +76,7 @@ export function RefCard({
           <span className="ref-card__title">{r.title || r.label}</span>
         )}
         <div className="ref-card__meta">
-          {r.statusLabel ? <span className={`ref-pill is-${r.tone ?? 'info'}`}>{r.statusLabel}</span> : null}
+          {r.statusLabel ? <Pill tone={PILL_TONE[r.tone ?? 'info']}>{r.statusLabel}</Pill> : null}
           {r.amount ? <span className="ref-card__amount">{r.amount}</span> : null}
           {r.subtitle ? <span className="ref-card__sub">{r.subtitle}</span> : null}
         </div>

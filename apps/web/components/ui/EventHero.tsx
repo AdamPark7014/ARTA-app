@@ -1,6 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { useAnchoredMenu } from '@/components/app-shell/useAnchoredMenu';
 import { Pill } from './Lite';
 
 type HeroEvent = {
@@ -15,13 +16,23 @@ type HeroEvent = {
   city?: string | null;
 };
 
-export type HeroMenuItem = { label: string; onClick: () => void; danger?: boolean; phoneOnly?: boolean };
+/**
+ * Renglón del menú «Más». `separatorBefore` abre un grupo (lo que cierra o borra el evento va aparte);
+ * `danger` va en rojo y es solo para lo que no se puede deshacer.
+ */
+export type HeroMenuItem = {
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  phoneOnly?: boolean;
+  separatorBefore?: boolean;
+};
 
+/** Estados que se dicen: «Activo» es lo normal y no lleva píldora. */
 const STATUS: Record<string, { label: string; tone: string }> = {
   DRAFT: { label: 'Borrador', tone: 'draft' },
-  ACTIVE: { label: 'Activo', tone: 'ok' },
-  CLOSED: { label: 'Cerrado', tone: 'review' },
-  CANCELLED: { label: 'Cancelado', tone: 'danger' },
+  CLOSED: { label: 'Cerrado', tone: 'quiet' },
+  CANCELLED: { label: 'Cancelado', tone: 'quiet' },
 };
 
 function day(iso?: string | null, withYear = true) {
@@ -47,22 +58,7 @@ export function eventDateLabel(startsAt?: string | null, endsAt?: string | null)
   return day(startsAt);
 }
 
-function Icon({ d }: { d: string }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d={d} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-const ICONS = {
-  date: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
-  time: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
-  place: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
-  shows: 'M4 7h16M4 12h16M4 17h10',
-};
-
-/** «Hoy», «Mañana», «En 3 días», «Hace 2 días»: cuánto falta, en una ficha pequeña. */
+/** «Hoy», «Mañana», «En 3 días», «Hace 2 días»: cuánto falta, dicho en texto. */
 function whenLabel(days: number) {
   if (days === 0) return 'Hoy';
   if (days === 1) return 'Mañana';
@@ -71,12 +67,22 @@ function whenLabel(days: number) {
   return `Hace ${-days} días`;
 }
 
+function MoreIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden focusable="false">
+      <circle cx="5" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="19" cy="12" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
 /**
- * Cabecera del evento: compacta (pulido 12-10-2026). Antes ocupaba casi la mitad
- * de la ventana en cada pestaña: título de 34 px en dos renglones, la cuenta
- * regresiva enorme y las acciones en su propio renglón. Ahora: entidad, estado y
- * cuánto falta en un renglón; el título (26 px, dos renglones como mucho); los
- * datos en uno; las acciones a la derecha. Lo peligroso sigue en «Más».
+ * Cabecera del evento (megapasada 9, 22-11-2026): sin mosaico, como el título de Inicio. El nombre del
+ * show es lo más grande de la cabecera en todas las pestañas (Inter Tight 600, 28; 20 en teléfono, dos
+ * renglones como mucho) y debajo un renglón: cuánto falta, fecha, hora y funciones. Sin etiqueta de
+ * entidad (ya la dice el tema) y sin «Activo» (es lo normal): solo se marca Borrador, Cerrado o Cancelado.
+ * El lugar vive en «Datos del evento» del Resumen. Lo peligroso sigue en «Más», separado y al final.
  */
 export function EventHero({
   event,
@@ -87,11 +93,10 @@ export function EventHero({
   event: HeroEvent;
   actions?: ReactNode;
   menu?: HeroMenuItem[];
-  /** Dentro de un módulo manda lo que se está trabajando: la cabecera ocupa menos. */
+  /** Dentro de un módulo: la misma cabecera; en el teléfono sus botones pasan a «Más». */
   dense?: boolean;
 }) {
-  const status = STATUS[event.status] || { label: event.status, tone: 'draft' };
-  const place = [event.venue, event.city].filter(Boolean).join(', ');
+  const status = STATUS[event.status];
   const date = eventDateLabel(event.startsAt, event.endsAt);
 
   let days: number | null = null;
@@ -102,75 +107,82 @@ export function EventHero({
     today.setHours(0, 0, 0, 0);
     days = Math.round((start.getTime() - today.getTime()) / 86400000);
   }
-  const showWhen = days !== null && event.status !== 'CANCELLED' && event.status !== 'CLOSED';
+  const showWhen = days !== null && days >= -1 && event.status !== 'CANCELLED' && event.status !== 'CLOSED';
 
   return (
-    <section className={`ev-hero ev-hero--compact ${dense ? 'ev-hero--dense' : ''}`}>
-      <div className="ev-hero__copy">
-        <p className="ev-hero__eyebrow">
-          <span>{event.entity === 'ARTA' ? 'Arta' : 'Auditorio'}</span>
-          <Pill tone={status.tone}>{status.label}</Pill>
+    <section className={`ev-head ${dense ? 'ev-head--dense' : ''}`} aria-label="Evento">
+      <div className="ev-head__copy">
+        <h2 className="ev-head__title ph__title">{event.name}</h2>
+        <p className="ev-head__meta">
+          {status ? <Pill tone={status.tone}>{status.label}</Pill> : null}
           {showWhen && days !== null ? (
-            <span className={`ev-when ${days === 0 ? 'is-today' : days < 0 ? 'is-past' : ''}`}>{whenLabel(days)}</span>
+            <span className={`ev-head__when ${days === 0 ? 'is-today' : ''}`}>{whenLabel(days)}</span>
+          ) : null}
+          <span className="ev-head__fact">{date}</span>
+          {event.schedule ? <span className="ev-head__fact">{event.schedule}</span> : null}
+          {event.functions && event.functions > 1 ? (
+            <span className="ev-head__fact">{event.functions} funciones</span>
           ) : null}
         </p>
-        <h2 className="ev-hero__title" data-trunc>
-          {event.name}
-        </h2>
-        <ul className="ev-hero__meta">
-          <li>
-            <Icon d={ICONS.date} />
-            {date}
-          </li>
-          {event.schedule ? (
-            <li>
-              <Icon d={ICONS.time} />
-              {event.schedule}
-            </li>
-          ) : null}
-          {event.functions && event.functions > 1 ? (
-            <li>
-              <Icon d={ICONS.shows} />
-              {event.functions} funciones
-            </li>
-          ) : null}
-          {place ? (
-            <li className="ev-hero__place" title={place}>
-              <Icon d={ICONS.place} />
-              <span className="ev-hero__place-text">{place}</span>
-            </li>
-          ) : null}
-        </ul>
       </div>
 
       {actions || menu?.length ? (
-        <div className="ev-hero__actions">
+        <div className="ev-head__actions">
           {actions}
-          {menu?.length ? (
-            <details className={`ev-more${menu.every((m) => m.phoneOnly) ? ' ev-more--phone' : ''}`}>
-              <summary className="btn ghost btn-sm" aria-label="Más acciones">
-                Más
-              </summary>
-              <div className="ev-more__menu" role="menu">
-                {menu.map((m) => (
-                  <button
-                    key={m.label}
-                    type="button"
-                    role="menuitem"
-                    className={[m.danger ? 'is-danger' : '', m.phoneOnly ? 'ev-more__phone' : ''].filter(Boolean).join(' ')}
-                    onClick={(e) => {
-                      (e.currentTarget.closest('details') as HTMLDetailsElement | null)?.removeAttribute('open');
-                      m.onClick();
-                    }}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            </details>
-          ) : null}
+          {menu?.length ? <HeroMenu items={menu} /> : null}
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * «Más»: sigue siendo un <details> (lo buscan otras pantallas y pruebas), pero se porta como los menús de
+ * la barra: al abrir el foco entra al primer renglón, las flechas se mueven, Esc cierra y devuelve el foco,
+ * y tocar fuera o salir con Tab lo cierra (formularios-19, accesibilidad-20). En el teléfono es hoja desde
+ * abajo con renglones de 52 px (telefono-41).
+ */
+function HeroMenu({ items }: { items: HeroMenuItem[] }) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const setMenuOpen = (next: boolean) => {
+    if (details.current) details.current.open = next;
+    setOpen(next);
+  };
+  const onMenuKeyDown = useAnchoredMenu({ open, setOpen: setMenuOpen, wrap: details, button: summary, menu: menuRef });
+
+  return (
+    <details
+      ref={details}
+      className={`ev-more${items.every((m) => m.phoneOnly) ? ' ev-more--phone' : ''}`}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary ref={summary} className="ev-more__btn" aria-label="Más acciones" aria-haspopup="menu" aria-expanded={open}>
+        <MoreIcon />
+      </summary>
+      <div ref={menuRef} className="ev-more__menu" role="menu" aria-label="Acciones del evento" onKeyDown={onMenuKeyDown}>
+        <p className="ev-more__title" aria-hidden>
+          Acciones del evento
+        </p>
+        {items.map((m, i) => (
+          <div key={m.label} className="ev-more__group" role="none">
+            {m.separatorBefore && i > 0 ? <div className="ev-more__sep" role="separator" /> : null}
+            <button
+              type="button"
+              role="menuitem"
+              className={[m.danger ? 'is-danger' : '', m.phoneOnly ? 'ev-more__phone' : ''].filter(Boolean).join(' ')}
+              onClick={() => {
+                setMenuOpen(false);
+                m.onClick();
+              }}
+            >
+              {m.label}
+            </button>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }

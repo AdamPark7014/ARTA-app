@@ -3,10 +3,13 @@
 import { askConfirm, askPrompt } from '@/components/ui/AskDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { FileViewer, SheetEditor } from '@/components/files/lazy';
+import { FigureStrip } from '@/components/ui/FigureStrip';
 import { EmptyLite, FileRow, Pill, SectionHead } from '@/components/ui/Lite';
-import { api } from '@/lib/api';
+import { UploadButton } from '@/components/ui/UploadButton';
+import { api, userMessage } from '@/lib/api';
+import { moneyKpi } from '@/lib/format';
 import { patchEventFileCells, replaceEventFile } from '@/lib/file-save';
-import { FINANCE_FILE_MODULE, type EventFile, type EventPanelProps } from './event-detail.types';
+import { FINANCE_FILE_MODULE, type EventFile, type EventPanelProps, type FinanceData } from './event-detail.types';
 
 /**
  * Corrida financiera.
@@ -31,6 +34,27 @@ function when(iso?: string) {
   return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/** La pérdida se escribe «−$34,000», con el signo antes del peso. */
+const signed = (v: number) => (v < 0 ? `−${moneyKpi(Math.abs(v))}` : moneyKpi(v));
+
+/**
+ * Totales de la corrida capturada (los mismos que usa Corridas: `financeTotals` del API suma los
+ * renglones por tipo). Sin renglones con monto no hay cifras: nunca se inventan.
+ */
+function runTotals(event: EventPanelProps['event']) {
+  const run = event.financeRuns?.[0];
+  const data = (run?.dataJson || {}) as Partial<FinanceData>;
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  const amount = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const income = rows.filter((r) => r?.type === 'income').reduce((s, r) => s + amount(r.amount), 0);
+  const expense = rows.filter((r) => r?.type === 'expense').reduce((s, r) => s + amount(r.amount), 0);
+  if (!income && !expense) return null;
+  return { income, expense, net: income - expense, title: run?.title || null, locked: !!run?.locked };
+}
+
 export function EventFinancePanel({
   event,
   closed,
@@ -45,7 +69,14 @@ export function EventFinancePanel({
   canUpload: boolean;
 }) {
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(true);
+  /**
+   * La hoja abierta o plegada. En el teléfono arranca plegada (la rejilla solo enseña la columna A):
+   * primero las cifras y la ficha, y la hoja cuando se pide. `null` = aún no se sabe el ancho.
+   */
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => {
+    setOpen((v) => (v === null ? !window.matchMedia('(max-width: 640px)').matches : v));
+  }, []);
   const slot = (event.slots || []).find((s) => s.kind === 'CORRIDA') || null;
   const replaced = slot?.status === 'REPLACED';
 
@@ -59,131 +90,167 @@ export function EventFinancePanel({
   const editable = canEdit && !closed;
   const uploadable = canUpload && !closed;
 
+  const totals = useMemo(() => runTotals(event), [event]);
+  const poPaid = (event.purchaseOrders ?? []).filter((p) => p.status === 'PAID').reduce((s, p) => s + Number(p.amount || 0), 0);
+  const margin = totals && totals.income > 0 ? Math.round((totals.net / totals.income) * 100) : null;
+
   const generate = () =>
     run(
       () => api(`/finance/event/${event.id}/generate`, { method: 'POST', body: '{}' }).then(() => undefined),
       'Corrida generada desde el machote',
+      'generar la corrida',
     );
 
-  async function run(fn: () => Promise<void>, ok: string) {
+  async function run(fn: () => Promise<void>, ok: string, action: string) {
     setBusy(true);
     try {
       await fn();
-      flash(ok);
+      flash(ok, 'success');
       await onChanged();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'No se pudo completar', 'error');
+      flash(userMessage(e, action), 'error');
     } finally {
       setBusy(false);
     }
   }
 
   function upload(file: File) {
-    return run(async () => {
-      if (replaced) throw new Error('La corrida fue reemplazada por documento externo');
+    if (replaced) {
+      flash('La corrida fue reemplazada por un documento externo: reactívala para subir otra versión.', 'error');
+      return Promise.resolve();
+    }
+    return run(
+      async () => {
+        const fd = new FormData();
+        fd.append('file', file);
+        if (corrida) {
+          // Una sola corrida: reemplazar conserva el historial de versiones.
+          await api(`/uploads/${corrida.id}/content`, { method: 'PUT', body: fd });
+        } else {
+          fd.append('eventId', event.id);
+          fd.append('module', FINANCE_FILE_MODULE);
+          await api('/uploads', { method: 'POST', body: fd });
+        }
+      },
+      corrida ? 'Nueva versión de la corrida guardada' : 'Corrida cargada',
+      'subir la corrida',
+    );
+  }
+
+  async function replaceExternal(f: File) {
+    const note = await askPrompt({ title: 'Reemplazar por documento externo', label: 'Motivo', confirmLabel: 'Reemplazar' });
+    if (note === null) return;
+    try {
       const fd = new FormData();
-      fd.append('file', file);
-      if (corrida) {
-        // Una sola corrida: reemplazar conserva el historial de versiones.
-        await api(`/uploads/${corrida.id}/content`, { method: 'PUT', body: fd });
-      } else {
-        fd.append('eventId', event.id);
-        fd.append('module', FINANCE_FILE_MODULE);
-        await api('/uploads', { method: 'POST', body: fd });
-      }
-    }, corrida ? 'Corrida actualizada' : 'Corrida cargada');
+      fd.append('file', f);
+      fd.append('eventId', event.id);
+      fd.append('module', FINANCE_FILE_MODULE);
+      const uploaded = await api<EventFile>('/uploads', { method: 'POST', body: fd });
+      await api(`/slots/event/${event.id}/replace`, {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'CORRIDA', fileId: uploaded.id, note }),
+      });
+      flash('Corrida reemplazada por el documento externo', 'success');
+      await onChanged();
+    } catch (e) {
+      flash(userMessage(e, 'reemplazar la corrida'), 'error');
+    }
+  }
+
+  async function restoreInternal() {
+    const note = await askPrompt({ title: 'Reactivar la corrida interna', label: 'Motivo (dirección)', confirmLabel: 'Reactivar' });
+    if (note === null) return;
+    try {
+      await api(`/slots/event/${event.id}/restore`, {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'CORRIDA', note }),
+      });
+      flash('Corrida interna reactivada', 'success');
+      await onChanged();
+    } catch (e) {
+      flash(userMessage(e, 'reactivar la corrida'), 'error');
+    }
   }
 
   function remove(f: EventFile) {
-    void askConfirm({ title: `¿Eliminar «${f.fileName}»?`, danger: true }).then((ok) => {
-      if (ok) void run(() => api(`/uploads/${f.id}`, { method: 'DELETE' }).then(() => undefined), 'Archivo eliminado');
+    void askConfirm({ title: `¿Eliminar «${f.fileName}»?`, body: 'Se va a la papelera de este evento.', danger: true }).then((ok) => {
+      if (ok) void run(() => api(`/uploads/${f.id}`, { method: 'DELETE' }).then(() => undefined), 'Archivo eliminado', 'eliminar el archivo');
     });
   }
 
-  const uploadButton = (label: string, primary: boolean) => (
-    <label className={`btn btn-sm module-upload ${primary ? '' : 'ghost'}`} aria-disabled={busy}>
-      {busy ? 'Subiendo…' : label}
-      <input
-        type="file"
-        hidden
-        disabled={busy}
-        accept=".xlsx,.xls,.csv,.pdf"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) void upload(f);
-        }}
-      />
-    </label>
-  );
+  const accept = '.xlsx,.xls,.csv,.pdf';
+  const meta = corrida
+    ? [
+        replaced ? 'Documento externo' : 'Corrida interna',
+        corrida.version && corrida.version > 1 ? `versión ${corrida.version}` : null,
+        `actualizada ${when(corrida.updatedAt || corrida.createdAt)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   return (
-    <div className="sx-stack">
+    <div className="sx-stack fin-run">
       <SectionHead
         title="Corrida"
         sub={
-          <>
-            {editable ? 'Una sola corrida por evento. Se edita aquí, como Excel, y sale en PDF.' : uploadable && !corrida ? 'Sube el Excel o PDF de la corrida. Modificarla es de dirección.' : 'Una sola corrida por evento.'}{' '}
-            {slot ? <Pill tone={replaced ? 'warn' : 'ok'}>{replaced ? 'Reemplazada por externo' : 'Interna'}</Pill> : null}
-          </>
+          replaced ? (
+            <Pill tone="warn">Reemplazada por documento externo</Pill>
+          ) : editable ? (
+            'Una sola por evento. Se edita aquí, como Excel, y sale en PDF.'
+          ) : uploadable && !corrida ? (
+            'Sube el Excel o PDF de la corrida. Modificarla es de dirección.'
+          ) : (
+            'Una sola por evento.'
+          )
         }
       >
         {editable && !replaced ? (
-          <label className="btn ghost btn-sm module-upload" aria-disabled={busy}>
+          <UploadButton
+            accept=".xlsx,.xls"
+            size="sm"
+            title="Sustituye la corrida interna por un Excel hecho fuera del panel"
+            onPick={([f]) => replaceExternal(f)}
+          >
             Reemplazar por externo
-            <input
-              type="file"
-              hidden
-              disabled={busy}
-              accept=".xlsx,.xls"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                e.target.value = '';
-                if (!f) return;
-                const note = await askPrompt({ title: 'Reemplazar por documento externo', label: 'Motivo', confirmLabel: 'Reemplazar' });
-                if (note === null) return;
-                try {
-                  const fd = new FormData();
-                  fd.append('file', f);
-                  fd.append('eventId', event.id);
-                  fd.append('module', FINANCE_FILE_MODULE);
-                  const uploaded = await api<EventFile>('/uploads', { method: 'POST', body: fd });
-                  await api(`/slots/event/${event.id}/replace`, {
-                    method: 'POST',
-                    body: JSON.stringify({ kind: 'CORRIDA', fileId: uploaded.id, note }),
-                  });
-                  flash('Corrida reemplazada por documento externo', 'success');
-                  await onChanged();
-                } catch (e) {
-                  flash(e instanceof Error ? e.message : 'No se pudo reemplazar', 'error');
-                }
-              }}
-            />
-          </label>
+          </UploadButton>
         ) : null}
         {editable && replaced ? (
-          <button
-            className="btn ghost btn-sm"
-            type="button"
-            onClick={async () => {
-              const note = await askPrompt({ title: 'Reactivar la corrida interna', label: 'Motivo (dirección)', confirmLabel: 'Reactivar' });
-              if (note === null) return;
-              try {
-                await api(`/slots/event/${event.id}/restore`, {
-                  method: 'POST',
-                  body: JSON.stringify({ kind: 'CORRIDA', note }),
-                });
-                flash('Corrida interna reactivada', 'success');
-                await onChanged();
-              } catch (e) {
-                flash(e instanceof Error ? e.message : 'No se pudo reactivar', 'error');
-              }
-            }}
-          >
+          <button className="btn ghost btn-sm" type="button" onClick={() => void restoreInternal()}>
             Revertir a interno
           </button>
         ) : null}
       </SectionHead>
+
+      {totals ? (
+        <FigureStrip
+          label="Cifras de la corrida"
+          items={[
+            {
+              label: 'Utilidad estimada',
+              value: signed(totals.net),
+              tone: totals.net < 0 ? 'danger' : undefined,
+              sub: margin == null ? 'Sin ingresos capturados' : `Margen de ${margin} %${totals.locked ? ' · corrida cerrada' : ''}`,
+            },
+            {
+              label: 'Ingresos',
+              value: moneyKpi(totals.income),
+              sub: totals.title ? `Según «${totals.title}»` : 'Según la corrida capturada',
+            },
+            {
+              label: 'Egresos',
+              value: moneyKpi(totals.expense),
+              meter: totals.income > 0 ? Math.min(100, (totals.expense / totals.income) * 100) : undefined,
+              sub: [
+                totals.income > 0 ? `${Math.round((totals.expense / totals.income) * 100)} % de los ingresos` : null,
+                poPaid ? `aparte, ${moneyKpi(poPaid)} pagados en OC` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ') || 'Sin contar órdenes de compra',
+            },
+          ]}
+        />
+      ) : null}
 
       {!corrida ? (
         <div className="surface">
@@ -192,43 +259,46 @@ export function EventFinancePanel({
             title="Sin corrida"
             text={
               editable && !replaced
-                ? 'Genera una corrida desde el machote estándar o sube el Excel existente.'
+                ? 'Genera una corrida desde el machote estándar o sube el Excel que ya tengas.'
                 : uploadable && !replaced
                   ? 'Sube el Excel o PDF de la corrida.'
                   : 'Cuando la suban, aparecerá aquí.'
             }
           >
             {editable && !replaced ? (
-              <button className="btn btn-sm" type="button" disabled={busy} onClick={generate}>
+              <button className="btn" type="button" disabled={busy} onClick={generate}>
                 Generar corrida
               </button>
             ) : null}
-            {editable && uploadable && !replaced ? <span className="sx-gap" /> : null}
-            {uploadable && !replaced ? uploadButton('Subir corrida', !editable) : null}
+            {uploadable && !replaced ? (
+              <UploadButton accept={accept} variant={editable ? 'ghost' : 'primary'} busy={busy || undefined} onPick={([f]) => upload(f)}>
+                Subir corrida
+              </UploadButton>
+            ) : null}
           </EmptyLite>
         </div>
       ) : (
         <>
-          <FileRow
-            kind={isSheet(corrida) ? 'xlsx' : 'pdf'}
-            name={corrida.fileName}
-            meta={`Actualizada ${when(corrida.updatedAt || corrida.createdAt)}${
-              corrida.version && corrida.version > 1 ? ` · versión ${corrida.version}` : ''
-            }`}
-          >
-            <button className="btn-quiet" type="button" onClick={() => setOpen((v) => !v)}>
-              {open ? 'Ocultar' : 'Ver'}
-            </button>
-            <a className="btn-quiet" href={corrida.url} download={corrida.fileName}>
-              Descargar
-            </a>
-            {editable && !replaced && !isSheet(corrida) ? (
-              <button className="btn btn-sm" type="button" disabled={busy} onClick={generate}>
-                Generar en Excel
+          <div className="fin-run__file">
+            <FileRow kind={isSheet(corrida) ? 'xlsx' : 'pdf'} name={corrida.fileName} meta={meta}>
+              <button className="btn-quiet" type="button" aria-expanded={!!open} onClick={() => setOpen((v) => !v)}>
+                {open ? 'Ocultar hoja' : 'Ver hoja'}
               </button>
-            ) : null}
-            {editable && !replaced ? uploadButton('Reemplazar', false) : null}
-          </FileRow>
+              <a className="btn-quiet" href={corrida.url} download={corrida.fileName}>
+                Descargar
+              </a>
+              {editable && !replaced && !isSheet(corrida) ? (
+                <button className="btn btn-sm" type="button" disabled={busy} onClick={generate}>
+                  Generar en Excel
+                </button>
+              ) : null}
+              {editable && !replaced ? (
+                <UploadButton accept={accept} variant="quiet" size="sm" busy={busy || undefined} onPick={([f]) => upload(f)}>
+                  Subir nueva versión
+                </UploadButton>
+              ) : null}
+            </FileRow>
+          </div>
 
           {open ? (
             <div className="surface finance-viewer">
@@ -256,13 +326,20 @@ export function EventFinancePanel({
                 />
               )}
             </div>
+          ) : open === false ? (
+            <button type="button" className="surface fin-run__fold" onClick={() => setOpen(true)}>
+              <span className="fin-run__fold-title">Ver la hoja completa</span>
+              <span className="fin-run__fold-sub">
+                {editable && isSheet(corrida) && !replaced ? 'Se edita como Excel; mejor en pantalla grande.' : 'Solo lectura.'}
+              </span>
+            </button>
           ) : null}
         </>
       )}
 
       {older.length ? (
         <details className="disclose">
-          <summary>Archivos anteriores ({older.length})</summary>
+          <summary>Versiones anteriores ({older.length})</summary>
           <div className="sx-stack">
             <TrashBlock eventId={event.id} />
             {older.map((f) => (
@@ -271,7 +348,12 @@ export function EventFinancePanel({
                   Descargar
                 </a>
                 {editable ? (
-                  <button className="icon-btn icon-btn--danger" type="button" aria-label="Eliminar" onClick={() => remove(f)}>
+                  <button
+                    className="icon-btn icon-btn--danger"
+                    type="button"
+                    aria-label={`Eliminar ${f.fileName}`}
+                    onClick={() => remove(f)}
+                  >
                     ×
                   </button>
                 ) : null}

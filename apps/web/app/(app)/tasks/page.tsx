@@ -1,34 +1,29 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { askConfirm } from '@/components/ui/AskDialog';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
 import { AssigneesPicker } from '@/components/ui/AssigneesPicker';
 import { BulkBar, SelectCheck } from '@/components/ui/BulkBar';
-import {
-  FieldSearch,
-  FilterBar,
-  FlashMessage,
-  FormGrid,
-  PageHeader,
-} from '@/components/ui/PageChrome';
-import { api } from '@/lib/api';
+import { Seg } from '@/components/ui/Lite';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { FieldSearch, FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { api, userMessage } from '@/lib/api';
 import { useStickyState } from '@/lib/use-sticky-state';
 import { useUser } from '@/lib/user-context';
-import { TaskApprovalActions } from '@/components/tasks/TaskApprovalActions';
-import { TaskActivityTimeline } from '@/components/tasks/TaskActivityTimeline';
+import { DueChip } from '@/components/tasks/DueChip';
 import { TaskBoard } from '@/components/tasks/TaskBoard';
 import { TaskDeliveryModal } from '@/components/tasks/TaskDeliveryModal';
+import { TaskDetail } from '@/components/tasks/TaskDetail';
+import { TaskRow } from '@/components/tasks/TaskRow';
 import {
-  TASK_STATUS_LABEL,
+  daysBetween,
   isTaskAssignee,
   taskAssigneeIds,
   taskAssigneeNames,
   taskNeedsApproval,
+  todayKey,
   type TaskRecord,
 } from '@/components/tasks/task-types';
 
@@ -38,12 +33,21 @@ type EventRow = { id: string; name: string; status: string };
 type View = 'mine' | 'requested' | 'team';
 type Bucket = 'overdue' | 'today' | 'week' | 'later' | 'someday' | 'done';
 type GroupMode = 'due' | 'assignee' | 'none';
-type QuickFilter = 'open' | 'all' | 'overdue' | 'blocked' | 'done';
+type QuickFilter = 'open' | 'today' | 'overdue' | 'approval' | 'blocked' | 'done' | 'all';
+type LoadStatus = 'loading' | 'ok' | 'error';
+type Toast = { text: string; showView?: View };
 
 const VIEW_LABEL: Record<View, string> = {
-  mine: 'Mis tareas',
-  requested: 'Que pedí',
-  team: 'Todas las tareas',
+  mine: 'Mías',
+  requested: 'Las que pedí',
+  team: 'Todas',
+};
+
+/** Para el título de los grupos y los mensajes de error: la vista en una frase. */
+const VIEW_NOUN: Record<View, string> = {
+  mine: 'tus tareas',
+  requested: 'las tareas que pediste',
+  team: 'las tareas del equipo',
 };
 
 const VIEW_ENDPOINT: Record<View, string> = {
@@ -60,30 +64,37 @@ const BUCKET_LABEL: Record<Bucket, string> = {
   week: 'Esta semana',
   later: 'Más adelante',
   someday: 'Sin fecha',
-  done: 'Completadas',
+  done: 'Hechas',
 };
 
-const STATUS_LABEL = TASK_STATUS_LABEL;
+const QUICK_LABEL: Record<QuickFilter, string> = {
+  open: 'Pendientes',
+  today: 'Para hoy',
+  overdue: 'Vencidas',
+  approval: 'Por aprobar',
+  blocked: 'Bloqueadas',
+  done: 'Hechas',
+  all: 'Todas',
+};
 
 const emptyForm = { title: '', detail: '', module: '', assigneeIds: [] as string[], eventId: '', dueAt: '' };
 
 /** Arturo, José Luis, Marisol, Leida + gerencias. */
-const TEAM_ROLES = new Set([
-  'super_admin',
-  'dir_general',
-  'dir_adjunta',
-  'gerente_arta',
-  'dir_auditorio',
-  'convenios',
-]);
+const TEAM_ROLES = new Set(['super_admin', 'dir_general', 'dir_adjunta', 'gerente_arta', 'dir_auditorio', 'convenios']);
+
+/** Además de quien la pidió, dirección puede aprobar o pedir cambios a una entrega. */
+const REVIEW_ROLES = new Set(['dir_general', 'dir_adjunta']);
 
 /**
  * Ligas del inicio y de los avisos (`/tasks?filtro=vencidas&vista=equipo`): la URL manda sobre
- * lo que la persona dejó elegido la última vez, y los chips quedan como dice la liga.
+ * lo que la persona dejó elegido la última vez, y los filtros quedan como dice la liga.
  */
 const FILTRO_PARAM: Record<string, QuickFilter> = {
   vencidas: 'overdue',
   abiertas: 'open',
+  pendientes: 'open',
+  hoy: 'today',
+  'por-aprobar': 'approval',
   todas: 'all',
   bloqueadas: 'blocked',
   hechas: 'done',
@@ -100,15 +111,6 @@ const VISTA_PARAM: Record<string, View> = {
  * `new Date()` local corría un día en México, así que todo el cálculo se hace
  * sobre la parte `YYYY-MM-DD` de la cadena.
  */
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function daysBetween(fromKey: string, toKey: string) {
-  return Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86400000);
-}
-
 function bucketOf(t: TaskRecord, today: string): Bucket {
   if (t.status === 'DONE') return 'done';
   if (!t.dueAt) return 'someday';
@@ -123,20 +125,20 @@ function isOverdue(t: TaskRecord, today: string) {
   return t.status !== 'DONE' && !!t.dueAt && bucketOf(t, today) === 'overdue';
 }
 
-function engagementLabel(t: TaskRecord): { label: string; tone: string } | null {
-  if (t.status === 'DONE') return null;
-  if (t.status === 'PENDING_APPROVAL') return { label: 'Por aprobar', tone: 'warn' };
-  if (t.status === 'BLOCKED') return { label: 'Bloqueada', tone: 'danger' };
-  if (t.status === 'IN_PROGRESS') return { label: 'En curso', tone: 'warn' };
-  if (!taskAssigneeIds(t).length) return { label: 'Sin asignar', tone: 'muted-tone' };
-  if (!t.seenAt) return { label: 'Sin abrir', tone: 'warn' };
-  return { label: 'Vio · sin avance', tone: 'warn' };
+function isDueToday(t: TaskRecord, today: string) {
+  return t.status !== 'DONE' && (t.dueAt || '').slice(0, 10) === today;
 }
 
-/** `2026-08-31` para inputs `type=date` sin desfase de zona horaria. */
-function toDateInput(iso?: string | null) {
-  if (!iso) return '';
-  return /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : '';
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg className={`tk-group__chev ${open ? 'is-open' : ''}`} viewBox="0 0 24 24" width="16" height="16" aria-hidden focusable="false">
+      <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 export default function TasksPage() {
@@ -144,8 +146,8 @@ export default function TasksPage() {
     <Suspense
       fallback={
         <AppShell title="Tareas">
-          <div className="stack page-workspace">
-            <LoadingBlock rows={4} label="Cargando tareas…" />
+          <div className="stack page-workspace tk-page">
+            <Skeleton shape="list" count={6} label="Cargando tareas" />
           </div>
         </AppShell>
       }
@@ -164,32 +166,35 @@ function TasksPageInner() {
   const filtroParam = searchParams.get('filtro');
   const vistaParam = searchParams.get('vista');
   const nuevaParam = searchParams.get('nueva');
-  const [focusTask, setFocusTask] = useState<TaskRecord | null>(null);
   const canSeeTeam = TEAM_ROLES.has(user?.roleKey || '');
   const [view, setView] = useStickyState<View>('tasks.view', canSeeTeam ? 'requested' : 'mine');
   const [quick, setQuick] = useStickyState<QuickFilter>('tasks.quick', 'open');
   const [group, setGroup] = useStickyState<GroupMode>('tasks.group', 'due');
   const [layout, setLayout] = useStickyState<'list' | 'board'>('tasks.layout', 'list');
   const [rows, setRows] = useState<TaskRecord[]>([]);
+  const [status, setStatus] = useState<LoadStatus>('loading');
+  const [loadError, setLoadError] = useState('');
   const [directory, setDirectory] = useState<DirUser[]>([]);
   const [events, setEvents] = useState<EventRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [fetchedFocus, setFetchedFocus] = useState<TaskRecord | null>(null);
   const [q, setQ] = useState('');
   const [who, setWho] = useState('all');
   const [form, setForm] = useState(emptyForm);
   const [advanced, setAdvanced] = useState(false);
-  // En el teléfono el alta se queda en una línea hasta que se empieza a usar.
   const [composing, setComposing] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [msg, setMsg] = useState('');
+  const [createError, setCreateError] = useState('');
+  const [toast, setToast] = useState<Toast | null>(null);
   const [error, setError] = useState('');
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set(['done']));
   const [deliveryTask, setDeliveryTask] = useState<TaskRecord | null>(null);
-  const [historyOpen, setHistoryOpen] = useState<Set<string>>(new Set());
   const titleRef = useRef<HTMLInputElement>(null);
   const today = todayKey();
+  const meId = user?.id;
+  const isReviewer = REVIEW_ROLES.has(user?.roleKey || '');
 
   useEffect(() => {
     if (view === 'team' && !canSeeTeam) setView('mine');
@@ -204,7 +209,7 @@ function TasksPageInner() {
   }, [filtroParam, vistaParam, canSeeTeam, setQuick, setView]);
 
   // `?nueva=1`, el botón «Nueva tarea» del inicio: el alta abierta y el cursor en el título. El campo
-  // aparece cuando ya hay sesión y lista, así que se insiste hasta encontrarlo (una vez por liga).
+  // aparece cuando ya hay sesión, así que se insiste hasta encontrarlo (una vez por liga).
   const nuevaHandled = useRef(false);
   useEffect(() => {
     if (nuevaParam !== '1') {
@@ -227,27 +232,33 @@ function TasksPageInner() {
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [nuevaParam, user?.id, loading]);
+  }, [nuevaParam, user?.id]);
 
   // ARTA y Auditorio van separados (docs/entidades-arta-auditorio.md): todo se pide de la entidad
   // activa, y solo cuando ya se sabe cuál es (antes de /auth/me sería ARTA por defecto → 403).
-  const meId = user?.id;
-
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
     if (!meId) return;
-    setLoading(true);
+    const mine = ++loadSeq.current;
+    setStatus('loading');
+    setLoadError('');
     try {
-      setRows(await api<TaskRecord[]>(`${VIEW_ENDPOINT[view]}?entity=${entity}`));
+      const list = await api<TaskRecord[]>(`${VIEW_ENDPOINT[view]}?entity=${entity}`);
+      if (mine !== loadSeq.current) return;
+      setRows(Array.isArray(list) ? list : []);
       setSelected(new Set());
+      setStatus('ok');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudieron cargar las tareas');
-    } finally {
-      setLoading(false);
+      if (mine !== loadSeq.current) return;
+      // Nunca se queda la lista de otra vista con la pestaña nueva puesta, ni se pinta como vacío.
+      setRows([]);
+      setLoadError(userMessage(e));
+      setStatus('error');
     }
   }, [view, entity, meId]);
 
   useEffect(() => {
-    load().catch(console.error);
+    void load();
   }, [load]);
 
   // Solo se le asigna a quien trabaja en la entidad de la tarea (aquí siempre la activa: los
@@ -256,77 +267,87 @@ function TasksPageInner() {
     if (!meId) return;
     setForm((f) => (f.eventId || f.assigneeIds.length ? { ...f, eventId: '', assigneeIds: [] } : f));
     setWho('all');
+    let alive = true;
     api<DirUser[]>(`/users/directory?entity=${entity}`)
-      .then(setDirectory)
-      .catch(() => setDirectory([]));
+      .then((list) => alive && setDirectory(Array.isArray(list) ? list : []))
+      .catch(() => alive && setDirectory([]));
+    return () => {
+      alive = false;
+    };
   }, [entity, meId]);
 
+  // Los eventos solo sirven para «Más campos»: se piden cuando se abre, no al cargar la pantalla.
   useEffect(() => {
-    if (!meId) return;
+    if (!meId || !advanced) return;
+    let alive = true;
     api<EventRow[]>(`/events?entity=${entity}`)
-      .then((list) => setEvents(list.filter((e) => e.status !== 'CANCELLED')))
-      .catch(() => setEvents([]));
-  }, [entity, meId]);
+      .then((list) => alive && setEvents((Array.isArray(list) ? list : []).filter((e) => e.status !== 'CANCELLED')))
+      .catch(() => alive && setEvents([]));
+    return () => {
+      alive = false;
+    };
+  }, [entity, meId, advanced]);
 
-  // `?task=<id>`, la liga de los avisos y del chat: esa tarea arriba, con sus comentarios, aunque
-  // el filtro de la lista la deje fuera. `&do=deliver`: el botón «Entregar» del aviso.
+  // `?task=<id>`, la liga de los avisos y del chat: esa tarea en su panel, aunque el filtro de la lista
+  // la deje fuera. `&do=deliver`: el botón «Entregar» del aviso.
   useEffect(() => {
     if (!meId || !focusId) {
-      setFocusTask(null);
+      setFetchedFocus(null);
       return;
     }
     let alive = true;
     api<TaskRecord>(`/tasks/${focusId}`)
       .then((task) => {
         if (!alive) return;
-        setFocusTask(task);
-        window.requestAnimationFrame(() => document.querySelector('.task-focus')?.scrollIntoView({ block: 'start' }));
-        if (focusDo === 'deliver' && isTaskAssignee(task, meId) && task.status !== 'DONE') setDeliveryTask(task);
+        // Una respuesta que no es esa tarea (lista, vacío) no se pinta: queda la de la lista, si está.
+        if (!task || Array.isArray(task) || task.id !== focusId) return;
+        setFetchedFocus(task);
       })
       .catch(() => {
-        if (alive) setError('Esa tarea ya no existe o no tienes acceso');
+        if (!alive) return;
+        setError('Esa tarea ya no existe o no tienes acceso. Pídele a quien te la mandó que la revise.');
+        router.replace('/tasks');
       });
     return () => {
       alive = false;
     };
-  }, [focusId, focusDo, meId]);
+  }, [focusId, focusDo, meId, router]);
+
+  const focusTask = useMemo(() => {
+    if (!focusId) return null;
+    if (fetchedFocus?.id === focusId) return fetchedFocus;
+    return rows.find((r) => r.id === focusId) ?? null;
+  }, [focusId, fetchedFocus, rows]);
+
+  // `&do=deliver`: abre la entrega una sola vez por liga, en cuanto se conoce la tarea (de la lista o del servidor).
+  const deliverHandled = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusDo !== 'deliver' || !focusTask) {
+      if (focusDo !== 'deliver') deliverHandled.current = null;
+      return;
+    }
+    if (deliverHandled.current === focusTask.id) return;
+    deliverHandled.current = focusTask.id;
+    if (isTaskAssignee(focusTask, meId) && focusTask.status !== 'DONE' && focusTask.status !== 'PENDING_APPROVAL') {
+      setDeliveryTask(focusTask);
+    }
+  }, [focusDo, focusTask, meId]);
 
   /** Sustituye la fila en memoria — nada de recargar 300 tareas por un clic. */
   const patchRow = useCallback((task: TaskRecord) => {
-    setFocusTask((cur) => (cur?.id === task.id ? task : cur));
+    setFetchedFocus((cur) => (cur?.id === task.id ? task : cur));
     setRows((prev) => prev.map((r) => (r.id === task.id ? task : r)));
   }, []);
 
-  /** La misma tarea arriba, con su historial, desde la lista o el tablero. */
-  function openTask(t: TaskRecord) {
-    router.push(`/tasks?task=${t.id}`);
-  }
+  const canDelete = useCallback(
+    (t: TaskRecord) => canSeeTeam || (!!t.createdById && t.createdById === meId),
+    [canSeeTeam, meId],
+  );
 
-  /** Borra quien la pidió o quien ve al equipo completo. */
-  function canDelete(t: TaskRecord) {
-    return canSeeTeam || (!!t.createdById && t.createdById === user?.id);
-  }
-
-  async function deleteTask(t: TaskRecord) {
-    const ok = await askConfirm({
-      title: `¿Eliminar la tarea «${t.title}»?`,
-      body: 'Se borra con su historial y sus entregas. No se puede deshacer.',
-      danger: true,
-    });
-    if (!ok) return;
-    setError('');
-    try {
-      await api(`/tasks/${t.id}`, { method: 'DELETE' });
-      setMsg('Tarea eliminada');
-      if (focusTask?.id === t.id) {
-        setFocusTask(null);
-        router.replace('/tasks');
-      }
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo eliminar la tarea');
-    }
-  }
+  const canReviewTask = useCallback(
+    (t: TaskRecord) => t.status === 'PENDING_APPROVAL' && (t.createdById === meId || isReviewer),
+    [meId, isReviewer],
+  );
 
   /** Persona y búsqueda: aplican a la lista y al tablero. El estado solo a la lista (el tablero ya va por estado). */
   const searched = useMemo(() => {
@@ -350,7 +371,9 @@ function TasksPageInner() {
 
   const filtered = useMemo(() => {
     if (quick === 'open') return searched.filter((t) => t.status !== 'DONE');
+    if (quick === 'today') return searched.filter((t) => isOverdue(t, today) || isDueToday(t, today));
     if (quick === 'overdue') return searched.filter((t) => isOverdue(t, today));
+    if (quick === 'approval') return searched.filter((t) => t.status === 'PENDING_APPROVAL');
     if (quick === 'blocked') return searched.filter((t) => t.status === 'BLOCKED');
     if (quick === 'done') return searched.filter((t) => t.status === 'DONE');
     return searched;
@@ -359,7 +382,7 @@ function TasksPageInner() {
   /** Secciones ordenadas por urgencia — lo vencido siempre arriba. */
   const groups = useMemo(() => {
     if (group === 'none') {
-      return [{ key: 'all', label: `${VIEW_LABEL[view]} · ${filtered.length}`, tasks: filtered }];
+      return [{ key: 'all', label: QUICK_LABEL[quick], tasks: filtered }];
     }
     if (group === 'assignee') {
       // Una tarea de varias personas aparece con cada una de ellas.
@@ -367,16 +390,16 @@ function TasksPageInner() {
       for (const t of filtered) {
         const ids = taskAssigneeIds(t);
         const names = taskAssigneeNames(t);
-        const owners = ids.length ? ids.map((id, i) => ({ key: id, label: names[i] || 'Sin nombre' })) : [{ key: 'none', label: 'Sin asignar' }];
+        const owners = ids.length
+          ? ids.map((id, i) => ({ key: id, label: names[i] || 'Sin nombre' }))
+          : [{ key: 'none', label: 'Sin responsable' }];
         for (const { key, label } of owners) {
           const bucket = map.get(key) || { key, label, tasks: [] };
           bucket.tasks.push(t);
           map.set(key, bucket);
         }
       }
-      return [...map.values()].sort(
-        (a, b) => b.tasks.length - a.tasks.length || a.label.localeCompare(b.label, 'es'),
-      );
+      return [...map.values()].sort((a, b) => b.tasks.length - a.tasks.length || a.label.localeCompare(b.label, 'es'));
     }
     const byBucket = new Map<Bucket, TaskRecord[]>();
     for (const t of filtered) {
@@ -388,39 +411,54 @@ function TasksPageInner() {
       label: BUCKET_LABEL[b],
       tasks: (byBucket.get(b) || []).sort((a, c) => (a.dueAt || '').localeCompare(c.dueAt || '')),
     }));
-  }, [filtered, group, today, view]);
+  }, [filtered, group, today, quick]);
 
-  const kpis = useMemo(
+  const counts = useMemo(
     () => ({
-      // Igual que el filtro «Pendientes»: todo lo que no está aprobado (incluye bloqueadas y por aprobar).
       open: rows.filter((t) => t.status !== 'DONE').length,
       overdue: rows.filter((t) => isOverdue(t, today)).length,
+      today: rows.filter((t) => isDueToday(t, today)).length,
+      approval: rows.filter((t) => t.status === 'PENDING_APPROVAL').length,
+      toReview: rows.filter((t) => canReviewTask(t)).length,
       blocked: rows.filter((t) => t.status === 'BLOCKED').length,
       unassigned: rows.filter((t) => !taskAssigneeIds(t).length && t.status !== 'DONE').length,
       done: rows.filter((t) => t.status === 'DONE').length,
+      all: rows.length,
     }),
-    [rows, today],
+    [rows, today, canReviewTask],
   );
+
+  // ── Acciones ───────────────────────────────────────────────────────────────
 
   async function setTaskStatus(id: string, next: string) {
     setError('');
-    const prev = rows;
-    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, status: next } : r)));
+    let prev: TaskRecord | undefined;
+    setRows((rs) =>
+      rs.map((r) => {
+        if (r.id !== id) return r;
+        prev = r;
+        return { ...r, status: next };
+      }),
+    );
     try {
       patchRow(await api<TaskRecord>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) }));
+      if (next === 'DONE') setToast({ text: 'Tarea hecha.' });
+      else if (next === 'BLOCKED') setToast({ text: 'Tarea marcada como bloqueada. Quien la pidió lo ve en su lista.' });
     } catch (e) {
-      setRows(prev);
-      setError(e instanceof Error ? e.message : 'No se pudo actualizar la tarea');
+      if (prev) {
+        const back = prev;
+        setRows((rs) => rs.map((r) => (r.id === id ? back : r)));
+      }
+      setError(userMessage(e, 'cambiar el estado'));
     }
   }
 
-  function handleCompleteClick(t: TaskRecord) {
-    const done = t.status === 'DONE';
-    if (done || t.status === 'PENDING_APPROVAL') {
+  function handleComplete(t: TaskRecord) {
+    if (t.status === 'DONE' || t.status === 'PENDING_APPROVAL') {
       void setTaskStatus(t.id, 'OPEN');
       return;
     }
-    if (taskNeedsApproval(t) && isTaskAssignee(t, user?.id)) {
+    if (taskNeedsApproval(t) && isTaskAssignee(t, meId)) {
       setDeliveryTask(t);
       return;
     }
@@ -430,9 +468,9 @@ function TasksPageInner() {
   /** Soltar en el tablero: terminar o mandar a aprobar lo de alguien más pide su entrega con evidencia. */
   function moveOnBoard(t: TaskRecord, next: string) {
     if (next === t.status) return;
-    const mine = isTaskAssignee(t, user?.id);
+    const mine = isTaskAssignee(t, meId);
     if (next === 'PENDING_APPROVAL' && !mine) {
-      setError('Solo quien tiene la tarea la puede entregar');
+      setError('Solo quien tiene la tarea la puede entregar.');
       return;
     }
     if (mine && taskNeedsApproval(t) && (next === 'DONE' || next === 'PENDING_APPROVAL')) {
@@ -442,85 +480,102 @@ function TasksPageInner() {
     void setTaskStatus(t.id, next === 'PENDING_APPROVAL' ? 'DONE' : next);
   }
 
-  async function bulkMarkDone() {
-    const ids = [...selected];
-    const blocked = rows.filter(
-      (r) => ids.includes(r.id) && taskNeedsApproval(r) && isTaskAssignee(r, user?.id),
-    );
-    if (blocked.length) {
-      setError('Varias tareas piden entrega con evidencia — complétalas una por una');
-      return;
+  async function deleteTask(t: TaskRecord) {
+    const ok = await askConfirm({
+      title: `¿Eliminar la tarea «${t.title}»?`,
+      body: 'Se borra con su historial y sus entregas. No se puede deshacer.',
+      danger: true,
+    });
+    if (!ok) return;
+    setError('');
+    try {
+      await api(`/tasks/${t.id}`, { method: 'DELETE' });
+      setRows((rs) => rs.filter((r) => r.id !== t.id));
+      setToast({ text: `Tarea «${t.title}» eliminada.` });
+      if (focusId === t.id) router.replace('/tasks');
+    } catch (e) {
+      setError(userMessage(e, 'eliminar la tarea'));
     }
-    await bulkPatch({ status: 'DONE' }, 'marcadas como hechas');
   }
 
   /** Responsables de una tarea: 1 o más personas; la primera es la principal. */
   async function reassign(id: string, assigneeIds: string[]) {
     setError('');
-    const prev = rows;
+    let prev: TaskRecord | undefined;
     const people = assigneeIds
       .map((pid) => directory.find((d) => d.id === pid))
       .filter(Boolean)
       .map((p) => ({ id: p!.id, fullName: p!.fullName }));
+    const apply = (r: TaskRecord): TaskRecord => ({
+      ...r,
+      assigneeId: people[0]?.id ?? null,
+      assignee: people[0] ?? null,
+      assigneeIds: people.map((p) => p.id),
+      assignees: people,
+    });
     setRows((rs) =>
-      rs.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              assigneeId: people[0]?.id ?? null,
-              assignee: people[0] ?? null,
-              assigneeIds: people.map((p) => p.id),
-              assignees: people,
-            }
-          : r,
-      ),
+      rs.map((r) => {
+        if (r.id !== id) return r;
+        prev = r;
+        return apply(r);
+      }),
     );
+    setFetchedFocus((cur) => (cur?.id === id ? apply(cur) : cur));
     try {
-      patchRow(
-        await api<TaskRecord>(`/tasks/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ assigneeIds }),
-        }),
-      );
-      setMsg(people.length ? `Tarea asignada a ${people.map((p) => p.fullName).join(', ')}` : 'Tarea sin asignar');
+      patchRow(await api<TaskRecord>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ assigneeIds }) }));
+      setToast({
+        text: people.length
+          ? `Tarea asignada a ${people.map((p) => p.fullName).join(', ')}. Ya le llegó el aviso.`
+          : 'La tarea quedó sin responsable.',
+      });
     } catch (e) {
-      setRows(prev);
-      setError(e instanceof Error ? e.message : 'No se pudo reasignar');
+      if (prev) {
+        const back = prev;
+        setRows((rs) => rs.map((r) => (r.id === id ? back : r)));
+        setFetchedFocus((cur) => (cur?.id === id ? back : cur));
+      }
+      setError(userMessage(e, 'cambiar a quién le toca'));
     }
   }
 
   async function setDue(id: string, dueAt: string) {
     setError('');
-    const prev = rows;
-    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, dueAt: dueAt || null } : r)));
+    let prev: TaskRecord | undefined;
+    setRows((rs) =>
+      rs.map((r) => {
+        if (r.id !== id) return r;
+        prev = r;
+        return { ...r, dueAt: dueAt || null };
+      }),
+    );
+    setFetchedFocus((cur) => (cur?.id === id ? { ...cur, dueAt: dueAt || null } : cur));
     try {
-      patchRow(
-        await api<TaskRecord>(`/tasks/${id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ dueAt: dueAt || null }),
-        }),
-      );
+      patchRow(await api<TaskRecord>(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ dueAt: dueAt || null }) }));
     } catch (e) {
-      setRows(prev);
-      setError(e instanceof Error ? e.message : 'No se pudo cambiar la fecha');
+      if (prev) {
+        const back = prev;
+        setRows((rs) => rs.map((r) => (r.id === id ? back : r)));
+        setFetchedFocus((cur) => (cur?.id === id ? back : cur));
+      }
+      setError(userMessage(e, 'cambiar la fecha'));
     }
   }
 
   /** ¿La tarea recién creada pertenece a la vista abierta? */
   function belongsToView(t: TaskRecord) {
     if (view === 'team') return true;
-    if (view === 'mine') return isTaskAssignee(t, user?.id);
-    return t.createdById === user?.id && !isTaskAssignee(t, user?.id);
+    if (view === 'mine') return isTaskAssignee(t, meId);
+    return t.createdById === meId && !isTaskAssignee(t, meId);
   }
 
   async function createTask() {
     if (!form.title.trim()) {
-      setError('La tarea necesita un título');
+      setCreateError('Escribe qué hay que hacer.');
       titleRef.current?.focus();
       return;
     }
     setCreating(true);
-    setError('');
+    setCreateError('');
     try {
       const created = await api<TaskRecord>('/tasks', {
         method: 'POST',
@@ -535,34 +590,24 @@ function TasksPageInner() {
           entity: form.eventId ? undefined : entity,
         }),
       });
-      const who2 = form.assigneeIds
-        .map((id) => directory.find((d) => d.id === id)?.fullName)
-        .filter(Boolean) as string[];
+      const names = form.assigneeIds.map((id) => directory.find((d) => d.id === id)?.fullName).filter(Boolean) as string[];
       // Se conservan responsables/evento/fecha: normalmente se asignan varias seguidas.
       setForm({ ...form, title: '', detail: '' });
-      setMsg(
-        who2.length > 1
-          ? `Tarea asignada a ${who2.join(', ')} — a cada quien le llega el aviso en su panel`
-          : who2.length
-            ? `Tarea asignada a ${who2[0]} — le llega el aviso en su panel`
-            : 'Tarea creada',
-      );
-      if (belongsToView(created)) setRows((rs) => [created, ...rs]);
+      const fits = belongsToView(created);
+      setToast({
+        text: names.length
+          ? `Tarea asignada a ${names.join(', ')}. ${names.length > 1 ? 'A cada quien le llegó el aviso.' : 'Ya le llegó el aviso.'}`
+          : 'Tarea creada.',
+        showView: fits ? undefined : created.createdById === meId && !isTaskAssignee(created, meId) ? 'requested' : undefined,
+      });
+      if (fits) setRows((rs) => [created, ...rs]);
       titleRef.current?.focus();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo crear la tarea');
+      setCreateError(userMessage(e));
+      titleRef.current?.focus();
     } finally {
       setCreating(false);
     }
-  }
-
-  function toggleSelected(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   }
 
   function toggleGroupSelection(tasks: TaskRecord[], checked: boolean) {
@@ -595,46 +640,149 @@ function TasksPageInner() {
     }
     setSelected(new Set());
     setBulkBusy(false);
-    setMsg(failed ? `${ok.length} ${done}, ${failed} con error` : `${ok.length} ${done}`);
-    if (failed) setError(`${failed} tarea${failed === 1 ? '' : 's'} no se pudo actualizar`);
+    if (ok.length) setToast({ text: `${plural(ok.length, 'tarea', 'tareas')} ${done}.` });
+    if (failed) setError(`${plural(failed, 'tarea no se pudo', 'tareas no se pudieron')} actualizar. Intenta de nuevo.`);
   }
 
-  const dueToday = rows.filter((t) => t.status !== 'DONE' && (t.dueAt || '').slice(0, 10) === today).length;
+  async function bulkMarkDone() {
+    const ids = [...selected];
+    const needEvidence = rows.filter((r) => ids.includes(r.id) && taskNeedsApproval(r) && isTaskAssignee(r, meId));
+    if (needEvidence.length) {
+      setError('Algunas piden entrega con evidencia: entrégalas una por una.');
+      return;
+    }
+    await bulkPatch({ status: 'DONE' }, 'marcadas como hechas');
+  }
+
+  // Callbacks estables para los renglones (memo): leen la versión más reciente de cada acción.
+  const latest = useRef({ handleComplete, setTaskStatus, deleteTask });
+  latest.current = { handleComplete, setTaskStatus, deleteTask };
+  const onComplete = useCallback((t: TaskRecord) => latest.current.handleComplete(t), []);
+  const onStatus = useCallback((id: string, s: string) => void latest.current.setTaskStatus(id, s), []);
+  const onDelete = useCallback((t: TaskRecord) => void latest.current.deleteTask(t), []);
+  const onOpen = useCallback((t: TaskRecord) => router.push(`/tasks?task=${t.id}`), [router]);
+  const onDeliver = useCallback((t: TaskRecord) => setDeliveryTask(t), []);
+  const onToggleSelect = useCallback((id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  function clearFilters() {
+    setQuick('open');
+    setQ('');
+    setWho('all');
+  }
+
+  // ── Pantalla ───────────────────────────────────────────────────────────────
+
+  const ready = status === 'ok';
   const filterActive = quick !== 'open' || !!q.trim() || who !== 'all';
+  const nothingAtAll = ready && rows.length === 0;
   const views = (canSeeTeam ? ['mine', 'requested', 'team'] : ['mine', 'requested']) as View[];
+  const composerOpen = composing || advanced || !!form.title;
+  const modules = useMemo(() => [...new Set(rows.map((r) => r.module).filter(Boolean) as string[])].sort(), [rows]);
+
+  // El dato que manda: lo que vence hoy (o ya venció); en «Las que pedí», las entregas que esperan tu visto bueno.
+  const ink =
+    view === 'requested'
+      ? {
+          key: 'approval' as QuickFilter,
+          label: 'Por aprobar',
+          value: counts.toReview,
+          sub: counts.toReview
+            ? `${counts.toReview === 1 ? 'Una entrega espera' : `${counts.toReview} entregas esperan`} tu visto bueno`
+            : 'Ninguna entrega espera tu visto bueno',
+          late: 0,
+        }
+      : {
+          key: 'today' as QuickFilter,
+          label: 'Para hoy',
+          value: counts.overdue + counts.today,
+          sub:
+            counts.overdue || counts.today
+              ? counts.today
+                ? `${counts.overdue ? ' y ' : ''}${counts.today} de hoy`
+                : ''
+              : counts.open
+                ? `Nada vence hoy. ${plural(counts.open, 'pendiente', 'pendientes')} en total`
+                : 'Nada vence hoy',
+          late: counts.overdue,
+        };
+
+  const pills: Array<{ key: QuickFilter; n: number }> = [
+    { key: 'open', n: counts.open },
+    { key: 'overdue', n: counts.overdue },
+    { key: 'approval', n: counts.approval },
+    { key: 'blocked', n: counts.blocked },
+    { key: 'done', n: counts.done },
+    { key: 'all', n: counts.all },
+  ];
+
+  // Agrupar, filtrar por persona y seleccionar: en escritorio junto al buscador; en el teléfono, al final de la fila deslizable.
+  const renderTools = (where: 'wide' | 'narrow') =>
+    ready && !nothingAtAll ? (
+      <div className={`tk-bar__tools tk-bar__tools--${where}`}>
+        {view === 'team' ? (
+          <select className="field field--select" aria-label="Filtrar por responsable" value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="all">Todo el equipo</option>
+            <option value="none">Sin responsable</option>
+            {directory.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.fullName}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {layout === 'list' ? (
+          <>
+            <select className="field field--select" aria-label="Agrupar tareas" value={group} onChange={(e) => setGroup(e.target.value as GroupMode)}>
+              <option value="due">Por fecha</option>
+              <option value="assignee">Por persona</option>
+              <option value="none">Sin agrupar</option>
+            </select>
+            <button
+              type="button"
+              className="btn-quiet tk-bar__select"
+              aria-pressed={selecting}
+              onClick={() => {
+                setSelecting((v) => !v);
+                setSelected(new Set());
+              }}
+            >
+              {selecting ? 'Terminar selección' : 'Seleccionar'}
+            </button>
+          </>
+        ) : null}
+      </div>
+    ) : null;
 
   return (
     <AppShell title="Tareas">
-      <div className="stack page-workspace">
-        <PageHeader
-          className="ph--tasks"
-          title="Tareas"
-          lead={
-            loading ? null : kpis.open ? (
-              <>
-                {view === 'mine' ? 'Tienes ' : view === 'requested' ? 'Pediste ' : 'El equipo tiene '}
-                <strong>
-                  {kpis.open} {kpis.open === 1 ? 'abierta' : 'abiertas'}
-                </strong>
-                {kpis.overdue || dueToday
-                  ? `: ${[
-                      kpis.overdue ? `${kpis.overdue} ${kpis.overdue === 1 ? 'vencida' : 'vencidas'}` : '',
-                      dueToday ? `${dueToday} para hoy` : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' y ')}.`
-                  : ', ninguna vencida.'}
-              </>
-            ) : (
-              <strong>Sin tareas abiertas.</strong>
-            )
-          }
-          hint="Al entregar una tarea que pediste a otra persona, el responsable sube evidencia (nota + archivo) y tú la apruebas o rechazas en «Que pedí». Todo queda en el historial."
-        />
+      <div className="stack page-workspace tk-page">
+        <PageHeader className="ph--tasks tk-head" title="Tareas" />
 
-        {msg ? (
-          <FlashMessage variant="success" onDismiss={() => setMsg('')}>
-            {msg}
+        {toast ? (
+          <FlashMessage variant="success" onDismiss={() => setToast(null)}>
+            {toast.text}
+            {toast.showView ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="btn-quiet tk-toast-link"
+                  onClick={() => {
+                    setView(toast.showView!);
+                    setToast(null);
+                  }}
+                >
+                  Ver en «{VIEW_LABEL[toast.showView]}»
+                </button>
+              </>
+            ) : null}
           </FlashMessage>
         ) : null}
         {error ? (
@@ -643,63 +791,54 @@ function TasksPageInner() {
           </FlashMessage>
         ) : null}
 
-        <div className={`quick-add composer ${composing || advanced || form.title ? 'is-open' : ''}`}>
-          <input
-            ref={titleRef}
-            className="quick-add__title composer__title"
-            value={form.title}
-            placeholder="Escribe una tarea y presiona Enter"
-            aria-label="Tarea"
-            onFocus={() => setComposing(true)}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !creating) {
-                e.preventDefault();
-                void createTask();
-              }
-            }}
-          />
-          <div className="composer__bar">
-            <AssigneesPicker
-              value={form.assigneeIds}
-              directory={directory}
-              onChange={(ids) => setForm({ ...form, assigneeIds: ids })}
-              label="Asignar a"
-              className="quick-add__who composer__who"
-            />
+        {/* Alta en una línea: se abre al escribir. */}
+        <section className={`tk-compose ${composerOpen ? 'is-open' : ''}`} aria-label="Nueva tarea">
+          <div className="tk-compose__line">
+            <svg className="tk-compose__plus" viewBox="0 0 24 24" width="20" height="20" aria-hidden focusable="false">
+              <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
             <input
-              className="field quick-add__due composer__due"
-              type="date"
-              value={form.dueAt}
-              aria-label="Fecha de vencimiento"
-              title="Fecha de vencimiento"
-              onChange={(e) => setForm({ ...form, dueAt: e.target.value })}
+              ref={titleRef}
+              className="tk-compose__title"
+              value={form.title}
+              placeholder="Nueva tarea: escribe qué hay que hacer"
+              aria-label="Tarea"
+              aria-invalid={createError ? true : undefined}
+              enterKeyHint="send"
+              onFocus={() => setComposing(true)}
+              onChange={(e) => {
+                setForm({ ...form, title: e.target.value });
+                if (createError) setCreateError('');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !creating) {
+                  e.preventDefault();
+                  void createTask();
+                }
+                if (e.key === 'Escape' && !form.title) {
+                  setComposing(false);
+                  setAdvanced(false);
+                  e.currentTarget.blur();
+                }
+              }}
             />
-            <button
-              className="btn-quiet composer__more"
-              type="button"
-              aria-expanded={advanced}
-              onClick={() => setAdvanced((v) => !v)}
-            >
-              {advanced ? 'Menos campos' : 'Más campos'}
-            </button>
-            <span className="composer__hint" aria-hidden>
-              <kbd>Enter</kbd> para asignar
-            </span>
-            <button className="btn composer__send" type="button" disabled={creating || !form.title.trim()} onClick={createTask}>
-              {creating ? 'Asignando…' : 'Asignar tarea'}
-            </button>
           </div>
-          {advanced ? (
-            <div className="quick-add__more">
-              <FormGrid cols={2}>
-                <label>
-                  Evento (opcional)
-                  <select
-                    className="field"
-                    value={form.eventId}
-                    onChange={(e) => setForm({ ...form, eventId: e.target.value })}
-                  >
+          {composerOpen && advanced ? (
+            <div className="tk-compose__more">
+              <label className="tk-field">
+                <span>Detalle · opcional</span>
+                <textarea
+                  className="field"
+                  rows={2}
+                  value={form.detail}
+                  onChange={(e) => setForm({ ...form, detail: e.target.value })}
+                  placeholder="Qué se necesita exactamente, con qué contacto o referencia."
+                />
+              </label>
+              <div className="tk-compose__pair">
+                <label className="tk-field">
+                  <span>Evento · opcional</span>
+                  <select className="field" value={form.eventId} onChange={(e) => setForm({ ...form, eventId: e.target.value })}>
                     <option value="">Sin evento</option>
                     {events.map((ev) => (
                       <option key={ev.id} value={ev.id}>
@@ -708,477 +847,334 @@ function TasksPageInner() {
                     ))}
                   </select>
                 </label>
-                <label>
-                  Módulo
+                <label className="tk-field">
+                  <span>Área · opcional</span>
                   <input
                     className="field"
+                    list="tk-modules"
                     value={form.module}
                     onChange={(e) => setForm({ ...form, module: e.target.value })}
-                    placeholder="producción / campaña…"
+                    placeholder="Ej.: producción"
                   />
+                  <datalist id="tk-modules">
+                    {modules.map((m) => (
+                      <option key={m} value={m} />
+                    ))}
+                  </datalist>
                 </label>
-              </FormGrid>
-              <label>
-                Detalle
-                <textarea
-                  className="field"
-                  rows={2}
-                  value={form.detail}
-                  onChange={(e) => setForm({ ...form, detail: e.target.value })}
-                  placeholder="Qué se necesita exactamente, con qué contacto o referencia…"
-                />
-              </label>
-              <p className="muted kpi-sub">
-                Responsable, evento y fecha se conservan al crear varias tareas seguidas.
-              </p>
+              </div>
+              <p className="tk-compose__note">Persona, evento y fecha se quedan puestos para la siguiente tarea.</p>
             </div>
           ) : null}
-        </div>
-
-        <div className="tab-bar" role="tablist" aria-label="Vista de tareas">
-          {views.map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              className={`tab-bar__btn ${view === v ? 'is-active' : ''}`}
-              onClick={() => setView(v)}
-            >
-              {VIEW_LABEL[v]}
-            </button>
-          ))}
-        </div>
-
-        {focusTask ? (
-          <section className="task-focus panel" aria-label={`Tarea ${focusTask.title}`}>
-            <header className="task-focus__head">
-              <div>
-                <h3 className="task-focus__title">{focusTask.title}</h3>
-                <p className="muted kpi-sub">
-                  {[
-                    TASK_STATUS_LABEL[focusTask.status] || focusTask.status,
-                    focusTask.event?.name,
-                    taskAssigneeNames(focusTask).join(', '),
-                    focusTask.createdBy ? `Lo pidió ${focusTask.createdBy.fullName}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-              <button type="button" className="btn ghost btn-sm" onClick={() => router.replace('/tasks')}>
-                Cerrar
+          {composerOpen ? (
+            <div className="tk-compose__bar">
+              <AssigneesPicker
+                value={form.assigneeIds}
+                directory={directory}
+                onChange={(ids) => setForm({ ...form, assigneeIds: ids })}
+                label="Asignar a"
+                className="tk-compose__who"
+              />
+              <DueChip value={form.dueAt} onChange={(v) => setForm({ ...form, dueAt: v })} />
+              <button className="btn-quiet tk-compose__toggle" type="button" aria-expanded={advanced} onClick={() => setAdvanced((v) => !v)}>
+                {advanced ? 'Menos campos' : 'Más campos'}
               </button>
-            </header>
-            {focusTask.detail ? <p className="task-focus__detail">{focusTask.detail}</p> : null}
-            <div className="task-focus__actions">
-              {isTaskAssignee(focusTask, user?.id) && focusTask.status !== 'DONE' && focusTask.status !== 'PENDING_APPROVAL' ? (
-                <button type="button" className="btn btn-sm" onClick={() => handleCompleteClick(focusTask)}>
-                  {taskNeedsApproval(focusTask) ? 'Entregar' : 'Marcar hecha'}
-                </button>
-              ) : null}
-              {focusTask.status === 'PENDING_APPROVAL' &&
-              (focusTask.createdById === user?.id || user?.roleKey === 'dir_general' || user?.roleKey === 'dir_adjunta') ? (
-                <TaskApprovalActions task={focusTask} onDone={patchRow} />
-              ) : null}
-              {canDelete(focusTask) ? (
-                <button type="button" className="btn ghost btn-sm btn-danger" onClick={() => void deleteTask(focusTask)}>
-                  Eliminar
-                </button>
-              ) : null}
+              <span className="tk-compose__hint" aria-hidden>
+                <kbd>Enter</kbd> para asignar
+              </span>
+              <button className="btn tk-compose__send" type="button" disabled={creating} aria-busy={creating || undefined} onClick={createTask}>
+                {creating ? 'Asignando…' : 'Asignar tarea'}
+              </button>
             </div>
-            <TaskActivityTimeline task={focusTask} expanded onUpdated={patchRow} />
-          </section>
-        ) : null}
-
-        {loading ? (
-          <>
-            <LoadingKpis count={5} />
-            <LoadingBlock rows={5} label="Cargando tareas…" />
-          </>
-        ) : (
-          <>
-            {layout === 'list' ? (
-              <div className="task-tiles" role="group" aria-label="Filtro rápido">
-                {(
-                  [
-                    { key: 'open', label: 'Pendientes', n: kpis.open },
-                    { key: 'overdue', label: 'Vencidas', n: kpis.overdue, alert: kpis.overdue > 0 },
-                    { key: 'blocked', label: 'Bloqueadas', n: kpis.blocked, alert: kpis.blocked > 0 },
-                    { key: 'done', label: 'Hechas', n: kpis.done },
-                    { key: 'all', label: 'Todas', n: rows.length },
-                  ] as Array<{ key: QuickFilter; label: string; n: number; alert?: boolean }>
-                ).map((f) => (
-                  <button
-                    key={f.key}
-                    type="button"
-                    className={`task-tile ${quick === f.key ? 'is-on' : ''} ${f.alert ? 'is-alert' : ''}`}
-                    aria-pressed={quick === f.key}
-                    onClick={() => setQuick(f.key)}
-                  >
-                    <span className="task-tile__label">{f.label}</span>
-                    <span className="task-tile__value">{f.n}</span>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className={`task-tile ${who === 'none' ? 'is-on' : ''}`}
-                  aria-pressed={who === 'none'}
-                  onClick={() => setWho(who === 'none' ? 'all' : 'none')}
-                >
-                  <span className="task-tile__label">Sin dueño</span>
-                  <span className="task-tile__value">{kpis.unassigned}</span>
+          ) : null}
+          {createError ? (
+            // En su lugar, bajo el campo (no flotando lejos): qué pasó y que el texto sigue ahí.
+            <div className="tk-compose__error">
+              <FlashMessage variant="error">
+                <span>No se creó la tarea. {createError}</span>
+                <button type="button" className="tk-compose__dismiss" aria-label="Cerrar aviso" onClick={() => setCreateError('')}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden focusable="false">
+                    <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
                 </button>
-              </div>
-            ) : null}
+              </FlashMessage>
+            </div>
+          ) : null}
+        </section>
 
-            <FilterBar meta={layout === 'list' ? `${filtered.length} de ${rows.length}` : `${searched.length} de ${rows.length}`}>
-              <FieldSearch
-                value={q}
-                onChange={setQ}
-                placeholder="Buscar tarea, persona, evento…"
-                label="Buscar tarea"
-                maxWidth={280}
+        {/* Lo que manda + los controles, en una sola franja. */}
+        <div className={`tk-top ${nothingAtAll || status === 'error' ? 'tk-top--bare' : ''}`}>
+          {nothingAtAll || status === 'error' ? null : status === 'loading' ? (
+            <div className="tk-ink tk-ink--skel" aria-hidden>
+              <span className="skel skel--label" />
+              <span className="skel skel--figure" />
+              <span className="skel skel--note" />
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={`tk-ink ${quick === ink.key ? 'is-on' : ''}`}
+              aria-pressed={quick === ink.key}
+              onClick={() => setQuick(quick === ink.key ? 'open' : ink.key)}
+            >
+              <span className="tk-ink__label">{ink.label}</span>
+              <span className="tk-ink__value">{ink.value}</span>
+              <span className="tk-ink__sub">
+                {ink.late ? <span className="tk-ink__late">{plural(ink.late, 'vencida', 'vencidas')}</span> : null}
+                {ink.sub}
+              </span>
+            </button>
+          )}
+
+          <div className="tk-bar">
+            <div className="tk-bar__row">
+              <Seg<View>
+                value={view}
+                onChange={setView}
+                label="De quién son las tareas"
+                options={views.map((v) => ({ key: v, label: VIEW_LABEL[v] }))}
               />
-              <div className="seg task-layout" role="group" aria-label="Forma de ver las tareas">
-                <button type="button" className={`seg__btn ${layout === 'list' ? 'is-on' : ''}`} aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>
-                  Lista
-                </button>
-                <button type="button" className={`seg__btn ${layout === 'board' ? 'is-on' : ''}`} aria-pressed={layout === 'board'} onClick={() => setLayout('board')}>
-                  Tablero
-                </button>
-              </div>
-              {view === 'team' ? (
-                <select
-                  className="field field--select"
-                  aria-label="Filtrar por responsable"
-                  value={who}
-                  onChange={(e) => setWho(e.target.value)}
-                >
-                  <option value="all">Todo el equipo</option>
-                  <option value="none">Sin asignar</option>
-                  {directory.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.fullName}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-              {layout === 'list' ? (
-              <select
-                className="field field--select"
-                aria-label="Agrupar tareas"
-                value={group}
-                onChange={(e) => setGroup(e.target.value as GroupMode)}
-              >
-                <option value="due">Agrupar por fecha</option>
-                <option value="assignee">Agrupar por persona</option>
-                <option value="none">Sin agrupar</option>
-              </select>
-              ) : null}
-              {filterActive ? (
-                <button
-                  className="btn ghost btn-sm"
-                  type="button"
-                  onClick={() => {
-                    setQuick('open');
-                    setQ('');
-                    setWho('all');
-                  }}
-                >
-                  Limpiar
-                </button>
-              ) : null}
-            </FilterBar>
-
-            <BulkBar count={selected.size} noun="tarea" busy={bulkBusy} onClear={() => setSelected(new Set())}>
-              <button
-                className="btn btn-sm"
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => void bulkMarkDone()}
-              >
-                Marcar hechas
-              </button>
-              <button
-                className="btn ghost btn-sm"
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => bulkPatch({ status: 'OPEN' }, 'reabiertas')}
-              >
-                Reabrir
-              </button>
-              <select
-                className="field field--select"
-                aria-label="Reasignar seleccionadas"
-                value=""
-                disabled={bulkBusy}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (!id) return;
-                  const name = directory.find((d) => d.id === id)?.fullName || 'otra persona';
-                  void bulkPatch({ assigneeId: id }, `reasignadas a ${name}`);
-                }}
-              >
-                <option value="">Reasignar a…</option>
-                {directory.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.fullName}
-                  </option>
-                ))}
-              </select>
-            </BulkBar>
-
-            {layout === 'board' ? (
-              <TaskBoard
-                tasks={searched}
-                today={today}
-                onMove={moveOnBoard}
-                onOpen={openTask}
-              />
-            ) : !filtered.length ? (
-              <div className="panel">
-                <div className="panel-body">
-                  <EmptyState
-                    title={
-                      rows.length === 0
-                        ? view === 'mine'
-                          ? 'Sin tareas asignadas'
-                          : view === 'requested'
-                            ? 'No has pedido apoyo todavía'
-                            : 'El equipo no tiene tareas abiertas'
-                        : 'Sin resultados en este filtro'
-                    }
-                    description={
-                      rows.length === 0
-                        ? 'Escribe arriba lo que necesitas y elige a quién se lo pides.'
-                        : 'Prueba otro filtro o limpia la búsqueda.'
-                    }
-                  >
-                    {filterActive && rows.length ? (
+              {nothingAtAll || status === 'error' ? null : (
+                <>
+                  <div className="tk-bar__search">
+                    <FieldSearch value={q} onChange={setQ} placeholder="Buscar tarea o persona" label="Buscar tarea" maxWidth={9999} />
+                  </div>
+                  <div className="seg tk-bar__layout" role="group" aria-label="Forma de ver las tareas">
+                    <button type="button" className={`seg__btn ${layout === 'list' ? 'is-on' : ''}`} aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>
+                      Lista
+                    </button>
+                    <button type="button" className={`seg__btn ${layout === 'board' ? 'is-on' : ''}`} aria-pressed={layout === 'board'} onClick={() => setLayout('board')}>
+                      Tablero
+                    </button>
+                  </div>
+                  {renderTools('wide')}
+                </>
+              )}
+            </div>
+            {ready && !nothingAtAll ? (
+              <div className="tk-bar__row tk-bar__row--filters">
+                {layout === 'list' ? (
+                  <div className="tk-pills" role="group" aria-label="Filtrar por estado">
+                    {pills.map((p) => (
                       <button
-                        className="btn ghost btn-sm"
+                        key={p.key}
                         type="button"
-                        onClick={() => {
-                          setQuick('all');
-                          setQ('');
-                          setWho('all');
-                        }}
+                        className={`tk-pill ${quick === p.key ? 'is-on' : ''} ${p.key === 'overdue' && p.n ? 'is-late' : ''}`}
+                        aria-pressed={quick === p.key}
+                        onClick={() => setQuick(p.key)}
                       >
-                        Limpiar filtros
+                        {QUICK_LABEL[p.key]} <span className="tk-pill__n">{p.n}</span>
+                      </button>
+                    ))}
+                    {view !== 'mine' ? (
+                      <button
+                        type="button"
+                        className={`tk-pill ${who === 'none' ? 'is-on' : ''}`}
+                        aria-pressed={who === 'none'}
+                        onClick={() => setWho(who === 'none' ? 'all' : 'none')}
+                      >
+                        Sin responsable <span className="tk-pill__n">{counts.unassigned}</span>
                       </button>
                     ) : null}
-                  </EmptyState>
-                </div>
+                  </div>
+                ) : (
+                  <p className="tk-bar__meta">El tablero enseña todas las tareas por estado. Arrastra una tarjeta o usa «Mover a».</p>
+                )}
+                {renderTools('narrow')}
               </div>
+            ) : null}
+          </div>
+        </div>
+
+        <BulkBar count={selected.size} noun="tarea" busy={bulkBusy} onClear={() => setSelected(new Set())}>
+          <button className="btn btn-sm" type="button" disabled={bulkBusy} onClick={() => void bulkMarkDone()}>
+            Marcar hechas
+          </button>
+          <button className="btn ghost btn-sm" type="button" disabled={bulkBusy} onClick={() => bulkPatch({ status: 'OPEN' }, 'reabiertas')}>
+            Reabrir
+          </button>
+          <select
+            className="field field--select"
+            aria-label="Reasignar seleccionadas"
+            value=""
+            disabled={bulkBusy}
+            onChange={(e) => {
+              const id = e.target.value;
+              if (!id) return;
+              const name = directory.find((d) => d.id === id)?.fullName || 'otra persona';
+              void bulkPatch({ assigneeId: id }, `reasignadas a ${name}`);
+            }}
+          >
+            <option value="">Reasignar a…</option>
+            {directory.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.fullName}
+              </option>
+            ))}
+          </select>
+        </BulkBar>
+
+        {status === 'loading' ? (
+          <Skeleton shape="list" count={6} label="Cargando tareas" />
+        ) : status === 'error' ? (
+          <ErrorState
+            title={`No pudimos cargar ${VIEW_NOUN[view]}`}
+            detail={/^No pudimos cargar/.test(loadError) ? 'Intenta de nuevo en un momento.' : loadError || undefined}
+            onRetry={load}
+          />
+        ) : layout === 'board' && !nothingAtAll ? (
+          <TaskBoard tasks={searched} today={today} onMove={moveOnBoard} onOpen={onOpen} />
+        ) : !filtered.length ? (
+          <div className="tk-empty">
+            {nothingAtAll ? (
+              <>
+                <p className="tk-empty__title">
+                  {view === 'mine'
+                    ? 'No tienes tareas pendientes'
+                    : view === 'requested'
+                      ? 'No has pedido nada todavía'
+                      : 'El equipo no tiene tareas'}
+                </p>
+                <p className="tk-empty__text">
+                  {view === 'mine'
+                    ? 'Cuando alguien te pida algo aparecerá aquí. Para pedirle algo a alguien, escríbelo arriba.'
+                    : 'Escribe arriba qué hay que hacer y elige a quién se lo pides; le llega el aviso en su panel.'}
+                </p>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    setComposing(true);
+                    titleRef.current?.focus();
+                  }}
+                >
+                  Escribir una tarea
+                </button>
+              </>
             ) : (
-              groups.map((g) => {
-                const allSelected = g.tasks.every((t) => selected.has(t.id));
-                const someSelected = g.tasks.some((t) => selected.has(t.id));
-                const isCollapsed = collapsed.has(g.key) && !(quick === 'done' && g.key === 'done');
-                return (
-                  <section className={`task-group ${g.key === 'overdue' ? 'task-group--urgent' : ''}`} key={g.key}>
-                    <header className="task-group__head">
+              <>
+                <p className="tk-empty__title">
+                  {quick === 'today' && !q.trim() && who === 'all'
+                    ? 'Nada vence hoy'
+                    : quick === 'approval' && !q.trim() && who === 'all'
+                      ? 'Ninguna entrega espera visto bueno'
+                      : 'Ninguna tarea con este filtro'}
+                </p>
+                <p className="tk-empty__text">
+                  {q.trim() ? `No hay tareas que digan «${q.trim()}».` : `Hay ${plural(rows.length, 'tarea', 'tareas')} en «${VIEW_LABEL[view]}» con otro estado.`}
+                </p>
+                {filterActive ? (
+                  <button type="button" className="btn ghost" onClick={clearFilters}>
+                    Ver todas las pendientes
+                  </button>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : (
+          groups.map((g) => {
+            const allSelected = g.tasks.every((t) => selected.has(t.id));
+            const someSelected = g.tasks.some((t) => selected.has(t.id));
+            const isCollapsed = collapsed.has(g.key) && !(quick === 'done' && g.key === 'done');
+            return (
+              <section className={`tk-group ${g.key === 'overdue' ? 'tk-group--late' : ''}`} key={g.key} aria-label={`${g.label}: ${g.tasks.length}`}>
+                <header className="tk-group__head">
+                  {selecting ? (
+                    <span className="tk-row__select">
                       <SelectCheck
                         checked={allSelected}
                         indeterminate={someSelected}
                         onChange={(c) => toggleGroupSelection(g.tasks, c)}
                         label={`Seleccionar ${g.label}`}
                       />
-                      <button
-                        type="button"
-                        className="task-group__toggle"
-                        aria-expanded={!isCollapsed}
-                        onClick={() =>
-                          setCollapsed((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(g.key)) next.delete(g.key);
-                            else next.add(g.key);
-                            return next;
-                          })
-                        }
-                      >
-                        <span className="task-group__caret" aria-hidden>
-                          {isCollapsed ? '▸' : '▾'}
-                        </span>
-                        <h2>{g.label}</h2>
-                        <span className="badge">{g.tasks.length}</span>
-                      </button>
-                    </header>
-                    {!isCollapsed ? (
-                      <ul className="task-list">
-                        {g.tasks.map((t) => {
-                          const overdue = isOverdue(t, today);
-                          const eng = engagementLabel(t);
-                          const done = t.status === 'DONE';
-                          const pending = t.status === 'PENDING_APPROVAL';
-                          const needsDelivery =
-                            taskNeedsApproval(t) && isTaskAssignee(t, user?.id) && view === 'mine';
-                          const canReview =
-                            pending &&
-                            (t.createdById === user?.id ||
-                              user?.roleKey === 'dir_general' ||
-                              user?.roleKey === 'dir_adjunta') &&
-                            (view === 'requested' || view === 'team');
-                          return (
-                            <li key={t.id} className="task-row-wrap">
-                              <div
-                                className={`task-row ${done ? 'task-row--done' : ''} ${overdue ? 'task-row--overdue' : ''} ${pending ? 'task-row--pending' : ''} ${selected.has(t.id) ? 'task-row--selected' : ''}`}
-                              >
-                                <SelectCheck
-                                  checked={selected.has(t.id)}
-                                  onChange={() => toggleSelected(t.id)}
-                                  label={`Seleccionar ${t.title}`}
-                                />
-                                <button
-                                  type="button"
-                                  className={`task-row__check ${done ? 'is-done' : ''} ${pending ? 'is-done' : ''}`}
-                                  aria-label={
-                                    done || pending
-                                      ? `Reabrir ${t.title}`
-                                      : needsDelivery
-                                        ? `Entregar ${t.title}`
-                                        : `Marcar ${t.title} como hecha`
-                                  }
-                                  title={
-                                    done || pending
-                                      ? 'Reabrir'
-                                      : needsDelivery
-                                        ? 'Entregar con evidencia'
-                                        : 'Marcar hecha'
-                                  }
-                                  onClick={() => handleCompleteClick(t)}
-                                >
-                                  {done || pending ? '✓' : needsDelivery ? '↑' : ''}
-                                </button>
-                                <div className="task-row__main">
-                                  {/* El título abre la tarea arriba (como en el tablero): `--edit` ya la pinta como texto. */}
-                                  <button
-                                    type="button"
-                                    className="task-row__title task-row__title--edit task-row__title--open"
-                                    aria-label={`Abrir ${t.title}`}
-                                    onClick={() => openTask(t)}
-                                  >
-                                    {t.title}
-                                  </button>
-                                  <div className="task-row__meta muted kpi-sub">
-                                    {t.event ? (
-                                      <Link href={`/events/${t.event.id}?tab=tasks&task=${t.id}`}>{t.event.name}</Link>
-                                    ) : (
-                                      <span>Sin evento</span>
-                                    )}
-                                    {t.module ? <span>· {t.module}</span> : null}
-                                    {t.createdBy ? <span>· pidió {t.createdBy.fullName}</span> : null}
-                                    {eng ? <span className={`badge ${eng.tone}`}>{eng.label}</span> : null}
-                                    {done ? <span className="badge ok">{STATUS_LABEL.DONE}</span> : null}
-                                    {/* «Por aprobar» ya sale en `eng`: antes se veía dos veces. */}
-                                  </div>
-                                  {t.detail ? <div className="task-row__detail muted">{t.detail}</div> : null}
-                                  {t.rejectionNote ? (
-                                    <div className="task-row__detail" style={{ color: 'var(--danger)' }}>
-                                      Corrección: {t.rejectionNote}
-                                    </div>
-                                  ) : null}
-                                </div>
-                                <AssigneesPicker
-                                  value={taskAssigneeIds(t)}
-                                  directory={directory}
-                                  onChange={(ids) => void reassign(t.id, ids)}
-                                  label={`Responsables de ${t.title}`}
-                                  commitOnClose
-                                />
-                                <input
-                                  className={`field field--date ${overdue ? 'field--overdue' : ''}`}
-                                  type="date"
-                                  aria-label={`Vencimiento de ${t.title}`}
-                                  value={toDateInput(t.dueAt)}
-                                  onChange={(e) => setDue(t.id, e.target.value)}
-                                />
-                                <div className="task-row__actions row row--tight">
-                                  {needsDelivery && !done && !pending ? (
-                                    <button
-                                      className="btn btn-sm"
-                                      type="button"
-                                      onClick={() => setDeliveryTask(t)}
-                                    >
-                                      Entregar
-                                    </button>
-                                  ) : null}
-                                  {!done && !pending && t.status !== 'IN_PROGRESS' ? (
-                                    <button
-                                      className="btn ghost btn-sm"
-                                      type="button"
-                                      onClick={() => setTaskStatus(t.id, 'IN_PROGRESS')}
-                                    >
-                                      En curso
-                                    </button>
-                                  ) : null}
-                                  {!done && !pending ? (
-                                    <button
-                                      className={`btn ghost btn-sm ${t.status === 'BLOCKED' ? '' : 'btn-danger'}`}
-                                      type="button"
-                                      onClick={() =>
-                                        setTaskStatus(t.id, t.status === 'BLOCKED' ? 'OPEN' : 'BLOCKED')
-                                      }
-                                    >
-                                      {t.status === 'BLOCKED' ? 'Desbloquear' : 'Bloquear'}
-                                    </button>
-                                  ) : null}
-                                  {canDelete(t) ? (
-                                    <button
-                                      className="btn ghost btn-sm btn-danger"
-                                      type="button"
-                                      aria-label={`Eliminar ${t.title}`}
-                                      onClick={() => void deleteTask(t)}
-                                    >
-                                      Eliminar
-                                    </button>
-                                  ) : null}
-                                </div>
-                              </div>
-                              {(canReview || (t.activities?.length ?? 0) > 0) ? (
-                                <div className="task-row__extras">
-                                  {canReview ? (
-                                    <TaskApprovalActions task={t} onDone={patchRow} />
-                                  ) : null}
-                                  <TaskActivityTimeline
-                                    task={t}
-                                    onUpdated={patchRow}
-                                    expanded={historyOpen.has(t.id)}
-                                    onToggle={() =>
-                                      setHistoryOpen((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(t.id)) next.delete(t.id);
-                                        else next.add(t.id);
-                                        return next;
-                                      })
-                                    }
-                                  />
-                                </div>
-                              ) : null}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : null}
-                  </section>
-                );
-              })
-            )}
-          </>
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="tk-group__toggle"
+                    aria-expanded={!isCollapsed}
+                    onClick={() =>
+                      setCollapsed((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(g.key)) next.delete(g.key);
+                        else next.add(g.key);
+                        return next;
+                      })
+                    }
+                  >
+                    <h2 className="tk-group__title">{g.label}</h2>
+                    <span className="tk-group__count">{g.tasks.length}</span>
+                    <Chevron open={!isCollapsed} />
+                  </button>
+                </header>
+                {!isCollapsed ? (
+                  <ul className="tk-list">
+                    {g.tasks.map((t) => (
+                      <TaskRow
+                        key={t.id}
+                        task={t}
+                        today={today}
+                        needsDelivery={taskNeedsApproval(t) && isTaskAssignee(t, meId)}
+                        canReview={canReviewTask(t) && view !== 'mine'}
+                        canDelete={canDelete(t)}
+                        showRequester={view !== 'requested' && !!t.createdById && t.createdById !== meId}
+                        selecting={selecting}
+                        selected={selected.has(t.id)}
+                        onToggleSelect={onToggleSelect}
+                        onComplete={onComplete}
+                        onOpen={onOpen}
+                        onDeliver={onDeliver}
+                        onStatus={onStatus}
+                        onDelete={onDelete}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+              </section>
+            );
+          })
         )}
       </div>
+
+      {focusTask ? (
+        <TaskDetail
+          task={focusTask}
+          today={today}
+          directory={directory}
+          isMine={isTaskAssignee(focusTask, meId)}
+          needsDelivery={taskNeedsApproval(focusTask) && isTaskAssignee(focusTask, meId)}
+          canReview={canReviewTask(focusTask)}
+          canDelete={canDelete(focusTask)}
+          onClose={() => router.replace('/tasks')}
+          onUpdated={patchRow}
+          onComplete={handleComplete}
+          onStatus={onStatus}
+          onReassign={(id, ids) => void reassign(id, ids)}
+          onDue={(id, v) => void setDue(id, v)}
+          onDelete={onDelete}
+          onReviewed={(kind, t) =>
+            setToast({
+              text:
+                kind === 'approved'
+                  ? `Entrega aprobada. ${taskAssigneeNames(t)[0] ? `Se avisó a ${taskAssigneeNames(t)[0]}.` : 'La tarea queda hecha.'}`
+                  : `Cambios pedidos. ${taskAssigneeNames(t)[0] ? `${taskAssigneeNames(t)[0]} ya lo ve en su lista.` : 'Vuelve a quien la tiene.'}`,
+            })
+          }
+        />
+      ) : null}
+
       {deliveryTask ? (
         <TaskDeliveryModal
           task={deliveryTask}
           onClose={() => setDeliveryTask(null)}
           onDone={(task) => {
             patchRow(task);
-            setMsg(
-              task.status === 'PENDING_APPROVAL'
-                ? 'Entrega enviada — espera aprobación de quien pidió la tarea'
-                : 'Tarea completada',
-            );
+            setToast({
+              text:
+                task.status === 'PENDING_APPROVAL'
+                  ? `Entregada. ${task.createdBy?.fullName ? `${task.createdBy.fullName} la revisa` : 'Quien la pidió la revisa'}; te avisamos cuando la apruebe.`
+                  : 'Tarea hecha.',
+            });
           }}
         />
       ) : null}

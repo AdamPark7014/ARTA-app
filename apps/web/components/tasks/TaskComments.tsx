@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { encodeMentions, fold, type Colleague } from '@/components/chat/chat-model';
 import type { TaskRecord } from './task-types';
 
@@ -73,7 +73,7 @@ export function TaskComments({ task, onUpdated }: { task: TaskRecord; onUpdated:
       setText('');
       onUpdated(updated);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo comentar');
+      setError(userMessage(e, 'enviar el comentario'));
     } finally {
       setBusy(false);
     }
@@ -141,8 +141,14 @@ export function TaskComments({ task, onUpdated }: { task: TaskRecord; onUpdated:
         onKeyDown={onKeyDown}
       />
       <div className="task-comment__bar">
-        {error ? <span className="task-comment__error">{error}</span> : <span />}
-        <button type="button" className="btn btn-sm" disabled={!text.trim() || busy} onClick={() => void send()}>
+        {error ? (
+          <span className="task-comment__error" role="alert">
+            {error}
+          </span>
+        ) : (
+          <span className="task-comment__hint">Ctrl + Enter para enviar</span>
+        )}
+        <button type="button" className="btn ghost btn-sm" disabled={!text.trim() || busy} onClick={() => void send()}>
           {busy ? 'Enviando…' : 'Comentar'}
         </button>
       </div>

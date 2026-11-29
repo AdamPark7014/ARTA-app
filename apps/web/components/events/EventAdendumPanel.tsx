@@ -1,22 +1,49 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo } from 'react';
 import { EmptyLite, Pill, SectionHead, Tile } from '@/components/ui/Lite';
 import { writeDraft, poHandoffKey } from '@/lib/draft-store';
 import { moneyKpi } from '@/lib/format';
 import { mxn } from '@/lib/price-list';
-import { poDateShort, poStatePill, poStateView } from '@/lib/po-payment';
+import { poDateShort, poIsPending, poNeedsProof, poStatePill, poStateView } from '@/lib/po-payment';
 import type { EventPanelProps } from './event-detail.types';
+
+/** CLABE en grupos de 4 («0121 8000 1234 5678 90»): se lee y se dicta sin partirse a media cifra. */
+export function groupAccount(v?: string | null): string {
+  if (!v) return '';
+  const digits = v.replace(/\s+/g, '');
+  return /^\d{10,}$/.test(digits) ? digits.replace(/(\d{4})(?=\d)/g, '$1 ') : v;
+}
+
+function IconCopy() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden focusable="false">
+      <path
+        d="M9 9h10v11H9zM5 15V4h10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /**
  * Los adendums del evento en un solo lugar: a quién, a qué cuenta, cuánto y su archivo. Un adendum es
  * una orden de compra con esa forma de pago, así que se crea y se autoriza como cualquier OC.
+ *
+ * «Por pagar» aquí es lo mismo que en Órdenes de compra y en Finanzas: autorizado y aún sin pagar. Lo que
+ * espera autorización se dice aparte.
  */
 export function EventAdendumPanel({
   event,
   closed,
   canCreate,
   onCreate,
+  flash,
 }: EventPanelProps & { canCreate: boolean; onCreate: () => void }) {
   const rows = useMemo(
     () =>
@@ -25,8 +52,12 @@ export function EventAdendumPanel({
         .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')),
     [event.purchaseOrders],
   );
-  const total = rows.reduce((s, p) => s + Number(p.amount || 0), 0);
-  const pending = rows.filter((p) => p.status !== 'PAID' && p.status !== 'REJECTED' && p.status !== 'CANCELLED');
+  const live = rows.filter((p) => p.status !== 'REJECTED' && p.status !== 'CANCELLED');
+  const sum = (list: typeof rows) => list.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const toPay = live.filter((p) => p.status === 'AUTHORIZED');
+  const toAuth = live.filter((p) => poIsPending(p.status));
+  const paid = live.filter((p) => p.status === 'PAID');
+  const noProof = toPay.filter((p) => poNeedsProof('ADENDUM') && !p.proofs?.length).length;
   const canAdd = canCreate && !closed;
 
   function start() {
@@ -34,10 +65,44 @@ export function EventAdendumPanel({
     onCreate();
   }
 
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      flash('Cuenta copiada', 'success');
+    } catch {
+      flash('No se pudo copiar: selecciona la cuenta y cópiala a mano.', 'error');
+    }
+  }
+
+  /** El dato que manda: lo que falta pagar; si ya no falta nada, lo pagado. */
+  const ink = toPay.length
+    ? {
+        label: 'Por pagar',
+        value: moneyKpi(sum(toPay)),
+        sub: [
+          `${toPay.length} ${toPay.length === 1 ? 'adendum autorizado' : 'adendums autorizados'}`,
+          noProof ? `${noProof} sin comprobante` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }
+    : toAuth.length
+      ? {
+          label: 'Por autorizar',
+          value: moneyKpi(sum(toAuth)),
+          sub: `${toAuth.length} ${toAuth.length === 1 ? 'adendum espera' : 'adendums esperan'} autorización`,
+        }
+      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todos los adendums están pagados' : 'Sin adendums vigentes' };
+
+  const rest = [
+    toPay.length && toAuth.length ? `${moneyKpi(sum(toAuth))} por autorizar` : null,
+    (toPay.length || toAuth.length) && paid.length ? `${moneyKpi(sum(paid))} pagado` : null,
+  ].filter(Boolean);
+
   return (
-    <div className="sx-stack">
-      <SectionHead title="Adendum" sub="Pagos por adendum de este evento. Se crean y autorizan como orden de compra.">
-        {canAdd ? (
+    <div className="sx-stack ad-panel">
+      <SectionHead title="Adendum" sub={rows.length ? 'Se crean y autorizan como orden de compra.' : undefined}>
+        {canAdd && rows.length ? (
           <button className="btn btn-sm" type="button" onClick={start}>
             Nuevo adendum
           </button>
@@ -49,18 +114,37 @@ export function EventAdendumPanel({
           <EmptyLite
             icon="$"
             title="Sin adendums"
-            text={canAdd ? 'Crea uno: lleva persona, cuenta, monto y su imagen o PDF.' : 'Cuando se haga uno, aparecerá aquí.'}
-          />
+            text={
+              canAdd
+                ? 'Un adendum lleva persona, cuenta, monto y su imagen o PDF; se autoriza como orden de compra.'
+                : 'Cuando se haga uno, aparecerá aquí.'
+            }
+          >
+            {canAdd ? (
+              <button className="btn" type="button" onClick={start}>
+                Nuevo adendum
+              </button>
+            ) : null}
+          </EmptyLite>
         </div>
       ) : (
         <>
-          <div className="tiles">
-            <Tile label="Adendums" value={rows.length} sub={`${pending.length} sin liquidar`} />
-            <Tile label="Monto total" value={moneyKpi(total)} />
+          <div className="tiles ad-tiles">
+            <Tile
+              label={ink.label}
+              value={ink.value}
+              sub={
+                <>
+                  {ink.sub}
+                  {rest.length ? <span className="ad-tiles__rest"> · {rest.join(' · ')}</span> : null}
+                </>
+              }
+            />
           </div>
-          <div className="surface">
+
+          <div className="surface ad-list">
             <div className="dtable-wrap">
-              <table className="dtable dtable--cards">
+              <table className="dtable dtable--cards ad-table">
                 <thead>
                   <tr>
                     <th>Persona</th>
@@ -72,27 +156,50 @@ export function EventAdendumPanel({
                 </thead>
                 <tbody>
                   {rows.map((po) => {
-                    const pill = poStatePill(poStateView(po));
+                    const state = poStateView(po);
+                    const pill = poStatePill(state);
+                    const tone = state.key === 'rejected' || state.key === 'cancelled' ? 'quiet' : pill.tone;
+                    const acct = groupAccount(po.adendumAccount);
+                    const who = po.adendumPerson || po.vendorName || 'Sin nombre';
                     return (
-                      <tr key={po.id}>
-                        <td className="card-full">
-                          <strong>{po.adendumPerson || po.vendorName || '—'}</strong>
-                          {po.createdAt ? <span className="t-small muted"> · {poDateShort(po.createdAt)}</span> : null}
+                      <tr key={po.id} className="ad-row">
+                        <td className="card-full ad-cell-who">
+                          <Link className="ad-who" href={`/events/${event.id}?tab=ocs&po=${po.id}`}>
+                            {who}
+                          </Link>
+                          {po.createdAt ? <span className="ad-who__sub">Pedido {poDateShort(po.createdAt)}</span> : null}
                         </td>
-                        <td data-label="Cuenta">{po.adendumAccount || '—'}</td>
-                        <td data-label="Monto" className="num">
+                        <td className="ad-cell-acct" data-label="Cuenta">
+                          {acct ? (
+                            <span className="ad-acct">
+                              <span className="ad-acct__num">{acct}</span>
+                              <button
+                                type="button"
+                                className="icon-btn ad-acct__copy"
+                                aria-label={`Copiar la cuenta de ${who}`}
+                                title="Copiar cuenta"
+                                onClick={() => void copy((po.adendumAccount || '').replace(/\s+/g, ''))}
+                              >
+                                <IconCopy />
+                              </button>
+                            </span>
+                          ) : (
+                            <span className="t-muted">Sin cuenta</span>
+                          )}
+                        </td>
+                        <td data-label="Monto" className="num ad-cell-amount">
                           {mxn(Number(po.amount || 0))}
                         </td>
-                        <td data-label="Estado">
-                          <Pill tone={pill.tone}>{pill.label}</Pill>
+                        <td className="ad-cell-state" data-label="Estado" title={state.hint || undefined}>
+                          <Pill tone={tone}>{pill.label}</Pill>
                         </td>
-                        <td data-label="Archivo">
+                        <td className="ad-cell-file" data-label="Archivo">
                           {po.adendumFileUrl ? (
-                            <a className="btn-quiet" href={po.adendumFileUrl} target="_blank" rel="noreferrer">
+                            <a className="btn-quiet ad-file" href={po.adendumFileUrl} target="_blank" rel="noreferrer">
                               {po.adendumFileName || 'Ver archivo'}
                             </a>
                           ) : (
-                            '—'
+                            <span className="t-muted">Sin archivo</span>
                           )}
                         </td>
                       </tr>

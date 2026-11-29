@@ -59,7 +59,8 @@ test.describe('Tareas · tablero', () => {
     await open(page, baseURL, [task({ createdById: 'u-beto', createdBy: { id: 'u-beto', fullName: 'Beto' } })]);
     await page.getByRole('button', { name: 'Tablero' }).click();
     await page.getByRole('combobox', { name: 'Mover Cotizar luces' }).selectOption('DONE');
-    await expect(page.locator('.modal').getByRole('heading', { name: 'Entregar tarea' })).toBeVisible();
+    // La entrega es la ventana del sistema (Modal): se busca por su papel y su título.
+    await expect(page.getByRole('dialog', { name: 'Entregar tarea' })).toBeVisible();
   });
 
   test('tocar una tarjeta abre esa tarea', async ({ page, baseURL }) => {
@@ -67,7 +68,8 @@ test.describe('Tareas · tablero', () => {
     await page.getByRole('button', { name: 'Tablero' }).click();
     await page.getByRole('button', { name: /Cotizar luces/ }).click();
     await expect(page).toHaveURL(/\/tasks\?task=t1/);
-    await expect(page.getByRole('region', { name: 'Tarea Cotizar luces' })).toBeVisible();
+    // El detalle abre como panel (ventana del sistema) con el título de la tarea.
+    await expect(page.getByRole('dialog', { name: 'Cotizar luces' })).toBeVisible();
   });
 });
 
@@ -152,7 +154,7 @@ test('un aviso que espera algo trae su botón y lleva directo a hacerlo', async 
   await expect(rows.filter({ hasText: 'Ana R. subió' }).locator('.nt-row__act')).toHaveCount(0);
   await rows.filter({ hasText: 'te asignó' }).getByRole('button', { name: 'Entregar' }).click();
   await expect(page).toHaveURL(/\/tasks\?task=t1&do=deliver/);
-  await expect(page.locator('.modal').getByRole('heading', { name: 'Entregar tarea' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Entregar tarea' })).toBeVisible();
 });
 
 test.describe('Atajos del teclado', () => {

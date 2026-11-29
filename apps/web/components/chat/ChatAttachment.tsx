@@ -173,7 +173,8 @@ export function AttachmentView({ a, onImage }: { a: ChatAttachment; onImage: (a:
     return (
       <button type="button" className="chat-att chat-att--image" onClick={() => onImage(a)} aria-label="Ver foto">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={a.url} alt={a.name || 'Foto'} loading="lazy" onError={() => setBroken(true)} />
+        {/* El hueco (4:3) se reserva antes de que llegue la foto: la conversación no salta (rendimiento-13). */}
+        <img src={a.url} alt={a.name || 'Foto'} width={340} height={255} loading="lazy" decoding="async" onError={() => setBroken(true)} />
       </button>
     );
   }

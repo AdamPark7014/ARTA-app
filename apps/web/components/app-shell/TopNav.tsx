@@ -47,9 +47,9 @@ export function TopNav({
   );
   const activeKey = useMemo(() => activeNavKey(items, pathname, searchParams), [items, pathname, searchParams]);
   const inPills = pills.some((p) => p.key === activeKey);
-  // Dentro de un evento (o en eventos pasados) la píldora de Eventos sigue encendida.
+  // Dentro de un evento, en eventos pasados o dando de alta uno, la píldora de Eventos sigue encendida.
   const eventsKey = pills.find((p) => p.label === 'Eventos')?.key;
-  const onKey = inPills ? activeKey : pathname.startsWith('/events') && pathname !== '/events/new' ? eventsKey : '';
+  const onKey = inPills ? activeKey : pathname.startsWith('/events') ? eventsKey : '';
 
   return (
     <nav className="pnav" aria-label="Navegación rápida">

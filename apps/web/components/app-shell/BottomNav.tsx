@@ -5,13 +5,33 @@ import { usePathname } from 'next/navigation';
 import type { NavItem } from '@/lib/access-matrix';
 import { navHref } from '@/lib/access-matrix';
 
-/** Los destinos de la barra, en orden. Solo salen los que esta persona puede ver. */
-const TABS: Array<{ href: string; label: string }> = [
-  { href: '/dashboard', label: 'Inicio' },
-  { href: '/events', label: 'Eventos' },
-  { href: '/tasks', label: 'Tareas' },
-  { href: '/chat', label: 'Chat' },
-];
+type Tab = { href: string; label: string };
+
+const T: Record<string, Tab> = {
+  inicio: { href: '/dashboard', label: 'Inicio' },
+  eventos: { href: '/events', label: 'Eventos' },
+  tareas: { href: '/tasks', label: 'Tareas' },
+  chat: { href: '/chat', label: 'Chat' },
+  ordenes: { href: '/purchase-orders', label: 'Órdenes' },
+  anticipos: { href: '/advances', label: 'Anticipos' },
+  calendario: { href: '/calendar', label: 'Calendario' },
+  carpetas: { href: '/folders', label: 'Carpetas' },
+  avisos: { href: '/notifications', label: 'Avisos' },
+};
+
+/**
+ * Los destinos de la barra según el trabajo de cada quien (flujos-20): compras y contabilidad
+ * viven en órdenes y anticipos; los demás, en eventos y tareas. Se toman en orden los primeros
+ * cuatro que la persona puede ver; si le faltan, los de reserva rellenan para que nunca
+ * queden dos o tres.
+ */
+const BY_ROLE: Record<string, Tab[]> = {
+  compras: [T.inicio, T.ordenes, T.tareas, T.chat],
+  contabilidad: [T.inicio, T.ordenes, T.anticipos, T.chat],
+};
+const DEFAULT_TABS: Tab[] = [T.inicio, T.eventos, T.tareas, T.chat];
+const FALLBACK: Tab[] = [T.calendario, T.ordenes, T.carpetas, T.eventos, T.tareas, T.chat, T.avisos];
+const SIZE = 4;
 
 /**
  * Barra inferior del panel en teléfono (diseño por módulo, 21-11-2026): los
@@ -23,17 +43,23 @@ export function BottomNav({
   onMore,
   moreOpen,
   chatUnread = 0,
+  roleKey = '',
 }: {
   items: NavItem[];
+  roleKey?: string;
   onMore: () => void;
   moreOpen: boolean;
   chatUnread?: number;
 }) {
   const pathname = usePathname() || '';
-  const tabs = TABS.flatMap((t) => {
+  const tabs: Array<Tab & { to: string }> = [];
+  for (const t of [...(BY_ROLE[roleKey] ?? DEFAULT_TABS), ...FALLBACK]) {
+    if (tabs.length >= SIZE || tabs.some((x) => x.href === t.href)) continue;
+    // Avisos es de todos aunque no salga en el menú.
     const item = items.find((i) => i.href === t.href && !i.hidden);
-    return item ? [{ ...t, to: navHref(item) }] : [];
-  });
+    if (item) tabs.push({ ...t, to: navHref(item) });
+    else if (t.href === '/notifications') tabs.push({ ...t, to: t.href });
+  }
   if (tabs.length < 2) return null;
   const active = tabs.find((t) => pathname === t.href || pathname.startsWith(`${t.href}/`))?.href;
   return (

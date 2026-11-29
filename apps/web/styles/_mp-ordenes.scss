@@ -1,1 +1,1075 @@
 // Megapasadas 22-11-2026: mp-ordenes. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Órdenes de compra (torre), anticipos y comprobantes, al nivel de Inicio:
+//   1. Mosaicos-filtro: la tinta sigue a la sección elegida (un solo mosaico de tinta).
+//   2. Encabezado, barra de búsqueda y «Ver todas».
+//   3. Tabla de órdenes: grupos sin banda gris, suma en la columna Total, detalle en dos columnas.
+//   4. Teléfono: lista en un solo mosaico, renglones de 72 px, acción a la derecha.
+//   5. Vacío, selector «Nueva orden» y comprobantes.
+//   6. Anticipos: lista agrupada en un mosaico, detalle en la ventana del sistema.
+
+/* ── 1. Mosaicos-filtro ─────────────────────────────────────────────────────── */
+
+/* Cuando una cifra está elegida, ella es la de tinta (40 px) y la primera vuelve a ser blanca. */
+.oc-figs .fstrip .fstrip__item.is-on {
+  background: var(--tile-ink);
+  color: var(--tile-ink-fg);
+  box-shadow: none;
+  --focus-ring: var(--tile-ink-fg, #ffffff);
+}
+
+.oc-figs .fstrip .fstrip__item.is-on .fstrip__label,
+.oc-figs .fstrip .fstrip__item.is-on .fstrip__sub {
+  color: var(--tile-ink-muted);
+}
+
+.oc-figs .fstrip .fstrip__item.is-on .fstrip__value {
+  font-size: var(--fs-40);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.oc-figs .fstrip:has(.is-on) .fstrip__item:first-child:not(.is-on) {
+  background: var(--card-bg);
+  color: var(--text);
+  --focus-ring: var(--text);
+}
+
+.oc-figs .fstrip:has(.is-on) .fstrip__item:first-child:not(.is-on) .fstrip__label,
+.oc-figs .fstrip:has(.is-on) .fstrip__item:first-child:not(.is-on) .fstrip__sub {
+  color: var(--muted);
+}
+
+.oc-figs .fstrip:has(.is-on) .fstrip__item:first-child:not(.is-on) .fstrip__value {
+  font-size: var(--fs-28);
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+}
+
+.oc-figs .fstrip .fstrip__item:not(.is-on).is-action:hover {
+  background: var(--card-bg);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+
+.oc-figs .fstrip .fstrip__item.is-on.is-action:hover {
+  background: var(--tile-ink);
+  box-shadow: none;
+}
+
+.oc-figs .fstrip .fstrip__item {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oc-figs .fstrip .fstrip__item {
+    transition: none;
+  }
+}
+
+/* Teléfono: las tres cifras en una sola fila compacta; siguen siendo el filtro. */
+@media (max-width: 760px) {
+  .oc-figs .fstrip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .oc-figs .fstrip .fstrip__item,
+  .oc-figs .fstrip .fstrip__item:first-child,
+  .oc-figs .fstrip .fstrip__item:nth-child(even),
+  .oc-figs .fstrip .fstrip__item:last-child:nth-child(even) {
+    grid-column: auto;
+    min-height: 88px;
+    padding: 12px;
+    gap: 4px;
+    border-radius: 16px;
+  }
+
+  .oc-figs .fstrip .fstrip__label {
+    font-size: var(--fs-12);
+    line-height: var(--lh-12, 16px);
+  }
+
+  .oc-figs .fstrip .fstrip__item .fstrip__value,
+  .oc-figs .fstrip .fstrip__item.is-on .fstrip__value,
+  .oc-figs .fstrip .fstrip__item:first-child .fstrip__value,
+  .oc-figs .fstrip:has(.is-on) .fstrip__item:first-child:not(.is-on) .fstrip__value {
+    font-size: var(--fs-16);
+    line-height: 20px;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .oc-figs .fstrip .fstrip__item.is-on .fstrip__value,
+  .oc-figs .fstrip:not(:has(.is-on)) .fstrip__item:first-child .fstrip__value {
+    font-size: var(--fs-20);
+    line-height: 24px;
+  }
+
+  .oc-figs .fstrip .fstrip__sub {
+    overflow: hidden;
+    font-size: var(--fs-12);
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .oc-figs .fstrip[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* El título de la ventana recibe el foco por programa (no es un control): sin anillo. */
+.oc-layer .layer__title:focus {
+  outline: none;
+}
+
+/* ── 2. Encabezado y barra ──────────────────────────────────────────────────── */
+
+.oc-paydays-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.oc-paydays strong {
+  font-weight: var(--fw-500);
+  color: var(--text);
+}
+
+.oc-paydays__hint {
+  color: var(--muted);
+}
+
+.oc-paydays__edit {
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.oc-paydays__edit:hover {
+  text-decoration-color: currentColor;
+}
+
+.oc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.shell .oc-toolbar .oc-search {
+  flex: 0 1 360px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--card-bg);
+  font-size: var(--fs-14);
+}
+
+.oc-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.oc-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.oc-all.is-on {
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.oc-all .count {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .oc-page .oc-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .oc-page .oc-toolbar__end {
+    display: contents;
+  }
+
+  .shell .oc-page .oc-toolbar .oc-search {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: var(--tap);
+  }
+
+  .oc-page .oc-all {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: var(--tap);
+  }
+
+  .oc-page .oc-bulk {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  /* El «+» de la barra de arriba abre «Nueva orden»: aquí no se repite el relleno. */
+  .oc-page .ph__actions:has(> .oc-new:only-child) {
+    display: none;
+  }
+}
+
+/* Chips de estado: solo cuando la sección mezcla estados; en contorno. */
+.oc-page .oc-state-chips {
+  margin-top: 0;
+}
+
+/* ── 3. Tabla de órdenes ────────────────────────────────────────────────────── */
+
+.oc-page .oc-table th {
+  background: transparent;
+  color: var(--text-3, var(--muted));
+}
+
+.oc-page .oc-table .oc-col-wait {
+  width: 9rem;
+  text-align: left;
+}
+
+@media (min-width: 641px) {
+  .oc-page .oc-table th.col-act,
+  .oc-page .oc-table td.col-act {
+    width: 1%;
+    white-space: nowrap;
+  }
+}
+
+/* El renglón de grupo es un rótulo: sin banda gris, nombre 16/600 y su suma en la columna Total. */
+.oc-page .dtable tr.grp-row td,
+.oc-page .dtable tr.grp-row:hover td {
+  padding-top: var(--sp-24, 24px);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.oc-page .dtable tr.grp-row td:first-child {
+  padding-left: var(--tile-pad);
+}
+
+.oc-page .dtable tbody tr.grp-row:first-child td {
+  padding-top: 16px;
+}
+
+.oc-page .grp-row__name {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  line-height: 22px;
+}
+
+.oc-page .grp-row__meta {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.oc-page .oc-grp-sum {
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  white-space: nowrap;
+}
+
+.oc-page .oc-vendor {
+  gap: 2px;
+  min-height: 40px;
+  align-content: center;
+}
+
+.oc-page .oc-vendor__name {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  line-height: 20px;
+}
+
+.oc-page .oc-vendor:hover .oc-vendor__name,
+.oc-page .oc-event:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.oc-page .oc-vendor__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 16px;
+}
+
+/* La espera va en su columna en escritorio; en el teléfono baja a la segunda línea. */
+.oc-page .oc-vendor__age {
+  display: none;
+}
+
+.oc-page .oc-vendor__age.is-late {
+  color: var(--danger);
+  font-weight: var(--fw-500);
+}
+
+.oc-page .oc-amount {
+  font-size: var(--fs-14);
+  font-weight: var(--fw-600);
+  white-space: nowrap;
+}
+
+.oc-page .oc-age {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.oc-page .oc-wait {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+/* Acciones de fila: el botón canónico .btn-sm en contorno, sin medidas propias. */
+.oc-page .oc-actions .btn-sm,
+.oc-page .oc-actions .upbtn .btn-sm {
+  padding: 0 12px;
+  font-size: var(--fs-14);
+}
+
+/* Detalle abierto: blanco del mosaico, una línea arriba y dos columnas en escritorio. */
+.oc-page .dtable tr.is-open td {
+  background: transparent;
+}
+
+.oc-page .dtable td.dtable__detail {
+  padding: 0 var(--tile-pad) var(--tile-pad);
+  background: transparent;
+}
+
+.oc-page .oc-detail {
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 1024px) {
+  .oc-page .oc-detail:has(> .oc-mini) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    column-gap: 32px;
+  }
+
+  .oc-page .oc-detail:has(> .oc-mini) > * {
+    grid-column: 2;
+  }
+
+  .oc-page .oc-detail:has(> .oc-mini) > .oc-next {
+    grid-column: 1 / -1;
+  }
+
+  .oc-page .oc-detail:has(> .oc-mini) > .oc-mini {
+    grid-column: 1;
+    grid-row: 2 / span 6;
+    max-width: none;
+  }
+
+  .oc-page .oc-detail:has(> .oc-mini) > .oc-detail__foot {
+    grid-column: 1 / -1;
+  }
+}
+
+.oc-detail .oc-mini {
+  font-size: var(--fs-14);
+}
+
+.oc-detail .oc-mini th,
+.oc-detail .oc-notes > span,
+.oc-proofs__label {
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.oc-detail .oc-mini tfoot tr.is-total td {
+  font-weight: var(--fw-600);
+}
+
+.oc-detail .oc-notes {
+  font-size: var(--fs-14);
+  line-height: 20px;
+}
+
+.oc-detail .oc-trail {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: 20px;
+}
+
+.oc-detail .oc-trail > span + span::before {
+  content: none;
+}
+
+.oc-detail .oc-next {
+  margin: 0;
+  font-size: var(--fs-14);
+}
+
+.oc-detail .oc-next__label {
+  font-weight: var(--fw-600);
+}
+
+.oc-detail__foot {
+  margin-left: 0;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.oc-page .dtable td.oc-empty-row {
+  padding: 32px var(--tile-pad);
+  font-size: var(--fs-14);
+}
+
+/* ── 4. Teléfono: una lista en un solo mosaico ──────────────────────────────── */
+
+@media (max-width: 640px) {
+  .oc-page .dtable-wrap:has(> .dtable--cards) {
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--card-bg);
+  }
+
+  .oc-page .dtable--cards tbody {
+    gap: 0;
+  }
+
+  .oc-page .dtable--cards tbody tr,
+  .oc-page .dtable--cards tbody tr.oc-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'vendor amount'
+      'vendor act'
+      'state act';
+    align-items: center;
+    gap: 2px 12px;
+    min-height: 72px;
+    padding: 12px 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .oc-page .oc-table.dtable--cards > tbody > tr > td:nth-child(n) {
+    padding: 0;
+  }
+
+  .oc-page .oc-paydays__edit {
+    display: none;
+  }
+
+  .oc-page .dtable--cards tbody tr.oc-row .oc-cell-vendor {
+    grid-area: vendor;
+  }
+
+  .oc-page .dtable--cards tbody tr.oc-row .oc-amount {
+    grid-area: amount;
+    font-size: var(--fs-16);
+  }
+
+  .oc-page .dtable--cards tbody tr.oc-row .col-act {
+    grid-area: act;
+  }
+
+  .oc-page .dtable--cards tbody tr.oc-row .oc-cell-state {
+    grid-area: state;
+    padding-top: 4px;
+  }
+
+  .oc-page .dtable--cards tbody tr.oc-row td.card-empty {
+    display: none;
+  }
+
+  .oc-page .oc-vendor__name {
+    overflow: hidden;
+    font-size: var(--fs-16);
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .oc-page .oc-vendor {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .oc-page .oc-vendor__age {
+    display: inline;
+  }
+
+  .oc-page .oc-vendor__sub {
+    font-size: var(--fs-12);
+  }
+
+  .oc-page .oc-actions .btn-sm,
+  .oc-page .oc-actions .upbtn .btn-sm {
+    min-height: var(--tap);
+  }
+
+  /* Grupo: rótulo dentro del mismo mosaico, con la suma a la derecha. */
+  .oc-page .dtable--cards tbody tr.grp-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 0;
+    padding: 20px 16px 6px;
+    border-top: 0;
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row:first-child {
+    padding-top: 16px;
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row td,
+  .oc-page .dtable--cards tbody tr.grp-row:hover td {
+    padding: 0;
+    border: 0;
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row .grp-row__cell {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row .grp-row__name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    font-size: var(--fs-14);
+    line-height: 20px;
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row .grp-row__meta {
+    display: none;
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row .oc-grp-sum {
+    flex: 0 0 auto;
+    font-size: var(--fs-12);
+  }
+
+  .oc-page .dtable--cards tbody tr.grp-row .oc-grp-rest {
+    display: none;
+  }
+
+  .oc-page .dtable--cards tr.is-open {
+    border-radius: 0;
+  }
+
+  .oc-page .dtable--cards tr.oc-detail-row {
+    margin-top: 0;
+    padding: 0 16px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .oc-page .dtable--cards td.dtable__detail {
+    padding: 0;
+    border-top: 0;
+  }
+
+  /* Partidas en el teléfono: cifras en 12 con aire entre columnas, sin pegarse. */
+  .oc-page .oc-detail .oc-mini {
+    width: 100%;
+  }
+
+  .oc-page .oc-detail .oc-mini :is(th, td) {
+    padding: 8px 4px;
+  }
+
+  .oc-page .oc-detail .oc-mini :is(th, td).num {
+    padding-left: 8px;
+    font-size: var(--fs-12);
+  }
+
+  .oc-page .dtable--cards tbody tr:has(> td.oc-empty-row) {
+    display: block;
+  }
+}
+
+/* ── 5. Vacío, «Nueva orden» y comprobantes ─────────────────────────────────── */
+
+.oc-empty {
+  padding: 32px var(--tile-pad);
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+.oc-pick {
+  display: grid;
+  gap: 12px;
+}
+
+.oc-pick__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oc-pick__list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.oc-pick__item {
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  align-content: center;
+  padding: 8px 4px;
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.oc-pick__item:hover {
+  background: var(--hover);
+}
+
+.oc-pick__name {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: 22px;
+}
+
+.oc-pick__when,
+.oc-pick__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  line-height: 20px;
+}
+
+.oc-proofs {
+  display: grid;
+  gap: 8px;
+  font-size: var(--fs-14);
+}
+
+.oc-proofs__list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oc-proofs .oc-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: none;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--tile-soft, var(--bg-soft));
+  font-size: var(--fs-14);
+}
+
+.oc-proofs .oc-chip:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.oc-chip__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oc-proofs__empty {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.oc-proofs.is-missing .oc-proofs__empty {
+  color: var(--text);
+}
+
+.oc-proofs__upload {
+  justify-self: start;
+}
+
+.oc-proofs__err {
+  color: var(--danger);
+  font-size: var(--fs-14);
+}
+
+/* ── 6. Anticipos ───────────────────────────────────────────────────────────── */
+
+.adv-toolbar__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+
+.adv-toolbar .field--select {
+  min-height: 40px;
+  max-width: 320px;
+}
+
+/* La lista: un solo mosaico blanco, agrupada por estado (sin píldora dentro de su grupo). */
+.adv-board {
+  padding: 8px 0;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+}
+
+.adv-board__summary {
+  margin: 0;
+  padding: 12px var(--tile-pad) 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.adv-group + .adv-group {
+  margin-top: 8px;
+}
+
+.adv-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px var(--tile-pad) 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.adv-group__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  line-height: 22px;
+}
+
+.adv-group__count {
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-400);
+}
+
+.adv-group__sum {
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.adv-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 72px;
+  padding: 8px var(--tile-pad);
+}
+
+.adv-row + .adv-row {
+  border-top: 1px solid var(--line);
+}
+
+.adv-row:hover {
+  background: var(--hover);
+}
+
+.adv-row__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.adv-row__title {
+  overflow: hidden;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adv-row__main:hover .adv-row__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.adv-row__event {
+  overflow: hidden;
+  color: var(--text-2, var(--muted));
+  font-size: var(--fs-14);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adv-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 16px;
+}
+
+.adv-row__meta time {
+  white-space: nowrap;
+}
+
+.adv-row__amount {
+  font-family: var(--font-display);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.adv-row__act {
+  display: inline-flex;
+  justify-content: flex-end;
+  min-width: 132px;
+}
+
+.adv-row:not(.has-action) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 640px) {
+  .adv-board {
+    padding: 4px 0;
+  }
+
+  .adv-row,
+  .adv-row:not(.has-action) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'main amount'
+      'main act';
+    gap: 4px 12px;
+    min-height: 64px;
+    padding: 10px 16px;
+  }
+
+  .adv-row__main {
+    grid-area: main;
+  }
+
+  .adv-row__amount {
+    grid-area: amount;
+    align-self: end;
+  }
+
+  .adv-row__act {
+    grid-area: act;
+    min-width: 0;
+  }
+
+  .adv-row__act .btn-sm {
+    min-height: var(--tap);
+  }
+
+  .adv-row__event {
+    font-size: var(--fs-12);
+    line-height: 16px;
+  }
+
+  .adv-row__title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+
+  .adv-group__head {
+    padding: 14px 16px 8px;
+  }
+
+  .adv-toolbar__title {
+    font-size: var(--fs-16);
+    line-height: 22px;
+  }
+
+  .adv-toolbar .oc-toolbar__end {
+    width: auto;
+  }
+}
+
+/* Detalle: la ventana del sistema, con el monto como dato que manda. */
+.adv-detail__hero {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.adv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: 16px;
+}
+
+.adv-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.adv-status--pending::before,
+.adv-status--approved::before {
+  background: var(--text);
+}
+
+.adv-status--rejected {
+  color: var(--danger);
+}
+
+.adv-status--rejected::before {
+  background: var(--danger);
+}
+
+.adv-detail__amount {
+  font-family: var(--font-display);
+  font-size: var(--fs-40);
+  font-weight: var(--fw-600);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.adv-detail__facts {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.adv-detail__facts > div {
+  display: grid;
+  gap: 2px;
+}
+
+.adv-detail__facts dt {
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  line-height: 16px;
+}
+
+.adv-detail__facts dd {
+  margin: 0;
+  font-size: var(--fs-14);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.adv-detail__note,
+.adv-detail__reason {
+  white-space: pre-wrap;
+}
+
+.adv-files {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.adv-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--tile-soft, var(--bg-soft));
+  color: var(--text);
+  font-size: var(--fs-14);
+  text-decoration: none;
+}
+
+.adv-file:hover {
+  background: var(--hover);
+}
+
+.adv-detail__hint {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.adv-form {
+  display: grid;
+  gap: 16px;
+}
+
+.adv-form__error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: var(--fs-14);
+  line-height: 20px;
+}

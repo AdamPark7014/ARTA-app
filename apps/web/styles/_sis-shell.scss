@@ -1,1 +1,879 @@
 // Megapasadas 22-11-2026: sis-shell. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Marco del panel (megapasada 6), sobre la dirección Mosaico:
+//   1. Barra de arriba: todo a 44 px y en píldora (marca de ancho fijo, navegación, buscador, «+», campana, avatar).
+//   2. Menús anclados («+», Cuenta, campana, buscador) con la piel de capa de _sis-capas.
+//   3. «Más»: capa anclada en escritorio y hoja desde abajo en el teléfono, en el tema de la entidad.
+//   4. Teléfono: barra de arriba con marca o título, barra inferior, campana y buscador que no se enciman.
+//   5. Carga del marco, falla de pantalla, miga del modo app y atajos.
+//   Misma forma en ARTA y Auditorio: solo cambian colores.
+
+/* ── 0. Desplazamiento: lo enfocado nunca queda debajo de una barra (accesibilidad-41) ── */
+
+html[data-entity] {
+  scroll-padding-top: 88px;
+  scroll-padding-bottom: 16px;
+}
+
+@media (max-width: 768px) {
+  html[data-entity] {
+    scroll-padding-top: 72px;
+    scroll-padding-bottom: calc(var(--bnav-clear, 0px) + 16px);
+  }
+}
+
+/* ── 1. Barra de arriba ──────────────────────────────────────────────────────── */
+
+html[data-entity] .shell .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* La marca ocupa siempre lo mismo: la navegación arranca en el mismo x en las dos entidades (tipografia-46). */
+@media (min-width: 769px) {
+  html[data-entity] .shell .topbar-brand {
+    width: 104px;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+  }
+
+  html[data-entity='EXPLANADA'] .shell .topbar-brand {
+    font-size: 20px;
+    letter-spacing: -0.02em;
+    align-self: center;
+  }
+
+  html[data-entity] .shell .topbar-left {
+    gap: 16px;
+  }
+
+  /* Buscador: la misma píldora blanca de 44 que la navegación (componentes-24). */
+  html[data-entity] .shell .topbar .topbar-search {
+    height: 44px;
+    padding: 0 8px 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--card-bg);
+    box-shadow: none;
+  }
+
+  html[data-entity] .shell .topbar .topbar-search:focus-within {
+    box-shadow: 0 0 0 2px var(--text);
+  }
+
+  html[data-entity] .shell .topbar-search__kbd {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+/* «+», campana y avatar: círculos de 44. Solo el «+» va en tinta. */
+html[data-entity] .shell .qc__btn,
+html[data-entity] .shell .notif-btn,
+html[data-entity] .shell .account__btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+}
+
+html[data-entity] .shell .notif-btn {
+  background: var(--card-bg);
+  color: var(--text);
+}
+
+html[data-entity] .shell .notif-btn:hover {
+  background: var(--hover-strong);
+}
+
+html[data-entity] .shell .notif-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-entity] .shell .notif-btn:focus-visible,
+html[data-entity] .shell .account__btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* El contador: 12/600 y en tinta; el rojo queda para lo vencido. */
+html[data-entity] .shell .notif-badge {
+  top: 0;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* Avatar: la cara de 36 dentro de una zona de toque de 44. */
+html[data-entity] .shell .account__btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+html[data-entity] .shell .account__face {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Navegación en píldora: el contador del chat no empuja a las demás (rendimiento-24). */
+@media (min-width: 769px) {
+  html[data-entity] .shell .pnav {
+    gap: 2px;
+    padding: 4px;
+  }
+
+  html[data-entity] .shell .pnav__pill {
+    position: relative;
+    min-height: 36px;
+    padding: 8px 16px;
+  }
+
+  html[data-entity] .shell .pnav__badge {
+    position: absolute;
+    top: -6px;
+    right: -10px;
+    z-index: 1;
+    min-width: 18px;
+    padding: 0 5px;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    box-shadow: 0 0 0 2px var(--card-bg);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+}
+
+/* ── 2. Menús anclados: una sola piel de capa (formularios-12, componentes-23, auditorio-05) ── */
+
+html[data-entity] .shell :is(.qc__menu, .account__menu, .notif-panel) {
+  z-index: var(--z-dropdown, 300);
+  border: 1px solid var(--layer-line);
+  border-radius: var(--layer-radius-menu, 16px);
+  background: var(--layer-bg);
+  box-shadow: var(--layer-shadow);
+}
+
+html[data-entity] .shell .topbar-search__results {
+  z-index: var(--z-dropdown, 300);
+  border: 1px solid var(--layer-line);
+  border-radius: var(--layer-radius-menu, 16px);
+  background: var(--layer-bg);
+  box-shadow: var(--layer-shadow);
+}
+
+html[data-entity] .shell .notif-panel {
+  border-radius: 20px;
+}
+
+html[data-entity] .shell .notif-panel:focus {
+  outline: none;
+}
+
+html[data-entity] .shell .notif-panel:focus-visible {
+  box-shadow:
+    var(--layer-shadow),
+    0 0 0 2px var(--text);
+}
+
+html[data-entity] .shell .qc__menu {
+  top: calc(100% + 8px);
+  width: 288px;
+  padding: 8px;
+}
+
+html[data-entity] .shell .qc__item {
+  justify-content: center;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+
+html[data-entity] .shell :is(.qc__item, .account__item):hover,
+html[data-entity] .shell :is(.qc__item, .account__item):focus-visible {
+  background: var(--hover-strong);
+  outline: none;
+}
+
+html[data-entity] .shell :is(.qc__item, .account__item):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+html[data-entity] .shell .account__menu {
+  top: calc(100% + 8px);
+  min-width: 256px;
+  padding: 8px;
+}
+
+html[data-entity] .shell .account__who {
+  padding: 8px 12px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-entity] .shell .account__who strong {
+  font-size: 14px;
+}
+
+html[data-entity] .shell .account__who span {
+  font-size: 12px;
+}
+
+html[data-entity] .shell .account__item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ── 3. «Más» ────────────────────────────────────────────────────────────────── */
+
+/* En el tema de la entidad: blanco en ARTA, carbón con canto en el Auditorio (formularios-45, auditorio-05).
+   `_noche` lo volvía un bloque negro aun en claro; aquí sus tokens vuelven a los de la página. */
+html[data-entity='ARTA'] .shell > .sidebar {
+  --text: inherit;
+  --muted: inherit;
+  --text-3: inherit;
+  --line: inherit;
+  --line-strong: inherit;
+  --hover: inherit;
+  --hover-strong: inherit;
+  --nav-on-bg: inherit;
+  --nav-on-fg: inherit;
+  --count-bg: inherit;
+  --count-fg: inherit;
+  --count-on-bg: inherit;
+  --count-on-fg: inherit;
+  --seg-bg: inherit;
+  --bg-elev: inherit;
+  --accent-fill: inherit;
+  --on-accent: inherit;
+  color: var(--text);
+}
+
+html[data-entity='ARTA'] .shell > .sidebar * {
+  --focus-ring: var(--text);
+}
+
+html[data-entity] .shell > .sidebar :focus-visible {
+  outline-color: var(--text);
+}
+
+html[data-entity] .shell.shell:not(.x) > .sidebar {
+  border: 1px solid var(--layer-line);
+  background: var(--layer-bg);
+  box-shadow: var(--layer-shadow);
+}
+
+html[data-entity] .shell > .sidebar .brand {
+  display: none;
+}
+
+/* La pestaña activa del segmentado: tinta en ARTA, clara en el Auditorio. */
+html[data-entity] .shell > .sidebar .entity-switch {
+  border: 0;
+  border-radius: 999px;
+  background: var(--seg-bg);
+}
+
+html[data-entity] .shell > .sidebar .entity-switch button {
+  min-height: 36px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+html[data-entity] .shell > .sidebar .entity-switch button.active {
+  background: var(--tile-ink, var(--text));
+  color: var(--tile-ink-fg, var(--bg));
+  font-weight: 600;
+  box-shadow: none;
+}
+
+html[data-entity='EXPLANADA'] .shell > .sidebar .entity-switch button.active {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+html[data-entity] .shell > .sidebar .nav a.active {
+  background: var(--tile-soft, var(--hover-strong));
+  color: var(--text);
+  font-weight: 600;
+}
+
+html[data-entity] .shell > .sidebar .nav-group-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Cabecera de la hoja: solo en el teléfono. */
+.sheet-head {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  html[data-entity] .shell.shell:not(.x) > .sidebar {
+    padding: 12px;
+  }
+
+  html[data-entity] .shell > .sidebar .nav a {
+    min-height: 36px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Hoja desde abajo, a todo el ancho, que se detiene arriba de la barra inferior (telefono-04, -06). */
+  html[data-entity] .shell > .sidebar {
+    inset: auto 0 0 0;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: auto;
+    height: auto;
+    max-height: min(88dvh, calc(100dvh - 24px));
+    padding: 8px 16px calc(var(--bnav-clear, 66px) + 16px);
+    border: 1px solid var(--layer-line);
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    background: var(--layer-bg);
+    box-shadow: var(--layer-shadow);
+    overflow: hidden;
+    visibility: hidden;
+    transform: translateY(100%);
+    transition:
+      transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.2s;
+  }
+
+  html[data-entity] .shell.shell--nav-open > .sidebar {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  html[data-entity] .shell .shell-backdrop {
+    z-index: 50;
+    background: var(--layer-veil);
+  }
+
+  html[data-entity] .shell > .sidebar::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--line-strong);
+  }
+
+  html[data-entity] .shell > .sidebar .sheet-head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+  }
+
+  html[data-entity] .shell > .sidebar .sheet-head strong {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .sheet-head__close {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .sheet-head__close:hover {
+    background: var(--hover-strong);
+  }
+
+  /* Los destinos primero; Arta | Auditorio y la persona al pie, cerca del pulgar. */
+  html[data-entity] .shell > .sidebar .nav {
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 -16px;
+    padding: 0 16px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    gap: 16px;
+  }
+
+  html[data-entity] .shell > .sidebar .entity-switch {
+    order: 3;
+    flex: none;
+    padding: 4px;
+  }
+
+  html[data-entity] .shell > .sidebar .entity-switch button {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  html[data-entity] .shell > .sidebar .sidebar-foot {
+    order: 4;
+    flex: none;
+    margin: 0;
+    padding: 4px 0 0;
+    border-top: 0;
+  }
+
+  html[data-entity] .shell > .sidebar .sidebar-foot__actions .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Renglones de 48 con letra de 16 (telefono-04). */
+  html[data-entity] .shell > .sidebar .nav a {
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
+
+  html[data-entity] .shell > .sidebar .nav a svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  html[data-entity] .shell > .sidebar .nav-more {
+    min-height: 48px;
+    font-size: 14px;
+  }
+}
+
+/* ── 4. Teléfono ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  html[data-entity] .shell .topbar {
+    min-height: 60px;
+    padding: 8px 12px;
+    gap: 4px;
+  }
+
+  html[data-entity] .shell .topbar-actions {
+    gap: 4px;
+  }
+
+  /* Marca mientras el título grande de la pantalla está a la vista; al bajar, el título (critica-3-41). */
+  html[data-entity] .shell .topbar-left {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  html[data-entity] .shell .topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    text-decoration: none;
+    transition: opacity 0.2s ease;
+  }
+
+  html[data-entity] .shell .topbar h1 {
+    position: absolute;
+    inset: 50% auto auto 0;
+    max-width: 100%;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    opacity: 0;
+    transform: translateY(calc(-50% + 4px));
+    pointer-events: none;
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  html[data-entity] .shell.shell--bar-title .topbar-brand {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  html[data-entity] .shell.shell--bar-title .topbar h1 {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+
+  /* Dentro de un evento la miga lleva de regreso; con ella a la vista, el título sobra. */
+  html[data-entity] .shell .topbar-crumb ~ h1 {
+    display: none;
+  }
+
+  /* Con miga, la miga es lo de la izquierda: un regreso de 44 en vez de la marca. */
+  html[data-entity] .shell .topbar-left:has(.topbar-crumb) .topbar-brand {
+    display: none;
+  }
+
+  html[data-entity] .shell .topbar-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    margin-left: -8px;
+    padding: 0 12px 0 6px;
+    border-radius: 999px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  html[data-entity] .shell .topbar-crumb:active {
+    background: var(--hover-strong);
+  }
+
+  html[data-entity] .shell .topbar-crumb::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    margin: 0 4px 0 6px;
+    border-bottom: 2px solid currentColor;
+    border-left: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+
+  html[data-entity] .shell .topbar-crumb::after {
+    content: none;
+  }
+
+  /* El buscador cerrado es una lupa de 44. */
+  html[data-entity] .shell .topbar .topbar-search:not(:focus-within):not(.has-query) {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background: var(--card-bg);
+  }
+
+  /* Abierto ocupa la pantalla: la lista llega hasta abajo y la barra inferior se aparta (telefono-46). */
+  html[data-entity] .shell .topbar .topbar-search:is(:focus-within, .has-query) {
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--card-bg);
+    box-shadow: 0 0 0 2px var(--text);
+  }
+
+  html[data-entity] .shell .topbar-search__results {
+    top: calc(env(safe-area-inset-top) + 64px);
+    bottom: auto;
+    /* La barra de arriba lleva backdrop-filter: aquí `fixed` se mide contra ella, no contra la ventana. */
+    height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: none;
+    border-radius: 20px;
+  }
+
+  html[data-entity] .shell .topbar-search__item {
+    min-height: 48px;
+  }
+
+  /* Campana: cabe completa, con su pie a la vista (telefono-05). */
+  html[data-entity] .shell .notif-panel {
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  html[data-entity] .shell .notif-panel__foot {
+    padding-bottom: 8px;
+  }
+
+  html[data-entity] .shell .notif-panel__foot .btn-quiet {
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  /* Mientras la campana o el buscador ocupan la pantalla, la barra inferior baja y no tapa su pie. */
+  html[data-entity] body:has(.shell .notif-panel, .shell .topbar-search:focus-within, .shell .topbar-search.has-query)
+    .shell
+    .bnav {
+    transform: translateY(calc(100% + 24px));
+    pointer-events: none;
+  }
+
+  html[data-entity] .shell .bnav {
+    transition: transform 0.2s ease;
+  }
+
+  /* Menú de cuenta y «+»: renglones de 48 con letra de 16 (telefono-02). */
+  html[data-entity] .shell .account__item {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  html[data-entity] .shell .qc__label {
+    font-size: 16px;
+  }
+
+  /* De lado a lado bajo la barra (la barra lleva backdrop-filter: `fixed` se mide contra ella). */
+  html[data-entity] .shell :is(.qc__menu, .account__menu) {
+    position: fixed;
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    min-width: 0;
+  }
+
+  /* Sin teclado no hay atajos que enseñar (formularios-22, telefono-27). */
+  html[data-entity] .shell :is(.qc__label kbd, .topbar-search__kbd, .account__item--keys) {
+    display: none;
+  }
+}
+
+/* Barra inferior en el Auditorio: carbón con canto, tab activa clara, punto con anillo (auditorio-08). */
+@media (max-width: 768px) {
+  html[data-entity='EXPLANADA'] .shell .bnav {
+    border: 1px solid var(--layer-line);
+    background: #1a1a1e;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.6);
+  }
+
+  html[data-entity='EXPLANADA'] .shell .bnav .bnav__tab {
+    color: #a1a1aa;
+  }
+
+  html[data-entity='EXPLANADA'] .shell .bnav .bnav__tab.is-on {
+    background: #f2f2f4;
+    color: #0a0a0b;
+  }
+
+  /* Punto rojo claro sobre la barra oscura: 6.7:1 en ARTA, 5.8:1 en el Auditorio. */
+  html[data-entity] .shell .bnav__dot {
+    background: #ff6b5a;
+    box-shadow: 0 0 0 2px var(--tile-ink);
+  }
+
+  html[data-entity='EXPLANADA'] .shell .bnav__dot {
+    background: #f97066;
+    box-shadow: 0 0 0 2px #1a1a1e;
+  }
+
+  html[data-entity] .shell .bnav .bnav__label {
+    font-size: 12px;
+  }
+}
+
+/* ── 5. Carga, falla, modo app ───────────────────────────────────────────────── */
+
+/* Carga del marco con la forma del marco cargado (rendimiento-08). */
+.shell--loading .topbar-left,
+.shell--loading .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.shell--loading .topbar-actions {
+  gap: 8px;
+  margin-left: auto;
+}
+
+.skel-shell {
+  display: block;
+  flex: none;
+  border-radius: 999px;
+  background: var(--skel-base, rgba(12, 12, 13, 0.06));
+}
+
+.skel-shell--brand {
+  width: 104px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.skel-shell--pnav {
+  width: min(560px, 40vw);
+  height: 44px;
+  background: var(--card-bg);
+}
+
+.skel-shell--search {
+  width: min(320px, 22vw);
+  height: 44px;
+  background: var(--card-bg);
+}
+
+.skel-shell--dot {
+  width: 44px;
+  height: 44px;
+}
+
+.skel-shell__grid {
+  display: grid;
+  max-width: 1400px;
+  margin: 0 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.skel-shell--tile {
+  height: 160px;
+  border-radius: 24px;
+  background: var(--card-bg);
+}
+
+.skel-shell--wide {
+  grid-column: 1 / -1;
+  height: 280px;
+  background: var(--tile-ink);
+  opacity: 0.9;
+}
+
+@media (max-width: 768px) {
+  .skel-shell--pnav,
+  .skel-shell--search {
+    display: none;
+  }
+
+  .skel-shell--brand {
+    width: 56px;
+  }
+
+  .skel-shell__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .skel-shell--tile {
+    height: 120px;
+    border-radius: 20px;
+  }
+
+  .skel-shell--wide {
+    height: 320px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skel-shell {
+    animation: skel-shell-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes skel-shell-pulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* Una pantalla que se rompe ocupa solo el contenido; el marco sigue (rendimiento-10). */
+.shell-fail {
+  display: grid;
+  place-items: center;
+  min-height: 50vh;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--card-bg);
+}
+
+/* Miga de regreso: solo en el modo app, que no tiene barra de arriba (telefono-40). */
+.app-crumb {
+  display: none;
+}
+
+[data-shell='app'] .shell .app-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: 0 0 8px -8px;
+  padding: 0 12px 0 4px;
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+[data-shell='app'] .shell .app-crumb:active {
+  background: var(--hover-strong);
+}
+
+/* Atajos: el interruptor de los de una letra al pie de la lista. */
+.shortcuts__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.shortcuts__toggle > span {
+  display: grid;
+  gap: 2px;
+}
+
+.shortcuts__toggle strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.shortcuts__toggle small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shortcuts__list.is-off > div:not(:first-child) {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-entity] .shell > .sidebar,
+  html[data-entity] .shell .bnav,
+  html[data-entity] .shell .topbar-brand,
+  html[data-entity] .shell .topbar h1 {
+    transition: none;
+  }
+}

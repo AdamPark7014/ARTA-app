@@ -302,7 +302,7 @@ test.describe('Preguntas del panel', () => {
     });
     await page.goto('/events/evt-e2e-1?tab=finance');
 
-    await page.locator('label', { hasText: 'Reemplazar por externo' }).locator('input[type=file]').setInputFiles({
+    await page.locator('.upbtn', { hasText: 'Reemplazar por externo' }).locator('input[type=file]').setInputFiles({
       name: 'externo.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: Buffer.from('PK'),

@@ -141,6 +141,14 @@ export function useShellPolish(enabled: boolean) {
     if (!enabled || typeof window === 'undefined') return;
 
     const tracked = new Set<HTMLElement>();
+    // Lo ya medido no se vuelve a medir si no cambió su ancho ni su texto (rendimiento-20).
+    const measured = new WeakMap<HTMLElement, string>();
+    const titleOnce = (el: HTMLElement) => {
+      const sig = `${el.clientWidth}|${el.textContent?.length ?? 0}`;
+      if (measured.get(el) === sig) return;
+      measured.set(el, sig);
+      syncTitle(el);
+    };
     const ro = new ResizeObserver((entries) => {
       for (const e of entries) update(e.target as HTMLElement);
     });
@@ -164,7 +172,7 @@ export function useShellPolish(enabled: boolean) {
         }
         update(el);
       }
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>(SINGLE_LINE_SELECTOR))) syncTitle(el);
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(SINGLE_LINE_SELECTOR))) titleOnce(el);
       for (const el of Array.from(document.querySelectorAll<HTMLInputElement>(DATE_SELECTOR))) syncEmpty(el);
     };
 
@@ -201,16 +209,28 @@ export function useShellPolish(enabled: boolean) {
     };
     document.addEventListener('pointerover', onOver, { passive: true });
 
+    // Una ráfaga de cambios (una lista que llega, un chat que escribe) se junta en un solo recorrido,
+    // a destiempo de lo que se está pintando, en vez de uno por cuadro (rendimiento-20).
     let frame = 0;
+    let timer = 0;
     const schedule = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        frame = 0;
-        scan();
-      });
+      if (timer || frame) return;
+      timer = window.setTimeout(() => {
+        timer = 0;
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          scan();
+        });
+      }, 150);
     };
+    const IGNORE = '.ltoasts, .route-progress';
 
-    const mo = new MutationObserver(schedule);
+    const mo = new MutationObserver((records) => {
+      for (const r of records) {
+        const t = r.target instanceof Element ? r.target : r.target.parentElement;
+        if (!t?.closest(IGNORE)) return schedule();
+      }
+    });
     mo.observe(document.body, { childList: true, subtree: true });
     // El scroll no burbujea: se escucha en captura para todos los contenedores.
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
@@ -235,6 +255,7 @@ export function useShellPolish(enabled: boolean) {
       window.removeEventListener('scroll', onPageScroll);
       window.removeEventListener('resize', schedule);
       if (frame) window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
       root.removeAttribute('data-scrolled');
       for (const el of Array.from(tracked)) {
         el.removeAttribute('data-fade-x');

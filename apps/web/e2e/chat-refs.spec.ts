@@ -277,7 +277,8 @@ test.describe('Chat · referencias', () => {
       },
     });
     await page.locator('.ref-card').getByRole('button', { name: 'Entregar' }).click();
-    const dialog = page.locator('.modal');
+    // La entrega es la ventana del sistema (components/ui/Modal): se busca por su papel y nombre.
+    const dialog = page.getByRole('dialog', { name: 'Entregar tarea' });
     await dialog.locator('textarea').fill('Ya está cotizado');
     await dialog.getByRole('button', { name: 'Enviar entrega' }).click();
     await expect.poll(() => submitted).toEqual([{ completionNote: 'Ya está cotizado' }]);
@@ -403,24 +404,25 @@ test.describe('Tareas · liga y comentarios', () => {
       },
     });
     await page.goto('/tasks?task=t-liga');
-    const focus = page.getByRole('region', { name: 'Tarea Montar escenario' });
+    // El detalle de la tarea abre en la ventana del sistema, titulada con la tarea.
+    const focus = page.getByRole('dialog', { name: 'Montar escenario' });
     await expect(focus.getByRole('heading', { name: 'Montar escenario' })).toBeVisible();
     await expect(focus.getByRole('button', { name: 'Entregar' })).toBeVisible();
     await expect(focus.getByRole('link', { name: /#general/ })).toHaveAttribute('href', '/chat?channel=c1&msg=m1');
 
-    await focus.getByLabel('Comentario').fill('quedó listo');
+    await focus.getByRole('textbox', { name: 'Comentario' }).fill('quedó listo');
     await focus.getByRole('button', { name: 'Comentar' }).click();
     await expect.poll(() => comments).toEqual([{ body: 'quedó listo' }]);
     // El token de mención se lee como nombre, nunca como código.
     await expect(focus.locator('.is-comment .task-timeline__detail')).toHaveText('mira @Beto Soto');
-    await expect(focus.getByLabel('Comentario')).toHaveValue('');
+    await expect(focus.getByRole('textbox', { name: 'Comentario' })).toHaveValue('');
   });
 
   test('«Entregar» del aviso abre la entrega al llegar', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
     await mockAuthenticatedApi(page, { '/tasks/mine': [], '/tasks/t-liga': task() });
     await page.goto('/tasks?task=t-liga&do=deliver');
-    await expect(page.locator('.modal').locator('textarea')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Entregar tarea' }).locator('textarea')).toBeVisible();
   });
 
   test('una liga vieja no truena: dice que ya no está', async ({ page, baseURL }) => {

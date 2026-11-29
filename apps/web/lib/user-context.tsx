@@ -37,10 +37,23 @@ type Ctx = {
 
 const UserContext = createContext<Ctx | null>(null);
 
+/**
+ * Entidad con la que arranca el panel, antes de que conteste `/auth/me`. El script del
+ * layout ya dejó `html[data-entity]` (subdominio o la última entidad usada): se toma de ahí
+ * para que las pantallas del Auditorio no pidan primero sus datos como ARTA y luego otra vez
+ * como Explanada (rendimiento-04). En el servidor, o fuera del panel, es ARTA.
+ */
+function initialEntity(): EntityKey {
+  if (typeof document === 'undefined') return 'ARTA';
+  const host = entityFromHost(window.location.hostname);
+  if (host) return host;
+  return document.documentElement.getAttribute('data-entity') === 'EXPLANADA' ? 'EXPLANADA' : 'ARTA';
+}
+
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [entity, setEntityState] = useState<EntityKey>('ARTA');
+  const [entity, setEntityState] = useState<EntityKey>(initialEntity);
 
   const setEntity = (e: EntityKey) => {
     setActiveEntity(e);

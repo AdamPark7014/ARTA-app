@@ -93,10 +93,14 @@ export function NotificationBell() {
   const [ringing, setRinging] = useState(false);
   const [toasts, setToasts] = useState<LiveToast[]>([]);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const countAt = useRef(0);
 
   useUnreadSignals(count);
 
   const loadCount = useCallback(async () => {
+    countAt.current = Date.now();
     try {
       const res = await api<{ count: number }>(`/notifications/unread-count?entity=${entity}`);
       setCount(res.count);
@@ -203,12 +207,25 @@ export function NotificationBell() {
     }
   });
 
-  useRealtimeStatus(loadCount);
+  // Al conectar el socket por primera vez el contador recién se pidió: no se pide dos veces (rendimiento-01).
+  useRealtimeStatus(() => {
+    if (Date.now() - countAt.current > 10_000) void loadCount();
+  });
 
+  // Con la pestaña oculta no se sondea; al volver se pide de una vez (rendimiento-02).
   useEffect(() => {
     loadCount();
-    const id = setInterval(loadCount, POLL_MS);
-    return () => clearInterval(id);
+    const id = setInterval(() => {
+      if (!document.hidden) void loadCount();
+    }, POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden && Date.now() - countAt.current > 30_000) void loadCount();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [loadCount]);
 
   // Se llegó tocando un aviso del sistema o del push: queda leído, en su unidad y con la dirección limpia.
@@ -233,19 +250,32 @@ export function NotificationBell() {
     if (open) loadItems();
   }, [open, loadItems]);
 
+  // Al abrir, el foco entra al panel; Esc lo cierra y lo devuelve a la campana; salir con Tab lo cierra
+  // (accesibilidad-12).
   useEffect(() => {
     if (!open) return;
+    const raf = requestAnimationFrame(() => panelRef.current?.focus({ preventScroll: true }));
     function onDocClick(e: MouseEvent) {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     }
     function onEsc(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      if (wrapRef.current?.contains(document.activeElement)) btnRef.current?.focus({ preventScroll: true });
     }
+    function onFocusOut(e: FocusEvent) {
+      const next = e.relatedTarget as Node | null;
+      if (next && wrapRef.current && !wrapRef.current.contains(next)) setOpen(false);
+    }
+    const node = wrapRef.current;
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onEsc);
+    node?.addEventListener('focusout', onFocusOut);
     return () => {
+      cancelAnimationFrame(raf);
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onEsc);
+      node?.removeEventListener('focusout', onFocusOut);
     };
   }, [open]);
 
@@ -282,6 +312,7 @@ export function NotificationBell() {
   return (
     <div className="notif" ref={wrapRef}>
       <button
+        ref={btnRef}
         type="button"
         className={`notif-btn ${count ? 'notif-btn--unread' : ''} ${ringing ? 'is-ringing' : ''}`}
         aria-haspopup="true"
@@ -303,7 +334,7 @@ export function NotificationBell() {
       </button>
 
       {open ? (
-        <div className="notif-panel" role="dialog" aria-label="Avisos">
+        <div ref={panelRef} className="notif-panel" role="dialog" aria-label="Avisos" tabIndex={-1}>
           <div className="notif-panel__head">
             <strong className="notif-panel__title">Avisos</strong>
             {count ? (

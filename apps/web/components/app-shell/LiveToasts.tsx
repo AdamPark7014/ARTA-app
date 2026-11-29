@@ -17,10 +17,12 @@ const STAY_MS = 7000;
 
 /** Tarjetas en vivo arriba a la derecha (en el teléfono, arriba de lado a lado). */
 export function LiveToasts({ toasts, onDismiss }: { toasts: LiveToast[]; onDismiss: (key: string) => void }) {
-  if (!toasts.length) return null;
+  // El contenedor vivo está siempre montado: un lector de pantalla solo anuncia lo que entra a una región
+  // que ya existía (accesibilidad-28).
+  if (typeof document === 'undefined') return null;
   // En `body`: la barra superior lleva `backdrop-filter` y atraparía un `position: fixed`.
   return createPortal(
-    <div className="ltoasts" role="status" aria-live="polite">
+    <div className={`ltoasts ${toasts.length ? '' : 'is-empty'}`} role="status" aria-live="polite">
       {toasts.map((toast) => (
         <ToastCard key={toast.key} toast={toast} onDismiss={() => onDismiss(toast.key)} />
       ))}
@@ -42,7 +44,15 @@ function ToastCard({ toast, onDismiss }: { toast: LiveToast; onDismiss: () => vo
   }, [paused, toast.title, toast.body]);
 
   return (
-    <div className="ltoast" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div
+      className="ltoast"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+      }}
+    >
       <button
         type="button"
         className="ltoast__open"

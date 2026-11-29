@@ -93,6 +93,7 @@ export function SidebarNav({ items, query, chatUnread = 0 }: Props) {
                 key={key}
                 href={navHref(item)}
                 className={key === activeKey ? 'active' : ''}
+                aria-current={key === activeKey ? 'page' : undefined}
                 aria-label={badge ? `${item.label}, ${badge} sin leer` : undefined}
               >
                 <NavIcon href={item.href} />

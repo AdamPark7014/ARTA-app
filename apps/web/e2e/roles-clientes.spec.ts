@@ -226,8 +226,13 @@ test.describe('Órdenes de compra', () => {
     await page.getByRole('combobox', { name: 'Descripción, partida 1' }).fill('Adendum de producción');
     await page.getByRole('spinbutton', { name: 'Precio, partida 1' }).fill('15000');
     await expect(page.getByText('Falta la persona o la cuenta del adendum')).toBeVisible();
-    const submit = page.locator('.oc-form button[type="submit"]');
-    await expect(submit).toBeDisabled();
+    // El botón no se apaga para validar: al enviar sin persona ni cuenta se marca el error y no se manda nada.
+    const submit = page.getByRole('button', { name: /^Crear orden/ });
+    await submit.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Falta la persona o la cuenta del adendum' })).toBeVisible();
+    await expect(page.getByPlaceholder('Nombre de quien recibe')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByPlaceholder('Nombre de quien recibe')).toBeFocused();
+    expect(posted).toHaveLength(0);
 
     await page.getByPlaceholder('Nombre de quien recibe').fill('Sofía Méndez');
     await page.getByPlaceholder('Cuenta o CLABE').fill('012180001234567890');
@@ -258,8 +263,11 @@ test.describe('Órdenes de compra', () => {
       createdAt: '2026-11-01T00:00:00.000Z',
     };
     await openEvent(page, baseURL!, PAULA, { purchaseOrders: [po] }, '?tab=adendum');
-    await expect(page.getByRole('cell', { name: /Sofía Méndez/ })).toBeVisible();
-    await expect(page.getByRole('cell', { name: '012180001234567890' })).toBeVisible();
+    // La celda de la cuenta también nombra a la persona (en su botón «Copiar»): se ancla al inicio.
+    await expect(page.getByRole('cell', { name: /^Sofía Méndez/ })).toBeVisible();
+    // La CLABE se lee en grupos de cuatro y se copia completa.
+    await expect(page.getByRole('cell', { name: /^0121 8000 1234 5678 90/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copiar la cuenta de Sofía Méndez' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'adendum.pdf' })).toBeVisible();
     // Paula paga; no los crea.
     await expect(page.getByRole('button', { name: 'Nuevo adendum' })).toHaveCount(0);
@@ -410,7 +418,11 @@ test.describe('Finanzas', () => {
     await seedSession(page, baseURL!);
     await mockApi(page, { '/auth/me': { user: JP } } as never);
     await page.goto('/finanzas');
-    await expect(page.getByText('Finanzas no está a tu alcance')).toBeVisible();
+    // El aviso común de «sin permiso» (NoAccess): dice qué no ve, quién sí y cómo regresar.
+    const aviso = page.getByRole('status').filter({ hasText: 'No tienes acceso a Finanzas' });
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toContainText('La ven Paula, Chacho y Arturo.');
+    await expect(aviso.getByRole('link', { name: 'Volver a Inicio' })).toHaveAttribute('href', '/dashboard');
   });
 });
 

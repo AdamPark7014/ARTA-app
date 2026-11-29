@@ -5,7 +5,10 @@ import { api } from '@/lib/api';
 import { AssigneesPicker, type DirectoryUser } from '@/components/ui/AssigneesPicker';
 import { Icon, ICONS } from './ChatAttachment';
 import { fold, plainText, type ChannelDetail, type ChannelSummary, type ChatMessage, type Colleague } from './chat-model';
-import { Avatar, ChannelGlyph, channelDisplayName, errorText, isDirectLike, Modal, PanelHead } from './chat-ui';
+import { Avatar, ChannelGlyph, channelDisplayName, errorText, isDirectLike, Modal } from './chat-ui';
+import { parseWhen } from './chat-refs';
+import { Modal as Layer } from '@/components/ui/Modal';
+import { Seg } from '@/components/ui/Lite';
 
 const GROUP_MAX = 8;
 
@@ -131,18 +134,49 @@ export function NewConversation({
     }
   };
 
-  const dmLabel = picked.length > 1 ? `Crear grupo (${picked.length + 1})` : 'Abrir conversación';
+  const dmLabel = picked.length > 1 ? `Crear grupo de ${picked.length + 1}` : 'Abrir mensaje directo';
 
   return (
-    <Modal label={mode === 'dm' ? 'Nueva conversación' : 'Nuevo canal'} onClose={onClose} className="chat-modal__card--new">
-      <PanelHead title={mode === 'dm' ? 'Nueva conversación' : 'Nuevo canal'} onClose={onClose} />
-      <div className="chat-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={mode === 'dm'} className={mode === 'dm' ? 'is-on' : ''} onClick={() => setMode('dm')}>
-          Mensaje directo
-        </button>
-        <button type="button" role="tab" aria-selected={mode === 'channel'} className={mode === 'channel' ? 'is-on' : ''} onClick={() => setMode('channel')}>
-          Canal
-        </button>
+    <Layer
+      open
+      title={mode === 'dm' ? 'Nuevo mensaje directo' : 'Nuevo canal'}
+      onClose={onClose}
+      busy={busy}
+      className="chat-new"
+      initialFocus={inputRef}
+      footer={
+        <>
+          <span className="chat-modal__hint">
+            {mode === 'dm'
+              ? picked.length > 1
+                ? `Grupo de ${picked.length + 1} personas`
+                : `Elige una persona, o varias (hasta ${GROUP_MAX}) para un grupo`
+              : privateChannel
+                ? 'Canal privado'
+                : 'Cualquiera del equipo puede unirse'}
+          </span>
+          {mode === 'dm' ? (
+            <button type="button" className="btn" disabled={busy || !picked.length} onClick={() => void openDm()}>
+              {dmLabel}
+            </button>
+          ) : (
+            <button type="button" className="btn" disabled={busy || cleanName.length < 2} onClick={() => void createChannel()}>
+              Crear canal
+            </button>
+          )}
+        </>
+      }
+    >
+      <div className="chat-new__mode">
+        <Seg<'dm' | 'channel'>
+          label="Qué quieres crear"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { key: 'dm', label: 'Mensaje directo' },
+            { key: 'channel', label: 'Canal' },
+          ]}
+        />
       </div>
 
       {mode === 'channel' ? (
@@ -218,27 +252,7 @@ export function NewConversation({
         )}
       </div>
 
-      <footer className="chat-modal__foot">
-        <span className="chat-modal__hint">
-          {mode === 'dm'
-            ? picked.length > 1
-              ? `Directo de grupo con ${picked.length} personas`
-              : `Elige una persona, o varias (hasta ${GROUP_MAX}) para un grupo`
-            : privateChannel
-              ? 'Canal privado'
-              : 'Cualquiera del equipo puede unirse'}
-        </span>
-        {mode === 'dm' ? (
-          <button type="button" className="btn" disabled={busy || !picked.length} onClick={() => void openDm()}>
-            {dmLabel}
-          </button>
-        ) : (
-          <button type="button" className="btn" disabled={busy || cleanName.length < 2} onClick={() => void createChannel()}>
-            Crear canal
-          </button>
-        )}
-      </footer>
-    </Modal>
+    </Layer>
   );
 }
 
@@ -386,8 +400,10 @@ export function TaskFromMessage({
   onError: (text: string) => void;
 }) {
   const [title, setTitle] = useState(() => plainText(message.body).replace(/\s+/g, ' ').trim().slice(0, 160));
-  const [assignees, setAssignees] = useState<string[]>([]);
-  const [dueAt, setDueAt] = useState('');
+  // Lo que el mensaje ya dice no se vuelve a pedir: los arrobados son responsables y «hoy/mañana» es la
+  // fecha (flujos-45). Todo queda editable.
+  const [assignees, setAssignees] = useState<string[]>(() => mentionedIds(message.body));
+  const [dueAt, setDueAt] = useState(() => mentionedWhen(message.body));
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -421,9 +437,26 @@ export function TaskFromMessage({
   };
 
   return (
-    <Modal label="Crear tarea" onClose={onClose} className="task-from">
-      <PanelHead title="Crear tarea" onClose={onClose} />
+    <Layer
+      open
+      title="Crear tarea"
+      description={`Sale del mensaje de ${message.author.fullName}; se avisa en su hilo.`}
+      onClose={onClose}
+      busy={busy}
+      className="task-from"
+      footer={
+        <>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+          <button type="submit" form="task-from" className="btn" disabled={!title.trim() || busy}>
+            {busy ? 'Creando…' : 'Crear tarea'}
+          </button>
+        </>
+      }
+    >
       <form
+        id="task-from"
         className="task-from__form"
         onSubmit={(e) => {
           e.preventDefault();
@@ -432,7 +465,7 @@ export function TaskFromMessage({
       >
         <label className="task-from__field">
           <span>Qué hay que hacer</span>
-          <input value={title} maxLength={200} autoFocus onChange={(e) => setTitle(e.target.value)} />
+          <input value={title} maxLength={200} data-autofocus onChange={(e) => setTitle(e.target.value)} />
         </label>
         <div className="task-from__row">
           <div className="task-from__field">
@@ -444,15 +477,21 @@ export function TaskFromMessage({
             <input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
           </label>
         </div>
-        <div className="task-from__actions">
-          <button type="button" className="btn ghost" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn" disabled={!title.trim() || busy}>
-            {busy ? 'Creando…' : 'Crear tarea'}
-          </button>
-        </div>
       </form>
-    </Modal>
+    </Layer>
   );
+}
+
+/** `[@Nombre](user:id)` del cuerpo, sin repetir. */
+function mentionedIds(body: string | null | undefined): string[] {
+  const ids = new Set<string>();
+  for (const m of (body ?? '').matchAll(/\]\(user:([^)\s]+)\)/g)) ids.add(m[1]);
+  return [...ids];
+}
+
+/** «hoy», «mañana» o «pasado mañana» en el texto → fecha; si no lo dice, vacío. */
+function mentionedWhen(body: string | null | undefined): string {
+  const text = plainText(body ?? '').toLowerCase();
+  const hit = /(^|[^\p{L}])(pasado mañana|mañana|hoy)(?![\p{L}])/u.exec(text);
+  return hit ? (parseWhen(hit[2]) ?? '') : '';
 }

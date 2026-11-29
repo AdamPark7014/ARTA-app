@@ -184,11 +184,11 @@ test.describe('Hub crítico', () => {
     });
 
     await page.goto('/purchase-orders');
-    // Ya no es un banner: la regla se ve en una línea, con un punto cuando hoy se cobra.
+    // Ya no es un banner: la regla se ve en una línea, en texto (sin punto de color), y dice si hoy se cobra.
     const note = page.locator('.oc-paydays');
-    await expect(note).toContainText('lunes y jueves de 10:00 a 14:00');
-    await expect(note).toContainText('Hoy es día de cobro');
-    await expect(note.locator('.oc-dot')).toHaveClass(/is-on/);
+    await expect(note).toContainText('Días de cobro: lunes y jueves de 10:00 a 14:00.');
+    await expect(note.locator('.oc-paydays__hint')).toHaveText('Hoy toca.');
+    await expect(note).not.toContainText('Próximo');
   });
 
   test('OC: banner de ventana cerrada', async ({ page, baseURL }) => {
@@ -216,9 +216,9 @@ test.describe('Hub crítico', () => {
 
     await page.goto('/purchase-orders');
     const note = page.locator('.oc-paydays');
-    await expect(note).toContainText('lunes y jueves de 10:00 a 14:00');
-    await expect(note).toContainText('Próximo cobro: el próximo lunes a las 10:00');
-    await expect(note.locator('.oc-dot')).not.toHaveClass(/is-on/);
+    await expect(note).toContainText('Días de cobro: lunes y jueves de 10:00 a 14:00.');
+    await expect(note.locator('.oc-paydays__hint')).toHaveText('Próximo: el próximo lunes a las 10:00.');
+    await expect(note).not.toContainText('Hoy toca');
   });
 
   test('Corrida: se genera desde el machote y el panel lo confirma', async ({ page, baseURL }) => {

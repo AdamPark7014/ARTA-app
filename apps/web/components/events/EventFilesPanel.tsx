@@ -1,19 +1,19 @@
 'use client';
 
 import { DocEditor, FileViewer, PdfEditor, SheetEditor } from '@/components/files/lazy';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 // Solo el tipo: no arrastra el módulo al bundle.
 import type { EventDocumentRow } from '@/components/files/DocEditor';
+import { FileGroup, FileItem, FileTile, fileDay, fileKindOf } from '@/components/files/FileList';
+import { TaskMenu } from '@/components/tasks/TaskMenu';
 import { pdfToBlocks } from '@/lib/pdf-to-blocks';
 import { patchEventFileCells, replaceEventFile } from '@/lib/file-save';
-import {
-  CAMPAIGN_FILE_MODULE,
-  CHECKLIST_FILE_MODULE,
-  FINANCE_FILE_MODULE,
-} from '@/lib/file-modules';
-import { EmptyLite, FileRow, SectionHead, Seg } from '@/components/ui/Lite';
-import { api } from '@/lib/api';
+import { CAMPAIGN_FILE_MODULE, CHECKLIST_FILE_MODULE, FINANCE_FILE_MODULE } from '@/lib/file-modules';
+import { EmptyLite, SectionHead } from '@/components/ui/Lite';
+import { ErrorState } from '@/components/ui/LoadState';
+import { UploadButton } from '@/components/ui/UploadButton';
+import { api, userMessage } from '@/lib/api';
 import type { EventDetail } from '@/components/events/event-detail.types';
 
 type EventFile = EventDetail['files'][0];
@@ -31,11 +31,12 @@ type EventFilesPanelProps = {
   onFilesChanged: () => void | Promise<void>;
 };
 
-type SectionKey = 'all' | 'campaign' | 'finance' | 'checklist' | 'sponsors' | 'oc' | 'general';
+type SectionKey = 'finance' | 'campaign' | 'checklist' | 'sponsors' | 'oc' | 'general';
 
-const SECTION_LABEL: Record<Exclude<SectionKey, 'all'>, string> = {
-  campaign: 'Campaña',
+/** Orden de los grupos: lo que más se abre primero. */
+const SECTION_LABEL: Record<SectionKey, string> = {
   finance: 'Corrida',
+  campaign: 'Campaña',
   checklist: 'Formatos',
   sponsors: 'Convenios',
   oc: 'Órdenes de compra',
@@ -50,7 +51,7 @@ function isPdf(f: EventFile) {
   return f.kind === 'pdf' || /\.pdf$/i.test(f.fileName);
 }
 
-function sectionOf(f: EventFile): Exclude<SectionKey, 'all'> {
+function sectionOf(f: EventFile): SectionKey {
   if (f.module === CAMPAIGN_FILE_MODULE) return 'campaign';
   if (f.module === FINANCE_FILE_MODULE) return 'finance';
   if (f.module === CHECKLIST_FILE_MODULE || f.checklistId) return 'checklist';
@@ -59,22 +60,15 @@ function sectionOf(f: EventFile): Exclude<SectionKey, 'all'> {
   return 'general';
 }
 
-function fileKind(f: EventFile): 'xlsx' | 'pdf' | 'file' {
-  return isSheet(f) ? 'xlsx' : isPdf(f) ? 'pdf' : 'file';
-}
-
-function when(iso?: string) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
-}
+const DOCX_ACCEPT = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /**
- * Documentos del evento.
+ * Documentos del evento (megapasada 16).
  *
- * Una lista con filtro por sección; el editor o la vista previa se abren bajo
- * el archivo. Antes había tres paneles apilados arriba (documento, editor,
- * vista previa), cuatro tarjetas de creación con su microcopy y el inventario
- * agrupado repitiendo la sección en cada tarjeta.
+ * Una sola lista en un mosaico, agrupada por sección («Escritos», «Corrida», «Campaña»…).
+ * Cada renglón enseña a lo más «Ver» y la edición; convertir, descargar y mandar a la
+ * papelera viven en «⋯». El visor o el editor se abre debajo del renglón. Un solo botón
+ * principal («Subir archivo»); escribir o importar un documento, en «⋯» junto a él.
  */
 export function EventFilesPanel({
   eventId,
@@ -87,12 +81,13 @@ export function EventFilesPanel({
   onDeleteFile,
   onFilesChanged,
 }: EventFilesPanelProps) {
-  const [section, setSection] = useState<SectionKey>('all');
   const [editing, setEditing] = useState<EventFile | null>(null);
   const [docs, setDocs] = useState<EventDocumentRow[]>([]);
+  const [docsError, setDocsError] = useState<unknown>(null);
   const [openDoc, setOpenDoc] = useState<EventDocumentRow | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const docxRef = useRef<HTMLInputElement | null>(null);
 
   const canEdit = !closed;
   const checklistTitle = useMemo(() => {
@@ -100,25 +95,30 @@ export function EventFilesPanel({
     return (id?: string | null) => (id ? map.get(id) : undefined);
   }, [checklists]);
 
-  const counts = useMemo(() => {
-    const acc: Record<string, number> = {};
+  const groups = useMemo(() => {
+    const acc = new Map<SectionKey, EventFile[]>();
     for (const f of files) {
       const k = sectionOf(f);
-      acc[k] = (acc[k] || 0) + 1;
+      acc.set(k, [...(acc.get(k) ?? []), f]);
     }
-    return acc;
+    return (Object.keys(SECTION_LABEL) as SectionKey[])
+      .filter((k) => acc.get(k)?.length)
+      .map((k) => ({ key: k, label: SECTION_LABEL[k], files: acc.get(k)! }));
   }, [files]);
 
-  const visible = useMemo(
-    () => (section === 'all' ? files : files.filter((f) => sectionOf(f) === section)),
-    [files, section],
-  );
+  // La falla de los escritos no se esconde como lista vacía: se dice en una línea y se reintenta.
+  const loadDocs = useCallback(async () => {
+    try {
+      setDocs(await api<EventDocumentRow[]>(`/documents/event/${eventId}`));
+      setDocsError(null);
+    } catch (e) {
+      setDocsError(e);
+    }
+  }, [eventId]);
 
   useEffect(() => {
-    api<EventDocumentRow[]>(`/documents/event/${eventId}`)
-      .then(setDocs)
-      .catch(() => setDocs([]));
-  }, [eventId]);
+    void loadDocs();
+  }, [loadDocs]);
 
   // El aviso de un documento (`?doc=`) o de un archivo (`?file=`) lo abre aquí, a la vista.
   const params = useSearchParams();
@@ -136,7 +136,6 @@ export function EventFilesPanel({
     if (!focusFile) return;
     const file = files.find((f) => f.id === focusFile);
     if (!file) return;
-    setSection('all');
     setPreviewFile(file);
     const t = window.setTimeout(() => document.getElementById(`file-${file.id}`)?.scrollIntoView({ block: 'center' }), 80);
     return () => window.clearTimeout(t);
@@ -156,7 +155,7 @@ export function EventFilesPanel({
       setDocs((prev) => [doc, ...prev]);
       setOpenDoc(doc);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo importar el Word');
+      setError(userMessage(e, 'importar el Word'));
     } finally {
       setBusy('');
     }
@@ -173,7 +172,7 @@ export function EventFilesPanel({
       setDocs((prev) => [doc, ...prev]);
       setOpenDoc(doc);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo crear el documento');
+      setError(userMessage(e, 'crear el documento'));
     } finally {
       setBusy('');
     }
@@ -185,12 +184,13 @@ export function EventFilesPanel({
     try {
       const blocks = await pdfToBlocks(file.url);
       if (
-        !blocks.some((b: any) =>
-          (b?.type === 'table' && Array.isArray((b as any).rows) && (b as any).rows.flat().some((s: any) => String(s || '').trim()))
-          || (typeof (b as any)?.text === 'string' && (b as any).text.trim())
+        !blocks.some(
+          (b: any) =>
+            (b?.type === 'table' && Array.isArray((b as any).rows) && (b as any).rows.flat().some((s: any) => String(s || '').trim())) ||
+            (typeof (b as any)?.text === 'string' && (b as any).text.trim()),
         )
       ) {
-        setError(`«${file.fileName}» no trae texto seleccionable (parece escaneado).`);
+        setError(`«${file.fileName}» no trae texto seleccionable (parece escaneado). Súbelo como Word o escríbelo como documento.`);
         return;
       }
       const doc = await api<EventDocumentRow>('/documents', {
@@ -208,46 +208,39 @@ export function EventFilesPanel({
       setEditing(null);
       setPreviewFile(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo convertir el PDF');
+      setError(userMessage(e, 'convertir el PDF'));
     } finally {
       setBusy('');
     }
   }
 
-  const segOptions = [
-    { key: 'all' as const, label: 'Todos', count: files.length },
-    ...(Object.keys(SECTION_LABEL) as Array<Exclude<SectionKey, 'all'>>)
-      .filter((k) => counts[k])
-      .map((k) => ({ key: k, label: SECTION_LABEL[k], count: counts[k] })),
-  ];
+  const total = docs.length + files.length;
+  const nothing = !total && !docsError;
 
   return (
-    <div className="sx-stack">
+    <div className="sx-stack fl-panel">
       <SectionHead
         title="Documentos"
-        sub={`${docs.length ? `${docs.length} escritos · ` : ''}${files.length} ${files.length === 1 ? 'archivo' : 'archivos'}`}
+        sub={total ? `${total} ${total === 1 ? 'documento' : 'documentos'}` : undefined}
       >
         {canEdit ? (
           <>
-            <label className="btn ghost btn-sm hub-upload">
-              Subir archivo
-              <input
-                type="file"
-                hidden
-                accept=".pdf,.xlsx,.xls,.csv,image/*"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) void onUpload(f);
-                }}
-              />
-            </label>
-            <label className="btn-quiet hub-upload">
+            <TaskMenu
+              label="Más formas de agregar"
+              items={[
+                { label: 'Escribir documento', onSelect: () => void createDoc() },
+                { label: 'Importar Word', onSelect: () => docxRef.current?.click() },
+              ]}
+            />
+            {/* El Word se elige desde «⋯»; el campo vive aquí, oculto. */}
+            <label className="fl-hidden-input" aria-hidden>
               Importar Word
               <input
+                ref={docxRef}
                 type="file"
                 hidden
-                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                tabIndex={-1}
+                accept={DOCX_ACCEPT}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = '';
@@ -255,52 +248,73 @@ export function EventFilesPanel({
                 }}
               />
             </label>
-            <button className="btn btn-sm" type="button" disabled={busy === 'doc'} onClick={createDoc}>
-              {busy === 'doc' ? 'Creando…' : '+ Documento'}
-            </button>
+            <UploadButton variant="primary" size="sm" accept=".pdf,.xlsx,.xls,.csv,image/*" onPick={([f]) => onUpload(f)}>
+              Subir archivo
+            </UploadButton>
           </>
         ) : null}
       </SectionHead>
 
+      {busy === 'doc' || busy === 'docx' ? (
+        <p className="fl-status" role="status">
+          {busy === 'doc' ? 'Creando el documento…' : 'Importando el Word…'}
+        </p>
+      ) : null}
+
       {error ? (
-        <p className="hub-error" role="alert">
+        <p className="fl-error" role="alert">
           {error}
         </p>
       ) : null}
 
-      {!docs.length && !files.length ? (
+      {nothing ? (
         <div className="surface">
           <EmptyLite
             icon="▤"
-            title="Sin documentos"
-            text={canEdit ? 'Escribe un acta, importa un Word o sube un archivo.' : undefined}
-          />
+            title="Aún no hay documentos del evento"
+            text={
+              canEdit
+                ? 'Aquí viven la corrida, la campaña, los contratos y las actas. Sube el primero o escribe un acta en «⋯».'
+                : 'Cuando el equipo suba la corrida, la campaña o los contratos, aparecerán aquí.'
+            }
+          >
+            {canEdit ? (
+              <UploadButton accept=".pdf,.xlsx,.xls,.csv,image/*" onPick={([f]) => onUpload(f)}>
+                Subir el primer archivo
+              </UploadButton>
+            ) : null}
+          </EmptyLite>
         </div>
-      ) : null}
+      ) : (
+        <FileTile label="Documentos del evento">
+          {docsError ? (
+            <ErrorState compact title="No pudimos cargar los escritos del evento" error={docsError} onRetry={loadDocs} />
+          ) : null}
 
-      {docs.length ? (
-        <div className="hub-list">
-          {docs.map((d) => {
-            const open = openDoc?.id === d.id;
-            return (
-              <div key={d.id} id={`doc-${d.id}`} className={`hub-item ${open ? 'is-open' : ''}`}>
-                <FileRow
-                  kind="file"
-                  name={d.title}
-                  meta={`Documento · v${d.version}${d.updatedBy ? ` · ${d.updatedBy.fullName}` : ''}`}
-                >
-                  <button className="btn-quiet" type="button" onClick={() => setOpenDoc(open ? null : d)}>
-                    {open ? 'Cerrar' : canEdit ? 'Escribir' : 'Ver'}
-                  </button>
-                  {d.pdfUrl ? (
-                    <a className="btn-quiet" href={d.pdfUrl} target="_blank" rel="noreferrer">
-                      PDF
-                    </a>
-                  ) : null}
-                </FileRow>
-                {open ? (
-                  <div className="surface hub-pane">
-                    <div className="hub-pane__body">
+          {docs.length ? (
+            <FileGroup title="Escritos" count={docs.length}>
+              {docs.map((d) => {
+                const open = openDoc?.id === d.id;
+                return (
+                  <FileItem
+                    key={d.id}
+                    id={`doc-${d.id}`}
+                    kind="doc"
+                    name={d.title}
+                    meta={[`v${d.version}`, d.updatedBy?.fullName].filter(Boolean).join(' · ')}
+                    open={open}
+                    actions={
+                      <button className="btn-quiet" type="button" aria-expanded={open} onClick={() => setOpenDoc(open ? null : d)}>
+                        {open ? 'Cerrar' : canEdit ? 'Escribir' : 'Ver'}
+                      </button>
+                    }
+                    menu={
+                      d.pdfUrl
+                        ? [{ label: 'Descargar PDF', onSelect: () => window.open(d.pdfUrl!, '_blank', 'noopener') }]
+                        : undefined
+                    }
+                  >
+                    {open ? (
                       <DocEditor
                         doc={d}
                         canEdit={canEdit}
@@ -316,195 +330,182 @@ export function EventFilesPanel({
                         }}
                         onClose={() => setOpenDoc(null)}
                       />
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-
-      {files.length ? (
-        <>
-          {segOptions.length > 2 ? (
-            <Seg label="Sección de los archivos" value={section} onChange={setSection} options={segOptions} />
+                    ) : null}
+                  </FileItem>
+                );
+              })}
+            </FileGroup>
           ) : null}
 
-          <div className="hub-list">
-            {visible.map((f) => {
-              const previewing = previewFile?.id === f.id;
-              const isEditing = editing?.id === f.id;
-              const editable = canEdit && (isSheet(f) || isPdf(f));
-              const label = checklistTitle(f.checklistId) || SECTION_LABEL[sectionOf(f)];
-              return (
-                <div key={f.id} id={`file-${f.id}`} className={`hub-item ${previewing || isEditing ? 'is-open' : ''}`}>
-                  <FileRow
-                    kind={fileKind(f)}
+          {groups.map((g) => (
+            <FileGroup key={g.key} title={g.label} count={g.files.length}>
+              {g.files.map((f) => {
+                const previewing = previewFile?.id === f.id;
+                const isEditing = editing?.id === f.id;
+                const editable = canEdit && (isSheet(f) || isPdf(f));
+                const label = checklistTitle(f.checklistId);
+                const menu = [
+                  ...(isPdf(f) && canEdit
+                    ? [{ label: busy === f.id ? 'Convirtiendo…' : 'Convertir a documento', onSelect: () => void pdfToDoc(f) }]
+                    : []),
+                  { label: 'Descargar', onSelect: () => window.open(f.url, '_blank', 'noopener') },
+                  ...(canEdit ? [{ label: 'Mover a la papelera', danger: true, onSelect: () => void onDeleteFile(f.id) }] : []),
+                ];
+                return (
+                  <FileItem
+                    key={f.id}
+                    id={`file-${f.id}`}
+                    kind={fileKindOf(f.fileName, f.kind)}
                     name={f.fileName}
-                    meta={[label, when(f.createdAt)].filter(Boolean).join(' · ')}
-                  >
-                    <button
-                      className="btn-quiet"
-                      type="button"
-                      onClick={() => {
-                        setEditing(null);
-                        setPreviewFile(previewing ? null : f);
-                      }}
-                    >
-                      {previewing ? 'Ocultar' : 'Ver'}
-                    </button>
-                    {editable ? (
-                      <button
-                        className="btn-quiet"
-                        type="button"
-                        onClick={() => {
-                          setPreviewFile(null);
-                          setEditing(isEditing ? null : f);
-                        }}
-                      >
-                        {isEditing ? 'Cerrar' : isSheet(f) ? 'Editar' : 'Escribir encima'}
-                      </button>
-                    ) : null}
-                    {isPdf(f) && canEdit ? (
-                      <button
-                        className="btn-quiet"
-                        type="button"
-                        disabled={busy === f.id}
-                        title="Pasa el texto del PDF a un documento editable"
-                        onClick={() => pdfToDoc(f)}
-                      >
-                        {busy === f.id ? 'Convirtiendo…' : 'A documento'}
-                      </button>
-                    ) : null}
-                    <a className="btn-quiet" href={f.url} target="_blank" rel="noreferrer">
-                      Abrir
-                    </a>
-                    {canEdit ? (
-                      <button
-                        className="icon-btn icon-btn--danger"
-                        type="button"
-                        aria-label={`Eliminar ${f.fileName}`}
-                        onClick={() => onDeleteFile(f.id)}
-                      >
-                        ×
-                      </button>
-                    ) : null}
-                  </FileRow>
-
-                  {isEditing ? (
-                    <div className="surface hub-pane">
-                      <div className="hub-pane__head">
-                        <p className="hub-pane__title">Editando · {f.fileName}</p>
-                        <button className="icon-btn" type="button" aria-label="Cerrar" onClick={() => setEditing(null)}>
-                          ×
+                    meta={[label, fileDay(f.createdAt)].filter(Boolean).join(' · ')}
+                    open={previewing || isEditing}
+                    actions={
+                      <>
+                        <button
+                          className="btn-quiet"
+                          type="button"
+                          aria-expanded={previewing && !isEditing}
+                          onClick={() => {
+                            setEditing(null);
+                            setPreviewFile(previewing ? null : f);
+                          }}
+                        >
+                          {previewing && !isEditing ? 'Ocultar' : 'Ver'}
                         </button>
-                      </div>
-                      <div className="hub-pane__body">
-                        {isSheet(f) ? (
-                          <SheetEditor
-                            key={f.id}
-                            url={f.url}
-                            fileName={f.fileName}
-                            fileId={f.id}
-                            canEdit={canEdit}
-                            variant={
-                              f.module === CAMPAIGN_FILE_MODULE
-                                ? 'campaign'
-                                : f.module === FINANCE_FILE_MODULE
-                                  ? 'finance'
-                                  : 'default'
-                            }
-                            onSave={replaceEventFile(f.id)}
-                            onSaveCells={patchEventFileCells(f.id)}
-                            panelEditable={f.panelEditable !== false}
-                            blockReason={f.panelBlockReason}
-                            onSaved={onFilesChanged}
-                          />
-                        ) : (
-                          <PdfEditor
-                            key={f.id}
-                            url={f.url}
-                            fileName={f.fileName}
-                            canEdit={canEdit}
-                            onSave={replaceEventFile(f.id)}
-                            onSaved={onFilesChanged}
-                          />
-                        )}
-                      </div>
-                    </div>
-                  ) : null}
+                        {editable ? (
+                          <button
+                            className="btn-quiet"
+                            type="button"
+                            aria-expanded={isEditing}
+                            onClick={() => {
+                              setPreviewFile(null);
+                              setEditing(isEditing ? null : f);
+                            }}
+                          >
+                            {isEditing ? 'Cerrar' : isSheet(f) ? 'Editar' : 'Escribir encima'}
+                          </button>
+                        ) : null}
+                      </>
+                    }
+                    menu={menu}
+                  >
+                    {isEditing ? (
+                      isSheet(f) ? (
+                        <SheetEditor
+                          key={f.id}
+                          url={f.url}
+                          fileName={f.fileName}
+                          fileId={f.id}
+                          canEdit={canEdit}
+                          variant={
+                            f.module === CAMPAIGN_FILE_MODULE ? 'campaign' : f.module === FINANCE_FILE_MODULE ? 'finance' : 'default'
+                          }
+                          onSave={replaceEventFile(f.id)}
+                          onSaveCells={patchEventFileCells(f.id)}
+                          panelEditable={f.panelEditable !== false}
+                          blockReason={f.panelBlockReason}
+                          onSaved={onFilesChanged}
+                        />
+                      ) : (
+                        <PdfEditor
+                          key={f.id}
+                          url={f.url}
+                          fileName={f.fileName}
+                          canEdit={canEdit}
+                          onSave={replaceEventFile(f.id)}
+                          onSaved={onFilesChanged}
+                        />
+                      )
+                    ) : previewing ? (
+                      <FileViewer url={f.url} fileName={f.fileName} kind={f.kind} cacheKey={f.createdAt} fileId={f.id} />
+                    ) : null}
+                  </FileItem>
+                );
+              })}
+            </FileGroup>
+          ))}
+        </FileTile>
+      )}
 
-                  {previewing && !isEditing ? (
-                    <div className="surface hub-pane">
-                      <div className="hub-pane__body">
-                        <FileViewer url={f.url} fileName={f.fileName} kind={f.kind} cacheKey={f.createdAt} fileId={f.id} />
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-            {!visible.length ? <p className="t-muted t-small">Sin archivos en esta sección.</p> : null}
-          </div>
-          <TrashBlock eventId={eventId} onFilesChanged={onFilesChanged} />
-        </>
-      ) : null}
+      {canEdit ? <TrashBlock eventId={eventId} onFilesChanged={onFilesChanged} /> : null}
     </div>
   );
 }
 
+type TrashRow = { id: string; fileName: string; deletedAt?: string | null };
+
+/** Papelera: la lista se pide la primera vez que se abre, no en cada visita a la pestaña. */
 function TrashBlock({ eventId, onFilesChanged }: { eventId: string; onFilesChanged: () => void | Promise<void> }) {
-  const [rows, setRows] = useState<Array<{ id: string; fileName: string; deletedAt?: string | null }>>([]);
-  const [busy, setBusy] = useState<string>('');
-  useEffect(() => {
-    let alive = true;
-    api(`/uploads/event/${eventId}/deleted`)
-      .then((r) => {
-        if (alive) setRows(Array.isArray(r) ? r : []);
-      })
-      .catch(() => setRows([]));
-    return () => {
-      alive = false;
-    };
+  const [rows, setRows] = useState<TrashRow[] | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [busy, setBusy] = useState('');
+  const [rowError, setRowError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api<TrashRow[]>(`/uploads/event/${eventId}/deleted`);
+      setRows(Array.isArray(r) ? r : []);
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e);
+    }
   }, [eventId]);
-  if (!rows.length) return null;
+
+  async function restore(f: TrashRow) {
+    setBusy(f.id);
+    setRowError('');
+    try {
+      await api(`/uploads/${f.id}/restore`, { method: 'POST' });
+      await load();
+      await onFilesChanged();
+    } catch (e) {
+      setRowError(userMessage(e, `restaurar «${f.fileName}»`));
+    } finally {
+      setBusy('');
+    }
+  }
+
   return (
-    <details className="disclose">
-      <summary>Papelera ({rows.length})</summary>
-      <div className="sx-stack">
-        <div className="dtable-wrap">
-          <table className="dtable">
-            <tbody>
+    <details
+      className="disclose fl-trash"
+      onToggle={(e) => {
+        if ((e.currentTarget as HTMLDetailsElement).open && rows === null) void load();
+      }}
+    >
+      <summary>Papelera{rows?.length ? ` (${rows.length})` : ''}</summary>
+      <div className="fl-trash__body">
+        {loadError ? (
+          <ErrorState compact title="No pudimos abrir la papelera" error={loadError} onRetry={load} />
+        ) : rows === null ? (
+          <p className="fl-status" role="status">
+            Abriendo la papelera…
+          </p>
+        ) : !rows.length ? (
+          <p className="fl-status">La papelera está vacía. Lo que mandes aquí se puede restaurar.</p>
+        ) : (
+          <FileTile label="Papelera">
+            {rowError ? (
+              <p className="fl-error" role="alert">
+                {rowError}
+              </p>
+            ) : null}
+            <FileGroup>
               {rows.map((f) => (
-                <tr key={f.id}>
-                  <td>{f.fileName}</td>
-                  <td className="is-muted t-small">{f.deletedAt ? new Date(f.deletedAt).toLocaleString('es-MX') : ''}</td>
-                  <td className="col-act">
-                    <button
-                      className="btn-quiet"
-                      type="button"
-                      disabled={busy === f.id}
-                      onClick={async () => {
-                        setBusy(f.id);
-                        try {
-                          await api(`/uploads/${f.id}/restore`, { method: 'POST' });
-                          const next = await api(`/uploads/event/${eventId}/deleted`);
-                          setRows(Array.isArray(next) ? next : []);
-                          await onFilesChanged();
-                        } finally {
-                          setBusy('');
-                        }
-                      }}
-                    >
+                <FileItem
+                  key={f.id}
+                  kind={fileKindOf(f.fileName)}
+                  name={f.fileName}
+                  meta={f.deletedAt ? `Se quitó el ${fileDay(f.deletedAt)}` : undefined}
+                  actions={
+                    <button className="btn-quiet" type="button" disabled={busy === f.id} onClick={() => void restore(f)}>
                       {busy === f.id ? 'Restaurando…' : 'Restaurar'}
                     </button>
-                  </td>
-                </tr>
+                  }
+                />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </FileGroup>
+          </FileTile>
+        )}
       </div>
     </details>
   );

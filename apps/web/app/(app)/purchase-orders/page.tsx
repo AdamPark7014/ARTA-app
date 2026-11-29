@@ -4,15 +4,19 @@ import Link from 'next/link';
 import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
-import { PageHeader } from '@/components/ui/PageChrome';
-import { LoadingBlock } from '@/components/ui/LoadingBlock';
-import { EmptyLite, Pill, quietTone, Seg } from '@/components/ui/Lite';
+import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
+import { EmptyLite, Pill } from '@/components/ui/Lite';
 import { FigureStrip } from '@/components/ui/FigureStrip';
-import { PayDaysNote } from '@/components/purchase-orders/PoWindowBanner';
+import { ErrorState, Skeleton } from '@/components/ui/LoadState';
+import { UploadButton } from '@/components/ui/UploadButton';
+import { askConfirm } from '@/components/ui/AskDialog';
+import { PayDaysNote, safePoWindow } from '@/components/purchase-orders/PoWindowBanner';
 import { PoStateChips } from '@/components/purchase-orders/PoStateChips';
+import { uploadPoProof } from '@/components/purchase-orders/PoProofsBlock';
+import { NewOrderPicker } from '@/components/purchase-orders/NewOrderPicker';
 import { PoDetail } from '@/components/events/EventPurchaseOrdersPanel';
 import type { Po } from '@/components/events/event-detail.types';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { mxn } from '@/lib/price-list';
 import { payBlockedLabel, payDaysLabel, usePoWindow } from '@/lib/po-window';
 import {
@@ -21,7 +25,6 @@ import {
   poIsPending,
   poNeedsProof,
   poSectionOfState,
-  poSectionOptions,
   poSectionStats,
   poStateChips,
   poStatePill,
@@ -63,13 +66,15 @@ const CLOSED_EVENT = new Set(['CLOSED', 'CANCELLED']);
 const LATE_DAYS = 7;
 
 const EMPTY_SECTION: Record<PoSection, string> = {
-  auth: 'Nada por autorizar.',
-  pay: 'Nada por pagar.',
+  auth: 'Nada por autorizar. Lo nuevo aparece aquí en cuanto compras lo pide.',
+  pay: 'Nada por pagar. Lo que autorices pasa aquí.',
   paid: 'Aún no hay órdenes pagadas.',
   all: 'Sin órdenes.',
 };
 
 const plural = (n: number) => `${n} ${n === 1 ? 'orden' : 'órdenes'}`;
+const days = (n: number) => (n === 0 ? 'hoy' : `${n} ${n === 1 ? 'día' : 'días'}`);
+const vendorOf = (r: PoRow) => r.vendorName?.trim() || 'sin proveedor';
 
 /** `?seccion=pay`: la liga del inicio abre la torre en una sección. */
 const PO_SECTIONS: readonly PoSection[] = ['auth', 'pay', 'paid', 'all'];
@@ -84,7 +89,7 @@ export default function PurchaseOrdersPage() {
       fallback={
         <AppShell title="Órdenes de compra">
           <div className="sx-stack page-workspace oc-page">
-            <LoadingBlock rows={5} label="Cargando órdenes…" />
+            <Skeleton shape="table" label="Cargando órdenes" />
           </div>
         </AppShell>
       }
@@ -94,24 +99,30 @@ export default function PurchaseOrdersPage() {
   );
 }
 
+type Notice = { text: string; tone: 'ok' | 'error' };
+
 /**
- * Todas las órdenes de la entidad: qué falta autorizar, qué falta pagar y qué
- * ya salió. Revisión 11-09-2026 — sin gráficas ni seis KPIs: tres cifras, las
- * secciones y la tabla.
+ * Todas las órdenes de la entidad: qué falta autorizar, qué falta pagar y qué ya
+ * salió. Megapasada 22: los tres mosaicos SON el filtro (la tinta sigue a la sección
+ * elegida), la tabla dice solo lo que la sección no dice ya, cada fila trae su acción
+ * en contorno y la pantalla tiene un solo botón relleno («Nueva orden»).
  */
 function PurchaseOrdersPageInner() {
   const { entity, user } = useUser();
   const searchParams = useSearchParams();
   /** Una cadena y no el objeto: cambia solo cuando cambia la URL, y con eso se vuelve a leer. */
   const paramsKey = searchParams.toString();
-  const canAuthorize = userHasPermission(user?.roleKey || '', user?.permissions || [], ['po.authorize', 'everything']);
-  const canMarkPaid = userHasPermission(user?.roleKey || '', user?.permissions || [], ['po.mark_paid', 'everything']);
-  const win = usePoWindow();
+  const roleKey = user?.roleKey || '';
+  const perms = user?.permissions || [];
+  const canAuthorize = userHasPermission(roleKey, perms, ['po.authorize', 'everything']);
+  const canMarkPaid = userHasPermission(roleKey, perms, ['po.mark_paid', 'everything']);
+  const canCreate = userHasPermission(roleKey, perms, ['po.edit', 'everything']);
+  // Un dato auxiliar con forma rara no tumba la pantalla (rendimiento-09).
+  const win = safePoWindow(usePoWindow());
   const blocked = payBlockedLabel(win);
 
   const [rows, setRows] = useState<PoRow[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [section, setSection] = useState<PoSection | null>(null);
   /** Filtro por estado preciso (chips); `?estado=no_proof` lo trae puesto desde el inicio. */
   const [stateFilter, setStateFilter] = useState<PoStateKey | null>(null);
@@ -120,37 +131,35 @@ function PurchaseOrdersPageInner() {
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, Po>>({});
-  const [loadingDetail, setLoadingDetail] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{
-    text: string;
-    tone: 'ok' | 'error';
-  } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [picking, setPicking] = useState(false);
 
   /** Cambiar de sección quita el chip si ese estado no vive en ella. */
   function pickSection(k: PoSection) {
     setSection(k);
+    setOpenId(null);
     setStateFilter((cur) => (cur && k !== 'all' && poSectionOfState(cur) !== k ? null : cur));
   }
 
-  async function load() {
+  /** `quiet`: recarga de fondo tras una acción; si falla, se quedan los datos que ya hay. */
+  async function load(quiet = false) {
     try {
       const data = await api<PoAnalytics>(`/analytics/purchase-orders?entity=${entity}`);
-      setRows(data?.orders ?? []);
-      setLoadError('');
+      setRows(Array.isArray(data?.orders) ? data.orders : []);
+      setLoadError(null);
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'No se pudieron cargar las órdenes');
-    } finally {
-      setLoading(false);
+      if (!quiet) setLoadError(e);
     }
   }
 
   useEffect(() => {
-    setLoading(true);
     setRows(null);
+    setLoadError(null);
     setSection(null);
     setOpenId(null);
-    load().catch(console.error);
+    void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity]);
 
@@ -168,7 +177,8 @@ function PurchaseOrdersPageInner() {
       if (isPoSection(seccion)) setSection(seccion);
     }
     setLinkedPo(params.get('po'));
-  }, [paramsKey, entity]);
+    if (params.get('nueva') === '1' && canCreate) setPicking(true);
+  }, [paramsKey, entity, canCreate]);
 
   useEffect(() => {
     if (!linkedPo || !rows) return;
@@ -177,22 +187,19 @@ function PurchaseOrdersPageInner() {
     if (!row) return;
     setStateFilter(null);
     setSection('all');
-    openDetail(row).catch(console.error);
+    void openDetail(row);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkedPo, rows]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 5000);
-    return () => clearTimeout(t);
-  }, [notice]);
-
   const stats = useMemo(() => poSectionStats(rows ?? []), [rows]);
-  const current: PoSection = section ?? (stats.auth.count > 0 ? 'auth' : 'all');
+  const current: PoSection = section ?? (stats.auth.count > 0 ? 'auth' : stats.pay.count > 0 ? 'pay' : 'all');
 
   const inSection = useMemo(() => (rows ?? []).filter((r) => poInSection(r.status, current)), [rows, current]);
   /** Chips: qué le falta a las órdenes de esta sección, con cuántas hay en cada estado. */
   const chips = useMemo(() => poStateChips(inSection.map((r) => poStateView(r))), [inSection]);
+  /** La columna Estado solo informa cuando en la sección conviven estados distintos. */
+  const showState = current === 'all' || chips.length > 1;
+  const cols = showState ? 5 : 4;
 
   const visible = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -209,24 +216,9 @@ function PurchaseOrdersPageInner() {
 
   /** Las órdenes visibles, agrupadas por evento: el nombre del show sale una vez, con su suma. */
   const groups = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        eventId: string;
-        eventName: string;
-        rows: PoRow[];
-        sum: number;
-        oldest: number;
-      }
-    >();
+    const map = new Map<string, { eventId: string; eventName: string; rows: PoRow[]; sum: number; oldest: number }>();
     for (const r of visible) {
-      const g = map.get(r.eventId) ?? {
-        eventId: r.eventId,
-        eventName: r.eventName,
-        rows: [],
-        sum: 0,
-        oldest: 0,
-      };
+      const g = map.get(r.eventId) ?? { eventId: r.eventId, eventName: r.eventName, rows: [], sum: 0, oldest: 0 };
       g.rows.push(r);
       g.sum += r.amount;
       g.oldest = Math.max(g.oldest, r.ageDays);
@@ -235,6 +227,15 @@ function PurchaseOrdersPageInner() {
     // Primero el evento con la orden que más lleva esperando.
     return [...map.values()].sort((a, b) => b.oldest - a.oldest || b.sum - a.sum);
   }, [visible]);
+
+  /** Las que se pueden autorizar de un jalón: pendientes, visibles y de eventos abiertos. */
+  const authorizable = useMemo(
+    () =>
+      canAuthorize && current === 'auth'
+        ? visible.filter((r) => poIsPending(r.status) && !(r.eventStatus && CLOSED_EVENT.has(r.eventStatus)))
+        : [],
+    [visible, current, canAuthorize],
+  );
 
   /** La frase del encabezado: qué pasa hoy con las órdenes. */
   const lead = useMemo(() => {
@@ -245,8 +246,7 @@ function PurchaseOrdersPageInner() {
       return (
         <>
           <strong>
-            {stats.auth.count} {stats.auth.count === 1 ? 'espera' : 'esperan'}{' '}
-            {canAuthorize ? 'tu autorización' : 'autorización'}.
+            {stats.auth.count} {stats.auth.count === 1 ? 'espera' : 'esperan'} {canAuthorize ? 'tu autorización' : 'autorización'}.
           </strong>
           {lateText}
         </>
@@ -280,78 +280,139 @@ function PurchaseOrdersPageInner() {
   async function openDetail(row: PoRow) {
     setOpenId(row.id);
     if (details[row.id]) return;
-    setLoadingDetail(row.id);
+    setDetailError((prev) => ({ ...prev, [row.id]: '' }));
     try {
       await fetchEventOrders(row.eventId);
     } catch (e) {
-      setNotice({
-        text: e instanceof Error ? e.message : 'No se pudo abrir el detalle',
-        tone: 'error',
-      });
-    } finally {
-      setLoadingDetail(null);
+      setDetailError((prev) => ({ ...prev, [row.id]: userMessage(e, 'abrir el detalle') }));
     }
   }
 
   function toggle(row: PoRow) {
     if (openId === row.id) setOpenId(null);
-    else openDetail(row).catch(console.error);
+    else void openDetail(row);
+  }
+
+  /** Cambia la fila en su lugar (sin recargar toda la lista ni perder la que se miraba). */
+  function patchRow(id: string, patch: Partial<PoRow>) {
+    // `state` venía del API con el estatus viejo: se descarta y se arma con el nuevo.
+    setRows((prev) => (prev ? prev.map((r) => (r.id === id ? { ...r, ...patch, state: null } : r)) : prev));
+  }
+
+  async function patchStatus(row: PoRow, status: 'AUTHORIZED' | 'PAID') {
+    await api(`/purchase-orders/${row.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+    patchRow(row.id, { status });
   }
 
   async function setStatus(row: PoRow, status: 'AUTHORIZED' | 'PAID') {
     setBusy(row.id);
     setNotice(null);
     try {
-      await api(`/purchase-orders/${row.id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
+      await patchStatus(row, status);
+      const payDays = payDaysLabel(win);
       setNotice({
-        text: status === 'PAID' ? 'Orden pagada' : 'Orden autorizada',
         tone: 'ok',
+        text:
+          status === 'PAID'
+            ? `Registraste el pago de ${vendorOf(row)} por ${mxn(row.amount)}. Ya está en «Pagadas».`
+            : `Autorizaste la orden de ${vendorOf(row)}. Ya está en «Por pagar»${payDays ? `; se paga ${payDays}` : ''}.`,
       });
-      await Promise.all([
-        load(),
-        details[row.id] ? fetchEventOrders(row.eventId).catch(() => undefined) : Promise.resolve(),
-      ]);
+      void Promise.all([load(true), details[row.id] ? fetchEventOrders(row.eventId).catch(() => undefined) : null]);
     } catch (e) {
-      setNotice({
-        text: e instanceof Error ? e.message : 'No se pudo actualizar la orden',
-        tone: 'error',
-      });
+      setNotice({ tone: 'error', text: userMessage(e, status === 'PAID' ? 'registrar el pago' : 'autorizar la orden') });
     } finally {
       setBusy(null);
     }
   }
 
+  async function authorizeAll() {
+    const list = authorizable;
+    if (!list.length) return;
+    const total = list.reduce((s, r) => s + r.amount, 0);
+    const ok = await askConfirm({
+      title: `¿Autorizar las ${list.length} órdenes?`,
+      body: `Suman ${mxn(total)}. Pasan a «Por pagar» y quien las pidió recibe el aviso.`,
+      confirmLabel: `Autorizar ${list.length}`,
+    });
+    if (!ok) return;
+    setBusy('all');
+    setNotice(null);
+    let done = 0;
+    let doneAmount = 0;
+    let firstError: unknown = null;
+    // En serie: el API registra quién autorizó cada una y avisa una por una.
+    for (const r of list) {
+      try {
+        await patchStatus(r, 'AUTHORIZED');
+        done += 1;
+        doneAmount += r.amount;
+      } catch (e) {
+        firstError ??= e;
+      }
+    }
+    setBusy(null);
+    if (firstError) {
+      setNotice({
+        tone: 'error',
+        text: done
+          ? `Autorizaste ${plural(done)} por ${mxn(doneAmount)}; ${list.length - done} no se pudieron. ${userMessage(firstError)}`
+          : userMessage(firstError, 'autorizar las órdenes'),
+      });
+    } else {
+      setNotice({ tone: 'ok', text: `Autorizaste ${plural(done)} por ${mxn(doneAmount)}. Ya están en «Por pagar».` });
+    }
+    void load(true);
+  }
+
+  async function uploadProof(row: PoRow, file: File) {
+    setNotice(null);
+    try {
+      await uploadPoProof({ poId: row.id, eventId: row.eventId, amount: row.amount, file });
+      patchRow(row.id, { proofCount: (row.proofCount ?? 0) + 1 });
+      setNotice({
+        tone: 'ok',
+        text: blocked
+          ? `Subiste el comprobante de ${vendorOf(row)}. Se marca pagada en día de cobro (${blocked.replace(/^Cobro /, '')}).`
+          : `Subiste el comprobante de ${vendorOf(row)}. Ya puedes marcarla pagada.`,
+      });
+      void Promise.all([load(true), details[row.id] ? fetchEventOrders(row.eventId).catch(() => undefined) : null]);
+    } catch (e) {
+      setNotice({ tone: 'error', text: userMessage(e, 'subir el comprobante') });
+    }
+  }
+
   async function refreshRow(row: PoRow) {
-    await Promise.all([fetchEventOrders(row.eventId).catch(() => undefined), load()]);
+    await Promise.all([fetchEventOrders(row.eventId).catch(() => undefined), load(true)]);
   }
 
   async function downloadPdf(po: Po, row: PoRow) {
     setBusy(`pdf-${row.id}`);
     try {
       const { downloadPurchaseOrderPdf } = await import('@/lib/po-pdf');
-      await downloadPurchaseOrderPdf({
-        po,
-        event: { name: row.eventName },
-        payDaysLabel: payDaysLabel(win),
-      });
+      await downloadPurchaseOrderPdf({ po, event: { name: row.eventName }, payDaysLabel: payDaysLabel(win) });
     } catch (e) {
       console.error(e);
-      setNotice({ text: 'No se pudo generar el PDF', tone: 'error' });
+      setNotice({ tone: 'error', text: 'No se pudo generar el PDF. Intenta de nuevo.' });
     } finally {
       setBusy(null);
     }
   }
 
+  /** La acción de la fila, en contorno: el relleno es solo «Nueva orden». */
   function action(row: PoRow) {
     if (row.eventStatus && CLOSED_EVENT.has(row.eventStatus)) return null;
-    const rowBusy = busy === row.id;
+    const rowBusy = busy === row.id || busy === 'all';
+    const who = vendorOf(row);
     if (poIsPending(row.status) && canAuthorize) {
       return (
-        <button type="button" className="btn btn-sm" disabled={rowBusy} onClick={() => setStatus(row, 'AUTHORIZED')}>
-          Autorizar
+        <button
+          type="button"
+          className="btn ghost btn-sm"
+          disabled={rowBusy}
+          aria-label={`Autorizar la orden de ${who}`}
+          onClick={() => setStatus(row, 'AUTHORIZED')}
+        >
+          {busy === row.id ? 'Autorizando…' : 'Autorizar'}
         </button>
       );
     }
@@ -361,9 +422,14 @@ function PurchaseOrdersPageInner() {
       const proofs = d?.proofs?.length ?? row.proofCount ?? 0;
       if (poNeedsProof(method) && proofs === 0) {
         return (
-          <button type="button" className="btn btn-sm" onClick={() => openDetail(row)}>
-            Comprobante
-          </button>
+          <UploadButton
+            accept=".pdf,image/*"
+            size="sm"
+            aria-label={`Subir comprobante de la orden de ${who}`}
+            onPick={([f]) => uploadProof(row, f)}
+          >
+            Subir comprobante
+          </UploadButton>
         );
       }
       if (blocked) {
@@ -374,83 +440,114 @@ function PurchaseOrdersPageInner() {
         );
       }
       return (
-        <button type="button" className="btn btn-sm" disabled={rowBusy} onClick={() => setStatus(row, 'PAID')}>
-          Marcar pagada
+        <button
+          type="button"
+          className="btn ghost btn-sm"
+          disabled={rowBusy}
+          aria-label={`Marcar pagada la orden de ${who}`}
+          onClick={() => setStatus(row, 'PAID')}
+        >
+          {busy === row.id ? 'Guardando…' : 'Marcar pagada'}
         </button>
       );
     }
     return null;
   }
 
+  const figs = rows
+    ? [
+        {
+          label: 'Por autorizar',
+          value: moneyKpi(stats.auth.amount),
+          sub: stats.auth.count
+            ? `${plural(stats.auth.count)} en ${authEvents} ${authEvents === 1 ? 'evento' : 'eventos'}`
+            : 'Nada pendiente',
+          onClick: () => pickSection('auth'),
+          pressed: current === 'auth',
+        },
+        {
+          label: 'Por pagar',
+          value: moneyKpi(stats.pay.amount),
+          sub: stats.pay.count ? plural(stats.pay.count) : 'Nada pendiente',
+          onClick: () => pickSection('pay'),
+          pressed: current === 'pay',
+        },
+        {
+          label: 'Pagadas',
+          value: moneyKpi(stats.paid.amount),
+          sub: plural(stats.paid.count),
+          onClick: () => pickSection('paid'),
+          pressed: current === 'paid',
+        },
+      ]
+    : [];
+
   return (
     <AppShell title="Órdenes de compra">
       <div className="sx-stack page-workspace oc-page">
         <PageHeader
           title="Órdenes de compra"
+          pending={!rows && !loadError}
           lead={lead}
-          description={win?.config.enabled ? <PayDaysNote state={win} /> : undefined}
+          description={
+            win?.config.enabled ? (
+              <span className="oc-paydays-line">
+                <PayDaysNote state={win} />
+                {win.canEdit ? (
+                  <Link className="oc-paydays__edit" href="/settings#dias-de-cobro">
+                    Cambiar días
+                  </Link>
+                ) : null}
+              </span>
+            ) : undefined
+          }
         >
-          {win?.canEdit ? (
-            <Link className="btn-quiet" href="/settings#dias-de-cobro">
-              Configurar días
-            </Link>
+          {canCreate ? (
+            // En el teléfono lo hace el «+» de arriba (lleva a `?nueva=1`): un solo botón relleno a la vista.
+            <button type="button" className="btn btn-sm oc-new" onClick={() => setPicking(true)}>
+              Nueva orden
+            </button>
           ) : null}
         </PageHeader>
 
-        {loading && !rows ? <LoadingBlock rows={5} label="Cargando órdenes…" /> : null}
+        {!rows && loadError ? (
+          <ErrorState title="No pudimos cargar las órdenes de compra" error={loadError} onRetry={() => load()} />
+        ) : null}
 
-        {loadError ? (
-          <p className="oc-flash is-error" role="alert">
-            {loadError}
-          </p>
+        {!rows && !loadError ? (
+          <>
+            <Skeleton shape="figs" count={3} label="Cargando cifras" />
+            <Skeleton shape="table" label="Cargando órdenes" />
+          </>
         ) : null}
 
         {rows && !rows.length ? (
-          <EmptyLite icon="$" title="Sin órdenes de compra" text="Se crean desde la pestaña OC de cada evento.">
-            <Link className="btn ghost btn-sm" href="/events">
-              Ir a eventos
-            </Link>
-          </EmptyLite>
+          <div className="oc-empty">
+            <EmptyLite
+              icon="$"
+              title="Sin órdenes de compra"
+              text="Compras las pide desde cada evento; aquí ves qué falta autorizar, pagar y comprobar."
+            >
+              {canCreate ? (
+                <button type="button" className="btn ghost btn-sm" onClick={() => setPicking(true)}>
+                  Pedir la primera orden
+                </button>
+              ) : (
+                <Link className="btn ghost btn-sm" href="/events">
+                  Ver eventos
+                </Link>
+              )}
+            </EmptyLite>
+          </div>
         ) : null}
 
         {rows && rows.length ? (
           <>
-            <FigureStrip
-              label="Cifras de órdenes de compra"
-              items={[
-                {
-                  label: 'Por autorizar',
-                  value: moneyKpi(stats.auth.amount),
-                  sub: stats.auth.count
-                    ? `${plural(stats.auth.count)} en ${authEvents} ${authEvents === 1 ? 'evento' : 'eventos'}`
-                    : 'Nada pendiente',
-                  onClick: () => pickSection('auth'),
-                },
-                {
-                  label: 'Por pagar',
-                  value: moneyKpi(stats.pay.amount),
-                  sub: plural(stats.pay.count),
-                  onClick: () => pickSection('pay'),
-                },
-                {
-                  label: 'Pagadas',
-                  value: moneyKpi(stats.paid.amount),
-                  sub: plural(stats.paid.count),
-                  onClick: () => pickSection('paid'),
-                },
-              ]}
-            />
+            <div className="oc-figs">
+              <FigureStrip label="Secciones de órdenes de compra" items={figs} />
+            </div>
 
             <div className="oc-toolbar">
-              <Seg
-                label="Secciones de órdenes de compra"
-                value={current}
-                options={poSectionOptions(stats)}
-                onChange={(k) => {
-                  pickSection(k);
-                  setOpenId(null);
-                }}
-              />
               <input
                 type="search"
                 className="oc-search"
@@ -459,26 +556,33 @@ function PurchaseOrdersPageInner() {
                 placeholder="Buscar evento, proveedor o rubro"
                 aria-label="Buscar órdenes"
               />
+              <div className="oc-toolbar__end">
+                {authorizable.length > 1 ? (
+                  <button type="button" className="btn ghost btn-sm oc-bulk" disabled={busy === 'all'} onClick={authorizeAll}>
+                    {busy === 'all' ? 'Autorizando…' : `Autorizar las ${authorizable.length}`}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className={`btn-quiet oc-all ${current === 'all' ? 'is-on' : ''}`}
+                  aria-pressed={current === 'all'}
+                  onClick={() => pickSection(current === 'all' ? (stats.auth.count ? 'auth' : 'pay') : 'all')}
+                >
+                  Ver todas <span className="count">{stats.all.count}</span>
+                </button>
+              </div>
             </div>
 
-            {chips.length > 1 || stateFilter ? (
-              <PoStateChips chips={chips} value={stateFilter} onChange={setStateFilter} />
-            ) : null}
+            {chips.length > 1 ? <PoStateChips chips={chips} value={stateFilter} onChange={setStateFilter} /> : null}
 
-            {notice ? (
-              <p className={`oc-flash ${notice.tone === 'error' ? 'is-error' : 'is-ok'}`} role="status">
-                {notice.text}
-              </p>
-            ) : null}
-
-            <div className="dtable-wrap">
+            <div className="dtable-wrap oc-wrap">
               <table className="dtable oc-table dtable--cards">
                 <thead>
                   <tr>
-                    <th>Proveedor</th>
+                    <th>Evento y proveedor</th>
                     <th className="num">Total</th>
-                    <th className="num oc-hide-sm">Esperando</th>
-                    <th>Estado</th>
+                    <th className="oc-hide-sm oc-col-wait">Días en espera</th>
+                    {showState ? <th>Estado</th> : null}
                     <th className="col-act">
                       <span className="sr-only">Acciones</span>
                     </th>
@@ -488,31 +592,40 @@ function PurchaseOrdersPageInner() {
                   {groups.map((g) => (
                     <Fragment key={g.eventId}>
                       <tr className="grp-row">
-                        <td colSpan={5}>
+                        <td className="grp-row__cell">
                           <div className="grp-row__in">
-                            <Link className="grp-row__name oc-event" href={`/events/${g.eventId}?tab=ocs${g.rows.length === 1 ? `&po=${g.rows[0].id}` : ''}`}>
+                            <Link
+                              className="grp-row__name oc-event"
+                              href={`/events/${g.eventId}?tab=ocs${g.rows.length === 1 ? `&po=${g.rows[0].id}` : ''}`}
+                            >
                               {g.eventName}
                             </Link>
-                            <span className="grp-row__meta">{plural(g.rows.length)}</span>
-                            <span className="grp-row__sum">
-                              Suma <strong>{mxn(g.sum)}</strong>
-                            </span>
+                            {g.rows.length > 1 ? <span className="grp-row__meta">{plural(g.rows.length)}</span> : null}
                           </div>
                         </td>
+                        <td className="num oc-grp-sum">
+                          {g.rows.length > 1 ? (
+                            <>
+                              <span className="sr-only">Suma del evento: </span>
+                              {mxn(g.sum)}
+                            </>
+                          ) : null}
+                        </td>
+                        <td colSpan={cols - 2} className="oc-grp-rest" aria-hidden />
                       </tr>
                       {g.rows.map((row) => {
                         const open = openId === row.id;
                         const state = poStateView(row);
                         const pill = poStatePill(state);
                         const waiting = poIsPending(row.status) || row.status === 'AUTHORIZED';
+                        const late = waiting && row.ageDays > LATE_DAYS;
                         const detail = details[row.id];
                         const closedEvent = !!row.eventStatus && CLOSED_EVENT.has(row.eventStatus);
-                        // Un solo relleno por fila: si hay botón de acción, el estado va en contorno.
                         const act = action(row);
                         return (
                           <Fragment key={row.id}>
                             <tr className={`oc-row ${open ? 'is-open' : ''}`} onClick={() => toggle(row)}>
-                              <td className="card-full">
+                              <td className="oc-cell-vendor">
                                 <button
                                   type="button"
                                   className="oc-vendor"
@@ -523,35 +636,42 @@ function PurchaseOrdersPageInner() {
                                   }}
                                 >
                                   <span className="oc-vendor__name">{row.vendorName || 'Sin proveedor'}</span>
-                                  <span className="oc-vendor__sub">{poRubroLabel(row.rubro)}</span>
+                                  <span className="oc-vendor__sub">
+                                    <span>{poRubroLabel(row.rubro)}</span>
+                                    {waiting ? (
+                                      <span className={`oc-vendor__age ${late ? 'is-late' : ''}`}>
+                                        {row.ageDays === 0 ? 'pedida hoy' : `${days(row.ageDays)} en espera`}
+                                      </span>
+                                    ) : null}
+                                  </span>
                                 </button>
                               </td>
                               <td className="num t-money oc-amount">{mxn(row.amount)}</td>
-                              <td className="num oc-hide-sm">
+                              <td className="oc-hide-sm oc-col-wait">
                                 {waiting ? (
-                                  row.ageDays > LATE_DAYS ? (
-                                    <span className="wait-late">{row.ageDays} días</span>
+                                  late ? (
+                                    <Pill tone="danger">{days(row.ageDays)}</Pill>
                                   ) : (
-                                    <span className="oc-age">
-                                      {row.ageDays === 0
-                                        ? 'hoy'
-                                        : `${row.ageDays} ${row.ageDays === 1 ? 'día' : 'días'}`}
-                                    </span>
+                                    <span className="oc-age">{days(row.ageDays)}</span>
                                   )
                                 ) : (
-                                  <span className="t-muted">—</span>
+                                  <span className="t-muted" aria-label="No aplica">
+                                    —
+                                  </span>
                                 )}
                               </td>
-                              <td title={state.hint || undefined}>
-                                <Pill tone={act ? quietTone(pill.tone) : pill.tone}>{pill.label}</Pill>
-                              </td>
+                              {showState ? (
+                                <td className="oc-cell-state" title={state.hint || undefined}>
+                                  <Pill tone={pill.tone}>{pill.label}</Pill>
+                                </td>
+                              ) : null}
                               <td className={`col-act ${act ? '' : 'card-empty'}`} onClick={(e) => e.stopPropagation()}>
                                 <div className="oc-actions">{act}</div>
                               </td>
                             </tr>
                             {open ? (
                               <tr className="oc-detail-row">
-                                <td className="dtable__detail" colSpan={5}>
+                                <td className="dtable__detail" colSpan={cols}>
                                   {detail ? (
                                     <PoDetail
                                       po={detail}
@@ -565,16 +685,21 @@ function PurchaseOrdersPageInner() {
                                         disabled={busy === `pdf-${row.id}`}
                                         onClick={() => downloadPdf(detail, row)}
                                       >
-                                        PDF
+                                        Descargar PDF
                                       </button>
                                       <Link className="btn-quiet" href={`/events/${row.eventId}?tab=ocs&po=${row.id}`}>
-                                        Abrir evento
+                                        Abrir en el evento
                                       </Link>
                                     </PoDetail>
+                                  ) : detailError[row.id] ? (
+                                    <ErrorState
+                                      compact
+                                      title="No pudimos abrir el detalle"
+                                      detail={detailError[row.id]}
+                                      onRetry={() => openDetail(row)}
+                                    />
                                   ) : (
-                                    <p className="t-muted t-small oc-loading">
-                                      {loadingDetail === row.id ? 'Cargando…' : 'No se pudo cargar el detalle.'}
-                                    </p>
+                                    <Skeleton shape="text" count={3} label="Cargando el detalle" />
                                   )}
                                 </td>
                               </tr>
@@ -586,7 +711,7 @@ function PurchaseOrdersPageInner() {
                   ))}
                   {!visible.length ? (
                     <tr>
-                      <td colSpan={5} className="oc-empty-row">
+                      <td colSpan={cols} className="oc-empty-row">
                         {q.trim()
                           ? 'Nada coincide con la búsqueda.'
                           : stateFilter
@@ -601,6 +726,14 @@ function PurchaseOrdersPageInner() {
           </>
         ) : null}
       </div>
+
+      {notice ? (
+        <FlashMessage variant={notice.tone === 'error' ? 'error' : 'success'} onDismiss={() => setNotice(null)}>
+          {notice.text}
+        </FlashMessage>
+      ) : null}
+
+      {canCreate ? <NewOrderPicker open={picking} entity={entity} onClose={() => setPicking(false)} /> : null}
     </AppShell>
   );
 }

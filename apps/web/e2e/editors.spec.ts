@@ -152,7 +152,9 @@ test.describe('Editores embebidos', () => {
 
     await page.goto('/events/evt-e2e-1?tab=files');
 
-    await page.getByRole('button', { name: '+ Documento' }).click();
+    // Un solo botón relleno («Subir archivo»); escribir un documento vive en «⋯ Más formas de agregar».
+    await page.getByRole('button', { name: 'Más formas de agregar' }).click();
+    await page.getByRole('menuitem', { name: 'Escribir documento' }).click();
     await expect.poll(() => created.title).toBe('Documento sin título');
 
     await page.locator('.docedit__title').fill('Acta de junta');

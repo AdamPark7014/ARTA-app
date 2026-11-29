@@ -7,19 +7,26 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { api } from '@/lib/api';
+import { api, userMessage } from '@/lib/api';
 import { openGeneratedTab } from '@/lib/open-tab';
 import { clearDraft, poHandoffKey, readDraft } from '@/lib/draft-store';
 import { EmptyLite, Pill, quietTone, SectionHead, Seg } from '@/components/ui/Lite';
+import { FigureStrip } from '@/components/ui/FigureStrip';
+import { Modal } from '@/components/ui/Modal';
+import { focusFirstInvalid } from '@/components/ui/Field';
+import { UploadButton } from '@/components/ui/UploadButton';
+import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
 import { PayDaysNote } from '@/components/purchase-orders/PoWindowBanner';
 import { PoStateChips } from '@/components/purchase-orders/PoStateChips';
 import { PoProofsBlock } from '@/components/purchase-orders/PoProofsBlock';
 import type { EventPanelProps, Po } from '@/components/events/event-detail.types';
+import { groupAccount } from '@/components/events/EventAdendumPanel';
 import { findPrice, mxn, numOrNull, PRICE_LIST } from '@/lib/price-list';
 import { payBlockedLabel, payDaysLabel, usePoWindow } from '@/lib/po-window';
 import {
@@ -177,33 +184,34 @@ function dateLong(iso?: string | null): string {
 /** Montos del formulario: «—» en lugar de «$0». */
 const moneyOrDash = (n: number) => (n > 0 ? mxn(n) : '—');
 
-function IconEdit() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden>
-      <path
-        d="M11.2 2.3l2.5 2.5-8 8H3.2v-2.5z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+/**
+ * Rubro legible. El catálogo ya trae su etiqueta; un rubro escrito a mano o guardado sin acento
+ * («produccion») se muestra con mayúscula y acento, nunca como sale de la base.
+ */
+const RUBRO_FIX: Record<string, string> = {
+  produccion: 'Producción',
+  'producción': 'Producción',
+  logistica: 'Logística',
+  musicos: 'Músicos',
+  tecnico: 'Técnico',
+  promocion: 'Promoción',
+  difusion: 'Difusión',
+  iluminacion: 'Iluminación',
+  escenografia: 'Escenografía',
+  seguridad: 'Seguridad',
+  staff: 'Staff',
+};
+
+function rubroText(rubro?: string | null): string {
+  const label = poRubroLabel(rubro);
+  const key = label.trim().toLowerCase();
+  if (RUBRO_FIX[key]) return RUBRO_FIX[key];
+  return label ? label.charAt(0).toLocaleUpperCase('es-MX') + label.slice(1) : 'Sin rubro';
 }
 
-function IconTrash() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden>
-      <path
-        d="M2.8 4.2h10.4M6.2 4.2V2.8h3.6v1.4M4.2 4.2l.7 9h6.2l.7-9"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+/** Rechazada o cancelada no está vencida: píldora neutra (el rojo es solo para lo vencido). */
+function stateTone(key: string, tone: string) {
+  return key === 'rejected' || key === 'cancelled' ? 'quiet' : tone;
 }
 
 /* ── Formulario (crear y editar) ─────────────────────────────────────────── */
@@ -211,20 +219,35 @@ function IconTrash() {
 type PoFormProps = {
   mode: 'create' | 'edit';
   initial: PoDraft;
-  /** Datos automáticos del machote: fecha, solicitante, evento. */
-  facts: Array<[string, string]>;
+  /** Una línea bajo el título con lo automático del machote: evento, quién la pide y cuándo. */
+  description: string;
   eventId: string;
   busy: boolean;
   onCancel: () => void;
   onSubmit: (draft: PoDraft) => void | Promise<void>;
 };
 
-function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoFormProps) {
+function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit }: PoFormProps) {
   const [d, setD] = useState<PoDraft>(initial);
   const [uploadingAdendum, setUploadingAdendum] = useState(false);
   const [adendumError, setAdendumError] = useState('');
+  /** Ya intentó crear con faltantes: el campo que falta se marca y el aviso pasa a error. */
+  const [tried, setTried] = useState(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const uid = useId();
   const listId = `${uid}-conceptos`;
+  const formId = `${uid}-form`;
+  const dirty = JSON.stringify({ ...d, lines: d.lines.map(({ key: _k, ...l }) => l) }) !==
+    JSON.stringify({ ...initial, lines: initial.lines.map(({ key: _k, ...l }) => l) });
+
+  /** Cerrar con cambios pregunta antes: un clic fuera no debe tirar una orden a medio capturar. */
+  async function close() {
+    if (busy) return;
+    if (dirty && !(await askConfirm({ title: mode === 'create' ? '¿Descartar esta orden?' : '¿Descartar los cambios?', body: 'Lo que capturaste se pierde.', confirmLabel: 'Descartar', danger: true }))) {
+      return;
+    }
+    onCancel();
+  }
 
   // Tarjeta u «otro» de órdenes viejas se siguen viendo y conservando.
   const methods = useMemo(() => {
@@ -275,6 +298,24 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
           : d.paymentMethod === 'ADENDUM' && (!d.adendumPerson.trim() || !d.adendumAccount.trim())
           ? 'Falta la persona o la cuenta del adendum'
           : '';
+  // El campo que hay que corregir según el aviso: se marca con aria-invalid y recibe el foco al enviar.
+  const firstLine = filled[0] ?? d.lines[0];
+  const invalid = !tried
+    ? ''
+    : !filled.length
+      ? `desc:${d.lines[0]?.key}`
+      : totals.subtotal <= 0
+        ? `${firstLine && firstLine.unitPrice !== null && firstLine.unitPrice > 0 ? 'qty' : 'price'}:${firstLine?.key}`
+        : !rubro
+          ? 'rubro'
+          : reason === 'Escribe el nombre del proveedor'
+            ? 'vendor'
+            : reason
+              ? d.adendumPerson.trim()
+                ? 'adAccount'
+                : 'adPerson'
+              : '';
+  const inv = (key: string) => (invalid === key ? true : undefined);
 
   async function uploadAdendum(file: File) {
     setUploadingAdendum(true);
@@ -287,15 +328,21 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
       const up = await api<{ url: string; fileName: string }>('/uploads', { method: 'POST', body: fd });
       patch({ adendumFileUrl: up.url, adendumFileName: up.fileName || file.name });
     } catch (e) {
-      setAdendumError(e instanceof Error ? e.message : 'No se pudo subir el archivo');
+      setAdendumError(userMessage(e, 'subir el archivo'));
     } finally {
       setUploadingAdendum(false);
     }
   }
 
+  /** El botón nunca se apaga para validar: al enviar con faltantes se marca el campo y no se manda nada. */
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (reason || busy) return;
+    if (busy) return;
+    if (reason) {
+      setTried(true);
+      requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+      return;
+    }
     void onSubmit(d);
   }
 
@@ -304,16 +351,56 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
     if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
   }
 
+  const footer = (
+    <div className="oc-foot">
+      <div className="oc-foot__sum" aria-live="polite">
+        {d.withIva && totals.subtotal > 0 ? (
+          <span className="oc-foot__detail">
+            Subtotal {mxn(totals.subtotal)} · IVA {mxn(totals.iva)}
+          </span>
+        ) : null}
+        <span className="oc-foot__total">
+          <span className="oc-foot__label">Total</span>
+          <strong className="oc-foot__value">{moneyOrDash(totals.total)}</strong>
+        </span>
+      </div>
+      <div className="oc-foot__acts">
+        {reason ? (
+          <span className={`oc-reason ${tried ? 'is-error' : ''}`} id={`${uid}-reason`} role={tried ? 'alert' : undefined}>
+            {reason}
+          </span>
+        ) : null}
+        <button type="button" className="btn ghost" onClick={() => void close()} disabled={busy}>
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          form={formId}
+          className="btn"
+          disabled={busy}
+          aria-busy={busy || undefined}
+          aria-describedby={reason ? `${uid}-reason` : undefined}
+        >
+          {busy
+            ? 'Guardando…'
+            : `${mode === 'create' ? 'Crear orden' : 'Guardar'}${totals.total > 0 ? ` · ${mxn(totals.total)}` : ''}`}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <form className="fx oc-form" onSubmit={submit} onKeyDown={blockEnter}>
-      <dl className="oc-facts">
-        {facts.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v || '—'}</dd>
-          </div>
-        ))}
-      </dl>
+    <Modal
+      open
+      title={mode === 'create' ? 'Nueva orden de compra' : 'Editar orden de compra'}
+      description={description}
+      onClose={() => void close()}
+      busy={busy}
+      size="lg"
+      className="oc-modal"
+      footer={footer}
+    >
+    <form id={formId} ref={formRef} className="fx oc-form" onSubmit={submit} onKeyDown={blockEnter} noValidate>
 
       <div className="fx-grid oc-form__head">
         <label>
@@ -323,6 +410,8 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
             onChange={(e) => patch({ vendorName: e.target.value })}
             placeholder="Razón social o nombre"
             autoComplete="organization"
+            aria-invalid={inv('vendor')}
+            aria-describedby={inv('vendor') ? `${uid}-reason` : undefined}
           />
         </label>
         <div className="fx-field">
@@ -363,6 +452,7 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                 onChange={(e) => patch({ rubroOther: e.target.value })}
                 placeholder="¿Cuál?"
                 aria-label="Nombre del rubro"
+                aria-invalid={inv('rubro')}
                 autoComplete="off"
               />
             ) : null}
@@ -372,11 +462,11 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
 
       <div className="oc-lines">
         <div className="dtable-wrap">
-          <table className="dtable">
+          <table className="dtable oc-lines__table">
             <thead>
               <tr>
                 <th className="num oc-col-qty">Cantidad</th>
-                <th>Descripción</th>
+                <th className="oc-col-desc">Descripción</th>
                 <th className="num oc-col-price">Precio</th>
                 <th className="num oc-col-total">Total</th>
                 <th className="col-act">
@@ -389,8 +479,8 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                 const total = poLineTotal(line);
                 const n = i + 1;
                 return (
-                  <tr key={line.key}>
-                    <td>
+                  <tr key={line.key} className="oc-line">
+                    <td className="oc-line__qty" data-label="Cantidad">
                       <input
                         className="cell num"
                         type="number"
@@ -400,9 +490,10 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                         value={line.qty ?? ''}
                         onChange={(e) => patchLine(line.key, { qty: numOrNull(e.target.value) })}
                         aria-label={`Cantidad, partida ${n}`}
+                        aria-invalid={inv(`qty:${line.key}`)}
                       />
                     </td>
-                    <td>
+                    <td className="oc-line__desc" data-label="Descripción">
                       <input
                         className="cell"
                         list={listId}
@@ -410,10 +501,11 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                         onChange={(e) => setConcept(line, e.target.value)}
                         placeholder="Qué se compra"
                         aria-label={`Descripción, partida ${n}`}
+                        aria-invalid={inv(`desc:${line.key}`)}
                         autoComplete="off"
                       />
                     </td>
-                    <td>
+                    <td className="oc-line__price" data-label="Precio">
                       <input
                         className="cell num"
                         type="number"
@@ -424,19 +516,25 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                         onChange={(e) => patchLine(line.key, { unitPrice: numOrNull(e.target.value) })}
                         placeholder="$"
                         aria-label={`Precio, partida ${n}`}
+                        aria-invalid={inv(`price:${line.key}`)}
                       />
                     </td>
-                    <td className="num t-money">
+                    <td className="num t-money oc-line__total" data-label="Total">
                       {total !== null && total > 0 ? mxn(total) : <span className="t-muted">—</span>}
                     </td>
-                    <td className="col-act">
+                    <td className="col-act oc-line__rm">
                       <button
                         type="button"
-                        className="icon-btn icon-btn--danger"
+                        className="icon-btn oc-line__rm-btn"
                         onClick={() => removeLine(line.key)}
                         aria-label={`Quitar partida ${n}`}
                       >
-                        ×
+                        <span aria-hidden className="oc-line__rm-x">
+                          ×
+                        </span>
+                        <span aria-hidden className="oc-line__rm-text">
+                          Quitar
+                        </span>
                       </button>
                     </td>
                   </tr>
@@ -450,12 +548,8 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
             <option key={p.concept} value={p.concept} />
           ))}
         </datalist>
-        <button
-          type="button"
-          className="btn-quiet btn-quiet--accent"
-          onClick={() => patch({ lines: [...d.lines, newLine()] })}
-        >
-          + Agregar partida
+        <button type="button" className="btn ghost btn-sm oc-lines__add" onClick={() => patch({ lines: [...d.lines, newLine()] })}>
+          Agregar partida
         </button>
       </div>
 
@@ -498,6 +592,7 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                 onChange={(e) => patch({ adendumPerson: e.target.value })}
                 placeholder="Nombre de quien recibe"
                 maxLength={160}
+                aria-invalid={inv('adPerson')}
               />
             </label>
             <label className="fx-field">
@@ -507,25 +602,20 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
                 onChange={(e) => patch({ adendumAccount: e.target.value })}
                 placeholder="Cuenta o CLABE"
                 maxLength={80}
+                aria-invalid={inv('adAccount')}
               />
             </label>
             <div className="fx-field">
               <span>Imagen o PDF</span>
               <div className="oc-adendum__file">
-                <label className="btn ghost btn-sm module-upload" aria-disabled={uploadingAdendum}>
-                  {uploadingAdendum ? 'Subiendo…' : d.adendumFileUrl ? 'Cambiar' : 'Subir archivo'}
-                  <input
-                    type="file"
-                    hidden
-                    disabled={uploadingAdendum}
-                    accept="image/*,.pdf"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = '';
-                      if (f) void uploadAdendum(f);
-                    }}
-                  />
-                </label>
+                <UploadButton
+                  accept="image/*,.pdf"
+                  size="sm"
+                  busy={uploadingAdendum}
+                  onPick={([f]) => uploadAdendum(f)}
+                >
+                  {d.adendumFileUrl ? 'Cambiar archivo' : 'Subir archivo'}
+                </UploadButton>
                 {d.adendumFileUrl ? (
                   <a className="btn-quiet" href={d.adendumFileUrl} target="_blank" rel="noreferrer">
                     {d.adendumFileName || 'Ver archivo'}
@@ -561,34 +651,8 @@ function PoForm({ mode, initial, facts, eventId, busy, onCancel, onSubmit }: PoF
         />
       </label>
 
-      <div className="oc-form__foot">
-        <div className="totals oc-totals" aria-live="polite">
-          <div className="totals__item">
-            <span className="totals__label">Subtotal</span>
-            <span className="totals__value">{moneyOrDash(totals.subtotal)}</span>
-          </div>
-          <div className="totals__item">
-            <span className="totals__label">IVA</span>
-            <span className="totals__value">{d.withIva ? moneyOrDash(totals.iva) : '—'}</span>
-          </div>
-          <div className="totals__item">
-            <span className="totals__label">Total</span>
-            <span className="totals__value totals__value--accent">{moneyOrDash(totals.total)}</span>
-          </div>
-        </div>
-        <div className="fx-actions">
-          {reason ? <span className="oc-reason">{reason}</span> : null}
-          <button type="button" className="btn ghost btn-sm" onClick={onCancel} disabled={busy}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn btn-sm" disabled={!!reason || busy}>
-            {busy
-              ? 'Guardando…'
-              : `${mode === 'create' ? 'Crear orden' : 'Guardar'}${totals.total > 0 ? ` · ${mxn(totals.total)}` : ''}`}
-          </button>
-        </div>
-      </div>
     </form>
+    </Modal>
   );
 }
 
@@ -618,15 +682,15 @@ export function PoDetail({
 
   const trail = [
     po.createdBy?.fullName
-      ? `Solicitó ${po.createdBy.fullName}${po.createdAt ? ` · ${poDateShort(po.createdAt)}` : ''}`
+      ? `Solicitó ${po.createdBy.fullName}${po.createdAt ? `, ${poDateShort(po.createdAt)}` : ''}`
       : po.createdAt
         ? `Solicitada ${poDateShort(po.createdAt)}`
         : '',
     po.authorizedBy?.fullName
-      ? `Autorizó ${po.authorizedBy.fullName}${po.authorizedAt ? ` · ${poDateShort(po.authorizedAt)}` : ''}`
+      ? `Autorizó ${po.authorizedBy.fullName}${po.authorizedAt ? `, ${poDateShort(po.authorizedAt)}` : ''}`
       : '',
     po.paidAt ? `Pagada ${poDateShort(po.paidAt)}` : '',
-    `${PO_PAYEE_LABELS[payee]} · ${poPaymentLabel(method, paymentOther)}${needsProof ? '' : ' (sin comprobante)'}`,
+    `Se paga a ${PO_PAYEE_LABELS[payee].toLowerCase()}, ${poPaymentLabel(method, paymentOther).toLowerCase()}${needsProof ? '' : ', sin comprobante'}`,
   ].filter(Boolean);
 
   const showProofs = needsProof && (po.status === 'AUTHORIZED' || po.status === 'PAID' || hasProof);
@@ -657,7 +721,14 @@ export function PoDetail({
               return (
                 <tr key={l.id || i}>
                   <td className="num">{poQtyLabel(l.qty) || '—'}</td>
-                  <td>{l.concept}</td>
+                  <td>
+                    <span className="oc-mini__concept">{l.concept}</span>
+                    {Number.isFinite(price) && price > 0 ? (
+                      <span className="oc-mini__each">
+                        {poQtyLabel(l.qty) || '1'} × {mxn(price)}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="num">{Number.isFinite(price) && price > 0 ? mxn(price) : '—'}</td>
                   <td className="num">{lt !== null && lt > 0 ? mxn(lt) : '—'}</td>
                 </tr>
@@ -700,7 +771,7 @@ export function PoDetail({
           </div>
           <div>
             <dt>Cuenta</dt>
-            <dd>{po.adendumAccount || '—'}</dd>
+            <dd className="oc-account">{groupAccount(po.adendumAccount) || '—'}</dd>
           </div>
           <div>
             <dt>Monto</dt>
@@ -781,7 +852,7 @@ export function EventPurchaseOrdersPanel({
   const editable = canCreate && !closed;
 
   const [section, setSection] = useState<PoSection>(() => (stats.auth.count > 0 ? 'auth' : 'all'));
-  // Desde Campaña: «Crear OC» deja las partidas listas y abre el formulario.
+  // Desde Campaña o Adendum: «Crear OC» deja las partidas listas y abre el formulario.
   const [handoff] = useState<Partial<PoDraft> | null>(() =>
     editable ? readDraft<Partial<PoDraft>>(poHandoffKey(event.id)) : null,
   );
@@ -815,23 +886,19 @@ export function EventPurchaseOrdersPanel({
   const inSection = orders.filter((po) => poInSection(po.status, section));
   const chips = poStateChips(inSection.map((po) => poStateView(po)));
   const visible = inSection.filter((po) => !stateFilter || poStateView(po).key === stateFilter);
+  const editingPo = editingId ? orders.find((o) => o.id === editingId && poIsPending(o.status)) ?? null : null;
 
-  const summary = (() => {
-    const parts: string[] = [];
-    if (stats.auth.count) parts.push(`${stats.auth.count} por autorizar`);
-    if (stats.pay.amount > 0) parts.push(`${moneyKpi(stats.pay.amount)} por pagar`);
-    if (parts.length) return parts.join(' · ');
-    if (!orders.length) return 'Sin órdenes todavía';
-    if (stats.paid.count === orders.length) return 'Todo pagado';
-    return `${orders.length} ${orders.length === 1 ? 'orden' : 'órdenes'}`;
-  })();
+  /** Por pagar = autorizadas sin pagar (lo mismo que en Finanzas); a cuántas les falta el comprobante. */
+  const payNoProof = orders.filter(
+    (po) => po.status === 'AUTHORIZED' && poNeedsProof(po.paymentMethod || 'TRANSFERENCIA') && !po.proofs?.length,
+  ).length;
 
-  async function run(key: string, work: () => Promise<unknown>, ok: string, fail: string) {
+  async function run(key: string, work: () => Promise<unknown>, ok: string, action: string) {
     setBusy(key);
     try {
       await work();
     } catch (e) {
-      flash(e instanceof Error && e.message ? e.message : fail, 'error');
+      flash(userMessage(e, action), 'error');
       setBusy(null);
       return false;
     }
@@ -850,18 +917,17 @@ export function EventPurchaseOrdersPanel({
   }
 
   function toggle(id: string) {
-    setEditingId(null);
     setOpenId((cur) => (cur === id ? null : id));
   }
 
   function startEdit(po: Po) {
     setCreating(false);
-    setOpenId(po.id);
     setEditingId(po.id);
   }
 
   async function createPo(d: PoDraft) {
     const p = draftPayload(d);
+    const total = poTotals(p.lines, p.withIva).total;
     const ok = await run(
       'create',
       () =>
@@ -874,8 +940,8 @@ export function EventPurchaseOrdersPanel({
             description: p.description || undefined,
           }),
         }),
-      'Orden creada',
-      'No se pudo crear la orden',
+      `Orden de ${p.vendorName || p.rubro} creada por ${mxn(total)}. Ya está en «Por autorizar».`,
+      'crear la orden',
     );
     if (ok) {
       setCreating(false);
@@ -888,19 +954,24 @@ export function EventPurchaseOrdersPanel({
     const ok = await run(
       po.id,
       () => api(`/purchase-orders/${po.id}`, { method: 'PATCH', body: JSON.stringify(draftPayload(d)) }),
-      'Orden actualizada',
-      'No se pudo guardar la orden',
+      `Orden de ${d.vendorName.trim() || 'este proveedor'} actualizada`,
+      'guardar la orden',
     );
     if (ok) setEditingId(null);
   }
 
   function setStatus(po: Po, status: 'AUTHORIZED' | 'PAID' | 'REJECTED') {
-    const ok = { AUTHORIZED: 'Orden autorizada', PAID: 'Orden pagada', REJECTED: 'Orden rechazada' }[status];
+    const who = po.vendorName || 'este proveedor';
+    const ok = {
+      AUTHORIZED: `Autorizaste la orden de ${who}. Ya está en «Por pagar».`,
+      PAID: `Orden de ${who} pagada.`,
+      REJECTED: `Orden de ${who} rechazada.`,
+    }[status];
     return run(
       po.id,
       () => api(`/purchase-orders/${po.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
       ok,
-      'No se pudo cambiar el estado',
+      'cambiar el estado de la orden',
     );
   }
 
@@ -916,8 +987,8 @@ export function EventPurchaseOrdersPanel({
     const ok = await run(
       po.id,
       () => api(`/purchase-orders/${po.id}`, { method: 'DELETE' }),
-      'Orden eliminada',
-      'No se pudo eliminar la orden',
+      `Orden de ${po.vendorName || 'este proveedor'} eliminada`,
+      'eliminar la orden',
     );
     if (ok && openId === po.id) setOpenId(null);
   }
@@ -932,19 +1003,29 @@ export function EventPurchaseOrdersPanel({
             .url,
       );
     } catch (e) {
-      flash('No se pudo generar el PDF', 'error');
+      flash(userMessage(e, 'generar el PDF'), 'error');
     } finally {
       setBusy(null);
     }
   }
 
-  /** Un solo botón fuerte por fila: lo que le toca a esta orden. */
+  /**
+   * La acción que le toca a la orden, en contorno: el único relleno de la pantalla es «Nueva orden de
+   * compra» (o «Autorizar» dentro del detalle abierto).
+   */
   function primaryAction(po: Po): ReactNode {
     if (closed) return null;
     const rowBusy = busy === po.id;
+    const who = po.vendorName || 'este proveedor';
     if (poIsPending(po.status) && canAuthorize) {
       return (
-        <button type="button" className="btn btn-sm" disabled={rowBusy} onClick={() => setStatus(po, 'AUTHORIZED')}>
+        <button
+          type="button"
+          className="btn ghost btn-sm"
+          disabled={rowBusy}
+          aria-label={`Autorizar la orden de ${who}`}
+          onClick={() => setStatus(po, 'AUTHORIZED')}
+        >
           Autorizar
         </button>
       );
@@ -952,14 +1033,7 @@ export function EventPurchaseOrdersPanel({
     if (po.status === 'AUTHORIZED' && canMarkPaid) {
       if (poNeedsProof(po.paymentMethod || 'TRANSFERENCIA') && !po.proofs?.length) {
         return (
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => {
-              setEditingId(null);
-              setOpenId(po.id);
-            }}
-          >
+          <button type="button" className="btn ghost btn-sm" onClick={() => setOpenId(po.id)}>
             Comprobante
           </button>
         );
@@ -972,7 +1046,7 @@ export function EventPurchaseOrdersPanel({
         );
       }
       return (
-        <button type="button" className="btn btn-sm" disabled={rowBusy} onClick={() => setStatus(po, 'PAID')}>
+        <button type="button" className="btn ghost btn-sm" disabled={rowBusy} onClick={() => setStatus(po, 'PAID')}>
           Marcar pagada
         </button>
       );
@@ -980,76 +1054,103 @@ export function EventPurchaseOrdersPanel({
     return null;
   }
 
+  function menuOf(po: Po): TaskMenuItem[] {
+    const items: TaskMenuItem[] = [{ label: 'Descargar PDF', onSelect: () => void downloadPdf(po) }];
+    if (editable && poIsPending(po.status) && busy !== po.id) {
+      items.push({ label: 'Editar', onSelect: () => startEdit(po) });
+      items.push({ label: 'Eliminar', danger: true, onSelect: () => void removePo(po) });
+    }
+    return items;
+  }
+
+  const newButton = (big: boolean) => (
+    <button type="button" className={`${big ? 'btn' : 'btn btn-sm'} oc-new`} aria-label="Nueva orden de compra" onClick={openCreate}>
+      <span className="oc-new__long">Nueva orden de compra</span>
+      <span className="oc-new__short" aria-hidden>
+        Nueva OC
+      </span>
+    </button>
+  );
+
   return (
     <div className="sx-stack oc-panel">
-      <SectionHead
-        title="Órdenes de compra"
-        sub={
-          <span className="oc-sub">
-            <span>{summary}</span>
-            <PayDaysNote state={win} />
-          </span>
-        }
-      >
-        {editable && !creating && orders.length > 0 ? (
-          <button type="button" className="btn btn-sm" onClick={openCreate}>
-            + Nueva orden
-          </button>
-        ) : null}
+      <SectionHead title="Órdenes de compra" sub={<PayDaysNote state={win} />}>
+        {editable && orders.length > 0 ? newButton(false) : null}
       </SectionHead>
 
       {creating && editable ? (
-        <section className="surface oc-create" aria-label="Nueva orden de compra">
-          <div className="surface__head">
-            <h3 className="surface__title">Nueva orden</h3>
-            <button type="button" className="icon-btn" aria-label="Cerrar" onClick={() => setCreating(false)}>
-              ×
-            </button>
-          </div>
-          <div className="surface__body">
-            <PoForm
-              mode="create"
-              initial={
-                handoff
-                  ? {
-                      ...emptyDraft(),
-                      ...handoff,
-                      lines: handoff.lines?.length
-                        ? handoff.lines.map((l) => newLine({ concept: l.concept, qty: l.qty, unitPrice: l.unitPrice }))
-                        : [newLine()],
-                    }
-                  : emptyDraft()
-              }
-              facts={[
-                ['Fecha de solicitud', dateLong(new Date().toISOString())],
-                ['Solicitante', currentUserName],
-                ['Evento', event.name],
-              ]}
-              eventId={event.id}
-              busy={busy === 'create'}
-              onCancel={() => setCreating(false)}
-              onSubmit={createPo}
-            />
-          </div>
-        </section>
+        <PoForm
+          mode="create"
+          initial={
+            handoff
+              ? {
+                  ...emptyDraft(),
+                  ...handoff,
+                  lines: handoff.lines?.length
+                    ? handoff.lines.map((l) => newLine({ concept: l.concept, qty: l.qty, unitPrice: l.unitPrice }))
+                    : [newLine()],
+                }
+              : emptyDraft()
+          }
+          description={`Para ${event.name}. La pide ${currentUserName || 'tú'}, ${poDateShort(new Date().toISOString())}.`}
+          eventId={event.id}
+          busy={busy === 'create'}
+          onCancel={() => setCreating(false)}
+          onSubmit={createPo}
+        />
       ) : null}
 
-      {!orders.length && !creating ? (
-        <EmptyLite
-          icon="$"
-          title="Sin órdenes de compra"
-          text={editable ? 'Crea la primera orden de este evento.' : undefined}
-        >
-          {editable ? (
-            <button type="button" className="btn btn-sm" onClick={openCreate}>
-              + Nueva orden
-            </button>
-          ) : null}
-        </EmptyLite>
+      {editingPo && editable ? (
+        <PoForm
+          key={`edit-${editingPo.id}`}
+          mode="edit"
+          initial={draftFromPo(editingPo)}
+          description={`Solicitó ${editingPo.createdBy?.fullName || 'alguien del equipo'}${editingPo.createdAt ? `, ${dateLong(editingPo.createdAt)}` : ''}.`}
+          busy={busy === editingPo.id}
+          onCancel={() => setEditingId(null)}
+          eventId={event.id}
+          onSubmit={(d) => saveEdit(editingPo, d)}
+        />
+      ) : null}
+
+      {!orders.length ? (
+        <div className="surface oc-empty">
+          <EmptyLite
+            icon="$"
+            title="Sin órdenes de compra"
+            text={editable ? 'Pide aquí lo que el evento necesita comprar; dirección la autoriza y luego se paga.' : 'Cuando alguien pida una, aparecerá aquí.'}
+          >
+            {editable ? newButton(true) : null}
+          </EmptyLite>
+        </div>
       ) : null}
 
       {orders.length ? (
         <>
+          <FigureStrip
+            label="Dinero de las órdenes del evento"
+            items={[
+              {
+                label: 'Por pagar',
+                value: moneyKpi(stats.pay.amount),
+                sub: stats.pay.count
+                  ? `${stats.pay.count} ${stats.pay.count === 1 ? 'autorizada' : 'autorizadas'} sin pagar${
+                      payNoProof ? ` · ${payNoProof} sin comprobante` : ''
+                    }`
+                  : 'Nada autorizado pendiente',
+              },
+              {
+                label: 'Por autorizar',
+                value: moneyKpi(stats.auth.amount),
+                sub: stats.auth.count ? `${stats.auth.count} ${stats.auth.count === 1 ? 'orden' : 'órdenes'}` : 'Ninguna',
+              },
+              {
+                label: 'Pagado',
+                value: moneyKpi(stats.paid.amount),
+                sub: `${stats.paid.count} ${stats.paid.count === 1 ? 'orden' : 'órdenes'}`,
+              },
+            ]}
+          />
           <Seg
             label="Secciones de órdenes de compra"
             value={section}
@@ -1062,7 +1163,7 @@ export function EventPurchaseOrdersPanel({
           {chips.length > 1 || stateFilter ? (
             <PoStateChips chips={chips} value={stateFilter} onChange={setStateFilter} />
           ) : null}
-          <div className="dtable-wrap">
+          <div className="dtable-wrap oc-list">
             <table className="dtable oc-table dtable--cards oc-table--event">
               <thead>
                 <tr>
@@ -1080,19 +1181,18 @@ export function EventPurchaseOrdersPanel({
                 {visible.map((po) => {
                   const open = openId === po.id;
                   const pending = poIsPending(po.status);
-                  const editing = editingId === po.id && editable && pending;
                   const state = poStateView(po);
                   const pill = poStatePill(state);
                   const method = po.paymentMethod || 'TRANSFERENCIA';
                   const { paymentOther } = splitPoDescription(po.description);
                   const rowBusy = busy === po.id;
-                  const who = po.vendorName || 'este proveedor';
                   // Un solo relleno por fila: si hay botón de acción, el estado va en contorno.
                   const act = primaryAction(po);
+                  const tone = stateTone(state.key, act ? quietTone(pill.tone) : pill.tone);
                   return (
                     <Fragment key={po.id}>
                       <tr id={`po-${po.id}`} className={`oc-row ${open ? 'is-open' : ''}`} onClick={() => toggle(po.id)}>
-                        <td>
+                        <td className="oc-cell-vendor">
                           <button
                             type="button"
                             className="oc-vendor"
@@ -1103,86 +1203,45 @@ export function EventPurchaseOrdersPanel({
                             }}
                           >
                             <span className="oc-vendor__name">{po.vendorName || 'Sin proveedor'}</span>
-                            <span className="oc-vendor__sub">{poRubroLabel(po.rubro)}</span>
+                            <span className="oc-vendor__sub">
+                              {rubroText(po.rubro)}
+                              <span className="oc-vendor__when"> · {poDateShort(po.createdAt)}</span>
+                            </span>
                           </button>
                         </td>
                         <td className="oc-hide-sm t-muted t-small">{poDateShort(po.createdAt)}</td>
                         <td className="oc-hide-sm t-small">{poPaymentLabel(method, paymentOther)}</td>
                         <td className="num t-money oc-amount">{mxn(Number(po.amount))}</td>
-                        <td title={state.hint || undefined}>
-                          <Pill tone={act ? quietTone(pill.tone) : pill.tone}>{pill.label}</Pill>
+                        <td className="oc-cell-state" title={state.hint || undefined}>
+                          <Pill tone={tone}>{pill.label}</Pill>
                         </td>
                         <td className="col-act" onClick={(e) => e.stopPropagation()}>
                           <div className="oc-actions">
                             {act}
-                            <button
-                              type="button"
-                              className="btn-quiet"
-                              onClick={() => downloadPdf(po)}
-                              disabled={busy === `pdf-${po.id}`}
-                              aria-label={`PDF de la orden de ${who}`}
-                            >
-                              PDF
-                            </button>
-                            {editable && pending ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="icon-btn"
-                                  title="Editar"
-                                  aria-label={`Editar la orden de ${who}`}
-                                  disabled={rowBusy}
-                                  onClick={() => startEdit(po)}
-                                >
-                                  <IconEdit />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="icon-btn icon-btn--danger"
-                                  title="Eliminar"
-                                  aria-label={`Eliminar la orden de ${who}`}
-                                  disabled={rowBusy}
-                                  onClick={() => removePo(po)}
-                                >
-                                  <IconTrash />
-                                </button>
-                              </>
-                            ) : null}
+                            <TaskMenu label={`Más acciones de la orden de ${po.vendorName || 'este proveedor'}`} items={menuOf(po)} />
                           </div>
                         </td>
                       </tr>
                       {open ? (
                         <tr className="oc-detail-row">
                           <td className="dtable__detail" colSpan={6}>
-                            {editing ? (
-                              <PoForm
-                                key={`edit-${po.id}`}
-                                mode="edit"
-                                initial={draftFromPo(po)}
-                                facts={[
-                                  ['Fecha de solicitud', dateLong(po.createdAt)],
-                                  ['Solicitante', po.createdBy?.fullName || '—'],
-                                  ['Evento', event.name],
-                                ]}
-                                busy={rowBusy}
-                                onCancel={() => setEditingId(null)}
-                                eventId={event.id}
-                                onSubmit={(d) => saveEdit(po, d)}
-                              />
-                            ) : (
-                              <PoDetail po={po} eventId={event.id} closed={closed} onProofsChange={onChanged}>
-                                {!closed && canAuthorize && pending ? (
+                            <PoDetail po={po} eventId={event.id} closed={closed} onProofsChange={onChanged}>
+                              {!closed && canAuthorize && pending ? (
+                                <>
                                   <button
                                     type="button"
-                                    className="btn-quiet oc-reject"
+                                    className="btn ghost oc-reject"
                                     disabled={rowBusy}
                                     onClick={() => rejectPo(po)}
                                   >
                                     Rechazar
                                   </button>
-                                ) : null}
-                              </PoDetail>
-                            )}
+                                  <button type="button" className="btn" disabled={rowBusy} onClick={() => setStatus(po, 'AUTHORIZED')}>
+                                    Autorizar {mxn(Number(po.amount))}
+                                  </button>
+                                </>
+                              ) : null}
+                            </PoDetail>
                           </td>
                         </tr>
                       ) : null}

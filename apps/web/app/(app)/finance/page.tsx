@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { money } from '@/components/charts/SparkBars';
 import { FigureStrip } from '@/components/ui/FigureStrip';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { LoadingBlock, LoadingKpis } from '@/components/ui/LoadingBlock';
-import { ActionLink, FieldCheck, FieldSearch, FilterBar, PageHeader } from '@/components/ui/PageChrome';
+import { EmptyLite } from '@/components/ui/Lite';
+import { ErrorState, Skeleton, useLoad } from '@/components/ui/LoadState';
+import { FieldSearch, PageHeader } from '@/components/ui/PageChrome';
 import { api } from '@/lib/api';
 import { useUser } from '@/lib/user-context';
 import { userHasPermission } from '@/lib/access-matrix';
@@ -47,46 +48,41 @@ type FinanceAnalytics = {
   alerts: Array<{ severity: string; message: string }>;
 };
 
-/** El aviso «N eventos con neto negativo» del API (`analytics.service.ts`): es el mismo filtro «Solo pérdida». */
-const LOSS_ALERT = /neto negativo/i;
-/** El aviso de eventos que pagaron órdenes de compra sin egresos en su corrida: filtra justo esos. */
-const PO_GAP_ALERT = /pag(ó|aron) órdenes de compra/i;
-
 /** La pérdida se escribe «−$34,000», con el signo antes del peso. */
 const signed = (v: number) => (v < 0 ? `−${money(Math.abs(v))}` : money(v));
 
+const pct = (v: number | null) => (v == null ? '—' : `${String(v).replace('-', '−')} %`);
+
 const isPoGap = (r: FinanceRow) => (r.poPaid ?? 0) > 0 && r.expense === 0;
 
+const hasRun = (r: FinanceRow) => r.income > 0 || r.expense > 0;
+
+/**
+ * Corridas: ingresos, egresos y utilidad de cada evento, según su corrida. No es «Finanzas» (esa es
+ * de pagos): así se llama en el menú y así se titula. El renglón entero abre la corrida del evento.
+ */
 export default function FinancePage() {
   const { entity, user } = useUser();
-  const [data, setData] = useState<FinanceAnalytics | null>(null);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const load = useLoad(() => api<FinanceAnalytics>(`/analytics/finance?entity=${entity}`), [entity]);
+  const data = load.status === 'ok' ? load.data ?? null : null;
   const [q, setQ] = useState('');
   const [onlyLoss, setOnlyLoss] = useState(false);
   const [onlyPoGap, setOnlyPoGap] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
-    api<FinanceAnalytics>(`/analytics/finance?entity=${entity}`)
-      .then(setData)
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [entity]);
-
   const canEdit = !!user && userHasPermission(user.roleKey, user.permissions, ['corrida.edit', 'everything']);
 
+  const all = useMemo(() => data?.ranking || [], [data]);
   const rows = useMemo(() => {
-    let list = data?.ranking || [];
+    let list = all;
     if (onlyLoss) list = list.filter((r) => r.net < 0);
     if (onlyPoGap) list = list.filter(isPoGap);
     if (q.trim()) {
       const n = q.toLowerCase();
-      list = list.filter(
-        (r) => r.name.toLowerCase().includes(n) || (r.artist || '').toLowerCase().includes(n),
-      );
+      list = list.filter((r) => r.name.toLowerCase().includes(n) || (r.artist || '').toLowerCase().includes(n));
     }
     return list;
-  }, [data, q, onlyLoss, onlyPoGap]);
+  }, [all, q, onlyLoss, onlyPoGap]);
 
   const t = data?.totals;
   const filterActive = onlyLoss || onlyPoGap || !!q.trim();
@@ -97,26 +93,37 @@ export default function FinancePage() {
     setQ('');
   }
 
-  /** La frase del encabezado: cómo va el dinero antes de leer la tabla. */
-  const all = data?.ranking || [];
-  const withData = all.filter((r) => r.income > 0 || r.expense > 0);
+  const withData = all.filter(hasRun);
   const winning = withData.filter((r) => r.net >= 0).length;
   const losing = withData.filter((r) => r.net < 0).length;
   const gaps = all.filter(isPoGap).length;
-  const lead = !data ? null : !withData.length ? (
-    <>
-      <strong>Todavía no hay corridas con datos.</strong> Se capturan en cada evento, en Dinero › Corrida.
-    </>
-  ) : (
-    <>
-      <strong>
-        {winning} de {withData.length} {withData.length === 1 ? 'evento va' : 'eventos van'} con utilidad.
-      </strong>
-      {losing ? ` ${losing} ${losing === 1 ? 'va' : 'van'} en pérdida.` : ''}
-      {gaps ? ` ${gaps} ${gaps === 1 ? 'pagó' : 'pagaron'} órdenes sin capturar egresos.` : ''}
-      {canEdit ? '' : ' Solo lectura.'}
-    </>
-  );
+
+  /** La frase del encabezado, solo cuando hay corridas: el vacío ya lo explica abajo. */
+  const lead =
+    data && withData.length ? (
+      <>
+        <strong>
+          {winning} de {withData.length} {withData.length === 1 ? 'evento va' : 'eventos van'} con utilidad.
+        </strong>
+        {losing ? ` ${losing} ${losing === 1 ? 'va' : 'van'} en pérdida.` : ''}
+        {gaps ? (
+          <>
+            {' '}
+            {gaps} {gaps === 1 ? 'pagó' : 'pagaron'} órdenes sin egresos en su corrida.{' '}
+            <button
+              type="button"
+              className="fin-lead__link fin-lead__btn"
+              aria-pressed={onlyPoGap}
+              onClick={() => setOnlyPoGap((v) => !v)}
+            >
+              {onlyPoGap ? 'Ver todos' : gaps === 1 ? 'Ver cuál' : 'Ver cuáles'}
+            </button>
+          </>
+        ) : null}
+        {canEdit ? '' : ' Solo lectura.'}
+      </>
+    ) : null;
+
   /** Las dos barras de cada renglón se miden contra la cifra más grande de la lista. */
   const barMax = Math.max(1, ...rows.map((r) => Math.max(r.income, r.expense)));
   const marginTotal = t && t.income > 0 ? Math.round((t.net / t.income) * 100) : null;
@@ -125,214 +132,202 @@ export default function FinancePage() {
     { income: 0, expense: 0, net: 0 },
   );
 
+  const open = (id: string) => router.push(`/events/${id}?tab=finance`);
+  /** Toda la fila abre; los enlaces de dentro siguen funcionando solos. */
+  function rowClick(e: MouseEvent<HTMLTableRowElement>, id: string) {
+    if ((e.target as HTMLElement).closest('a, button')) return;
+    open(id);
+  }
+  function rowKey(e: KeyboardEvent<HTMLTableRowElement>, id: string) {
+    if (e.key === 'Enter' && e.target === e.currentTarget) open(id);
+  }
+
   return (
-    <AppShell title="Finanzas">
+    <AppShell title="Corridas">
       <div className="stack page-workspace fin-page">
-        <PageHeader title="Finanzas" lead={lead}>
-          <ActionLink href="/events?scope=active" variant="ghost">
-            Eventos activos
-          </ActionLink>
-        </PageHeader>
+        <PageHeader
+          title="Corridas"
+          pending={load.status === 'loading'}
+          lead={lead}
+          description={
+            load.status === 'error' || load.status === 'empty' || (data && !withData.length)
+              ? 'Ingresos, egresos y utilidad de cada evento.'
+              : undefined
+          }
+        />
 
-        {loading ? (
+        {load.status === 'loading' ? (
           <>
-            <LoadingKpis count={4} />
-            <LoadingBlock rows={5} label="Cargando corridas…" />
+            <Skeleton shape="figs" count={4} label="Cargando corridas" />
+            <Skeleton shape="table" label="Cargando corridas" />
           </>
-        ) : (
+        ) : null}
+
+        {load.status === 'error' ? (
+          <ErrorState title="No pudimos cargar las corridas" error={load.error} onRetry={load.reload} />
+        ) : null}
+
+        {load.status === 'empty' || (data && !all.length) ? (
+          <div className="surface fin-empty">
+            <EmptyLite icon="≡" title="Aún no hay corridas" text="Se llenan dentro de cada evento, en la pestaña Corrida.">
+              <Link className="btn" href="/events?scope=active">
+                Abrir eventos activos
+              </Link>
+            </EmptyLite>
+          </div>
+        ) : null}
+
+        {data && t && all.length ? (
           <>
-            {t ? (
-              <FigureStrip
-                label="Cifras de finanzas"
-                items={[
-                  {
-                    label: 'Utilidad',
-                    value: signed(t.net),
-                    tone: t.net < 0 ? 'danger' : undefined,
-                    sub: marginTotal == null ? 'Sin ingresos capturados' : `Margen de ${marginTotal} %`,
-                  },
-                  {
-                    label: 'Ingresos',
-                    value: money(t.income),
-                    sub: `${t.open + t.locked} ${t.open + t.locked === 1 ? 'corrida' : 'corridas'} · ${t.locked} ${t.locked === 1 ? 'cerrada' : 'cerradas'}`,
-                  },
-                  {
-                    label: 'Egresos',
-                    value: money(t.expense),
-                    sub: (
-                      <Link href="/purchase-orders?seccion=paid">
-                        {t.poPaid ? `Aparte, ${money(t.poPaid)} pagados en órdenes de compra` : 'Las órdenes de compra van aparte'}
-                      </Link>
-                    ),
-                  },
-                  {
-                    label: 'En pérdida',
-                    value: t.lossMaking,
-                    tone: t.lossMaking ? 'danger' : undefined,
-                    sub: onlyLoss ? 'Mostrando solo estos' : t.lossMaking ? 'Ver solo estos' : 'Ningún evento',
-                    onClick: () => setOnlyLoss(!onlyLoss),
-                    pressed: onlyLoss,
-                  },
-                ]}
-              />
-            ) : null}
+            <FigureStrip
+              label="Cifras de las corridas"
+              items={[
+                {
+                  label: 'Utilidad',
+                  value: signed(t.net),
+                  tone: t.net < 0 ? 'danger' : undefined,
+                  sub: marginTotal == null ? 'Sin ingresos capturados' : `Margen de ${marginTotal} %`,
+                },
+                {
+                  label: 'Ingresos',
+                  value: money(t.income),
+                  sub: `${t.open + t.locked} ${t.open + t.locked === 1 ? 'corrida' : 'corridas'} · ${t.locked} ${
+                    t.locked === 1 ? 'cerrada' : 'cerradas'
+                  }`,
+                },
+                {
+                  label: 'Egresos',
+                  value: money(t.expense),
+                  sub: t.poPaid ? `Aparte, ${money(t.poPaid)} pagados en OC` : 'Sin contar las órdenes de compra',
+                },
+                {
+                  label: 'En pérdida',
+                  value: t.lossMaking,
+                  tone: t.lossMaking ? 'danger' : undefined,
+                  sub: onlyLoss ? 'Mostrando solo estos' : t.lossMaking ? 'Toca para ver solo estos' : 'Ningún evento',
+                  onClick: t.lossMaking || onlyLoss ? () => setOnlyLoss(!onlyLoss) : undefined,
+                  pressed: onlyLoss,
+                },
+              ]}
+            />
 
-            {data?.alerts?.length ? (
-              <div className="alert-stack">
-                {data.alerts.map((a) =>
-                  LOSS_ALERT.test(a.message) ? null : PO_GAP_ALERT.test(a.message) ? (
-                    <button
-                      key={a.message}
-                      type="button"
-                      className={`ops-alert ops-alert--${a.severity} ops-alert--btn`}
-                      aria-pressed={onlyPoGap}
-                      onClick={() => setOnlyPoGap(!onlyPoGap)}
-                    >
-                      <span className="ops-alert__msg">{a.message}</span>
-                      <span className="t-small muted">{onlyPoGap ? 'Quitar filtro' : 'Ver cuáles'}</span>
-                    </button>
-                  ) : (
-                    <div key={a.message} className={`ops-alert ops-alert--${a.severity}`}>
-                      <span className="ops-alert__msg">{a.message}</span>
-                    </div>
-                  ),
-                )}
-              </div>
-            ) : null}
-
-            {!all.length ? (
-              <div className="surface">
-                <EmptyState
-                  title="Sin corridas"
-                  description="Abre un evento y captura sus ingresos y egresos en Dinero › Corrida."
-                  actionHref="/events?scope=active"
-                  actionLabel="Ir a eventos activos"
-                />
-              </div>
-            ) : (
-              <>
-            <FilterBar
-              meta={
+            <section className="surface fin-board" aria-label="Corridas por evento">
+              <div className="fin-board__head">
+                <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento o artista…" label="Buscar corrida" maxWidth={320} />
                 <span className="fin-legend">
                   <span className="fin-legend__k is-in" aria-hidden /> Ingresos
                   <span className="fin-legend__k is-out" aria-hidden /> Egresos
-                  <span className="fin-legend__n">{rows.length} {rows.length === 1 ? 'corrida' : 'corridas'}</span>
+                  <span className="fin-legend__n">
+                    {rows.length} {rows.length === 1 ? 'corrida' : 'corridas'}
+                  </span>
                 </span>
-              }
-            >
-              <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento o artista…" label="Buscar corrida" maxWidth={320} />
-              <FieldCheck checked={onlyLoss} onChange={setOnlyLoss} label="Solo pérdida" />
-            </FilterBar>
+              </div>
 
-            <div className="dtable-wrap">
-              <table className="dtable fin-table dtable--cards">
-                <thead>
-                  <tr>
-                    <th>Evento</th>
-                    <th className="num">Ingresos</th>
-                    <th className="num">Egresos</th>
-                    <th className="fin-hide-sm">Comparación</th>
-                    <th className="num">Utilidad</th>
-                    <th className="num fin-hide-sm">Margen</th>
-                    <th className="col-act">
-                      <span className="sr-only">Abrir</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((e) => {
-                    const has = e.income > 0 || e.expense > 0;
-                    const loss = e.net < 0;
-                    return (
-                      <tr key={e.eventId}>
-                        <td className="card-full">
-                          <Link className="fin-table__name" href={`/events/${e.eventId}?tab=finance`}>
-                            {e.name}
-                          </Link>
-                          <div className="t-muted t-small">
-                            {[shortDate(e.startsAt), e.artist, e.locked ? 'Corrida cerrada' : null].filter(Boolean).join(' · ') || '—'}
-                          </div>
-                          {isPoGap(e) ? (
-                            <div className="fin-table__gap">
-                              Pagó {money(e.poPaid ?? 0)} en órdenes de compra · Sin egresos en la corrida
-                            </div>
-                          ) : e.poPaid ? (
-                            <div className="t-muted t-small">Órdenes pagadas: {money(e.poPaid)}</div>
-                          ) : null}
+              <div className="dtable-wrap">
+                <table className="dtable fin-table dtable--cards">
+                  <thead>
+                    <tr>
+                      <th>Evento</th>
+                      <th className="num">Ingresos</th>
+                      <th className="num">Egresos</th>
+                      <th className="fin-hide-sm">Comparación</th>
+                      <th className="num">Utilidad</th>
+                      <th className="num fin-hide-sm">Margen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((e) => {
+                      const has = hasRun(e);
+                      const loss = e.net < 0;
+                      const meta = [shortDate(e.startsAt), e.artist, e.locked ? 'Corrida cerrada' : null].filter(Boolean).join(' · ');
+                      return (
+                        <tr
+                          key={e.eventId}
+                          className="fin-row is-link"
+                          tabIndex={0}
+                          onClick={(ev) => rowClick(ev, e.eventId)}
+                          onKeyDown={(ev) => rowKey(ev, e.eventId)}
+                        >
+                          <td className="card-full fin-cell-who">
+                            <Link className="fin-table__name" href={`/events/${e.eventId}?tab=finance`}>
+                              {e.name}
+                            </Link>
+                            {meta ? <div className="fin-table__meta">{meta}</div> : null}
+                            {has ? (
+                              <span className="fin-bars fin-bars--sm" aria-hidden>
+                                <span className="fin-bars__in" style={{ width: `${Math.max(2, (e.income / barMax) * 100)}%` }} />
+                                <span className="fin-bars__out" style={{ width: `${Math.max(2, (e.expense / barMax) * 100)}%` }} />
+                              </span>
+                            ) : null}
+                            {isPoGap(e) ? (
+                              <div className="fin-table__gap">Pagó {money(e.poPaid ?? 0)} en OC y su corrida no tiene egresos</div>
+                            ) : e.poPaid ? (
+                              <div className="fin-table__meta">OC pagadas: {money(e.poPaid)}</div>
+                            ) : null}
+                          </td>
+                          <td className="num fin-cell-in" data-label="Ingresos">
+                            {has ? money(e.income) : <span className="t-muted">—</span>}
+                          </td>
+                          <td className="num fin-cell-out" data-label="Egresos">
+                            {has ? money(e.expense) : <span className="t-muted">—</span>}
+                          </td>
+                          <td className="fin-hide-sm">
+                            {has ? (
+                              <span
+                                className="fin-bars"
+                                role="img"
+                                aria-label={`Ingresos ${money(e.income)}, egresos ${money(e.expense)}`}
+                              >
+                                <span className="fin-bars__in" style={{ width: `${Math.max(2, (e.income / barMax) * 100)}%` }} />
+                                <span className="fin-bars__out" style={{ width: `${Math.max(2, (e.expense / barMax) * 100)}%` }} />
+                              </span>
+                            ) : (
+                              <span className="t-muted t-small">Sin corrida capturada</span>
+                            )}
+                          </td>
+                          <td className={`num fin-table__net fin-cell-net ${loss ? 'is-loss' : ''}`} data-label="Utilidad">
+                            {has ? signed(e.net) : <span className="t-muted">Sin corrida</span>}
+                            {has ? <span className="fin-cell-net__pct">{pct(e.marginPct)}</span> : null}
+                          </td>
+                          <td className={`num fin-hide-sm ${loss ? 'fin-table__loss' : 't-muted'}`}>{pct(e.marginPct)}</td>
+                        </tr>
+                      );
+                    })}
+                    {rows.length > 1 ? (
+                      <tr className="fin-table__total">
+                        <td className="card-full">Total</td>
+                        <td className="num" data-label="Ingresos">
+                          {money(sum.income)}
                         </td>
-                        <td className="num" data-label="Ingresos">{has ? money(e.income) : <span className="t-muted">—</span>}</td>
-                        <td className="num" data-label="Egresos">{has ? money(e.expense) : <span className="t-muted">—</span>}</td>
-                        <td className="fin-hide-sm">
-                          {has ? (
-                            <span
-                              className="fin-bars"
-                              role="img"
-                              aria-label={`Ingresos ${money(e.income)}, egresos ${money(e.expense)}`}
-                            >
-                              <span className="fin-bars__in" style={{ width: `${Math.max(2, (e.income / barMax) * 100)}%` }} />
-                              <span className="fin-bars__out" style={{ width: `${Math.max(2, (e.expense / barMax) * 100)}%` }} />
-                            </span>
-                          ) : (
-                            <span className="t-muted t-small">Sin corrida capturada</span>
-                          )}
+                        <td className="num" data-label="Egresos">
+                          {money(sum.expense)}
                         </td>
-                        <td className={`num fin-table__net ${loss ? 'is-loss' : ''}`} data-label="Utilidad">
-                          {has ? signed(e.net) : <span className="t-muted">—</span>}
+                        <td className="fin-hide-sm" />
+                        <td className={`num fin-cell-net ${sum.net < 0 ? 'is-loss' : ''}`} data-label="Utilidad">
+                          {signed(sum.net)}
                         </td>
-                        <td className={`num fin-hide-sm ${loss ? 'fin-table__loss' : 't-muted'}`}>
-                          {e.marginPct == null ? '—' : `${String(e.marginPct).replace('-', '−')} %`}
-                        </td>
-                        <td className="col-act">
-                          <Link className="btn ghost btn-sm" href={`/events/${e.eventId}?tab=finance`}>
-                            Abrir
-                          </Link>
+                        <td className="num fin-hide-sm">{sum.income > 0 ? `${Math.round((sum.net / sum.income) * 100)} %` : '—'}</td>
+                      </tr>
+                    ) : null}
+                    {!rows.length ? (
+                      <tr className="fin-none">
+                        <td colSpan={6}>
+                          <EmptyLite icon="≡" title="Ningún evento coincide" text={filterActive ? 'Cambia la búsqueda o quita el filtro.' : undefined}>
+                            {filterActive ? (
+                              <button type="button" className="btn ghost btn-sm" onClick={clearFilters}>
+                                Quitar filtro
+                              </button>
+                            ) : null}
+                          </EmptyLite>
                         </td>
                       </tr>
-                    );
-                  })}
-                  {rows.length > 1 ? (
-                    <tr className="fin-table__total">
-                      <td className="card-full">Total</td>
-                      <td className="num" data-label="Ingresos">{money(sum.income)}</td>
-                      <td className="num" data-label="Egresos">{money(sum.expense)}</td>
-                      <td className="fin-hide-sm" />
-                      <td className={`num ${sum.net < 0 ? 'is-loss' : ''}`} data-label="Utilidad">{signed(sum.net)}</td>
-                      <td className="num fin-hide-sm">
-                        {sum.income > 0 ? `${Math.round((sum.net / sum.income) * 100)} %` : '—'}
-                      </td>
-                      <td className="col-act card-empty" />
-                    </tr>
-                  ) : null}
-                  {!rows.length ? (
-                    <tr>
-                      <td colSpan={7}>
-                        {filterActive ? (
-                          <EmptyState
-                            title="Sin corridas para este filtro"
-                            description="Ningún evento coincide con el filtro o la búsqueda."
-                          >
-                            <button type="button" className="btn ghost btn-sm" onClick={clearFilters}>
-                              Quitar filtro
-                            </button>
-                          </EmptyState>
-                        ) : (
-                          <EmptyState
-                            title="Sin corridas"
-                            description="Abre un evento y captura sus ingresos y egresos en Dinero › Corrida."
-                            actionHref="/events?scope=active"
-                            actionLabel="Ir a eventos activos"
-                          />
-                        )}
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-              </>
-            )}
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </>
-        )}
+        ) : null}
       </div>
     </AppShell>
   );

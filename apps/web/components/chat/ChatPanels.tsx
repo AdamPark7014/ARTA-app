@@ -21,6 +21,7 @@ import {
 } from './chat-model';
 import { REF_GROUPS, refKey, type ChatRef, type RefAction } from './chat-refs';
 import { RefCard } from './RefCard';
+import { Pill, Seg } from '@/components/ui/Lite';
 import { Avatar, ChannelGlyph, channelDisplayName, channelWhere, errorText, untilLabel } from './chat-ui';
 
 /* Paneles laterales: fijados, guardados e información del canal. */
@@ -178,25 +179,22 @@ export function ReportsList({
   onRetry: () => void;
 }) {
   const tabs = (
-    <div className="chat-info__chips chat-reports__tabs" role="tablist" aria-label="Estado de los reportes">
-      {(['OPEN', 'RESOLVED'] as ReportStatus[]).map((s) => (
-        <button
-          key={s}
-          type="button"
-          role="tab"
-          aria-selected={status === s}
-          className={`chat-chip${status === s ? ' is-on' : ''}`}
-          onClick={() => onStatus(s)}
-        >
-          {s === 'OPEN' ? 'Abiertos' : 'Resueltos'}
-        </button>
-      ))}
+    <div className="chat-reports__tabs">
+      <Seg<ReportStatus>
+        label="Estado de los reportes"
+        value={status}
+        onChange={onStatus}
+        options={[
+          { key: 'OPEN', label: 'Abiertos' },
+          { key: 'RESOLVED', label: 'Resueltos' },
+        ]}
+      />
     </div>
   );
   let body: ReactNode;
   if (error) {
     body = (
-      <PanelEmpty icon={ICONS.flag} title="No se pudieron cargar">
+      <PanelEmpty icon={ICONS.flag} title="No pudimos cargar los reportes">
         <button type="button" className="btn ghost btn-sm" onClick={onRetry}>
           Reintentar
         </button>
@@ -231,7 +229,7 @@ export function ReportsList({
       return (
         <article key={r.id} className="chat-report-card" aria-label={`Reporte de ${r.reporter.name}`}>
           <header className="chat-report-card__head">
-            <span className="chat-badge">{reportReasonLabel(r.reason)}</span>
+            <Pill tone={status === 'OPEN' ? 'review' : 'quiet'}>{reportReasonLabel(r.reason)}</Pill>
             <span className="chat-report-card__time">{listTime(r.createdAt, now)}</span>
           </header>
           <p className="chat-report-card__who">
@@ -258,7 +256,7 @@ export function ReportsList({
             ) : null}
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn ghost btn-sm"
               disabled={busyId === r.id}
               onClick={() => onResolve(r, status === 'OPEN' ? 'RESOLVED' : 'OPEN')}
             >
@@ -356,7 +354,7 @@ export function ChannelInfo({
 
   const memberIds = new Set(detail.members.map((m) => m.id));
   const kindLabel = isDirect ? 'Mensaje directo' : group ? 'Grupo' : detail.kind === 'PRIVATE' ? 'Canal privado' : 'Canal público';
-  const mutedText = !detail.muted ? 'Avisos activos' : detail.mutedUntil ? `Silenciado ${untilLabel(detail.mutedUntil)}` : 'Silenciado';
+  const mutedText = !detail.muted ? 'Conversación con avisos' : detail.mutedUntil ? `Silenciada ${untilLabel(detail.mutedUntil)}` : 'Silenciada';
   const members = detail.members
     .filter((m) => !memberQ.trim() || m.fullName.toLowerCase().includes(memberQ.trim().toLowerCase()))
     .sort((a, b) => Number(isOnline(b.id)) - Number(isOnline(a.id)) || a.fullName.localeCompare(b.fullName, 'es'));
@@ -440,7 +438,7 @@ export function ChannelInfo({
           ))}
           {detail.muted ? (
             <button type="button" className="chat-chip is-on" onClick={() => onMute(false)}>
-              Activar avisos
+              Quitar silencio
             </button>
           ) : null}
         </div>
@@ -505,7 +503,7 @@ export function ChannelInfo({
                   </span>
                   {mm.title ? <span className="chat-member__meta">{mm.title}</span> : null}
                 </span>
-                {mm.role === 'owner' || mm.role === 'admin' ? <span className="chat-badge">Admin</span> : null}
+                {mm.role === 'owner' || mm.role === 'admin' ? <Pill tone="quiet">Admin</Pill> : null}
               </button>
               {canMembers && mm.id !== meId ? (
                 <button type="button" className="chat-tool chat-tool--sm" aria-label={`Quitar a ${mm.fullName}`} title="Quitar del canal" onClick={() => onRemove(mm.id)}>

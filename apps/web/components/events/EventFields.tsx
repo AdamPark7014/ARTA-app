@@ -1,5 +1,7 @@
 'use client';
 
+import { useId } from 'react';
+import { Field } from '@/components/ui/Field';
 import type { EventDetail } from './event-detail.types';
 
 /**
@@ -28,7 +30,7 @@ export type EventFormValue = {
   description: string;
 };
 
-export function emptyEventForm(): EventFormValue {
+export function emptyEventForm(defaults: Partial<EventFormValue> = {}): EventFormValue {
   return {
     name: '',
     date: '',
@@ -39,6 +41,7 @@ export function emptyEventForm(): EventFormValue {
     city: 'Puebla',
     promoter: '',
     description: '',
+    ...defaults,
   };
 }
 
@@ -141,20 +144,38 @@ export function eventPayload(v: EventFormValue) {
 
 /** Por qué todavía no se puede guardar, o `null`. */
 export function eventFormProblem(v: EventFormValue): string | null {
-  if (!v.name.trim()) return 'Escribe el nombre del evento.';
-  if (!v.date) return 'Elige la fecha del evento.';
-  if (v.endDate && v.endDate < v.date) return 'El último día no puede ser antes de la fecha del evento.';
-  return null;
+  const errors = eventFormErrors(v);
+  return errors.name || errors.date || errors.endDate || null;
 }
 
+export type EventFormErrors = Partial<Record<'name' | 'date' | 'endDate', string>>;
+
+/** Lo que falta, campo por campo, para marcarlo junto al campo al enviar. */
+export function eventFormErrors(v: EventFormValue): EventFormErrors {
+  const errors: EventFormErrors = {};
+  if (!v.name.trim()) errors.name = 'Escribe el nombre del evento.';
+  if (!v.date) errors.date = 'Elige la fecha del evento.';
+  if (v.endDate && v.date && v.endDate < v.date) errors.endDate = 'El último día no puede ser antes de la fecha del evento.';
+  return errors;
+}
+
+/**
+ * Formulario de datos del evento: renglón del nombre; fecha | horario | funciones; recinto | ciudad;
+ * promotor; descripción. Todos los campos a la misma altura (`.field`). `errors` marca cada campo con
+ * su línea; `suggest` llena las listas de recintos y promotores ya usados.
+ */
 export function EventFields({
   value,
   onChange,
   autoFocus,
+  errors = {},
+  suggest,
 }: {
   value: EventFormValue;
   onChange: (next: EventFormValue) => void;
   autoFocus?: boolean;
+  errors?: EventFormErrors;
+  suggest?: { venues: string[]; promoters: string[] };
 }) {
   const set = (patch: Partial<EventFormValue>) => onChange({ ...value, ...patch });
   const multiDay = Number(value.functions) > 1 || !!value.endDate;
@@ -164,29 +185,34 @@ export function EventFields({
     times[index] = time;
     set({ times });
   };
+  const venuesId = useId();
+  const promotersId = useId();
 
   return (
-    <div className="fx">
-      <label className="fx-span">
-        Evento
+    <div className="fx fx--event">
+      <Field label="Nombre del evento" error={errors.name}>
         <input
-          className="fx-input-lg"
+          className="field fx-input-lg"
           required
           autoFocus={autoFocus}
           value={value.name}
           onChange={(e) => set({ name: e.target.value })}
           placeholder="Artista o nombre del show"
         />
-      </label>
+      </Field>
 
-      <div className="fx-grid">
-        <label>
-          Fecha del evento
-          <input type="date" required value={value.date} onChange={(e) => set({ date: e.target.value })} />
-        </label>
-        <label>
-          Funciones
+      <div className="fx-row fx-row--when">
+        <Field label="Fecha del evento" error={errors.date}>
+          <input className="field" type="date" required value={value.date} onChange={(e) => set({ date: e.target.value })} />
+        </Field>
+        {count === 1 ? (
+          <Field label="Horario">
+            <input className="field" type="time" value={value.times[0] || ''} onChange={(e) => setTime(0, e.target.value)} />
+          </Field>
+        ) : null}
+        <Field label="Funciones">
           <input
+            className="field"
             type="number"
             min={1}
             step={1}
@@ -194,63 +220,89 @@ export function EventFields({
             value={value.functions}
             onChange={(e) => set({ functions: e.target.value })}
           />
-        </label>
-        {multiDay ? (
-          <label>
-            Último día <span className="fx-hint">(si son varios días)</span>
+        </Field>
+      </div>
+
+      {multiDay ? (
+        <div className="fx-row fx-row--times">
+          <Field label="Último día" hint="Si son varios días." optional error={errors.endDate}>
             <input
+              className="field"
               type="date"
               min={value.date || undefined}
               value={value.endDate}
               onChange={(e) => set({ endDate: e.target.value })}
             />
-          </label>
-        ) : null}
+          </Field>
+          {count > 1
+            ? Array.from({ length: count }, (_, i) => (
+                <Field key={i} label={`Función ${i + 1}, horario`} optional>
+                  <input
+                    className="field"
+                    type="time"
+                    value={value.times[i] || ''}
+                    aria-label={`Horario de la función ${i + 1}`}
+                    onChange={(e) => setTime(i, e.target.value)}
+                  />
+                </Field>
+              ))
+            : null}
+          {Number(value.functions) > MAX_FUNCTION_TIMES ? (
+            <p className="fx-hint">
+              Se piden los horarios de las primeras {MAX_FUNCTION_TIMES} funciones; el resto va en la descripción.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="fx-row fx-row--place">
+        <Field label="Recinto" optional>
+          <input
+            className="field"
+            value={value.venue}
+            list={suggest?.venues.length ? venuesId : undefined}
+            onChange={(e) => set({ venue: e.target.value })}
+            placeholder="Ej. Auditorio Metropolitano"
+          />
+        </Field>
+        <Field label="Ciudad" optional>
+          <input className="field" value={value.city} onChange={(e) => set({ city: e.target.value })} />
+        </Field>
       </div>
 
-      <div className="fx-grid">
-        {Array.from({ length: count }, (_, i) => (
-          <label key={i}>
-            {count > 1 ? `Función ${i + 1} · horario` : 'Horario'}
-            <input
-              type="time"
-              value={value.times[i] || ''}
-              aria-label={count > 1 ? `Horario de la función ${i + 1}` : 'Horario'}
-              onChange={(e) => setTime(i, e.target.value)}
-            />
-          </label>
-        ))}
-        {Number(value.functions) > MAX_FUNCTION_TIMES ? (
-          <p className="fx-hint fx-span">
-            Se piden los horarios de las primeras {MAX_FUNCTION_TIMES} funciones; el resto va en la descripción.
-          </p>
-        ) : null}
-      </div>
+      <Field label="Promotor" optional>
+        <input
+          className="field"
+          value={value.promoter}
+          list={suggest?.promoters.length ? promotersId : undefined}
+          onChange={(e) => set({ promoter: e.target.value })}
+        />
+      </Field>
 
-      <div className="fx-grid">
-        <label>
-          Venue
-          <input value={value.venue} onChange={(e) => set({ venue: e.target.value })} placeholder="Recinto" />
-        </label>
-        <label>
-          Ciudad
-          <input value={value.city} onChange={(e) => set({ city: e.target.value })} />
-        </label>
-        <label>
-          Promotor
-          <input value={value.promoter} onChange={(e) => set({ promoter: e.target.value })} />
-        </label>
-      </div>
-
-      <label className="fx-span">
-        Descripción
+      <Field label="Descripción" hint="Aparece en la boletera y en la campaña." optional>
         <textarea
+          className="field"
           rows={4}
           value={value.description}
           onChange={(e) => set({ description: e.target.value })}
-          placeholder="Lo que se cuenta del show: aparece en la boletera y en la campaña."
+          placeholder="Lo que se cuenta del evento."
         />
-      </label>
+      </Field>
+
+      {suggest?.venues.length ? (
+        <datalist id={venuesId}>
+          {suggest.venues.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
+      ) : null}
+      {suggest?.promoters.length ? (
+        <datalist id={promotersId}>
+          {suggest.promoters.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
+      ) : null}
     </div>
   );
 }

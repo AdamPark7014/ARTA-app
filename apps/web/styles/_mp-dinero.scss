@@ -1,1 +1,1094 @@
 // Megapasadas 22-11-2026: mp-dinero. Lo escribe un solo agente; ver docs/diseno/SISTEMA-VISUAL.md.
+//
+// Dinero del evento (Órdenes de compra, Corrida y Adendum) al nivel de Inicio:
+//   1. Cabecera de sección: título y su único botón en una fila, también en el teléfono.
+//   2. Órdenes de compra: franja con la tinta en «Por pagar», acciones de fila en contorno y «⋯»,
+//      detalle en blanco a dos columnas, lista de 72 px en el teléfono.
+//   3. Alta y edición de OC en la ventana del sistema: partidas apiladas en el teléfono y el total
+//      como cifra protagonista al pie.
+//   4. Corrida: cifras de la corrida sobre la ficha del archivo y la hoja plegada en el teléfono.
+//   5. Adendum: una sola tinta a lo ancho y la tarjeta con renglón propio para estado y archivo.
+
+/* ── 1. Cabecera de sección ──────────────────────────────────────────────── */
+
+.oc-panel .oc-new__short {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  :is(.oc-panel, .ad-panel, .fin-run) > .sx-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 12px;
+  }
+
+  :is(.oc-panel, .ad-panel, .fin-run) > .sx-head .sx-head__copy {
+    min-width: 0;
+  }
+
+  :is(.oc-panel, .ad-panel, .fin-run) > .sx-head .sx-actions {
+    margin: 0;
+  }
+
+  :is(.oc-panel, .ad-panel, .fin-run) > .sx-head .sx-actions :is(.btn, .upbtn__btn) {
+    min-height: var(--tap);
+  }
+
+  .oc-panel .oc-new__long {
+    display: none;
+  }
+
+  .oc-panel > .sx-head .oc-paydays {
+    display: inline;
+    font-size: var(--fs-12);
+    line-height: 16px;
+  }
+
+  .oc-panel .oc-new__short {
+    display: inline;
+  }
+
+  /* El subtítulo explicativo de Corrida y Adendum cede su renglón a las cifras. */
+  :is(.ad-panel, .fin-run) > .sx-head .sx-head__sub:not(:has(.pill)) {
+    display: none;
+  }
+
+  .fin-run > .sx-head .upbtn__btn span:last-child {
+    white-space: nowrap;
+  }
+}
+
+/* ── 2. Órdenes de compra del evento ─────────────────────────────────────── */
+
+/* En escritorio la fecha ya tiene columna; en el teléfono va junto al rubro. */
+.oc-panel .oc-vendor__when {
+  display: none;
+}
+
+.oc-panel .oc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.oc-panel .oc-actions .btn-sm {
+  padding: 0 14px;
+  font-size: var(--fs-14);
+}
+
+.oc-panel .oc-actions .tk-menu__btn {
+  color: var(--muted);
+}
+
+.oc-panel .oc-actions .tk-menu__btn:hover {
+  color: var(--text);
+}
+
+/* El menú «⋯» se abre hacia la izquierda y por encima de la fila siguiente. */
+.oc-panel .oc-actions .tk-menu {
+  position: relative;
+}
+
+.oc-panel .oc-actions .tk-menu__list {
+  right: 0;
+  left: auto;
+  z-index: var(--z-dropdown, 40);
+}
+
+.oc-panel .oc-list,
+.oc-panel .oc-list .dtable {
+  overflow: visible;
+}
+
+.oc-panel .oc-table td.oc-empty-row {
+  padding: 32px var(--tile-pad);
+  color: var(--muted);
+  font-size: var(--fs-14);
+  text-align: center;
+}
+
+.oc-panel .oc-empty .empty-lite {
+  padding-block: 40px;
+}
+
+/* Detalle abierto: el blanco del mosaico con una línea arriba, no caja gris dentro de caja. */
+.oc-panel .oc-table > tbody > tr.oc-row.is-open > td,
+.oc-panel .oc-table > tbody > tr.oc-detail-row > td {
+  background: transparent;
+}
+
+.oc-panel .dtable td.dtable__detail {
+  padding: 0 var(--tile-pad) var(--tile-pad);
+  background: transparent;
+}
+
+.oc-panel .oc-detail {
+  display: grid;
+  gap: 16px;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.oc-panel .oc-detail .oc-mini__each {
+  display: none;
+}
+
+.oc-detail .oc-mini__each {
+  display: none;
+}
+
+.oc-panel .oc-detail .oc-mini {
+  width: 100%;
+  max-width: none;
+}
+
+.oc-panel .oc-detail .oc-mini tfoot tr.is-total td {
+  padding-top: 12px;
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  letter-spacing: -0.01em;
+}
+
+.oc-panel .oc-detail .oc-account,
+.oc-panel .oc-detail .oc-adendum-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-panel .oc-detail .oc-account {
+  white-space: nowrap;
+}
+
+/* La decisión junta, a la derecha: «Rechazar» en contorno (rojo solo el texto) y «Autorizar» relleno. */
+.oc-panel .oc-detail__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.oc-panel .oc-detail__foot .oc-reject {
+  color: var(--danger);
+}
+
+@media (min-width: 1024px) {
+  .oc-panel .oc-detail:has(> .oc-mini) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    column-gap: 32px;
+  }
+
+  .oc-panel .oc-detail:has(> .oc-mini) > * {
+    grid-column: 2;
+  }
+
+  .oc-panel .oc-detail:has(> .oc-mini) > .oc-next {
+    grid-column: 1 / -1;
+  }
+
+  .oc-panel .oc-detail:has(> .oc-mini) > .oc-mini {
+    grid-column: 1;
+    grid-row: 2 / span 6;
+  }
+
+  .oc-panel .oc-detail:has(> .oc-mini) > .oc-detail__foot {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Una sola cifra arriba (la tinta): por autorizar y pagado ya cuentan en las secciones. */
+  .oc-panel .fstrip > .fstrip__item:not(:first-child) {
+    display: none;
+  }
+
+  .oc-panel .fstrip > .fstrip__item:first-child {
+    padding: 16px 20px;
+  }
+
+  /* La lista: un solo mosaico con renglones de 72 px separados por una línea. */
+  .oc-panel .oc-list.dtable-wrap {
+    overflow: visible;
+    border-radius: var(--radius-lg);
+    background: var(--card-bg);
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody {
+    gap: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr.oc-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'vendor amount'
+      'state act';
+    align-items: center;
+    gap: 6px 12px;
+    min-height: 72px;
+    padding: 12px 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr:first-child {
+    border-top: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr > td {
+    padding: 0;
+  }
+
+  .oc-panel .oc-table .oc-hide-sm {
+    display: none;
+  }
+
+  .oc-panel .oc-table .oc-cell-vendor {
+    grid-area: vendor;
+    min-width: 0;
+  }
+
+  .oc-panel .oc-table .oc-amount {
+    grid-area: amount;
+    align-self: start;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+    line-height: 22px;
+  }
+
+  .oc-panel .oc-table .oc-cell-state {
+    grid-area: state;
+    min-width: 0;
+  }
+
+  .oc-panel .oc-table td.col-act {
+    grid-area: act;
+  }
+
+  .oc-panel .oc-vendor {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .oc-panel .oc-vendor__name {
+    display: block;
+    overflow: hidden;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-500);
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .oc-panel .oc-vendor__sub {
+    display: block;
+    overflow: hidden;
+    font-size: var(--fs-12);
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .oc-panel .oc-vendor__when {
+    display: inline;
+  }
+
+  .oc-panel .oc-cell-state .pill {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .oc-panel .oc-actions {
+    gap: 4px;
+  }
+
+  .oc-panel .oc-actions .btn-sm {
+    min-height: var(--tap);
+  }
+
+  .oc-panel .oc-actions .tk-menu__btn {
+    width: var(--tap);
+    height: var(--tap);
+  }
+
+  /* Detalle: continuación del renglón, dentro del mismo mosaico. */
+  .oc-panel .oc-table.dtable--cards > tbody > tr.is-open {
+    border-radius: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr.oc-detail-row {
+    display: block;
+    margin: 0;
+    padding: 0 16px 16px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .oc-panel .oc-table.dtable--cards td.dtable__detail {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Partidas: concepto con «1 × $4,500» debajo y el total a la derecha; sin columnas de cantidad y precio. */
+  .oc-panel .oc-detail .oc-mini thead th:nth-child(1),
+  .oc-panel .oc-detail .oc-mini thead th:nth-child(3),
+  .oc-panel .oc-detail .oc-mini tbody td:nth-child(1),
+  .oc-panel .oc-detail .oc-mini tbody td:nth-child(3) {
+    display: none;
+  }
+
+  /* Sin columnas de tabla: cada renglón es una fila flexible (la del total ya no arrastra columnas ocultas). */
+  .oc-panel .oc-detail .oc-mini,
+  .oc-panel .oc-detail .oc-mini :is(thead, tbody, tfoot) {
+    display: block;
+    width: 100%;
+  }
+
+  .oc-panel .oc-detail .oc-mini tr,
+  .oc-panel .oc-detail .oc-mini tbody tr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .oc-panel .oc-detail .oc-mini :is(th, td),
+  .oc-panel .oc-detail .oc-mini tbody td {
+    display: block;
+    padding: 10px 0;
+    border: 0;
+    font-size: var(--fs-14);
+  }
+
+  .oc-panel .oc-detail .oc-mini tbody td:nth-child(2),
+  .oc-panel .oc-detail .oc-mini thead th:nth-child(2) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .oc-panel .oc-detail .oc-mini tfoot tr {
+    justify-content: flex-end;
+    border-bottom: 0;
+  }
+
+  .oc-panel .oc-detail .oc-mini td.num {
+    padding-left: 12px;
+    font-weight: var(--fw-600);
+    white-space: nowrap;
+  }
+
+  .oc-panel .oc-detail .oc-mini__concept {
+    display: block;
+    font-weight: var(--fw-500);
+  }
+
+  .oc-panel .oc-detail .oc-mini__each {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    font-weight: var(--fw-400);
+  }
+
+  .oc-panel .oc-detail .oc-mini tfoot td {
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .oc-panel .oc-detail .oc-mini tfoot td:first-child {
+    color: var(--muted);
+  }
+
+  .oc-panel .oc-detail__foot {
+    flex-wrap: nowrap;
+  }
+
+  .oc-panel .oc-detail__foot > .btn {
+    flex: 1 1 0;
+    min-height: var(--tap);
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr:has(> td.oc-empty-row) {
+    display: block;
+    padding: 0;
+    background: transparent;
+  }
+}
+
+/* ── 3. Alta y edición de OC ─────────────────────────────────────────────── */
+
+.oc-modal .oc-form {
+  display: grid;
+  gap: 24px;
+}
+
+/* La ventana vive en un portal fuera de .shell: los campos del sistema (_sis-base §4) no la alcanzan,
+   así que aquí se repite la misma medida para todos, también las celdas de las partidas. */
+.oc-modal :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden']), select) {
+  width: 100%;
+  height: var(--control-h, 44px);
+  min-height: var(--control-h, 44px);
+  padding: 0 12px;
+  border: 1px solid var(--line-field, var(--line));
+  border-radius: var(--radius-field);
+  background-color: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-14);
+}
+
+.oc-modal select {
+  padding-right: 36px;
+}
+
+.oc-modal textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-field, var(--line));
+  border-radius: var(--radius-field);
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-14);
+}
+
+.oc-modal .oc-form label,
+.oc-modal .oc-form .fx-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+}
+
+.oc-modal .oc-rubro {
+  display: grid;
+  gap: 8px;
+}
+
+.oc-modal .fx-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.oc-modal .oc-form__pay {
+  display: grid;
+  gap: 16px;
+}
+
+.oc-modal .oc-adendum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.oc-modal .oc-adendum > :nth-child(3),
+.oc-modal .oc-adendum > .fx-hint {
+  grid-column: 1 / -1;
+}
+
+.oc-modal .oc-switch {
+  justify-self: start;
+}
+
+/* Proveedor y rubro en una fila (2:1); «Se paga a» debajo, como segmentado. */
+.oc-modal .oc-form__head {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas:
+    'vendor rubro'
+    'payee payee';
+  align-items: start;
+  gap: 16px;
+}
+
+.oc-modal .oc-form__head > :nth-child(1) {
+  grid-area: vendor;
+}
+
+.oc-modal .oc-form__head > :nth-child(2) {
+  grid-area: payee;
+}
+
+.oc-modal .oc-form__head > :nth-child(3) {
+  grid-area: rubro;
+}
+
+/* Opción elegida: fondo suave con borde de tinta, no el relleno negro del botón principal. */
+.oc-modal .choice__opt.is-on,
+.oc-modal .choice__opt[aria-checked='true'] {
+  border-color: var(--text);
+  background: var(--tile-soft, var(--bg-soft));
+  color: var(--text);
+  box-shadow: inset 0 0 0 0.5px var(--text);
+}
+
+.oc-modal .oc-lines {
+  display: grid;
+  gap: 12px;
+}
+
+.oc-modal .oc-lines .dtable-wrap {
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.oc-modal .oc-lines__table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.oc-modal .oc-lines__table :is(th, td) {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.oc-modal .oc-lines__table th {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-500);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.oc-modal .oc-lines__table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.oc-modal .oc-lines__table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.oc-modal .oc-lines__table .oc-col-qty {
+  width: 88px;
+}
+
+.oc-modal .oc-lines__table .oc-col-price {
+  width: 132px;
+}
+
+.oc-modal .oc-lines__table .oc-col-total {
+  width: 116px;
+}
+
+.oc-modal .oc-lines__table .col-act {
+  width: 44px;
+}
+
+.oc-modal .oc-lines__table .cell {
+  width: 100%;
+  min-height: 40px;
+}
+
+.oc-modal .oc-line__total {
+  font-weight: var(--fw-600);
+  white-space: nowrap;
+}
+
+.oc-modal .oc-line__rm-text {
+  display: none;
+}
+
+.oc-modal .oc-line__rm-btn {
+  color: var(--muted);
+}
+
+.oc-modal .oc-line__rm-btn:hover {
+  color: var(--danger);
+}
+
+.oc-modal .oc-lines__add {
+  justify-self: start;
+}
+
+.oc-modal .oc-account,
+.oc-modal input[placeholder='Cuenta o CLABE'] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pie: el total es la cifra que se revisa al final, junto al botón que la crea. */
+.oc-modal .oc-foot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.oc-modal .oc-foot__sum {
+  display: grid;
+  gap: 2px;
+}
+
+.oc-modal .oc-foot__detail {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-modal .oc-foot__total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.oc-modal .oc-foot__label {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.oc-modal .oc-foot__value {
+  font-family: var(--font-display);
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.oc-modal .oc-foot__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Lo que falta para crear: ayuda en gris, no ámbar (el ámbar es de estado). */
+.oc-modal .oc-reason {
+  margin-right: 8px;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-400);
+}
+
+/* Ya intentó crear con faltantes: el aviso pasa a error y el campo que falta se marca (el botón no se apaga). */
+.oc-modal .oc-reason.is-error {
+  color: var(--danger);
+  font-weight: var(--fw-500);
+}
+
+.oc-modal .oc-form [aria-invalid='true'] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.oc-modal .oc-foot__acts .btn {
+  min-height: var(--tap);
+}
+
+@media (max-width: 640px) {
+  .oc-modal .oc-form {
+    gap: 20px;
+  }
+
+  .oc-modal .oc-adendum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-modal .oc-form__head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'vendor'
+      'payee'
+      'rubro';
+  }
+
+  .oc-modal :is(input, select, textarea) {
+    min-height: var(--tap);
+    font-size: var(--fs-16);
+  }
+
+  /* Cada partida es un bloque: descripción a lo ancho y, debajo, cantidad × precio = total. */
+  .oc-modal .oc-lines__table,
+  .oc-modal .oc-lines__table tbody {
+    display: block;
+  }
+
+  .oc-modal .oc-lines__table thead {
+    display: none;
+  }
+
+  .oc-modal .oc-lines__table tr.oc-line {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'desc desc rm'
+      'qty price total';
+    align-items: end;
+    gap: 8px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .oc-modal .oc-lines__table tr.oc-line > td {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .oc-modal .oc-lines__table tr.oc-line > td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--fs-12);
+    font-weight: var(--fw-500);
+    text-align: left;
+  }
+
+  .oc-modal .oc-line__desc {
+    grid-area: desc;
+  }
+
+  .oc-modal .oc-line__qty {
+    grid-area: qty;
+  }
+
+  .oc-modal .oc-line__price {
+    grid-area: price;
+  }
+
+  .oc-modal .oc-line__total {
+    grid-area: total;
+    min-height: var(--tap);
+    align-content: end;
+    font-size: var(--fs-14);
+    text-align: right;
+  }
+
+  .oc-modal .oc-line__rm {
+    grid-area: rm;
+    align-self: end;
+    width: auto;
+  }
+
+  .oc-modal .oc-line__rm-btn {
+    width: auto;
+    min-width: var(--tap);
+    height: var(--tap);
+    padding: 0 8px;
+    font-size: var(--fs-14);
+  }
+
+  .oc-modal .oc-line__rm-x {
+    display: none;
+  }
+
+  .oc-modal .oc-line__rm-text {
+    display: inline;
+  }
+
+  .oc-modal .oc-lines__add {
+    width: 100%;
+    min-height: var(--tap);
+  }
+
+  .oc-modal .oc-foot {
+    gap: 8px;
+  }
+
+  .oc-modal .oc-foot__sum {
+    width: 100%;
+  }
+
+  .oc-modal .oc-foot__value {
+    font-size: var(--fs-20);
+  }
+
+  .oc-modal .oc-foot__acts {
+    width: 100%;
+  }
+
+  .oc-modal .oc-reason {
+    width: 100%;
+    margin: 0;
+    font-size: var(--fs-12);
+  }
+
+  .oc-modal .oc-foot__acts .btn {
+    flex: 1 1 0;
+  }
+}
+
+/* ── 4. Corrida ──────────────────────────────────────────────────────────── */
+
+.fin-run__file .file-row {
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: none;
+}
+
+/* El nombre del archivo es un dato, no el título: 16/500 a un renglón. */
+.fin-run__file .file-row__name {
+  overflow: hidden;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fin-run__file .file-row__meta {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.fin-run__file .file-row__actions {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fin-run__fold {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 20px var(--tile-pad);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.fin-run__fold:hover {
+  background: var(--hover, var(--card-bg));
+}
+
+.fin-run__fold-title {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+}
+
+.fin-run__fold-title::after {
+  content: ' →';
+  color: var(--muted);
+}
+
+.fin-run__fold-sub {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+@media (max-width: 640px) {
+  .fin-run .fstrip .fstrip__sub {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .fin-run .fstrip > .fstrip__item:first-child {
+    padding: 16px 20px;
+  }
+
+  .fin-run__file .file-row {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .fin-run__file .file-row__main {
+    flex: 1 1 calc(100% - 56px);
+    min-width: 0;
+  }
+
+  .fin-run__file .file-row__name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+
+  .fin-run__file .file-row__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .fin-run__file .file-row__actions :is(.btn-quiet, .upbtn__btn) {
+    min-height: var(--tap);
+  }
+
+  .fin-run__fold {
+    min-height: 72px;
+    padding: 16px 20px;
+  }
+}
+
+/* ── 5. Adendum ──────────────────────────────────────────────────────────── */
+
+.ad-panel .ad-tiles {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ad-panel .ad-tiles .tile {
+  min-height: 0;
+}
+
+.ad-panel .ad-list {
+  border: 0;
+  box-shadow: none;
+}
+
+.ad-who {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500);
+  text-decoration: none;
+}
+
+.ad-who:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ad-who__sub {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 16px;
+}
+
+.ad-acct {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* La CLABE nunca se parte a media cifra: en grupos de 4 y con cifras de ancho fijo. */
+.ad-acct__num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ad-acct__copy {
+  color: var(--muted);
+}
+
+.ad-acct__copy:hover {
+  color: var(--text);
+}
+
+.ad-file {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-cell-state .pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .ad-panel .ad-tiles .tile {
+    padding: 16px 20px;
+  }
+
+  .ad-panel .ad-list {
+    overflow: hidden;
+  }
+
+  .ad-panel .ad-table.dtable--cards > tbody {
+    gap: 0;
+  }
+
+  /* Tarjeta: persona y monto arriba; cuenta, estado y archivo cada uno en su renglón. */
+  .ad-panel .ad-table.dtable--cards > tbody > tr.ad-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'who amount'
+      'acct acct'
+      'state state'
+      'file file';
+    gap: 8px 12px;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ad-panel .ad-table.dtable--cards > tbody > tr.ad-row:first-child {
+    border-top: 0;
+  }
+
+  .ad-panel .ad-table .ad-cell-who {
+    grid-area: who;
+    grid-column: auto;
+    min-width: 0;
+  }
+
+  .ad-panel .ad-table .ad-cell-amount {
+    grid-area: amount;
+    display: block;
+    align-self: start;
+    justify-self: end;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+    text-align: right;
+  }
+
+  .ad-panel .ad-table .ad-cell-amount::before {
+    content: none;
+  }
+
+  .ad-panel .ad-table .ad-cell-acct {
+    grid-area: acct;
+    overflow-wrap: normal;
+  }
+
+  .ad-panel .ad-table .ad-cell-state {
+    grid-area: state;
+  }
+
+  .ad-panel .ad-table .ad-cell-file {
+    grid-area: file;
+    overflow-wrap: normal;
+  }
+
+  .ad-who {
+    font-size: var(--fs-16);
+  }
+
+  .ad-acct__copy {
+    width: var(--tap);
+    height: var(--tap);
+  }
+
+  .ad-file {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: var(--tap);
+    padding: 0;
+  }
+}
