@@ -18,6 +18,8 @@ type Props = {
   query: string;
   /** Mensajes sin leer; los consulta una sola vez el marco. */
   chatUnread?: number;
+  /** Riel de iconos (escritorio): cada destino dice su nombre al pasar el cursor. */
+  rail?: boolean;
 };
 
 /**
@@ -32,7 +34,7 @@ type Props = {
  * Vive en su propio componente porque `useSearchParams` obliga a un límite de
  * Suspense; encerrarlo aquí evita volver dinámicas todas las páginas del panel.
  */
-export function SidebarNav({ items, query, chatUnread = 0 }: Props) {
+export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searching = !!query.trim();
@@ -54,10 +56,16 @@ export function SidebarNav({ items, query, chatUnread = 0 }: Props) {
     return Array.from(map.entries());
   }, [items, query, searching, showMore]);
 
-  const activeKey = useMemo(
-    () => activeNavKey(items, pathname, searchParams),
-    [items, pathname, searchParams],
-  );
+  const activeKey = useMemo(() => {
+    const key = activeNavKey(items, pathname, searchParams);
+    if (key) return key;
+    // Dentro de un evento (o de una pantalla suya) sigue encendido «Eventos»: siempre se sabe dónde se está.
+    if (/^\/events\/(?!new)/.test(pathname || '')) {
+      const events = items.find((i) => i.href === '/events' && i.queryIsDefault);
+      if (events) return navKey(events);
+    }
+    return '';
+  }, [items, pathname, searchParams]);
 
   // Con el menú largo (Admin abajo), el ítem activo puede quedar fuera de la vista.
   const navRef = useRef<HTMLElement>(null);
@@ -95,8 +103,9 @@ export function SidebarNav({ items, query, chatUnread = 0 }: Props) {
                 className={key === activeKey ? 'active' : ''}
                 aria-current={key === activeKey ? 'page' : undefined}
                 aria-label={badge ? `${item.label}, ${badge} sin leer` : undefined}
+                title={rail ? item.label : undefined}
               >
-                <NavIcon href={item.href} />
+                <NavIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} />
                 <span>{item.label}</span>
                 {badge ? <span className="nav-badge">{badge > 99 ? '99+' : badge}</span> : null}
               </Link>
@@ -110,10 +119,15 @@ export function SidebarNav({ items, query, chatUnread = 0 }: Props) {
           type="button"
           className="nav-more"
           aria-expanded={showMore}
+          title={rail ? (showMore ? 'Ocultar herramientas' : `Más herramientas (${hiddenItems.length})`) : undefined}
           onClick={() => setShowMore((v) => !v)}
         >
-          <span aria-hidden>{showMore ? '−' : '+'}</span>
-          {showMore ? 'Ocultar vistas de portafolio' : `Más herramientas (${hiddenItems.length})`}
+          <span className="nav-more__sign" aria-hidden>
+            {showMore ? '−' : '+'}
+          </span>
+          <span className="nav-more__text">
+            {showMore ? 'Ocultar herramientas' : `Más herramientas (${hiddenItems.length})`}
+          </span>
         </button>
       ) : null}
     </nav>

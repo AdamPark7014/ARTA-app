@@ -1,0 +1,801 @@
+// Vuelta al menú lateral (30-11-2026). Pedido de Adam: «vuelve a la dinámica de sidebar lateral porque como
+// se movió todo se enojaron». Se importa al final de globals.scss: manda sobre la navegación en píldora de
+// _mosaico y la hoja de _sis-shell sin tocar los módulos.
+//
+//   Escritorio (≥ 769):  menú fijo a la izquierda, de noche como antes, con logo, Arta | Auditorio, grupos,
+//                        estado activo en papel y la persona al pie. Se contrae a riel de iconos («[»);
+//                        entre 769 y 1099 arranca siempre como riel para dejar ancho al trabajo.
+//   Teléfono (≤ 768):    el mismo menú es un cajón desde la izquierda (hamburguesa o «Más» abajo).
+
+$S: 'html[data-entity] .shell.shell--side.shell--side:not(.x)';
+
+/* ── Tokens del menú: de noche en las dos entidades ─────────────────────────── */
+
+html[data-entity='ARTA'] .shell.shell--side > .sidebar {
+  --sb-bg: #0c0c0d;
+  --sb-edge: transparent;
+  --sb-text: #f7f6f3;
+  --sb-muted: rgba(247, 246, 243, 0.66);
+  --sb-faint: rgba(247, 246, 243, 0.42);
+  --sb-hover: rgba(247, 246, 243, 0.07);
+  --sb-on-bg: #f7f6f3;
+  --sb-on-fg: #0c0c0d;
+  --sb-seg: rgba(247, 246, 243, 0.08);
+  --sb-line: rgba(247, 246, 243, 0.1);
+}
+
+html[data-entity='EXPLANADA'] .shell.shell--side > .sidebar {
+  --sb-bg: #0e0e11;
+  --sb-edge: rgba(255, 255, 255, 0.06);
+  --sb-text: #f2f2f4;
+  --sb-muted: rgba(242, 242, 244, 0.64);
+  --sb-faint: rgba(242, 242, 244, 0.4);
+  --sb-hover: rgba(255, 255, 255, 0.06);
+  --sb-on-bg: var(--accent-fill, #f2f2f4);
+  --sb-on-fg: var(--on-accent, #0e0e11);
+  --sb-seg: rgba(255, 255, 255, 0.05);
+  --sb-line: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Piel común (escritorio y cajón) ───────────────────────────────────────── */
+
+#{$S} > .sidebar {
+  --text: var(--sb-text);
+  --muted: var(--sb-muted);
+  --text-3: var(--sb-faint);
+  --hover: var(--sb-hover);
+  --hover-strong: var(--sb-hover);
+  --line: var(--sb-line);
+  --focus-ring: var(--sb-text);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 14px 14px;
+  border: 0;
+  border-right: 1px solid var(--sb-edge);
+  border-radius: 0;
+  background: var(--sb-bg);
+  box-shadow: none;
+  color: var(--sb-text);
+  overflow: hidden;
+}
+
+#{$S} > .sidebar::before {
+  content: none;
+}
+
+#{$S} > .sidebar :focus-visible {
+  outline: 2px solid var(--sb-text);
+  outline-offset: 2px;
+}
+
+/* Cabecera: logo que lleva a Inicio y el botón de contraer (escritorio) o cerrar (teléfono). */
+#{$S} > .sidebar .sidebar-head {
+  order: -2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 4px 0 10px;
+}
+
+#{$S} > .sidebar .sidebar-brand {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--sb-text);
+  text-decoration: none;
+}
+
+#{$S} > .sidebar .sidebar-brand__logo {
+  display: block;
+  width: 86px;
+  height: auto;
+}
+
+#{$S} > .sidebar .sidebar-brand__word {
+  display: grid;
+  gap: 4px;
+  line-height: 1;
+}
+
+#{$S} > .sidebar .sidebar-brand__word strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#{$S} > .sidebar .sidebar-brand__word small {
+  color: var(--sb-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+#{$S} > .sidebar .sidebar-brand__mono {
+  display: none;
+}
+
+#{$S} > .sidebar :is(.sidebar-rail-btn, .sidebar-close) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sb-muted);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+#{$S} > .sidebar :is(.sidebar-rail-btn, .sidebar-close):hover {
+  background: var(--sb-hover);
+  color: var(--sb-text);
+}
+
+#{$S} > .sidebar .sidebar-close {
+  display: none;
+}
+
+/* Arta | Auditorio */
+#{$S} > .sidebar .entity-switch {
+  order: -1;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sb-seg);
+}
+
+#{$S} > .sidebar .entity-switch button {
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--sb-muted);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+#{$S} > .sidebar .entity-switch button:hover:not(:disabled):not(.active) {
+  color: var(--sb-text);
+}
+
+#{$S} > .sidebar .entity-switch button.active {
+  background: var(--sb-on-bg);
+  color: var(--sb-on-fg);
+  font-weight: 600;
+}
+
+#{$S} > .sidebar .entity-switch__short {
+  display: none;
+}
+
+/* Destinos */
+#{$S} > .sidebar .nav {
+  order: 0;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  margin: 0 -6px;
+  padding: 2px 6px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+#{$S} > .sidebar .nav::-webkit-scrollbar {
+  display: none;
+}
+
+#{$S} > .sidebar .nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#{$S} > .sidebar .nav-group-label {
+  margin: 0 0 4px;
+  padding: 0 12px;
+  color: var(--sb-faint);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+#{$S} > .sidebar .nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sb-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+#{$S} > .sidebar .nav a > span:not(.nav-badge) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#{$S} > .sidebar .nav a svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.9;
+}
+
+#{$S} > .sidebar .nav a:hover {
+  background: var(--sb-hover);
+  color: var(--sb-text);
+}
+
+/* Activo: pastilla de papel con texto de tinta. Se ve desde el otro lado del cuarto. */
+#{$S} > .sidebar .nav a.active,
+#{$S} > .sidebar .nav a[aria-current='page'] {
+  background: var(--sb-on-bg);
+  color: var(--sb-on-fg);
+  font-weight: 600;
+}
+
+#{$S} > .sidebar .nav a.active svg {
+  opacity: 1;
+}
+
+#{$S} > .sidebar .nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger, #d92d20);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  text-align: center;
+}
+
+#{$S} > .sidebar .nav-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  margin-top: -6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sb-faint);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#{$S} > .sidebar .nav-more:hover {
+  background: var(--sb-hover);
+  color: var(--sb-text);
+}
+
+#{$S} > .sidebar .nav-more__sign {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* Pie: la persona y salir. */
+#{$S} > .sidebar .sidebar-foot {
+  order: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -14px -14px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--sb-line);
+}
+
+#{$S} > .sidebar .sidebar-foot .user-chip {
+  flex: 1 1 auto;
+  gap: 10px;
+  min-width: 0;
+}
+
+#{$S} > .sidebar .user-chip__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--sb-seg);
+  box-shadow: inset 0 0 0 1px var(--sb-line);
+  color: var(--sb-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#{$S} > .sidebar .user-chip__meta strong {
+  color: var(--sb-text);
+  font-size: 13.5px;
+}
+
+#{$S} > .sidebar .user-chip__meta span {
+  color: var(--sb-faint);
+  font-size: 12px;
+}
+
+#{$S} > .sidebar .sidebar-foot__actions .icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sb-muted);
+}
+
+#{$S} > .sidebar .sidebar-foot__actions .icon-btn:hover {
+  background: var(--sb-hover);
+  color: var(--sb-text);
+}
+
+/* ── Escritorio ───────────────────────────────────────────────────────────── */
+
+@mixin rail {
+  > .sidebar {
+    width: 76px;
+    padding-inline: 12px;
+  }
+
+  > .sidebar .sidebar-head {
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+
+  > .sidebar .sidebar-brand {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--sb-seg);
+  }
+
+  > .sidebar :is(.sidebar-brand__logo, .sidebar-brand__word) {
+    display: none;
+  }
+
+  > .sidebar .sidebar-brand__mono {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  > .sidebar .entity-switch {
+    grid-template-columns: 1fr;
+  }
+
+  > .sidebar .entity-switch button {
+    padding: 0;
+    font-size: 12px;
+  }
+
+  > .sidebar .entity-switch__full {
+    display: none;
+  }
+
+  > .sidebar .entity-switch__short {
+    display: inline;
+  }
+
+  > .sidebar .nav {
+    gap: 10px;
+  }
+
+  /* El nombre del grupo se vuelve una raya: el agrupamiento se sigue viendo. */
+  > .sidebar .nav-group-label {
+    height: 1px;
+    margin: 0 10px 8px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--sb-line);
+    color: transparent;
+  }
+
+  > .sidebar .nav-group:first-child .nav-group-label {
+    display: none;
+  }
+
+  > .sidebar .nav a,
+  > .sidebar .nav-more {
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    margin-inline: auto;
+    padding: 0;
+  }
+
+  > .sidebar .nav a > span:not(.nav-badge),
+  > .sidebar .nav-more__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  > .sidebar .nav-badge {
+    position: absolute;
+    top: 3px;
+    right: 1px;
+    min-width: 16px;
+    padding: 0 4px;
+    box-shadow: 0 0 0 2px var(--sb-bg);
+    font-size: 10px;
+    line-height: 16px;
+  }
+
+  > .sidebar .sidebar-foot {
+    flex-direction: column;
+    padding-inline: 0;
+  }
+
+  > .sidebar .sidebar-foot .user-chip {
+    flex: none;
+  }
+
+  > .sidebar .sidebar-foot .user-chip > :not(:first-child) {
+    display: none;
+  }
+}
+
+@media (min-width: 769px) {
+  #{$S} {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  #{$S} > .sidebar {
+    position: sticky;
+    inset: 0 auto auto 0;
+    z-index: 25;
+    width: 256px;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  #{$S} .shell-backdrop {
+    display: none;
+  }
+
+  /* Barra de arriba: miga y título a la izquierda, buscador al centro, acciones a la derecha. */
+  #{$S} .topbar {
+    min-height: 64px;
+    padding: 12px 28px;
+    gap: 16px;
+  }
+
+  #{$S} .topbar .nav-toggle,
+  #{$S} .topbar-brand,
+  #{$S} .pnav {
+    display: none;
+  }
+
+  #{$S} .topbar-left {
+    flex: 0 1 auto;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #{$S} .topbar .topbar-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  #{$S} .topbar .topbar-crumb:hover {
+    color: var(--text);
+  }
+
+  #{$S} .topbar h1 {
+    position: static;
+    width: auto;
+    height: auto;
+    max-width: 26rem;
+    margin: 0;
+    overflow: hidden;
+    clip-path: none;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Buscador junto al título, como antes; las acciones se van a la derecha. */
+  #{$S} .topbar .topbar-search {
+    flex: 0 1 420px;
+    min-width: 200px;
+    margin-left: 12px;
+  }
+
+  #{$S} .topbar-actions {
+    flex: none;
+    margin-left: auto;
+  }
+
+  #{$S} .content {
+    padding-top: 8px;
+  }
+
+  #{$S}.shell--rail {
+    @include rail;
+  }
+
+  #{$S}:not(.shell--rail) > .sidebar .sidebar-rail-btn {
+    opacity: 0;
+  }
+
+  #{$S} > .sidebar:is(:hover, :focus-within) .sidebar-rail-btn {
+    opacity: 1;
+  }
+}
+
+/* Tableta y laptop chica: riel de iconos para dejar el ancho al trabajo. */
+@media (min-width: 769px) and (max-width: 1099px) {
+  #{$S} {
+    @include rail;
+  }
+
+  #{$S} > .sidebar .sidebar-rail-btn {
+    display: none;
+  }
+}
+
+/* ── Teléfono: cajón desde la izquierda ───────────────────────────────────── */
+
+@media (max-width: 768px) {
+  #{$S} {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #{$S} > .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 70;
+    width: min(86vw, 320px);
+    height: 100dvh;
+    max-height: none;
+    padding: max(16px, env(safe-area-inset-top)) 14px 14px;
+    border-radius: 0 20px 20px 0;
+    box-shadow: 24px 0 60px rgba(0, 0, 0, 0.28);
+    visibility: hidden;
+    transform: translateX(-104%);
+    transition:
+      transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.24s;
+  }
+
+  #{$S}.shell--nav-open > .sidebar {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  #{$S} .shell-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    display: block;
+    border: 0;
+    background: rgba(8, 8, 10, 0.44);
+    backdrop-filter: blur(2px);
+  }
+
+  #{$S} > .sidebar .sidebar-rail-btn {
+    display: none;
+  }
+
+  #{$S} > .sidebar .sidebar-close {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    margin-right: -6px;
+    color: var(--sb-text);
+  }
+
+  #{$S} > .sidebar .entity-switch button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+
+  /* Renglones de 48 con letra de 16: se tocan con el pulgar sin fallar. */
+  #{$S} > .sidebar .nav a,
+  #{$S} > .sidebar .nav-more {
+    min-height: 48px;
+    gap: 14px;
+    font-size: 16px;
+  }
+
+  #{$S} > .sidebar .nav a svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  #{$S} > .sidebar .sidebar-foot {
+    margin-bottom: calc(-14px - env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #{$S} > .sidebar .sidebar-foot__actions .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* La hamburguesa vuelve a la barra de arriba: el menú se abre igual que siempre. */
+  #{$S} .topbar .nav-toggle {
+    display: inline-flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 44px;
+    height: 44px;
+    margin-left: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  #{$S} .topbar .nav-toggle > span:not(.sr-only) {
+    display: block;
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+
+  #{$S} .topbar .nav-toggle:active {
+    background: var(--hover-strong);
+  }
+
+  #{$S} .topbar-left:has(.topbar-crumb) .nav-toggle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #{$S} > .sidebar,
+  #{$S}.shell--nav-open > .sidebar {
+    transition: none;
+  }
+}
+
+/* Modo app: la navegación la pone la app nativa. */
+[data-shell='app'] .shell.shell--side > .sidebar {
+  display: none !important;
+}
+
+/* ── Carga del marco con la misma forma ─────────────────────────────────────── */
+
+.skel-side {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  html[data-entity] .shell.shell--skel-side {
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr);
+  }
+
+  .shell--skel-side .skel-side {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100dvh;
+    padding: 26px 14px;
+    background: #0c0c0d;
+  }
+
+  html[data-entity='EXPLANADA'] .shell--skel-side .skel-side {
+    background: #0e0e11;
+  }
+
+  .skel-side > span {
+    display: block;
+    border-radius: 10px;
+    background: rgba(247, 246, 243, 0.07);
+  }
+
+  .skel-side__logo {
+    width: 86px;
+    height: 36px;
+    margin: 0 0 8px 10px;
+  }
+
+  .skel-side__seg {
+    height: 40px;
+    margin-bottom: 10px;
+  }
+
+  .skel-side__row {
+    height: 30px;
+  }
+
+  .shell--skel-side .skel-shell--brand {
+    width: 120px;
+    height: 20px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1099px) {
+  html[data-entity] .shell.shell--skel-side {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .skel-side > span {
+    width: 44px;
+    margin-inline: auto;
+  }
+}
