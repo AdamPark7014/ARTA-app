@@ -1,10 +1,13 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-11-29
+- **Fecha:** 2026-11-30
 - **Rama:** main
   (Adam es el único programador).
-- **Producción:** sigue en `0f68a31` (2026-11-07). **NO desplegado / NO push este turno.**
+- **Producción:** `a888397` desplegado el 2026-11-30 con `bash deploy/update.sh` (menú lateral macOS y color, PR #1). Sin
+  migraciones pendientes (la de responsable ya estaba aplicada desde el 22-11). Verificado: contenedores sanos, `/login` 200,
+  `/api/ready` ok, CSS nuevo en el build. Disco 85 %. Falta borrar la rama remota `claude/project-thread-xmd0zz` (el
+  clasificador de permisos bloqueó el borrado).
 
 ## Turno claude-code — 22 al 29-11-2026: 30 megapasadas con varios agentes
 
