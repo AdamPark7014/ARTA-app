@@ -23,6 +23,7 @@ import { useEntityTheme } from './useEntityTheme';
 import { useShellPolish } from './useShellPolish';
 import { useBarTitle } from './useBarTitle';
 import { UserChip } from '@/components/ui/UserChip';
+import { NavIcon } from './NavIcon';
 
 /** Nombre corto de cada entidad: el mismo en el conmutador, la pestaña y los textos (textos-13). */
 const ENTITY_NAME: Record<EntityKey, string> = { ARTA: 'ARTA', EXPLANADA: 'Auditorio' };
@@ -177,12 +178,15 @@ export function AppShell({
   if (!ready) return <ShellSkeleton />;
 
   const can = (e: EntityKey) => user.entities.includes(e);
+  // Módulo de la pantalla: le da su color (el mismo del icono en el menú) a la barra y al mosaico de tinta.
+  const mod = (pathname || '/dashboard').split('/')[1] || 'dashboard';
   const toggleNav = () => setNavOpen((v) => !v);
 
   return (
     <div
       className={`shell shell--side ${rail ? 'shell--rail' : ''} ${navOpen ? 'shell--nav-open' : ''} ${barTitle ? 'shell--bar-title' : ''}`}
       data-entity={entity}
+      data-mod={mod}
     >
       <a className="skip-link" href="#contenido">
         Saltar al contenido
@@ -310,6 +314,9 @@ export function AppShell({
               <span />
               <span className="sr-only">Menú</span>
             </button>
+            <span className="topbar-mod" aria-hidden>
+              <NavIcon href={`/${mod}`} />
+            </span>
             <Link href="/dashboard" className="topbar-brand" aria-label="Ir al inicio">
               {entity === 'ARTA' ? 'arta' : 'Explanada'}
             </Link>
