@@ -248,11 +248,16 @@ export async function mockAuthenticatedApi(page: Page, stubs: ApiStubs = {}): Pr
 }
 
 /**
- * El menú completo vive detrás de «Más» (barra de arriba en escritorio, barra
- * inferior en teléfono). Lo abre para poder revisar sus entradas.
+ * En escritorio el menú lateral siempre está a la vista; en teléfono es un cajón
+ * que abre «Más» de la barra inferior. Lo deja visible para revisar sus entradas.
  */
 export async function openMenu(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
+  const width = page.viewportSize()?.width ?? 1280;
+  if (width > 768) {
+    await nav.waitFor({ state: 'visible' });
+    return;
+  }
   if (await nav.isVisible()) return;
   await page.getByRole('button', { name: 'Más', exact: true }).click();
   await nav.waitFor({ state: 'visible' });

@@ -1,6 +1,7 @@
 'use client';
 
 import { Shortcuts } from './Shortcuts';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +14,6 @@ import { NotificationBell } from './NotificationBell';
 import { RouteProgress } from './RouteProgress';
 import { BottomNav } from './BottomNav';
 import { SidebarNav } from './SidebarNav';
-import { TopNav } from './TopNav';
 import { QuickCreate } from './QuickCreate';
 import { TopbarSearch } from './TopbarSearch';
 import { ShellErrorBoundary } from './ShellErrorBoundary';
@@ -23,16 +23,18 @@ import { useEntityTheme } from './useEntityTheme';
 import { useShellPolish } from './useShellPolish';
 import { useBarTitle } from './useBarTitle';
 import { UserChip } from '@/components/ui/UserChip';
+import { NavIcon } from './NavIcon';
 
 /** Nombre corto de cada entidad: el mismo en el conmutador, la pestaña y los textos (textos-13). */
 const ENTITY_NAME: Record<EntityKey, string> = { ARTA: 'ARTA', EXPLANADA: 'Auditorio' };
+const RAIL_KEY = 'arta_nav_rail';
 
 /**
- * Marco del panel (docs/diseno/SISTEMA-VISUAL.md, dirección Mosaico): barra de
- * arriba con la marca, la navegación en píldora, el buscador (Ctrl K), la campana
- * y el avatar. «Más» abre el menú completo con Arta | Auditorio y todos los grupos:
- * en escritorio, una capa anclada bajo la barra; en teléfono, una hoja desde abajo
- * que deja a la vista la barra inferior.
+ * Marco del panel (30-11-2026, vuelta al menú lateral): el menú vive a la izquierda,
+ * siempre a la vista, con la marca, Arta | Auditorio, los módulos agrupados y la persona
+ * al pie. Se puede contraer a un riel de iconos («[»). Arriba quedan la miga, el título,
+ * el buscador (Ctrl K), «Crear», la campana y la cuenta. En teléfono el mismo menú es un
+ * cajón desde la izquierda (hamburguesa o «Más» de la barra inferior).
  */
 export function AppShell({
   children,
@@ -52,6 +54,8 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [navOpen, setNavOpen] = useState(false);
+  // Escritorio: el menú lateral puede quedar como riel de iconos; se recuerda en este navegador.
+  const [rail, setRail] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   // Dentro de un evento, la barra dice de dónde viene y lleva de regreso.
   const crumb =
@@ -63,6 +67,39 @@ export function AppShell({
   useShellPolish(ready);
   // Teléfono: la barra enseña la marca mientras el título de la pantalla está a la vista (critica-3-41).
   const barTitle = useBarTitle(ready, pathname || '');
+
+  useEffect(() => {
+    try {
+      setRail(localStorage.getItem(RAIL_KEY) === '1');
+    } catch {
+      /* modo privado: menú abierto */
+    }
+  }, []);
+
+  const toggleRail = () =>
+    setRail((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(RAIL_KEY, next ? '1' : '0');
+      } catch {
+        /* sin persistencia, pero funciona en esta sesión */
+      }
+      return next;
+    });
+
+  // «[» contrae o expande el menú lateral, como en Figma o Linear (nunca mientras se escribe).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '[' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el?.tagName || '')) return;
+      if (window.matchMedia('(max-width: 768px)').matches) return;
+      e.preventDefault();
+      toggleRail();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
@@ -141,12 +178,15 @@ export function AppShell({
   if (!ready) return <ShellSkeleton />;
 
   const can = (e: EntityKey) => user.entities.includes(e);
+  // Módulo de la pantalla: le da su color (el mismo del icono en el menú) a la barra y al mosaico de tinta.
+  const mod = (pathname || '/dashboard').split('/')[1] || 'dashboard';
   const toggleNav = () => setNavOpen((v) => !v);
 
   return (
     <div
-      className={`shell ${navOpen ? 'shell--nav-open' : ''} ${barTitle ? 'shell--bar-title' : ''}`}
+      className={`shell shell--side ${rail ? 'shell--rail' : ''} ${navOpen ? 'shell--nav-open' : ''} ${barTitle ? 'shell--bar-title' : ''}`}
       data-entity={entity}
+      data-mod={mod}
     >
       <a className="skip-link" href="#contenido">
         Saltar al contenido
@@ -161,13 +201,46 @@ export function AppShell({
         />
       ) : null}
 
-      {/* Cerrado queda `visibility: hidden` (_sis-shell): fuera del Tab y del lector de pantalla (accesibilidad-15). */}
-      <aside className="sidebar" id="app-sidebar" ref={menuRef} aria-label="Menú completo">
-        <div className="sheet-head">
-          <strong>Todo el panel</strong>
-          <button type="button" className="sheet-head__close" aria-label="Cerrar menú" onClick={() => setNavOpen(false)}>
+      {/* Escritorio: menú lateral fijo (o riel de iconos). Teléfono: cajón desde la izquierda; cerrado queda
+          `visibility: hidden` (_sidebar.scss), fuera del Tab y del lector de pantalla (accesibilidad-15). */}
+      <aside className="sidebar" id="app-sidebar" ref={menuRef} aria-label="Menú principal">
+        <div className="sidebar-head">
+          <Link href="/dashboard" className="sidebar-brand" aria-label="Ir al inicio">
+            {entity === 'ARTA' ? (
+              <Image src="/brand/arta-logo-ink.png" alt="" width={86} height={48} className="sidebar-brand__logo" priority />
+            ) : (
+              <span className="sidebar-brand__word">
+                <strong>EXPLANADA</strong>
+                <small>Auditorio Arema</small>
+              </span>
+            )}
+            <span className="sidebar-brand__mono" aria-hidden>
+              {entity === 'ARTA' ? 'a' : 'E'}
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="sidebar-rail-btn"
+            onClick={toggleRail}
+            aria-pressed={rail}
+            aria-label={rail ? 'Expandir el menú' : 'Contraer el menú'}
+            title={rail ? 'Expandir el menú ( [ )' : 'Contraer el menú ( [ )'}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M9 4v16" stroke="currentColor" strokeWidth="1.7" />
+              <path
+                d={rail ? 'M13 10l2 2-2 2' : 'M16 10l-2 2 2 2'}
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+          <button type="button" className="sidebar-close" aria-label="Cerrar menú" onClick={() => setNavOpen(false)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
             </svg>
           </button>
         </div>
@@ -180,8 +253,12 @@ export function AppShell({
             className={entity === 'ARTA' ? 'active' : ''}
             disabled={!can('ARTA')}
             onClick={() => switchEntity('ARTA')}
+            title={rail ? 'Arta' : undefined}
           >
-            Arta
+            <span className="entity-switch__full">Arta</span>
+            <span className="entity-switch__short" aria-hidden>
+              A
+            </span>
           </button>
           <button
             type="button"
@@ -190,13 +267,17 @@ export function AppShell({
             className={entity === 'EXPLANADA' ? 'active' : ''}
             disabled={!can('EXPLANADA')}
             onClick={() => switchEntity('EXPLANADA')}
+            title={rail ? 'Auditorio' : undefined}
           >
-            Auditorio
+            <span className="entity-switch__full">Auditorio</span>
+            <span className="entity-switch__short" aria-hidden>
+              Au
+            </span>
           </button>
         </div>
 
         <Suspense fallback={<nav className="nav" aria-hidden />}>
-          <SidebarNav items={nav} query="" chatUnread={chatUnread} />
+          <SidebarNav items={nav} query="" chatUnread={chatUnread} rail={rail} />
         </Suspense>
 
         {/* Junta 11-09-2026: el pie del menú era un bloque de texto; ahora es la persona y un icono. */}
@@ -233,12 +314,12 @@ export function AppShell({
               <span />
               <span className="sr-only">Menú</span>
             </button>
+            <span className="topbar-mod" aria-hidden>
+              <NavIcon href={`/${mod}`} />
+            </span>
             <Link href="/dashboard" className="topbar-brand" aria-label="Ir al inicio">
               {entity === 'ARTA' ? 'arta' : 'Explanada'}
             </Link>
-            <Suspense fallback={<nav className="pnav" aria-hidden />}>
-              <TopNav items={nav} chatUnread={chatUnread} moreOpen={navOpen} onMore={toggleNav} />
-            </Suspense>
             {crumb ? (
               <Link href={crumb.href} className="topbar-crumb">
                 {crumb.label}

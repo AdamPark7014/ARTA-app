@@ -1,0 +1,401 @@
+// Color al estilo macOS (30-11-2026). Pedido de Adam: «mejóralo más y dale más contraste de tipos de colores,
+// no solo blanco y negro totalmente». La base sigue en grises de Apple; el color entra donde ayuda a leer:
+//
+//   1. Paleta de colores del sistema de macOS (claro y oscuro).
+//   2. Cada módulo tiene su color: icono en cuadro de color en el menú (como Ajustes del Sistema), el mismo
+//      icono junto al título de la barra y el mismo tono en el mosaico de tinta de su pantalla.
+//   3. Estados con su color de siempre: rojo urgente, naranja atrasado o pendiente, verde a tiempo o pagado,
+//      azul informativo.
+//   4. Avance en azul de macOS, foco con el halo azul del sistema.
+//   No toca el papel (formatos, hojas, PDF).
+
+$S: 'html[data-entity] .shell.shell--side.shell--side:not(.x)';
+$paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-editor, .sheet-ribbon, .sheet-toolbar, .fsign, .docedit, .pdfedit';
+
+/* ═══ 1 · Paleta del sistema ═════════════════════════════════════════════════ */
+
+:is(html, .shell)[data-entity] {
+  --c-red: #ff3b30;
+  --c-orange: #ff9500;
+  --c-yellow: #ffcc00;
+  --c-green: #34c759;
+  --c-mint: #00c7be;
+  --c-teal: #30b0c7;
+  --c-cyan: #32ade6;
+  --c-blue: #007aff;
+  --c-indigo: #5856d6;
+  --c-purple: #af52de;
+  --c-pink: #ff2d55;
+  --c-brown: #a2845e;
+  --c-gray: #8e8e93;
+  --c-graphite: #636366;
+  /* Versiones para texto sobre blanco (pasan AA). */
+  --t-red: #c4170c;
+  --t-orange: #b25000;
+  --t-green: #1e7a34;
+  --t-blue: #0058d0;
+  --t-purple: #8944ab;
+  --accent-sys: var(--c-blue);
+  --mod: var(--c-blue);
+  --mac-glow: 0 0 0 3.5px rgba(0, 122, 255, 0.28);
+}
+
+:is(html, .shell)[data-entity='EXPLANADA'] {
+  --c-red: #ff453a;
+  --c-orange: #ff9f0a;
+  --c-yellow: #ffd60a;
+  --c-green: #30d158;
+  --c-mint: #63e6e2;
+  --c-teal: #40c8e0;
+  --c-cyan: #64d2ff;
+  --c-blue: #0a84ff;
+  --c-indigo: #5e5ce6;
+  --c-purple: #bf5af2;
+  --c-pink: #ff375f;
+  --c-brown: #ac8e68;
+  --t-red: #ff6961;
+  --t-orange: #ffb340;
+  --t-green: #4cd964;
+  --t-blue: #5aa9ff;
+  --t-purple: #d48cf8;
+  --mac-glow: 0 0 0 3.5px rgba(10, 132, 255, 0.4);
+}
+
+/* ═══ 2 · Color por módulo ═══════════════════════════════════════════════════ */
+
+// Un mapa: ruta → color. Lo usan el menú (por href) y la pantalla abierta (por data-mod).
+$mods: (
+  'dashboard': var(--c-blue),
+  'finanzas': var(--c-green),
+  'chat': var(--c-mint),
+  'ubicacion': var(--c-teal),
+  'events': var(--c-purple),
+  'calendar': var(--c-red),
+  'tasks': var(--c-orange),
+  'purchase-orders': var(--c-brown),
+  'campaigns': var(--c-pink),
+  'ticketing': var(--c-indigo),
+  'studio': var(--c-cyan),
+  'site': var(--c-blue),
+  'users': var(--c-blue),
+  'settings': var(--c-gray),
+  'organizations': var(--c-brown),
+  'security': var(--c-red),
+  'audit': var(--c-graphite),
+  'webhooks': var(--c-purple),
+  'digests': var(--c-orange),
+  'checklists': var(--c-orange),
+  'folders': var(--c-blue),
+  'finance': var(--c-green),
+  'advances': var(--c-green),
+  'hospitality': var(--c-indigo),
+  'transport': var(--c-cyan),
+  'catering': var(--c-orange),
+  'press': var(--c-pink),
+  'arts': var(--c-purple),
+  'pendones': var(--c-red),
+  'risk': var(--c-orange),
+  'maintenance': var(--c-gray),
+  'testigos': var(--c-pink),
+  'vendor': var(--c-teal),
+  'notifications': var(--c-red),
+);
+
+@each $key, $color in $mods {
+  html[data-entity] .shell[data-mod='#{$key}'] {
+    --mod: #{$color};
+  }
+
+  #{$S} > .sidebar .nav a[href^='/#{$key}'] {
+    --ico: #{$color};
+  }
+}
+
+// Casos que comparten raíz con otro módulo.
+#{$S} > .sidebar .nav a[href^='/events/new'] {
+  --ico: var(--c-purple);
+}
+
+#{$S} > .sidebar .nav a[href*='scope=past'] {
+  --ico: var(--c-gray);
+}
+
+#{$S} > .sidebar .nav a[href^='/studio/practicantes'] {
+  --ico: var(--c-teal);
+}
+
+#{$S} > .sidebar .nav a[href^='/maintenance/inventario'] {
+  --ico: var(--c-brown);
+}
+
+/* Icono en cuadro de color con brillo, como en Ajustes del Sistema. */
+#{$S} > .sidebar .nav a svg {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 3.5px;
+  border-radius: 6px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ico, var(--c-gray)) 72%, #ffffff),
+    var(--ico, var(--c-gray))
+  );
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+    0 0.5px 1.5px rgba(0, 0, 0, 0.18);
+  color: #ffffff;
+  stroke-width: 2.1;
+}
+
+#{$S} > .sidebar .nav a:hover svg,
+#{$S} > .sidebar .nav a.active svg {
+  color: #ffffff;
+}
+
+/* Seleccionado: el cuadro de color lleva un filo claro para separarse del grafito. */
+#{$S} > .sidebar .nav a.active svg {
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 1.5px rgba(255, 255, 255, 0.22);
+}
+
+#{$S} > .sidebar .nav-more__sign {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--sb-seg);
+}
+
+@media (max-width: 768px) {
+  #{$S} > .sidebar .nav a svg {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    border-radius: 7px;
+  }
+}
+
+/* La barra de arriba lleva el icono del módulo abierto, en su color. */
+.topbar-mod {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  #{$S} .topbar-mod {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin-right: 4px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mod) 72%, #ffffff), var(--mod));
+    box-shadow:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.35),
+      0 1px 2px rgba(0, 0, 0, 0.16);
+    color: #ffffff;
+  }
+
+  #{$S} .topbar-mod svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.1;
+  }
+}
+
+/* Mosaico de tinta: grafito con una aurora del color del módulo, como un fondo de pantalla de macOS. */
+html[data-entity] :is(
+    .mz-hero,
+    .tiles > .tile:first-child,
+    .fstrip .fstrip__item:first-child,
+    .oc-figs .fstrip .fstrip__item.is-on,
+    .next-steps:not(.next-steps--ok),
+    .ev-lead,
+    .tk-ink,
+    .eq-ink,
+    .ad-ink
+  ):not(.mz-skel) {
+  background:
+    radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, var(--mod) 55%, transparent), transparent 62%),
+    radial-gradient(60% 90% at 78% 110%, color-mix(in srgb, var(--mod) 30%, transparent), transparent 60%),
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.08), transparent 55%),
+    linear-gradient(180deg, #26262a 0%, #18181a 100%);
+}
+
+html[data-entity='EXPLANADA'] :is(.mz-hero, .ev-lead, .next-steps:not(.next-steps--ok), .tk-ink, .eq-ink):not(.mz-skel) {
+  background:
+    radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, var(--mod) 45%, transparent), transparent 62%),
+    radial-gradient(60% 90% at 78% 110%, color-mix(in srgb, var(--mod) 25%, transparent), transparent 60%),
+    linear-gradient(180deg, #3a3a3f 0%, #2a2a2e 100%);
+}
+
+/* El avance dentro del mosaico de tinta, en el color del módulo. */
+html[data-entity] .mz-hero__bar i,
+html[data-entity] .ev-lead__bar i {
+  background: linear-gradient(90deg, #ffffff, color-mix(in srgb, var(--mod) 35%, #ffffff));
+}
+
+/* ═══ 3 · Estados con color ══════════════════════════════════════════════════ */
+
+@mixin tint($c, $t) {
+  border-color: transparent;
+  background: color-mix(in srgb, #{$c} 13%, transparent);
+  color: #{$t};
+}
+
+@mixin dot($c) {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #{$c};
+}
+
+/* Urgente, rechazado, vencido */
+html[data-entity] :is(.pill--review, .pill--danger, .pill--error, .pill--stop, .badge.danger):not(:is(#{$paper} *)) {
+  @include tint(var(--c-red), var(--t-red));
+}
+
+html[data-entity] :is(.pill--review, .pill--danger, .pill--error, .pill--stop, .badge.danger):not(:is(#{$paper} *))::before {
+  @include dot(var(--c-red));
+}
+
+/* Atrasado, pendiente, aviso */
+html[data-entity] :is(.pill--quiet, .pill--warn, .badge.warn):not(:is(#{$paper} *)) {
+  @include tint(var(--c-orange), var(--t-orange));
+}
+
+html[data-entity] :is(.pill--quiet, .pill--warn, .badge.warn):not(:is(#{$paper} *))::before {
+  @include dot(var(--c-orange));
+}
+
+/* A tiempo, autorizado, pagado */
+html[data-entity] :is(.pill--ok, .pill--paid, .pill--success, .badge.ok):not(:is(#{$paper} *)) {
+  @include tint(var(--c-green), var(--t-green));
+}
+
+html[data-entity] :is(.pill--ok, .pill--paid, .pill--success, .badge.ok):not(:is(#{$paper} *))::before {
+  @include dot(var(--c-green));
+}
+
+/* Informativo, en proceso */
+html[data-entity] :is(.pill--info, .pill--show):not(:is(#{$paper} *)) {
+  @include tint(var(--c-blue), var(--t-blue));
+}
+
+html[data-entity] :is(.pill--info, .pill--show):not(:is(#{$paper} *))::before {
+  @include dot(var(--c-blue));
+}
+
+/* Riesgo de los eventos */
+html[data-entity] .badge--risk-critical {
+  @include tint(var(--c-red), var(--t-red));
+}
+
+html[data-entity] .badge--risk-watch {
+  @include tint(var(--c-orange), var(--t-orange));
+}
+
+html[data-entity] .badge--risk-healthy {
+  @include tint(var(--c-green), var(--t-green));
+}
+
+/* Cifras de Inicio: lo vencido en rojo y lo que va en tiempo en verde. */
+html[data-entity] .mz-fig__flag {
+  color: var(--t-red);
+}
+
+html[data-entity] .mz-seg i:not(.is-late):not(.is-danger) {
+  background: var(--c-green);
+}
+
+html[data-entity] .mz-seg > i.is-late {
+  background: var(--c-red);
+}
+
+html[data-entity] .mz-legend i:not(.is-late),
+html[data-entity] .mz-legend .is-ok::before {
+  background: var(--c-green);
+}
+
+/* «Te toca a ti»: el número de cada pendiente en el color de su urgencia. */
+html[data-entity] .mz-turn.is-late .mz-turn__n,
+html[data-entity] .mz-turn .is-late {
+  color: var(--t-red);
+}
+
+/* Contador del chat y avisos: rojo de notificación de macOS. */
+html[data-entity] :is(.nav-badge, .notif-badge, .bnav__dot) {
+  background: var(--c-red);
+  color: #ffffff;
+}
+
+/* ═══ 4 · Avance, enlaces y foco ═════════════════════════════════════════════ */
+
+/* Barras de avance en azul de macOS; la que avisa algo vencido sigue en rojo. */
+html[data-entity] :is(.meter > span, .meterx > i, .fstrip__meter i, .mz-bars__bar i):not(:is(#{$paper} *)) {
+  background: var(--c-blue);
+}
+
+html[data-entity] .meterx--danger > i {
+  background: var(--c-red);
+}
+
+/* Las barras dentro de un mosaico de tinta van claras para leerse. */
+html[data-entity] :is(.mz-hero, .ev-lead, .fstrip__item:first-child, .tk-ink, .eq-ink) :is(.meter > span, .meterx > i, .fstrip__meter i) {
+  background: #ffffff;
+}
+
+/* Anillo de formatos en azul. */
+html[data-entity] .mz-ring {
+  background: conic-gradient(var(--c-blue) calc(var(--pct) * 3.6deg), var(--fill-soft) 0);
+}
+
+/* Las pestañas de evento, segmentados y casillas usan el acento del sistema al estar activos. */
+html[data-entity] :is(input[type='checkbox'], input[type='radio'], input[type='range'], progress):not(:is(#{$paper} *)) {
+  accent-color: var(--c-blue);
+}
+
+/* Enlaces de los mosaicos («Ver órdenes», «Abrir calendario»): azul de macOS. */
+html[data-entity] :is(.mz-tile__link, .tile-head__link, .ph__link) {
+  color: var(--t-blue);
+}
+
+/* Foco: el halo azul de macOS alrededor del contorno. */
+html[data-entity] :is(a, button, summary, [role='tab'], [role='option']):focus-visible:not(:is(#{$paper} *)) {
+  outline-color: var(--c-blue) !important;
+}
+
+html[data-entity] :is(.field, input.field, select.field, textarea.field):focus:not(:is(#{$paper} *)) {
+  border-color: var(--c-blue);
+}
+
+#{$S} .topbar .topbar-search:focus-within {
+  box-shadow:
+    0 0 0 0.5px var(--c-blue),
+    var(--mac-glow);
+}
+
+/* Renglón resaltado de menús y búsqueda: azul de selección de macOS. */
+html[data-entity] .shell :is(.qc__item, .account__item):is(:hover, :focus-visible),
+html[data-entity] .shell :is(.topbar-search__item.is-active, .topbar-search__item:hover) {
+  background: var(--c-blue);
+  color: #ffffff;
+}
+
+/* Hoy, como en Calendario de macOS: el número en un círculo rojo. */
+html[data-entity] .mcal__day.is-today .mcal__num {
+  background: var(--c-red);
+  color: #ffffff;
+}
+
+html[data-entity] .mz-day.is-today {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-red) 82%, #ffffff), var(--c-red));
+  color: #ffffff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--c-red) 35%, transparent);
+}
+
+html[data-entity] .mz-day.is-today .mz-day__w {
+  color: rgba(255, 255, 255, 0.82);
+}

@@ -61,8 +61,6 @@ test.describe('App shell', () => {
 
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
     await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
-    // Al abrirse, el menú lleva el foco a la pantalla activa (AppShell lo hace a los 60 ms); se busca después.
-    await expect(nav.getByRole('link', { name: 'Inicio' })).toBeFocused();
 
     await page.getByLabel('Buscar en ARTA').fill('corrida');
 
@@ -137,30 +135,64 @@ test.describe('App shell', () => {
     await expect(nav.getByRole('link', { name: 'Plantillas' })).toBeVisible();
   });
 
-  test('la barra en píldora lleva a los módulos de todos los días y «Más» abre el resto', async ({
+  test('el menú lateral está siempre a la vista, marca dónde se está y se contrae a iconos', async ({
     page,
     baseURL,
     isMobile,
   }) => {
-    test.skip(isMobile, 'en teléfono manda la barra inferior');
+    test.skip(isMobile, 'en teléfono el menú es un cajón (mobile-shell.spec.ts)');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await seedSession(page, baseURL!);
     await mockAuthenticatedApi(page);
 
     await page.goto('/dashboard');
 
-    const pills = page.getByRole('navigation', { name: 'Navegación rápida' });
-    await expect(pills.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
-    // El menú completo no estorba hasta que se pide.
     const menu = page.getByRole('navigation', { name: 'Módulos del panel' });
-    await expect(menu).toBeHidden();
-    await pills.getByRole('button', { name: 'Más' }).click();
-    await expect(menu.getByRole('link', { name: 'Eventos pasados' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(menu).toBeHidden();
+    // Sin abrir nada: el menú ya está ahí, con Inicio encendido.
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+    // Ya no hay barra en píldora ni «Más» arriba.
+    await expect(page.getByRole('navigation', { name: 'Navegación rápida' })).toHaveCount(0);
 
-    await pills.getByRole('link', { name: 'Eventos', exact: true }).click();
+    await menu.getByRole('link', { name: 'Eventos', exact: true }).click();
     await page.waitForURL('**/events?scope=active');
-    await expect(pills.getByRole('link', { name: 'Eventos', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(menu.getByRole('link', { name: 'Eventos', exact: true })).toHaveAttribute('aria-current', 'page');
+
+    // Contraer: riel de iconos que se recuerda al volver.
+    await page.getByRole('button', { name: 'Contraer el menú' }).click();
+    await expect(page.locator('.shell')).toHaveClass(/shell--rail/);
+    // El ancho se anima 0.2 s: se mide cuando termina.
+    await expect.poll(async () => (await page.locator('#app-sidebar').boundingBox())!.width).toBeLessThan(100);
+    await page.reload();
+    await expect(page.locator('.shell')).toHaveClass(/shell--rail/);
+    // «[» lo vuelve a abrir.
+    await page.locator('body').press('[');
+    await expect(page.locator('.shell')).not.toHaveClass(/shell--rail/);
+  });
+
+  test('las secciones del menú se pliegan como en el Finder, menos la de la pantalla abierta', async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'barra lateral de escritorio');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page);
+    await page.goto('/dashboard');
+
+    const menu = page.getByRole('navigation', { name: 'Módulos del panel' });
+    const control = menu.getByRole('button', { name: 'Control' });
+    await control.click();
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
+    // Se recuerda al recargar.
+    await page.reload();
+    await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
+
+    // La sección de la pantalla abierta no se esconde.
+    await menu.getByRole('button', { name: 'Operación' }).click();
+    await expect(menu.getByRole('link', { name: 'Inicio' })).toBeVisible();
   });
 
   test('el botón «+» crea tarea o evento desde cualquier pantalla y «n» abre la tarea nueva', async ({
