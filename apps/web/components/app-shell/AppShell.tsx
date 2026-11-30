@@ -203,7 +203,7 @@ export function AppShell({
         <div className="sidebar-head">
           <Link href="/dashboard" className="sidebar-brand" aria-label="Ir al inicio">
             {entity === 'ARTA' ? (
-              <Image src="/brand/arta-logo.png" alt="" width={86} height={48} className="sidebar-brand__logo" priority />
+              <Image src="/brand/arta-logo-ink.png" alt="" width={86} height={48} className="sidebar-brand__logo" priority />
             ) : (
               <span className="sidebar-brand__word">
                 <strong>EXPLANADA</strong>

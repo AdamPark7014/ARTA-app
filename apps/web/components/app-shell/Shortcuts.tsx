@@ -53,7 +53,12 @@ export function Shortcuts({ items }: { items: NavItem[] }) {
 
   const canTask = reachable.some((g) => g.href === '/tasks');
 
-  useEffect(() => setLetters(readLetters()), []);
+  // En Mac el atajo se escribe como en macOS: ⌘ K.
+  const [mod, setMod] = useState('Ctrl');
+  useEffect(() => {
+    setLetters(readLetters());
+    if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) setMod('⌘');
+  }, []);
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -118,7 +123,7 @@ export function Shortcuts({ items }: { items: NavItem[] }) {
       <dl className={`shortcuts__list ${letters ? '' : 'is-off'}`}>
         <div>
           <dt>
-            <kbd>Ctrl</kbd> <kbd>K</kbd>
+            <kbd>{mod}</kbd> <kbd>K</kbd>
           </dt>
           <dd>Buscar en todo el panel</dd>
         </div>
@@ -140,6 +145,12 @@ export function Shortcuts({ items }: { items: NavItem[] }) {
         ) : null}
         <div>
           <dt>
+            <kbd>[</kbd>
+          </dt>
+          <dd>Contraer o expandir el menú lateral</dd>
+        </div>
+        <div>
+          <dt>
             <kbd>?</kbd>
           </dt>
           <dd>Ver esta lista</dd>
@@ -148,7 +159,7 @@ export function Shortcuts({ items }: { items: NavItem[] }) {
       <div className="shortcuts__toggle">
         <span>
           <strong>Atajos de una letra</strong>
-          <small>{letters ? 'Encendidos. Ctrl K funciona siempre.' : 'Apagados. Ctrl K funciona siempre.'}</small>
+          <small>{letters ? `Encendidos. ${mod} K funciona siempre.` : `Apagados. ${mod} K funciona siempre.`}</small>
         </span>
         <button
           type="button"

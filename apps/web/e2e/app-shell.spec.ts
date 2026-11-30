@@ -170,6 +170,31 @@ test.describe('App shell', () => {
     await expect(page.locator('.shell')).not.toHaveClass(/shell--rail/);
   });
 
+  test('las secciones del menú se pliegan como en el Finder, menos la de la pantalla abierta', async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'barra lateral de escritorio');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page);
+    await page.goto('/dashboard');
+
+    const menu = page.getByRole('navigation', { name: 'Módulos del panel' });
+    const control = menu.getByRole('button', { name: 'Control' });
+    await control.click();
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
+    // Se recuerda al recargar.
+    await page.reload();
+    await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
+
+    // La sección de la pantalla abierta no se esconde.
+    await menu.getByRole('button', { name: 'Operación' }).click();
+    await expect(menu.getByRole('link', { name: 'Inicio' })).toBeVisible();
+  });
+
   test('el botón «+» crea tarea o evento desde cualquier pantalla y «n» abre la tarea nueva', async ({
     page,
     baseURL,

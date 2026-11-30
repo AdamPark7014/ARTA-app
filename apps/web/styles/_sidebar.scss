@@ -11,30 +11,40 @@ $S: 'html[data-entity] .shell.shell--side.shell--side:not(.x)';
 
 /* ── Tokens del menú: de noche en las dos entidades ─────────────────────────── */
 
+/* ARTA: barra lateral clara y translúcida, como la del Finder (30-11-2026, «súper Mac»). */
 html[data-entity='ARTA'] .shell.shell--side > .sidebar {
-  --sb-bg: #0c0c0d;
-  --sb-edge: transparent;
-  --sb-text: #f7f6f3;
-  --sb-muted: rgba(247, 246, 243, 0.66);
-  --sb-faint: rgba(247, 246, 243, 0.42);
-  --sb-hover: rgba(247, 246, 243, 0.07);
-  --sb-on-bg: #f7f6f3;
-  --sb-on-fg: #0c0c0d;
-  --sb-seg: rgba(247, 246, 243, 0.08);
-  --sb-line: rgba(247, 246, 243, 0.1);
+  --sb-bg: rgba(232, 232, 236, 0.72);
+  --sb-edge: rgba(0, 0, 0, 0.09);
+  --sb-text: #1d1d1f;
+  --sb-muted: rgba(29, 29, 31, 0.82);
+  --sb-faint: rgba(29, 29, 31, 0.5);
+  --sb-icon: rgba(29, 29, 31, 0.62);
+  --sb-hover: rgba(0, 0, 0, 0.05);
+  --sb-on-bg: #1d1d1f;
+  --sb-on-fg: #ffffff;
+  --sb-seg: rgba(0, 0, 0, 0.06);
+  --sb-seg-on: #ffffff;
+  --sb-seg-on-fg: #1d1d1f;
+  --sb-line: rgba(0, 0, 0, 0.08);
+  --sb-shadow: inset -0.5px 0 0 rgba(255, 255, 255, 0.6);
 }
 
+/* Auditorio: la misma barra en modo oscuro de macOS. */
 html[data-entity='EXPLANADA'] .shell.shell--side > .sidebar {
-  --sb-bg: #0e0e11;
-  --sb-edge: rgba(255, 255, 255, 0.06);
-  --sb-text: #f2f2f4;
-  --sb-muted: rgba(242, 242, 244, 0.64);
-  --sb-faint: rgba(242, 242, 244, 0.4);
+  --sb-bg: rgba(38, 38, 42, 0.72);
+  --sb-edge: rgba(255, 255, 255, 0.08);
+  --sb-text: #f5f5f7;
+  --sb-muted: rgba(245, 245, 247, 0.82);
+  --sb-faint: rgba(245, 245, 247, 0.45);
+  --sb-icon: rgba(245, 245, 247, 0.6);
   --sb-hover: rgba(255, 255, 255, 0.06);
-  --sb-on-bg: var(--accent-fill, #f2f2f4);
-  --sb-on-fg: var(--on-accent, #0e0e11);
-  --sb-seg: rgba(255, 255, 255, 0.05);
+  --sb-on-bg: #f5f5f7;
+  --sb-on-fg: #1d1d1f;
+  --sb-seg: rgba(255, 255, 255, 0.07);
+  --sb-seg-on: rgba(255, 255, 255, 0.2);
+  --sb-seg-on-fg: #f5f5f7;
   --sb-line: rgba(255, 255, 255, 0.08);
+  --sb-shadow: none;
 }
 
 /* ── Piel común (escritorio y cajón) ───────────────────────────────────────── */

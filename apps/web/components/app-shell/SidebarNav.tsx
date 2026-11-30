@@ -12,6 +12,8 @@ import {
 } from '@/lib/access-matrix';
 import { NavIcon } from './NavIcon';
 
+const CLOSED_KEY = 'arta_nav_closed';
+
 type Props = {
   /** Items ya filtrados por rol / permisos / entidad */
   items: NavItem[];
@@ -39,6 +41,26 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
   const searchParams = useSearchParams();
   const searching = !!query.trim();
   const [showMore, setShowMore] = useState(false);
+  // Grupos plegados, como las secciones de la barra lateral del Finder. Se recuerdan en este navegador.
+  const [closed, setClosed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]');
+      if (Array.isArray(raw)) setClosed(raw.filter((g): g is string => typeof g === 'string'));
+    } catch {
+      /* sin persistencia */
+    }
+  }, []);
+  const toggleGroup = (group: string) =>
+    setClosed((prev) => {
+      const next = prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group];
+      try {
+        localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
+      } catch {
+        /* sin persistencia */
+      }
+      return next;
+    });
 
   const hiddenItems = useMemo(() => items.filter((item) => item.hidden), [items]);
 
@@ -90,29 +112,49 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
 
   return (
     <nav className="nav" aria-label="Módulos del panel" ref={navRef}>
-      {groups.map(([group, groupItems]) => (
-        <div key={group} className="nav-group">
-          <div className="nav-group-label">{group}</div>
-          {groupItems.map((item) => {
-            const key = navKey(item);
-            const badge = item.href === '/chat' && chatUnread > 0 ? chatUnread : 0;
-            return (
-              <Link
-                key={key}
-                href={navHref(item)}
-                className={key === activeKey ? 'active' : ''}
-                aria-current={key === activeKey ? 'page' : undefined}
-                aria-label={badge ? `${item.label}, ${badge} sin leer` : undefined}
-                title={rail ? item.label : undefined}
-              >
-                <NavIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} />
-                <span>{item.label}</span>
-                {badge ? <span className="nav-badge">{badge > 99 ? '99+' : badge}</span> : null}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+      {groups.map(([group, groupItems], index) => {
+        // El grupo de la pantalla activa nunca se pliega: siempre se ve dónde se está. Al buscar, todo abierto.
+        const holdsActive = groupItems.some((item) => navKey(item) === activeKey);
+        const isClosed = !searching && !rail && closed.includes(group) && !holdsActive;
+        const listId = `nav-group-${index}`;
+        return (
+          <div key={group} className={`nav-group ${isClosed ? 'is-closed' : ''}`}>
+            <button
+              type="button"
+              className="nav-group-label"
+              aria-expanded={!isClosed}
+              aria-controls={listId}
+              onClick={() => toggleGroup(group)}
+              title={holdsActive ? 'Aquí está la pantalla abierta' : undefined}
+            >
+              <span>{group}</span>
+              <svg className="nav-group-label__chev" width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className="nav-group__items" id={listId} hidden={isClosed}>
+              {groupItems.map((item) => {
+                const key = navKey(item);
+                const badge = item.href === '/chat' && chatUnread > 0 ? chatUnread : 0;
+                return (
+                  <Link
+                    key={key}
+                    href={navHref(item)}
+                    className={key === activeKey ? 'active' : ''}
+                    aria-current={key === activeKey ? 'page' : undefined}
+                    aria-label={badge ? `${item.label}, ${badge} sin leer` : undefined}
+                    title={rail ? item.label : undefined}
+                  >
+                    <NavIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} />
+                    <span>{item.label}</span>
+                    {badge ? <span className="nav-badge">{badge > 99 ? '99+' : badge}</span> : null}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
 
       {!searching && hiddenItems.length ? (
         <button
