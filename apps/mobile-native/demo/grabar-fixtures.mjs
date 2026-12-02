@@ -99,6 +99,7 @@ try {
     await grab('events', { entity, scope: 'current' });
     await grab('calendar/notes', { entity });
     await grab('analytics/purchase-orders', { entity });
+    await grab('analytics/overview', { entity });
   }
 
   const channels = (await call('GET', 'chat/channels')).json || [];

@@ -52,5 +52,7 @@
   "tasks/event/cbf9b2784b0797342c1629b09": "tasks__event__cbf9b2784b0797342c1629b09.json",
   "purchase-orders/c1220cf608964b389106426c2": "purchase-orders__c1220cf608964b389106426c2.json",
   "purchase-orders/c19814ce6acbddb0c891d376a": "purchase-orders__c19814ce6acbddb0c891d376a.json",
-  "studio/public/shows": "studio__public__shows.json"
+  "studio/public/shows": "studio__public__shows.json",
+  "analytics/overview?entity=ARTA": "analytics__overview@entity-ARTA.json",
+  "analytics/overview?entity=EXPLANADA": "analytics__overview@entity-EXPLANADA.json"
 }

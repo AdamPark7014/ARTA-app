@@ -1290,7 +1290,8 @@ html[data-entity] .shell .cal-ink__next .cal-ink__when {
   }
 }
 @media (max-width: 480px) {
-  html[data-entity] .shell > .sidebar .sidebar-brand {
+  #{$S} > .sidebar .sidebar-brand {
+    height: 52px;
     min-height: 52px;
   }
 }
@@ -1299,5 +1300,12 @@ html[data-entity] .shell .cal-ink__next .cal-ink__when {
   html[data-entity] .shell.shell .ph .ph__title {
     font-size: 28px;
     line-height: 32px;
+  }
+}
+/* Teléfono: rótulos de los mosaicos de cifras y fechas de las filas a 15, como el resto del texto. */
+@media (max-width: 768px) {
+  html[data-entity] .shell :is(.fstrip__label, .fstrip__sub, .adv-row__event, .oc-vendor__age) {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
   }
 }

@@ -24,7 +24,7 @@ import XCTest
 ///   tab-avisos                                                      (HomeView, campana de arriba)
 ///   chat-event-<id> / chat-row-<id>                                 (ChatListView)
 ///   inicio-approvals  inicio-approvals-card  inicio-event-<id>      (InicioView)
-///   inicio-new-task                                                 (InicioView)
+///   inicio-greeting                                                 (InicioMosaico)
 ///   task-row-<id>  tasks-filter-<filtro>                            (TasksView)
 ///   approval-order-<id>                                             (ApprovalsView)
 ///   inicio-entity-chip  entity-notice                               (ActiveEntity)
@@ -128,8 +128,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             return
         }
 
-        // 1. Inicio: saludo, accesos, lo que vence hoy, aprobaciones y eventos de la semana.
-        _ = buscar([porId("inicio-new-task"), app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch], timeout: 20)
+        // 1. Inicio: el mosaico de tinta con el show que sigue, «Te toca a ti» y lo comprometido (como la web).
+        _ = buscar([porId("inicio-greeting"), porId("inicio-approvals-card"), app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(1.5)
         capturar(1, "inicio")
         adjuntarJerarquia("dbg-inicio")
@@ -377,7 +377,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("letra grande: la app no llegó a las pestañas")
             return
         }
-        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch], timeout: 20)
+        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(1.5)
         revisar("xxl-01-inicio")
         deslizarArriba(3)
@@ -563,7 +563,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             adjuntarJerarquia("dbg-sin-cambio")
             return
         }
-        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch], timeout: 20)
+        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(2.0)
         esperarSinCarga()
         adjuntarCapturaDebug("auditorio-01-inicio")

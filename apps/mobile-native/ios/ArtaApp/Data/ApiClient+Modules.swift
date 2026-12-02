@@ -127,6 +127,11 @@ extension ApiClient {
     // MARK: Órdenes de compra
 
     /// Todas las órdenes de una entidad (la misma lista que «Pagos y autorizaciones» en la web).
+    /// Inicio: el mismo resumen que el panel web (`analytics.controller.ts` › overview).
+    func homeOverview(entity: String) async throws -> HomeOverview {
+        try await get("analytics/overview", query: ["entity": entity])
+    }
+
     func purchaseOrders(entity: String) async throws -> [PurchaseOrderRow] {
         let res: PurchaseOrderAnalytics = try await get("analytics/purchase-orders", query: ["entity": entity])
         return (res.orders ?? []).map { row in

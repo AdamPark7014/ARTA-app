@@ -186,7 +186,12 @@
     font-size: 32px;
   }
 
+  /* En el teléfono los datos van en renglones, no en una tarjeta que llena media pantalla. */
   .contactBox {
-    padding: 16px;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--legal-line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
 }

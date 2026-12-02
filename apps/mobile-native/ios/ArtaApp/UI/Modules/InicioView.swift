@@ -22,6 +22,8 @@ struct InicioView: View {
     @State private var approvalAdvances: [AdvanceRow] = []
     /// Hoy es día de cobro (`GET purchase-orders/window`): las autorizadas dicen «Pagar»; si no, «Por pagar».
     @State private var canPayNow = false
+    /// El resumen del Inicio web (`analytics/overview`): héroe, «Te toca a ti» y lo comprometido.
+    @State private var overview: HomeOverview?
     @State private var loading = true
     @State private var loaded = false
     @State private var error: String?
@@ -111,8 +113,9 @@ struct InicioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: ArtaSpace.m) {
                 header
-                    .padding(.bottom, ArtaSpace.s)
-                greeting
+                    .padding(.bottom, ArtaSpace.xs)
+                // Como el Inicio del panel en el teléfono: tinta con el show que sigue, «Te toca a ti» y lo comprometido.
+                hero
                 if let problem = location.problem {
                     LocationNoticeRow(problem: problem)
                 }
@@ -121,13 +124,12 @@ struct InicioView: View {
                         Task { await load() }
                     }
                 }
-                kpiRow
-                    .padding(.top, ArtaSpace.s)
+                HomeTurnsCard(turns: turns)
+                if let overview, seesPurchaseOrders {
+                    HomeCommittedCard(overview: overview) { router.open(AppRoute.approvals()) }
+                }
                 if !timeline.isEmpty { todayCard }
-                if showsApprovals { approvalsCard }
                 tasksCard
-                shortcuts
-                    .padding(.top, ArtaSpace.xs)
                 eventsCard
                 if EntityContext.entity == .arta {
                     CarteleraStrip()
@@ -142,6 +144,40 @@ struct InicioView: View {
         .refreshable { await load() }
         // El final (Próximos 7 días) ya no asoma cortado detrás de la barra de pestañas.
         .artaTabBarScrim()
+    }
+
+    // MARK: Mosaico de arriba (igual que la web)
+
+    private var heroShow: HomeOverview.OverviewEvent? {
+        guard profile?.activeEventEntity != nil, let overview else { return nil }
+        let cutoff = Date().addingTimeInterval(-4 * 3600)
+        return ((overview.upcoming ?? []) + (overview.eventHealth ?? []))
+            .first { parseDate($0.startsAt).map { $0 >= cutoff } ?? false }
+    }
+
+    private var hero: some View {
+        let none = (overview?.upcoming ?? []).isEmpty && (overview?.eventHealth ?? []).isEmpty
+        return HomeHero(
+            firstName: firstName,
+            show: heroShow,
+            emptyTitle: none ? "Aún no hay eventos" : "Sin eventos cerca",
+            emptyText: none ? "Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos." : "No hay eventos en los próximos 14 días.",
+            emptyAction: profile?.activeEventEntity != nil ? (label: "Ver eventos", run: { router.open(AppRoute.events()) }) : nil,
+            onOpen: { router.open(AppRoute.event($0)) }
+        )
+    }
+
+    private var turns: [HomeTurn] {
+        let entity = profile?.activeEventEntity
+        return HomeTurns.build(
+            overview: overview,
+            advances: approvalAdvances,
+            deliveries: approvalTasks.count,
+            canAuthorize: entity.map { profile?.authorizesPO(entity: $0) == true } ?? false,
+            canPay: profile?.canMarkPaid == true,
+            approvesMoney: profile?.canAuthorizePO == true || profile?.canMarkPaid == true,
+            router: router
+        )
     }
 
     // MARK: Encabezado y saludo
@@ -791,6 +827,12 @@ struct InicioView: View {
             }
             myTasks = tasks
             activeEvents = events
+            if let entity = me.activeEventEntity {
+                // Si falla, el mosaico queda con lo último que se cargó (sin tumbar la pantalla).
+                if let fresh = try? await ApiClient.shared.homeOverview(entity: entity) { overview = fresh }
+            } else {
+                overview = nil
+            }
             await loadApprovals(me)
             loaded = true
             lastLoadedAt = Date()

@@ -81,6 +81,7 @@ import com.artaproducciones.ops.data.BizEntity
 import com.artaproducciones.ops.data.api.AdvanceDto
 import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.ModulesClient
+import com.artaproducciones.ops.data.api.OverviewDto
 import com.artaproducciones.ops.data.api.ModulesSession
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.data.api.UserDto
@@ -112,6 +113,8 @@ internal class InicioData(
     val approvals: ApprovalsData?,
     val events: List<EventSummaryDto>?,
     val firstError: String?,
+    /** El resumen del Inicio web (`analytics/overview`); null sin operación de eventos o si falló. */
+    val overview: OverviewDto? = null,
 )
 
 /**
@@ -151,22 +154,25 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                         if (ops == null) emptyList() else ModulesClient.api.events(entity = ops, scope = "active")
                     }
                 }
+                val overview = async { runCatching { if (ops == null) null else ModulesClient.api.overview(ops) } }
                 val t = tasks.await()
                 val a = approvals.await()
                 val e = events.await()
+                val o = overview.await()
                 t.getOrNull()?.let { ModulesStore.taskLists["mine"] = it }
                 InicioData(
                     myTasks = t.getOrNull() ?: data?.myTasks,
                     approvals = a.getOrNull() ?: data?.approvals,
                     events = e.getOrNull() ?: data?.events,
                     firstError = listOf(t, a, e).firstNotNullOfOrNull { it.exceptionOrNull() }?.userMessage(),
+                    overview = o.getOrNull() ?: data?.overview,
                 )
             }
             ModulesStore.inicio = data
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            data = InicioData(data?.myTasks, data?.approvals, data?.events, e.userMessage())
+            data = InicioData(data?.myTasks, data?.approvals, data?.events, e.userMessage(), data?.overview)
         } finally {
             refreshing = false
         }
@@ -197,8 +203,34 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                 !hasContent || p == null || d == null -> item(key = "skeleton") { Box(Modifier.animateItem()) { InicioSkeleton() } }
                 else -> {
                     d.firstError?.let { msg -> item(key = "inline-error") { InlineError(msg) { tick++ } } }
-                    item(key = "kpi") { Box(Modifier.animateItem()) { KpiRow(p, d, today, entity, nav) } }
-                    item(key = "quick") { Box(Modifier.animateItem()) { QuickActions(p, d.approvals, onNewTask = { creating = true }, nav = nav) } }
+                    // Como el Inicio del panel en el teléfono: tinta con el show que sigue, «Te toca a ti» y lo comprometido.
+                    val now = ZonedDateTime.now()
+                    val o = d.overview
+                    val nextShow = o?.let { ov ->
+                        (ov.upcoming + ov.eventHealth).filter { it.startsAt != null }
+                            .firstOrNull { ev -> parseIso(ev.startsAt)?.let { !it.isBefore(now.toInstant().minusSeconds(4 * 3600)) } == true }
+                    }
+                    item(key = "hero") {
+                        Box(Modifier.animateItem()) {
+                            InicioHero(
+                                firstName = firstName(user.fullName),
+                                now = now,
+                                show = if (p.opsEntity != null) nextShow else null,
+                                emptyTitle = if (o != null && o.upcoming.isEmpty() && o.eventHealth.isEmpty()) "Aún no hay eventos" else "Sin eventos cerca",
+                                emptyText = if (o != null && o.upcoming.isEmpty() && o.eventHealth.isEmpty()) "Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos." else "No hay eventos en los próximos 14 días.",
+                                emptyAction = if (p.opsEntity != null) "Ver eventos" to { nav.openWeb("/events", "Eventos") } else null,
+                                onOpen = { nav.openEvent(it) },
+                            )
+                        }
+                    }
+                    item(key = "turns") {
+                        Box(Modifier.animateItem().padding(top = 12.dp)) { TurnsCard(turnsOf(o, d.approvals, p, nav)) }
+                    }
+                    if (o != null && p.canPo) {
+                        item(key = "committed") {
+                            Box(Modifier.animateItem().padding(top = 12.dp, bottom = 4.dp)) { CommittedCard(o) { nav.openApprovals() } }
+                        }
+                    }
                     val ops = p.opsEntity != null
                     val todayEvents = if (ops) eventsOn(d.events, today) else emptyList()
                     if (todayEvents.isNotEmpty()) {
@@ -209,10 +241,6 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                                 TodayPanel(todayEvents, timedTasks, today, onOpenEvent = { nav.openEvent(it) }, onOpenTask = { nav.openTask(it) })
                             }
                         }
-                    }
-                    val approvals = d.approvals
-                    if (approvals != null && (p.approvesMoney || approvals.tasksToReview.isNotEmpty() || approvals.actionableAdvances.isNotEmpty())) {
-                        item(key = "approvals") { Box(Modifier.animateItem()) { ApprovalsPanel(approvals, p, nav) } }
                     }
                     todayTasks(d.myTasks, today, nav)
                     if (ops) upcomingEvents(d.events, today, nav)
@@ -247,19 +275,6 @@ private fun Header(user: UserDto, today: LocalDate, entity: BizEntity, noticeUnr
             EntityChip()
             NoticesBell(noticeUnread, openNotices)
         }
-        // El chip de un híbrido ya trae su margen de toque.
-        Spacer(Modifier.height(if (ActiveEntity.isHybrid) 12.dp else 22.dp))
-        Text(TODAY_LONG.format(today).replaceFirstChar { it.uppercase(ES_MX) }, style = ArtaType.Cap, color = ArtaColors.Tertiary)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            buildAnnotatedString {
-                append("Hola, ")
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(firstName(user.fullName)) }
-            },
-            style = ArtaType.Greeting,
-            color = ArtaColors.Text,
-            modifier = Modifier.semantics { heading() },
-        )
     }
 }
 

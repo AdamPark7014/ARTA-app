@@ -249,9 +249,9 @@ function NotificationsPageInner() {
               <section className="nt-ink" aria-labelledby="nt-ink-title">
                 <div className="nt-ink__fig">
                   <p className="nt-ink__value">{inkTotal}</p>
-                  <h3 id="nt-ink-title" className="nt-ink__label">
+                  <h2 id="nt-ink-title" className="nt-ink__label">
                     {inkTotal === 1 ? 'espera tu decisión' : 'esperan tu decisión'}
-                  </h3>
+                  </h2>
                 </div>
                 {inkRows.length ? (
                   <div className="nt-ink__rows">

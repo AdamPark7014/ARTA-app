@@ -325,16 +325,13 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
               <Link
                 className={`mz-day ${i === 0 ? 'is-today' : ''} ${shows.length ? 'has-shows' : ''}`}
                 href={href}
-                aria-label={label}
                 aria-current={i === 0 ? 'date' : undefined}
                 title={shows.map((e) => e.name).join('\n') || undefined}
               >
-                <span className="mz-day__w" aria-hidden>
-                  {DAY_LETTER[d.getDay()]}
-                </span>
-                <span className="mz-day__n t-num" aria-hidden>
-                  {d.getDate()}
-                </span>
+                {/* El nombre empieza con lo que se ve («M 2») y sigue con la fecha completa para el lector. */}
+                <span className="mz-day__w">{DAY_LETTER[d.getDay()]}</span>
+                <span className="mz-day__n t-num">{d.getDate()}</span>
+                <span className="sr-only">, {label}</span>
                 <span className="mz-day__dots" aria-hidden>
                   {shows.slice(0, 3).map((e) => (
                     <i key={e.id} />

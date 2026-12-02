@@ -330,7 +330,7 @@ final class ReviewVideoUITests: XCTestCase {
         esperarSinCarga(10)
         _ = buscar([
             porId("inicio-new-task"),
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch
         ], timeout: 15)
         anotar("Inicio")
         pausa(2.5)

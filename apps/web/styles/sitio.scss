@@ -1048,7 +1048,8 @@ body.sa-lock {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(12, 12, 13, 0) 28%, rgba(12, 12, 13, 0.88) 82%);
+  /* Arriba una sombra suave para que la orilla de la foto se vea sobre el papel; abajo, la tinta del texto. */
+  background: linear-gradient(180deg, rgba(12, 12, 13, 0.42), rgba(12, 12, 13, 0) 24%, rgba(12, 12, 13, 0) 34%, rgba(12, 12, 13, 0.88) 82%);
 }
 
 .sa-bt__label {

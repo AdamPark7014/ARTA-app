@@ -99,12 +99,11 @@
 
 .ev-lead__place {
   margin: var(--sp-4) 0 0;
-  overflow: hidden;
   color: var(--tile-ink-muted);
   font-size: var(--fs-14);
   line-height: var(--lh-14);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* El lugar completo, en dos renglones si hace falta: cortado con «…» no se podía leer. */
+  text-wrap: pretty;
 }
 
 .ev-lead__foot {

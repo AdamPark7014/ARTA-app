@@ -299,9 +299,9 @@ export function MonthCalendar({
   return (
     <div className={`mcal ${picking ? 'mcal--pick' : ''} ${loading ? 'is-loading' : ''}`}>
       <div className="mcal__head">
-        <h3 className="mcal__title" aria-live={picking ? 'polite' : undefined}>
+        <h2 className="mcal__title" aria-live={picking ? 'polite' : undefined}>
           {monthTitle}
-        </h3>
+        </h2>
         <div className="sx-actions">
           <button
             className="icon-btn"
@@ -373,14 +373,12 @@ export function MonthCalendar({
                   aria-current={key === todayKey ? 'date' : undefined}
                   role={picking ? 'gridcell' : undefined}
                   aria-selected={picking ? selected : undefined}
-                  aria-label={picking ? cellLabel(key) : undefined}
                   tabIndex={picking ? (key === tabDay ? 0 : -1) : undefined}
                   onClick={onDayClick ? () => onDayClick(key) : undefined}
                   onKeyDown={picking ? (e) => onGridKey(e, key) : undefined}
                 >
-                  <span className="mcal__num" aria-hidden={picking || undefined}>
-                    {d.getDate()}
-                  </span>
+                  <span className="mcal__num">{d.getDate()}</span>
+                  {picking ? <span className="sr-only">, {cellLabel(key)}</span> : null}
                   {picking && (shows || notes) && !loading ? (
                     <span className="mcal__dots" aria-hidden>
                       {Array.from({ length: Math.min(shows, 3) }, (_, i) => (
