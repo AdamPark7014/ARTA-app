@@ -1461,6 +1461,11 @@ html[data-entity] .shell a.mz-tile:active {
 html[data-entity] .shell .mcal__day .sr-only {
   font-size: 13px;
 }
+@media (max-width: 600px) {
+  html[data-entity] .shell .mcal__day .sr-only {
+    font-size: 15px;
+  }
+}
 @media (pointer: coarse) and (min-width: 769px) {
   #{$S} :is(.topbar-crumb, details > summary, .cal-ink__name, .grp-row__name, .btn-quiet, a.nt-page__prefs) {
     display: inline-flex;
@@ -1492,11 +1497,25 @@ html[data-entity] .shell .mcal__day .sr-only {
 }
 /* Entrada (login) en tablet táctil: «Mostrar» y las ligas de la marca miden 44 (sitio.scss no se carga aquí). */
 @media (pointer: coarse) {
+  html[data-entity] :is(.lg, .acc) .pass-toggle,
+  html[data-entity] .lg .lg-brand__links a,
   .lg .pass-toggle,
   .lg .lg-brand__links a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     height: auto;
+  }
+}
+
+/* Ronda 10: tablas en tablet táctil a 44 (el blanco de 44 ya da la altura; sin relleno extra que la suba a 52). */
+@media (pointer: coarse) and (min-width: 769px) {
+  #{$S} table tbody tr {
+    height: 44px;
+  }
+  #{$S} table tbody :is(td, th),
+  #{$S} .oc-table :is(.oc-row, .grp-row) > td {
+    padding-top: 0;
+    padding-bottom: 0;
   }
 }

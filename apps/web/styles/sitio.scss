@@ -1044,10 +1044,13 @@ body.sa-lock {
   transform: scale(1.05);
 }
 
-.sa-bt__media::after {
+/* La tinta del texto va en la tarjeta (que lleva el texto), no en la foto: debajo del texto, encima de la foto. */
+.sa-bt > a::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
+  pointer-events: none;
   /* Arriba una sombra suave para que la orilla de la foto se vea sobre el papel; abajo, la tinta del texto. */
   background: linear-gradient(180deg, rgba(12, 12, 13, 0.42), rgba(12, 12, 13, 0) 24%, rgba(12, 12, 13, 0) 34%, rgba(12, 12, 13, 0.88) 82%);
 }
@@ -4014,4 +4017,9 @@ html:has(.sa-menu:not([hidden])) body {
     align-items: center;
     min-height: 44px;
   }
+}
+
+/* El menú del teléfono vive dentro de .sa-nav: conserva sus renglones de 56 (la regla táctil de 44 no lo achica). */
+.sa .sa-nav .sa-menu a {
+  min-height: 56px;
 }
