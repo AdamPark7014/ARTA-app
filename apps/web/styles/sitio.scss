@@ -4052,3 +4052,11 @@ html:has(.sa-menu:not([hidden])) body {
     display: contents;
   }
 }
+
+/* Servicios con hueco de 32 en escritorio (antes 16): las tarjetas ya no caen a 1 px
+   de las columnas del pie. */
+@media (min-width: 901px) {
+  .sa-services {
+    gap: 32px;
+  }
+}
