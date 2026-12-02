@@ -9,6 +9,8 @@ rechazo de App Store del 25-09-2026 (3.2, 2.3.10 y 2.1).
 | --- | --- |
 | [`IOS-APP-STORE.md`](IOS-APP-STORE.md) | App Store Connect: alta de la app, textos, privacidad, notas para revisión, TestFlight |
 | [`PLAY-STORE.md`](PLAY-STORE.md) | Play Console: alta, ficha, «Contenido de la app», seguridad de los datos, subir el AAB |
+| [`PLAY-API.md`](PLAY-API.md) | Subir versiones a Play con la API y la cuenta de servicio (cualquier app de la cuenta) |
+| [`PUBLICAR-DESDE-GITHUB.md`](PUBLICAR-DESDE-GITHUB.md) | Regla: publicar iOS y Android desde GitHub Actions con las llaves, sin consolas (todos los proyectos) |
 | [`CUENTA-REVISION.md`](CUENTA-REVISION.md) | Cuenta de revisión en una organización demo aislada (Apple 2.1 / Play «Acceso a la app») |
 
 ## URLs públicas (ya en producción)

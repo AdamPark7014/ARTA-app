@@ -230,7 +230,10 @@ export function EventOverviewPanel({
                       <button type="button" className="ev-fmt" onClick={() => void onOpenChecklist(c)} title={c.title}>
                         <span className="ev-fmt__copy">
                           <span className="ev-fmt__name">{shortTitle(c.title, 64)}</span>
-                          <span className={`ev-fmt__meta ${state.tone === 'review' ? 'is-review' : ''}`}>
+                          <span
+                            className={`ev-fmt__meta ${state.tone === 'review' ? 'is-review' : ''}`}
+                            title={due ? `${meta} · ${due.text}` : meta}
+                          >
                             {meta}
                             {due ? <span className={due.late ? 'is-late' : ''}>{` · ${due.text}`}</span> : null}
                           </span>

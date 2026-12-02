@@ -1,0 +1,55 @@
+name: iOS · enviar a revisión
+
+# Manda a revisión de la App Store un build que ya está en TestFlight, solo con
+# la llave de App Store Connect (sin entrar a la consola). Para compilar, subir y
+# enviar en un solo paso usa «iOS · TestFlight» con revision=true.
+# Guía: docs/store/PUBLICAR-DESDE-GITHUB.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión de App Store, p. ej. 1.0.7"
+        required: true
+      build:
+        description: "Número de build ya subido a TestFlight, p. ej. 19"
+        required: true
+      novedades:
+        description: "Novedades de la versión"
+        required: true
+
+concurrency:
+  group: ios-revision
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  revision:
+    name: Enviar a revisión
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Llave de App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_PRIVATE_KEY" ] || { echo "Faltan secretos APP_STORE_CONNECT_*"; exit 1; }
+          umask 177
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Enviar
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUNDLE_ID: com.artaproducciones.ops
+          APP_VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build }}
+          WHATS_NEW: ${{ inputs.novedades }}
+        run: python3 scripts/asc_enviar_revision.py

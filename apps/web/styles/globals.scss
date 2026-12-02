@@ -1515,7 +1515,7 @@ select.field option {
   overflow: hidden;
   background: var(--bg-elev);
   box-shadow: var(--shadow-md);
-  animation: cardIn 0.55s ease both;
+  animation: cardIn 0.55s ease backwards;
 }
 
 .login-brand-panel {
@@ -1753,7 +1753,7 @@ body.site-nav-open {
   padding: clamp(2rem, 7vw, 5.5rem);
   padding-bottom: clamp(4rem, 9vw, 6.5rem);
   max-width: 780px;
-  animation: cardIn 0.8s ease both;
+  animation: cardIn 0.8s ease backwards;
 }
 
 .hero-logo {
@@ -2191,7 +2191,7 @@ body.site-nav-open {
   background: var(--card-bg);
   position: relative;
   box-shadow: var(--shadow-md);
-  animation: cardIn 0.55s ease both;
+  animation: cardIn 0.55s ease backwards;
 }
 
 @keyframes cardIn {

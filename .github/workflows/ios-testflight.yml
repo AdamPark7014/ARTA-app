@@ -30,6 +30,15 @@ on:
         type: boolean
         required: true
         default: true
+      revision:
+        description: "Al terminar, mandar esta versión a revisión de la App Store (sin entrar a App Store Connect)"
+        type: boolean
+        required: false
+        default: false
+      novedades:
+        description: "Novedades de la versión (obligatorias si se manda a revisión)"
+        required: false
+        default: ""
 
 concurrency:
   group: ios-testflight
@@ -328,6 +337,14 @@ jobs:
           if [ "${{ inputs.upload }}" = "true" ]; then
             echo "Subida entregada a App Store Connect: versión ${MARKETING_VERSION} (${BUILD_NUMBER}). Aparece en TestFlight tras el procesado de Apple."
           fi
+
+      - name: Mandar a revisión de la App Store
+        if: success() && inputs.upload && inputs.revision
+        env:
+          BUNDLE_ID: com.artaproducciones.ops
+          APP_VERSION: ${{ inputs.version }}
+          WHATS_NEW: ${{ inputs.novedades }}
+        run: python3 scripts/asc_enviar_revision.py
 
       - name: Guardar logs si falló
         if: failure()

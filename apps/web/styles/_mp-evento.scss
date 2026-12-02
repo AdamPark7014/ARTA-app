@@ -567,7 +567,8 @@ html[data-entity] .ev-detail .ev-ov__tiles > button.tile:hover {
 
 .ev-detail .ev-fmts {
   margin: 0;
-  padding: var(--sp-4) var(--tile-pad) var(--sp-12);
+  /* 8 arriba: el primer renglón no queda pegado al botón «Ver los N» (objetivos-pegados) */
+  padding: var(--sp-8) var(--tile-pad) var(--sp-12);
   list-style: none;
 }
 
