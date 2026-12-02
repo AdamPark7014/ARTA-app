@@ -92,7 +92,10 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
     const cs = getComputedStyle(el);
     const ownText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent || '').trim());
     if (ownText) {
-      note(sizes, String(Math.round(px(cs.fontSize) * 10) / 10), el);
+      // En teléfono los campos donde se escribe van a 16 px por regla de Safari de iPhone (con menos, acerca la
+      // página al tocarlos): es un requisito de la plataforma, no deriva de la escala.
+      const iosField = window.innerWidth < 768 && el.matches('input, textarea, select, [contenteditable]') && px(cs.fontSize) === 16;
+      if (!iosField) note(sizes, String(Math.round(px(cs.fontSize) * 10) / 10), el);
       note(weights, cs.fontWeight, el);
       note(families, cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), el);
     }

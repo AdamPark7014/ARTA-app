@@ -712,3 +712,19 @@ html[data-entity] .st-block.is-selected.is-selected :is(.st-block__main span, .s
   color: var(--muted);
   opacity: 1;
 }
+
+/* §23 · Campos en teléfono a 16 px: con menos, Safari de iPhone acerca la página al tocarlos.
+   La escala del panel bajó el cuerpo a 15; los campos se quedan en 16 (como en iOS, donde el teclado
+   no hace zoom porque el campo ya mide 17). El papel conserva su propia letra. */
+@media (max-width: 768px) {
+  html
+    :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']),
+      select,
+      textarea,
+      [contenteditable='true'],
+      [contenteditable='']
+    ):not(:is(#{$paper} *)) {
+    font-size: 16px !important;
+  }
+}
