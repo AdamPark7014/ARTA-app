@@ -72,6 +72,7 @@ private fun webDue(t: TaskDto, today: LocalDate): Pair<String, Boolean>? {
 /** `taskStateLabel` de la web: lo normal va en gris en el renglón (`plain`); lo que pide atención, en píldora. */
 private class TaskState(val label: String, val color: Color, val plain: Boolean)
 
+@Composable
 private fun webState(t: TaskDto): TaskState? = when {
     t.status == "DONE" -> null
     t.status == "PENDING_APPROVAL" -> TaskState("Por aprobar", Color(0xFF0071E3), false)
