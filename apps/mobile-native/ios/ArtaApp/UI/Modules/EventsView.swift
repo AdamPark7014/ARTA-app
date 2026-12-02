@@ -1,22 +1,25 @@
 import SwiftUI
 
-/// Eventos en lista (próximos, en curso, pasados) o en calendario mensual con las notas del equipo.
+/// Eventos en lista (actuales, pasados, todos; como la web) o en calendario mensual con las notas del equipo.
 struct EventsView: View {
     enum Mode {
         case list, calendar
     }
 
     enum Scope: String, CaseIterable, Identifiable {
-        case upcoming = "Próximos"
-        case ongoing = "En curso"
+        case active = "Actuales"
         case past = "Pasados"
+        case all = "Todos"
         var id: String { rawValue }
     }
 
     @EnvironmentObject private var router: AppRouter
     @State private var mode: Mode = .list
-    @State private var scope: Scope = .upcoming
+    @State private var scope: Scope = .active
     @State private var query = ""
+    @State private var searchOpen = false
+    /// Avance de formatos por evento (`analytics/overview`); complemento: si falla, la lista ya está.
+    @State private var progress: [String: Double] = [:]
     @State private var profile: ModulesProfile?
     @State private var events: [ArtaEvent] = []
     @State private var loading = true
@@ -28,14 +31,11 @@ struct EventsView: View {
     @State private var notes: [CalendarNote] = []
     @State private var notesError: String?
     @State private var editingNote: NoteDraft?
-    /// «Eventos actuales»: si hoy hay algo en curso, la primera carga arranca en «En curso».
-    @State private var preferOngoing = false
 
     /// `scope`: active | past (como `/events?scope=`); `calendar`: abre en el mes en vez de la lista.
     init(scope: String? = nil, calendar: Bool = false) {
         _mode = State(initialValue: calendar ? .calendar : .list)
-        _scope = State(initialValue: scope == "past" ? .past : .upcoming)
-        _preferOngoing = State(initialValue: scope == "active")
+        _scope = State(initialValue: scope == "past" ? .past : scope == "all" ? .all : .active)
     }
 
     /// Solo la entidad activa: las notas y los eventos ya no se juntan entre Arta y Auditorio.
@@ -51,7 +51,7 @@ struct EventsView: View {
     }
 
     private var scoped: [ArtaEvent] {
-        let rows = searched.filter { Self.bucket($0) == scope }
+        let rows = searched.filter { scope == .all || EventWebText.isPast($0) == (scope == .past) }
         let byStart: (ArtaEvent, ArtaEvent) -> Bool = {
             (parseDate($0.startsAt) ?? .distantFuture) < (parseDate($1.startsAt) ?? .distantFuture)
         }
@@ -78,18 +78,44 @@ struct EventsView: View {
         .artaScreenBackground(glow: false)
         .safeAreaInset(edge: .top) {
             if mode == .list && loaded {
-                Picker("Periodo", selection: $scope) {
-                    ForEach(Scope.allCases) { s in
-                        Text(s.rawValue).tag(s)
+                // Segmentado y lupa de 44, como `.ev-tools` del panel en el teléfono.
+                VStack(spacing: ArtaSpace.s) {
+                    HStack(spacing: 12) {
+                        Picker("Qué eventos ver", selection: $scope) {
+                            ForEach(Scope.allCases) { s in
+                                Text(s.rawValue).tag(s)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        EventsSearchToggle(open: searchOpen || !query.isEmpty) {
+                            Haptics.selection()
+                            if searchOpen || !query.isEmpty {
+                                query = ""
+                                searchOpen = false
+                            } else {
+                                searchOpen = true
+                            }
+                        }
+                    }
+                    if searchOpen || !query.isEmpty {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(ArtaColor.tertiary)
+                            TextField("Buscar por evento, artista o recinto…", text: $query)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.search)
+                        }
+                        .font(.system(size: 17))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, ArtaLayout.gutter)
                 .padding(.vertical, ArtaSpace.s)
                 .background(ArtaColor.bg)
             }
         }
-        .searchable(text: $query, prompt: "Buscar evento, artista o lugar")
         // El acceso que abre el mes dice «Calendario»: la pantalla se llama igual.
         .navigationTitle(mode == .list ? "Eventos" : "Calendario")
         .navigationBarTitleDisplayMode(.inline)
@@ -145,13 +171,26 @@ struct EventsView: View {
                             Task { await load() }
                         }
                     }
-                    CardSection(items: rows, dividerInset: 58) { event in
-                        Button {
-                            router.open(AppRoute.event(event.id))
-                        } label: {
-                            EventRow(event: event)
+                    Text(rows.count == 1 ? "1 evento" : "\(rows.count) eventos")
+                        .font(.system(size: 16))
+                        .foregroundStyle(ArtaColor.muted)
+                    // El dato que manda, como en la web: en actuales y sin buscar, el show más cercano en tinta.
+                    let lead = (scope == .active && query.moduleTrimmed.isEmpty) ? leadEvent(rows) : nil
+                    if let lead {
+                        EventsLeadCard(event: lead, progress: progress[lead.id]) {
+                            router.open(AppRoute.event(lead.id))
                         }
-                        .buttonStyle(ArtaPressStyle(scale: 0.99))
+                    }
+                    let rest = rows.filter { $0.id != lead?.id }
+                    if !rest.isEmpty {
+                        EventsListTile(
+                            title: lead == nil ? nil : "Después",
+                            groups: listGroups(rest),
+                            progress: progress,
+                            showProgress: scope != .past
+                        ) { event in
+                            router.open(AppRoute.event(event.id))
+                        }
                     }
                 }
                 .padding(.horizontal, ArtaLayout.gutter)
@@ -163,19 +202,39 @@ struct EventsView: View {
         }
     }
 
+    /// Pasados: los cancelados al final, en su propio grupo (como la web).
+    private func listGroups(_ rest: [ArtaEvent]) -> [(title: String?, rows: [ArtaEvent])] {
+        guard scope == .past else { return [(title: nil, rows: rest)] }
+        let done: [ArtaEvent] = rest.filter { $0.status != "CANCELLED" }
+        let cancelled: [ArtaEvent] = rest.filter { $0.status == "CANCELLED" }
+        var out: [(title: String?, rows: [ArtaEvent])] = []
+        if !done.isEmpty { out.append((title: nil, rows: done)) }
+        if !cancelled.isEmpty { out.append((title: "Cancelados", rows: cancelled)) }
+        return out
+    }
+
+    /// El show más cercano que no se ha ido ni se canceló (`lead` de la web).
+    private func leadEvent(_ rows: [ArtaEvent]) -> ArtaEvent? {
+        let today = MonthGrid.calendar.startOfDay(for: Date())
+        return rows.first { e in
+            guard e.status != "CANCELLED", let s = parseDate(e.startsAt) else { return false }
+            return MonthGrid.calendar.startOfDay(for: parseDate(e.endsAt) ?? s) >= today
+        }
+    }
+
     private var emptyTitle: String {
-        if !query.moduleTrimmed.isEmpty { return "Sin resultados" }
+        if !query.moduleTrimmed.isEmpty { return "Nada con esa búsqueda" }
         switch scope {
-        case .upcoming: return "Sin eventos próximos"
-        case .ongoing: return "Nada en curso"
-        case .past: return "Sin eventos pasados"
+        case .past: return "Aún no hay eventos pasados"
+        default: return "Aún no hay eventos en \(EntityContext.entity == .arta ? "Arta" : "el Auditorio")"
         }
     }
 
     private var emptyMessage: String {
         if noteEntities.isEmpty { return "Tu rol no opera eventos en \(EntityContext.entity.shortName)." }
-        if !query.moduleTrimmed.isEmpty { return "Nada coincide con «\(query.moduleTrimmed)»." }
-        return "Desliza hacia abajo para actualizar."
+        if !query.moduleTrimmed.isEmpty { return "Prueba con el nombre del artista o del recinto." }
+        if scope == .past { return "Los eventos aparecen aquí al terminar o al cancelarse." }
+        return "Cada evento reúne sus formatos, órdenes de compra, campaña y tareas."
     }
 
     // MARK: Calendario
@@ -390,6 +449,11 @@ struct EventsView: View {
 
     // MARK: Datos
 
+    private func loadProgress(entity: String) async {
+        guard let o = try? await ApiClient.shared.homeOverview(entity: entity) else { return }
+        progress = Dictionary((o.eventHealth ?? []).map { ($0.id, $0.avgProgress?.value ?? 0) }, uniquingKeysWith: { a, _ in a })
+    }
+
     private func load(showSkeleton: Bool = false) async {
         if showSkeleton {
             loading = true
@@ -400,12 +464,9 @@ struct EventsView: View {
             profile = me
             if let entity = me.activeEventEntity {
                 events = try await ApiClient.shared.events(scope: "all", entity: entity)
+                Task { await loadProgress(entity: entity) }
             } else {
                 events = []
-            }
-            // Con un evento en curso hoy, que se vea al llegar (solo la primera vez: después manda la persona).
-            if !loaded, preferOngoing, events.contains(where: { Self.bucket($0) == .ongoing }) {
-                scope = .ongoing
             }
             loaded = true
             error = nil
@@ -443,15 +504,6 @@ struct EventsView: View {
     }
 
     // MARK: Reglas (mismas que `apps/web/app/(app)/events/page.tsx`)
-
-    static func bucket(_ e: ArtaEvent) -> Scope {
-        if e.status == "CLOSED" || e.status == "CANCELLED" { return .past }
-        guard let start = parseDate(e.startsAt) else { return .upcoming }
-        let end = parseDate(e.endsAt) ?? start
-        if end < MonthGrid.calendar.startOfDay(for: Date()) { return .past }
-        if start <= Date() || MDate.daysFromToday(start) == 0 { return .ongoing }
-        return .upcoming
-    }
 
     private static func fold(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_MX"))

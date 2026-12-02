@@ -90,7 +90,7 @@ test.describe('Campana', () => {
     });
     await page.goto('/dashboard');
 
-    await page.getByRole('button', { name: 'Avisos (2 sin leer)' }).click();
+    await page.getByRole('button', { name: 'Avisos, 2 sin leer' }).click();
     const panel = page.getByRole('dialog', { name: 'Avisos' });
     await expect(panel.getByRole('heading', { name: 'Hoy' })).toBeVisible();
     await expect(panel.getByRole('heading', { name: 'Antes' })).toBeVisible();
@@ -119,12 +119,12 @@ test.describe('Campana', () => {
     });
     await page.goto('/dashboard');
 
-    await page.getByRole('button', { name: 'Avisos (2 sin leer)' }).click();
+    await page.getByRole('button', { name: 'Avisos, 2 sin leer' }).click();
     await page.getByRole('button', { name: 'Marcar como leído: Ana R. subió 3 archivos' }).click();
 
     await expect.poll(() => read).toEqual(['n-doc']);
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole('button', { name: 'Avisos (1 sin leer)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Avisos, 1 sin leer' })).toBeVisible();
   });
 
   test('sin avisos lo dice con calma', async ({ page, baseURL }) => {

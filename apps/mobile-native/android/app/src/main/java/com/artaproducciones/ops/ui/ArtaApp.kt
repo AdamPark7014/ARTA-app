@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -718,19 +719,19 @@ private fun HomeScreen(
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            // Barra de pestañas con línea fina arriba, sin indicador: la pestaña activa va en el
-            // color del texto y en SemiBold; las demás en terciario (SISTEMA-VISUAL.md › Apps).
+            // Barra de pestañas como la del panel en el teléfono y la de iOS: iconos de contorno en el
+            // color del texto; la activa en azul del sistema sobre su pastilla azul tenue.
             NavigationBar(
                 containerColor = if (tokens.isDark) Color(0x05FFFFFF) else Color(0xE6FFFFFF),
                 tonalElevation = 0.dp,
                 modifier = Modifier.drawBehind { drawLine(barLine, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
             ) {
                 val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = ArtaColors.Text,
-                    selectedTextColor = ArtaColors.Text,
-                    indicatorColor = Color.Transparent,
-                    unselectedIconColor = ArtaColors.Tertiary,
-                    unselectedTextColor = ArtaColors.Tertiary,
+                    selectedIconColor = TabBlue,
+                    selectedTextColor = TabBlue,
+                    indicatorColor = TabBlue.copy(alpha = 0.12f),
+                    unselectedIconColor = ArtaColors.Text,
+                    unselectedTextColor = ArtaColors.Text,
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Inicio,
@@ -817,13 +818,17 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun TabIcon(selected: Boolean, filled: ImageVector, outlined: ImageVector) {
-    Icon(if (selected) filled else outlined, contentDescription = null)
+private fun TabIcon(@Suppress("UNUSED_PARAMETER") selected: Boolean, @Suppress("UNUSED_PARAMETER") filled: ImageVector, outlined: ImageVector) {
+    // Siempre de contorno, como los iconos de la barra del panel web: el color marca la activa.
+    Icon(outlined, contentDescription = null)
 }
+
+/** Azul del sistema del panel web (#0071E3). */
+private val TabBlue = Color(0xFF0071E3)
 
 @Composable
 private fun TabLabel(text: String, selected: Boolean) {
-    Text(text, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    Text(text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
 }
 
 @Composable

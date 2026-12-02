@@ -155,8 +155,9 @@ html[data-entity] :is(.nav-badge, .notif-badge) {
     backdrop-filter: saturate(180%) blur(24px);
   }
 
+  /* Como la barra de iOS 26 y las apps: las pestañas en el color del texto; la activa en azul. */
   html[data-entity] .shell.shell .bnav .bnav__tab {
-    color: var(--text-3, var(--muted));
+    color: var(--text);
   }
 
   html[data-entity] .shell.shell .bnav .bnav__tab.is-on {
@@ -472,7 +473,7 @@ html[data-entity] .shell :is(.sidebar-rail-btn, .icon-btn, .qc__btn, .sidebar-cl
 /* Auditorio: etiquetas de la barra inferior y pastilla roja con 4.5:1 sobre carbón. */
 @media (max-width: 768px) {
   html[data-entity='EXPLANADA'] .shell.shell .bnav .bnav__tab {
-    color: #b4b4bb;
+    color: #f5f5f7;
   }
 
   html[data-entity='EXPLANADA'] .shell.shell .bnav .bnav__tab.is-on {
@@ -1331,10 +1332,19 @@ html[data-entity] .shell :is(.mz-day, .mcal__day, .chat-reaction) {
   background: #d70015;
   color: #fff;
 }
+#{$S} .mz-day.is-today .mz-day__w {
+  color: #fff;
+}
 /* Los mosaicos que abren algo responden al dedo, como un botón del sistema. */
 html[data-entity] .shell a.mz-tile {
   transition: transform 0.12s ease;
 }
 html[data-entity] .shell a.mz-tile:active {
   transform: scale(0.98);
+}
+/* Teléfono: el bloque «Sigue» del mosaico de tinta respira 20 después de su línea (no cae a 2 px de la columna del calendario). */
+@media (max-width: 768px) {
+  #{$S} .cal-ink .cal-ink__next {
+    padding-left: 20px;
+  }
 }

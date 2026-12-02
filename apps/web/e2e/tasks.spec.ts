@@ -152,7 +152,7 @@ test.describe('Tareas y avisos', () => {
 
     await page.goto('/dashboard');
 
-    const bell = page.getByRole('button', { name: 'Avisos (2 sin leer)' });
+    const bell = page.getByRole('button', { name: 'Avisos, 2 sin leer' });
     await expect(bell).toBeVisible();
 
     await bell.click();

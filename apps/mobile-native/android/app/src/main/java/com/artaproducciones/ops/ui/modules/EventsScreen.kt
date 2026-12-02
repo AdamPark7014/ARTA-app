@@ -71,21 +71,17 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-private enum class EventSegment(val label: String) { UPCOMING("Próximos"), LIVE("En curso"), PAST("Pasados") }
+/** Los mismos tres filtros y palabras que la web: Actuales, Pasados, Todos. */
+private enum class EventSegment(val label: String) { ACTIVE("Actuales"), PAST("Pasados"), ALL("Todos") }
 
 internal fun EventSummaryDto.startDay(): LocalDate? = localDateOf(startsAt)
 internal fun EventSummaryDto.endDay(): LocalDate? = localDateOf(endsAt) ?: startDay()
 
-/** Misma regla que la web: pasado = cerrado/cancelado o con fecha (fin o inicio) anterior a hoy. */
-private fun EventSummaryDto.segment(today: LocalDate): EventSegment {
-    if (status in CLOSED_EVENT) return EventSegment.PAST
-    val start = startDay() ?: return EventSegment.UPCOMING
-    val end = endDay() ?: start
-    return when {
-        end.isBefore(today) -> EventSegment.PAST
-        !start.isAfter(today) -> EventSegment.LIVE
-        else -> EventSegment.UPCOMING
-    }
+/** Misma regla que la web (`isPastEvent`): pasado = cerrado/cancelado o con fecha (fin o inicio) anterior a hoy. */
+private fun EventSummaryDto.isPast(today: LocalDate): Boolean {
+    if (status in CLOSED_EVENT) return true
+    val start = startDay() ?: return false
+    return (endDay() ?: start).isBefore(today)
 }
 
 internal fun EventSummaryDto.occursOn(day: LocalDate): Boolean {
@@ -103,8 +99,10 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var monthMode by rememberSaveable { mutableStateOf(false) }
-    var segment by rememberSaveable { mutableStateOf(EventSegment.UPCOMING) }
+    var segment by rememberSaveable { mutableStateOf(EventSegment.ACTIVE) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
     var notes by remember { mutableStateOf<List<CalendarNoteDto>>(emptyList()) }
@@ -122,6 +120,10 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
             ModulesStore.events = list
             events = list
             error = null
+            // El avance es un complemento (como en la web): si falla, la lista ya está en pantalla.
+            if (ops != null) {
+                progress = runCatching { ModulesClient.api.overview(ops).eventHealth.associate { it.id to it.avgProgress } }.getOrDefault(progress)
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -146,7 +148,7 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
     val visible = remember(events, segment, query) {
         val n = query.trim().lowercase()
         events.orEmpty()
-            .filter { it.segment(today) == segment }
+            .filter { segment == EventSegment.ALL || it.isPast(today) == (segment == EventSegment.PAST) }
             .filter {
                 n.isEmpty() || it.name.lowercase().contains(n) || it.artist.orEmpty().lowercase().contains(n) ||
                     it.venue.orEmpty().lowercase().contains(n) || it.city.orEmpty().lowercase().contains(n)
@@ -203,41 +205,90 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                         state = listState,
                         contentPadding = PaddingValues(bottom = bottomInset()),
                     ) {
-                        item(key = "segment") {
-                            SegmentedControl(
-                                options = EventSegment.entries.map { it.label },
-                                selected = segment.ordinal,
-                                onSelect = { segment = EventSegment.entries[it] },
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                            )
+                        item(key = "count") {
+                            if (visible.isNotEmpty() || query.isNotBlank()) {
+                                Text(
+                                    if (visible.size == 1) "1 evento" else "${visible.size} eventos",
+                                    style = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 22.sp),
+                                    color = ArtaColors.Muted,
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                )
+                            }
                         }
-                        item(key = "search") {
-                            SearchField(
-                                value = query,
-                                onValueChange = { query = it },
-                                placeholder = "Buscar show, artista o lugar",
-                                compactPlaceholder = "Buscar shows",
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
+                        item(key = "segment") {
+                            Row(
+                                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SegmentedControl(
+                                    options = EventSegment.entries.map { it.label },
+                                    selected = segment.ordinal,
+                                    onSelect = { segment = EventSegment.entries[it] },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                SearchToggle(searchOpen || query.isNotBlank()) {
+                                    if (searchOpen || query.isNotBlank()) {
+                                        query = ""
+                                        searchOpen = false
+                                    } else searchOpen = true
+                                }
+                            }
+                        }
+                        if (searchOpen || query.isNotBlank()) {
+                            item(key = "search") {
+                                SearchField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    placeholder = "Buscar por evento, artista o recinto…",
+                                    compactPlaceholder = "Buscar evento",
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
                         }
                         error?.let { msg -> item(key = "error") { InlineError(msg) { tick++ } } }
                         if (visible.isEmpty()) {
                             item(key = "empty") {
+                                val who = if (entity.short == "Arta") "Arta" else "el Auditorio"
                                 when {
                                     query.isNotBlank() -> EmptyState(
-                                        "Nada coincide",
-                                        "Prueba con otro nombre o lugar.",
-                                        actionLabel = "Limpiar filtros",
+                                        "Nada con esa búsqueda",
+                                        "Prueba con el nombre del artista o del recinto.",
+                                        actionLabel = "Borrar búsqueda",
                                         onAction = { query = "" },
                                         icon = Icons.Default.Search,
                                     )
-                                    segment == EventSegment.LIVE -> EmptyState("Ningún show en curso hoy", icon = Icons.Outlined.EventAvailable)
-                                    segment == EventSegment.PAST -> EmptyState("Sin eventos pasados", icon = Icons.Outlined.EventAvailable)
-                                    else -> EmptyState("Sin shows próximos", "Los eventos nuevos se crean desde la web.", icon = Icons.Outlined.EventAvailable)
+                                    segment == EventSegment.PAST -> EmptyState("Aún no hay eventos pasados", "Los eventos aparecen aquí al terminar o al cancelarse.", icon = Icons.Outlined.EventAvailable)
+                                    else -> EmptyState("Aún no hay eventos en $who", "Cada evento reúne sus formatos, órdenes de compra, campaña y tareas.", icon = Icons.Outlined.EventAvailable)
                                 }
                             }
                         }
-                        items(visible, key = { it.id }) { e -> EventRow(e, onClick = { nav.openEvent(e.id) }, modifier = Modifier.animateItem()) }
+                        // El dato que manda, como en la web: en actuales y sin buscar, el show más cercano en tinta.
+                        val lead = if (segment == EventSegment.ACTIVE && query.isBlank()) {
+                            visible.firstOrNull { it.status != "CANCELLED" && it.startDay() != null && !(it.endDay() ?: it.startDay()!!).isBefore(today) }
+                        } else null
+                        lead?.let { l ->
+                            item(key = "lead") { EventsLead(l, progress[l.id], today) { nav.openEvent(l.id) } }
+                        }
+                        val rows = if (lead != null) visible.filter { it.id != lead.id } else visible
+                        if (rows.isNotEmpty()) {
+                            val groups = if (segment == EventSegment.PAST) {
+                                listOf<Pair<String?, List<EventSummaryDto>>>(
+                                    null to rows.filter { it.status != "CANCELLED" },
+                                    "Cancelados" to rows.filter { it.status == "CANCELLED" },
+                                ).filter { it.second.isNotEmpty() }
+                            } else listOf<Pair<String?, List<EventSummaryDto>>>(null to rows)
+                            item(key = "list") {
+                                EventsListCard(
+                                    title = if (lead != null) "Después" else null,
+                                    groups = groups,
+                                    progress = progress,
+                                    showProgress = segment != EventSegment.PAST,
+                                    today = today,
+                                    onOpen = { nav.openEvent(it.id) },
+                                )
+                            }
+                        }
                     }
                 }
             }

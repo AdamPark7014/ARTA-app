@@ -300,7 +300,9 @@ internal fun TurnsCard(turns: List<Turn>) {
 /** «Comprometido sin pagar»: el total y una barra azul por lo que le falta a cada grupo de órdenes. */
 @Composable
 internal fun CommittedCard(o: OverviewDto, onOpen: () -> Unit) {
-    val bars = o.poStates.filter { PO_BAR_LABEL.containsKey(it.key) && it.amount > 0 }
+    // En el orden de la web: por autorizar, sin comprobante, por pagar, fuera de día de cobro.
+    val order = PO_BAR_LABEL.keys.toList()
+    val bars = o.poStates.filter { PO_BAR_LABEL.containsKey(it.key) && it.amount > 0 }.sortedBy { order.indexOf(it.key) }
     val total = bars.sumOf { it.amount }
     val max = (bars.maxOfOrNull { it.amount } ?: 1.0).coerceAtLeast(1.0)
     MosaicCard(onClick = onOpen) {

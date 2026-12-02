@@ -90,16 +90,17 @@ struct HomeView: View {
             // Identificadores en la etiqueta de cada pestaña para la prueba de
             // interfaz de las capturas. Solo en la etiqueta: puestos sobre la
             // pila de navegación pisarían los de todas las pantallas de dentro.
-            .tabItem { Label("Inicio", systemImage: "house").accessibilityIdentifier("tab-inicio") }
+            .tabItem { Label("Inicio", systemImage: "house").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-inicio") }
             .tag(AppRouter.Tab.inicio)
 
-            // Mismas pestañas y en el mismo orden que la barra del panel en teléfono (`BottomNav.tsx`).
+            // Mismas pestañas y en el mismo orden que la barra del panel en teléfono (`BottomNav.tsx`),
+            // con los iconos de contorno de la web (sin la variante rellena que pone iOS).
             NavigationStack(path: $router.eventosPath) {
                 EventsView()
                     .noticesBell(unread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
-            .tabItem { Label("Eventos", systemImage: "star").accessibilityIdentifier("tab-eventos") }
+            .tabItem { Label("Eventos", systemImage: "star").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-eventos") }
             .tag(AppRouter.Tab.eventos)
 
             NavigationStack(path: $router.tareasPath) {
@@ -107,7 +108,7 @@ struct HomeView: View {
                     .noticesBell(unread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
-            .tabItem { Label("Tareas", systemImage: "checkmark.square").accessibilityIdentifier("tab-tareas") }
+            .tabItem { Label("Tareas", systemImage: "checkmark.square").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-tareas") }
             .tag(AppRouter.Tab.tareas)
 
             NavigationStack(path: $router.chatPath) {
@@ -125,7 +126,7 @@ struct HomeView: View {
                         }
                     }
             }
-            .tabItem { Label("Chat", systemImage: "bubble.left").accessibilityIdentifier("tab-chats") }
+            .tabItem { Label("Chat", systemImage: "bubble.left").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-chats") }
             .badge(chatUnread)
             .tag(AppRouter.Tab.chats)
 
@@ -134,7 +135,7 @@ struct HomeView: View {
                     .noticesBell(unread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
-            .tabItem { Label("Más", systemImage: "ellipsis").accessibilityIdentifier("tab-mas") }
+            .tabItem { Label("Más", systemImage: "ellipsis").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-mas") }
             .tag(AppRouter.Tab.mas)
         }
         .task {
