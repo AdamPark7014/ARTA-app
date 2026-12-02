@@ -1519,3 +1519,22 @@ html[data-entity] .shell .mcal__day .sr-only {
     padding-bottom: 0;
   }
 }
+/* Ficha del evento: el punto medio nunca queda suelto al empezar un renglón. Cada dato lleva su punto
+   a la izquierda en una caja de 20 px y el renglón se corre 20 px a la izquierda con esa franja recortada:
+   el punto del primer dato de cada renglón cae fuera de la vista. */
+html[data-entity] .ev-detail .ev-head__meta {
+  margin-left: -20px;
+  clip-path: inset(-8px -8px -8px 20px);
+}
+html[data-entity] .ev-detail .ev-head__meta > :is(.ev-head__when, .ev-head__fact)::before {
+  content: '·';
+  display: inline-block;
+  width: 20px;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-weight: var(--fw-400);
+}
+html[data-entity] .ev-detail .ev-head__meta > .pill {
+  margin-left: 20px;
+}
