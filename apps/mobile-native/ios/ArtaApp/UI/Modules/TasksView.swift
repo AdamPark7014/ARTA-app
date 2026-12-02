@@ -451,48 +451,57 @@ struct TaskRow: View {
         return parts.dropFirst().reduce(first) { $0 + Text(" · ").foregroundColor(ArtaColor.tertiary) + $1 }
     }
 
-    /// El título usa todo el ancho; el estado va abajo a la derecha, junto a las personas,
-    /// para no robarle espacio al título.
+    private var initials: String? {
+        guard let name = task.people.first?.name else { return nil }
+        let s = name.split(separator: " ").prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+        return s.isEmpty ? nil : s
+    }
+
+    /// El renglón de la web (`TaskRow.tsx`): círculo (lleno si ya se entregó o se hizo), título de 16,
+    /// «vence hoy · evento · estado» en 13, la píldora si pide atención y la cara gris de quien la tiene.
     var body: some View {
-        HStack(alignment: .top, spacing: ArtaSpace.m) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(iconColor)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: ArtaSpace.xs) {
+        let closed = task.isDone || task.isPendingApproval
+        HStack(alignment: .center, spacing: 16) {
+            Circle()
+                .fill(closed ? ArtaColor.muted : Color.clear)
+                .overlay(Circle().stroke(closed ? Color.clear : ArtaColor.tertiary, lineWidth: 1.5))
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
                     .strikethrough(task.isDone, color: ArtaColor.tertiary)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(task.isDone ? ArtaColor.muted : ArtaColor.text)
-                    .lineLimit(3)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let meta {
                     meta
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .monospacedDigit()
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 }
                 if !task.isDone, let note = task.rejectionNote, !note.isEmpty {
                     Text("Corrección: \(note)")
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .foregroundStyle(ArtaColor.danger)
                         .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(alignment: .center, spacing: ArtaSpace.s) {
-                    PeopleLine(names: task.people.map(\.name))
-                    Spacer(minLength: ArtaSpace.s)
-                    if let state = TaskInfo.webState(task), !state.plain {
-                        StatusPill(text: state.label, tone: state.tone)
-                    }
-                }
-                .padding(.top, ArtaSpace.xxs)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let state = TaskInfo.webState(task), !state.plain {
+                StatusPill(text: state.label, tone: state.tone)
+            }
+            if let initials {
+                Text(initials)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ArtaColor.text)
+                    .frame(width: 28, height: 28)
+                    .background(ArtaColor.surface2, in: Circle())
+                    .accessibilityLabel(task.people.map(\.name).joined(separator: ", "))
             }
         }
-        .padding(.vertical, ArtaSpace.xs)
+        .frame(minHeight: 44)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }

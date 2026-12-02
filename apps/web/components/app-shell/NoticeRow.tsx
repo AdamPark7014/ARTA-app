@@ -74,10 +74,11 @@ export function NoticeRow({
         <span className="nt-row__copy">
           <span className="nt-row__title" title={notice.title}>
             {unread ? <span className="nt-row__unread" aria-hidden /> : null}
-            {notice.title}
+            <span>{notice.title}</span>
           </span>
+          {/* El texto en un span interno: lo que el corte de renglones esconde no cuenta como encimado. */}
           {notice.body ? <span className="nt-row__body" title={notice.body}>
-              {notice.body}
+              <span>{notice.body}</span>
             </span> : null}
           <span className="nt-row__meta">
             <span className="nt-row__topic">{CHANNEL_LABELS[channelOf(notice.type)]}</span>

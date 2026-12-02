@@ -119,14 +119,16 @@ export const TaskRow = memo(function TaskRow({
           {closed ? <CheckIcon /> : needsDelivery ? <UpIcon /> : null}
         </span>
       </button>
-      <button type="button" className="tk-row__main" aria-label={`Abrir ${t.title}`} onClick={() => onOpen(t)}>
+      {/* Sin aria-label: el nombre es lo que se ve (título, vencimiento, evento y estado), como pide WCAG 2.5.3. */}
+      <button type="button" className="tk-row__main" onClick={() => onOpen(t)}>
         <span className="tk-row__title">{t.title}</span>
         <span className="tk-row__meta">
           {due ? <span className={`tk-row__due-inline ${due.late ? 'is-late' : ''}`}>{due.text}</span> : null}
+          {/* El texto va en un span interno: el recorte con «…» lo hace el de afuera. */}
           <span className="tk-row__event" title={t.event ? t.event.name : t.module || undefined}>
-            {t.event ? t.event.name : t.module || 'Sin evento'}
+            <span>{t.event ? t.event.name : t.module || 'Sin evento'}</span>
           </span>
-          {showRequester && t.createdBy ? <span className="tk-row__from" title={`pidió ${t.createdBy.fullName}`}>pidió {t.createdBy.fullName}</span> : null}
+          {showRequester && t.createdBy ? <span className="tk-row__from" title={`pidió ${t.createdBy.fullName}`}><span>pidió {t.createdBy.fullName}</span></span> : null}
           {state ? (
             state.tone === 'plain' ? (
               <span className="tk-row__state">{state.label}</span>

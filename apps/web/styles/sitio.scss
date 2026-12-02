@@ -3975,3 +3975,43 @@ html:has(.sa-menu:not([hidden])) body {
     margin: 12px 0 20px;
   }
 }
+
+/* ─── Capataz, ronda 8 (matriz completa) ─────────────────────────────────── */
+
+/* Las cifras no se encogen: «30 mil» ya no se mete debajo de su leyenda. */
+.sa-say__stats dd {
+  flex: none;
+}
+.sa-say__stats dt {
+  min-width: 0;
+}
+
+/* Tablet horizontal: el bento en dos columnas (cuatro tarjetas de 270 apretaban el texto contra la foto). */
+@media (max-width: 1279px) {
+  .sa-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* El mapa avisa al pasar el mouse con borde y sombra, no solo con un gris que casi no cambia. */
+.sa-map__load:hover {
+  box-shadow: 0 0 0 1px var(--line-strong), 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+/* Tablet y teléfono táctiles: todo lo que se toca mide 44 (Apple HIG). */
+@media (pointer: coarse) {
+  .sa :is(.sa-nav a, .sa-arrow, .sa-link, .sa-btn, .sa-cta a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .sa .sa-hero__pause {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .lg :is(.lg-brand__links a, .pass-toggle) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

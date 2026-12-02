@@ -378,7 +378,12 @@ export function MonthCalendar({
                   onKeyDown={picking ? (e) => onGridKey(e, key) : undefined}
                 >
                   <span className="mcal__num">{d.getDate()}</span>
-                  {picking ? <span className="sr-only">, {cellLabel(key)}</span> : null}
+                  {/* El texto en un span interno: la etiqueta oculta no cuenta como columna de texto en la página. */}
+                  {picking ? (
+                    <span className="sr-only">
+                      <span>, {cellLabel(key)}</span>
+                    </span>
+                  ) : null}
                   {picking && (shows || notes) && !loading ? (
                     <span className="mcal__dots" aria-hidden>
                       {Array.from({ length: Math.min(shows, 3) }, (_, i) => (

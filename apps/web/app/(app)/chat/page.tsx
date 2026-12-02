@@ -2072,14 +2072,14 @@ function ChatInner() {
                   )}
                   <span className="chat-head__copy">
                     <span className="chat-head__title">
-                      <span className="chat-head__name">{title}</span>
+                      <span className="chat-head__name"><span>{title}</span></span>
                       {muted ? (
                         <span className="chat-head__muted" aria-label="Silenciado">
                           <Icon d={ICONS.bellOff} size={13} />
                         </span>
                       ) : null}
                     </span>
-                    {subtitle ? <span className={`chat-head__sub${typingNames.length ? ' is-typing' : ''}${peerOnline && !typingNames.length ? ' is-online' : ''}`}>{subtitle}</span> : null}
+                    {subtitle ? <span className={`chat-head__sub${typingNames.length ? ' is-typing' : ''}${peerOnline && !typingNames.length ? ' is-online' : ''}`}><span>{subtitle}</span></span> : null}
                   </span>
                 </button>
                 <div className="chat-head__tools">

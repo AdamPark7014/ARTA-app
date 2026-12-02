@@ -1348,3 +1348,112 @@ html[data-entity] .shell a.mz-tile:active {
     padding-left: 20px;
   }
 }
+
+/* ═══ Ronda 8 · matriz completa (teléfonos chicos, tablet táctil y monitores) ═══════════════ */
+
+/* Tareas: el renglón no se pega al encabezado de su grupo (8 px entre objetivos de dedo). */
+#{$S} .tk-group__head + .tk-list {
+  margin-top: 4px;
+}
+@media (max-width: 768px) {
+  /* Cuerpo de 14 en el teléfono (canon erp móvil): «vence hoy · evento · estado» deja los 12/13. */
+  #{$S} .tk-row__meta {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+  #{$S} .tk-row__state {
+    font-size: var(--fs-14);
+  }
+  /* Calendario: la cuadrícula llega a la orilla de la tarjeta y cada día mide 44 o más en 360. */
+  #{$S} .mcal--pick .mcal__grid {
+    padding-inline: 0;
+  }
+}
+/* Datos del evento en teléfono chico: etiqueta arriba y dato a todo lo ancho (no en columna de 145). */
+@media (max-width: 400px) {
+  #{$S} .ev-detail .ev-ov .ev-facts__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Barra lateral angosta (tablet vertical o plegada): el grupo se marca con una raya, no con un botón de 1 px. */
+@media (min-width: 769px) and (max-width: 1099px) {
+  #{$S} > .sidebar .nav-group-label {
+    display: none;
+  }
+  #{$S} > .sidebar .nav-group + .nav-group {
+    padding-top: 8px;
+    border-top: 1px solid var(--sb-line);
+  }
+}
+@media (min-width: 769px) {
+  #{$S}.shell--rail > .sidebar .nav-group-label {
+    display: none;
+  }
+  #{$S}.shell--rail > .sidebar .nav-group + .nav-group {
+    padding-top: 8px;
+    border-top: 1px solid var(--sb-line);
+  }
+}
+
+/* Tablet táctil (iPad): todo lo que se toca mide 44, como en el teléfono (Apple HIG). */
+@media (pointer: coarse) and (min-width: 769px) {
+  #{$S} :is(button, .btn, a.btn, [role='button'], [role='tab'], select, input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden'])):not(.sr-only):not(.x) {
+    min-height: 44px;
+  }
+  #{$S} :is(button, [role='button'], [role='tab']):not(.sr-only):not(.x) {
+    min-width: 44px;
+  }
+  #{$S} > .sidebar .nav a,
+  #{$S} > .sidebar .nav-more {
+    min-height: 44px;
+  }
+  #{$S} > .sidebar .nav-group-label {
+    min-height: 44px;
+  }
+  #{$S}.shell--rail > .sidebar .nav a,
+  #{$S}.shell--rail > .sidebar .nav-more {
+    width: 44px;
+  }
+  #{$S} .topbar .topbar-actions :is(button, a) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #{$S} .mz-bars a {
+    min-height: 44px;
+  }
+  /* Los días de Inicio: tira que se desliza con días de 44 (no 39 apretados en 820). */
+  #{$S} .mz-days__row {
+    grid-template-columns: repeat(14, minmax(44px, 1fr));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (min-width: 769px) and (max-width: 1099px) {
+  @media (pointer: coarse) {
+    #{$S} > .sidebar .nav a,
+    #{$S} > .sidebar .nav-more {
+      width: 44px;
+    }
+  }
+}
+@media (pointer: coarse) and (min-width: 769px) {
+  /* Entre botones de dedo, 8 px: no se toca el de al lado. */
+  #{$S} :is(.chat-head__actions, .chat-composer__inner, .chat-composer__tools) {
+    gap: 8px;
+  }
+}
+/* El mosaico de hoy de Tareas avisa al pasar el mouse que se puede tocar. */
+#{$S} button.tk-ink {
+  transition: background-color 0.15s ease;
+}
+#{$S} button.tk-ink:hover {
+  background-color: #2c2c2e;
+}
+/* OC del evento en tablet vertical: las dos columnas secundarias se esconden como en el teléfono; la tabla cabe sin mover la página de lado. */
+@media (min-width: 769px) and (max-width: 1099px) {
+  #{$S} .oc-table--event :is(th, td).oc-hide-sm {
+    display: none;
+  }
+}

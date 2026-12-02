@@ -41,7 +41,7 @@ import com.artaproducciones.ops.ui.theme.SearchField
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import com.artaproducciones.ops.data.api.TaskDto
-import com.artaproducciones.ops.ui.common.Avatar
+import com.artaproducciones.ops.ui.common.initialsOf
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -220,9 +220,12 @@ private fun TaskListRow(t: TaskDto, today: LocalDate, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Pill(state.label, state.color)
         }
+        // La cara gris de iniciales de la web (`.av-stack__face`), no el círculo de acento.
         t.assigneePeople().firstOrNull()?.let {
             Spacer(Modifier.width(8.dp))
-            Avatar(it.fullName, size = 28.dp)
+            Box(Modifier.size(28.dp).clip(CircleShape).background(ArtaColors.Surface2), contentAlignment = Alignment.Center) {
+                Text(initialsOf(it.fullName), color = ArtaColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
