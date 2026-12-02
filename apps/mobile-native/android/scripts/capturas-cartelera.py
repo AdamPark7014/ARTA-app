@@ -68,6 +68,9 @@ def por_texto(parte):
 
 
 adb('install', '-r', APK)
+# Hora de México, como el equipo y la web (el emulador arranca en UTC y las horas salían corridas).
+shell('service', 'call', 'alarm', '3', 's16', 'America/Mexico_City', check=False)
+shell('setprop', 'persist.sys.timezone', 'America/Mexico_City', check=False)
 shell('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
 shell('am', 'start', '-n', f'{APP}/.MainActivity')
 

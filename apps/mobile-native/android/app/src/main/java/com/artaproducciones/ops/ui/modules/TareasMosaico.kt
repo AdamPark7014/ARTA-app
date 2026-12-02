@@ -206,11 +206,12 @@ private fun TaskListRow(t: TaskDto, today: LocalDate, onClick: () -> Unit) {
             val meta = buildAnnotatedString {
                 due?.let { (text, late) ->
                     withStyle(SpanStyle(color = if (late) TaskLate else ArtaColors.Muted, fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal)) { append(text) }
-                    append("  ")
+                    append(" · ")
                 }
                 append(t.event?.name ?: t.module ?: "Sin evento")
+                // «vence hoy 23:00 · Noche de Boleros · Vista, sin avance», con el punto medio como la web.
                 if (state != null && state.plain) {
-                    append("  ")
+                    append(" · ")
                     append(state.label)
                 }
             }
