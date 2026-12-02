@@ -3,6 +3,20 @@ package com.artaproducciones.ops.ui.more
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -203,26 +217,26 @@ object WebModules {
     }
 
     private val RULES = listOf(
-        Rule("/dashboard", "Inicio", "Inicio", Icons.Outlined.Event),
-        Rule("/chat", "Chat", "Inicio", Icons.Outlined.Event),
-        Rule("/ubicacion", "Ubicación del equipo", "Equipo", Icons.Outlined.LocationOn, roles = ADMINS),
-        Rule("/events/new", "Crear evento", "Eventos", Icons.Outlined.AddCircleOutline, permissions = listOf("event.create", "everything"), requiresEventOps = true),
-        Rule("/events", "Eventos actuales", "Eventos", Icons.Outlined.Event, query = "scope=active", requiresEventOps = true),
-        Rule("/events", "Eventos pasados", "Eventos", Icons.Outlined.History, query = "scope=past", requiresEventOps = true),
-        Rule("/calendar", "Calendario", "Eventos", Icons.Outlined.CalendarMonth, requiresCalendar = true),
-        Rule("/tasks", "Tareas", "Eventos", Icons.Outlined.Checklist, roles = EVERYONE_BUT_FOLDERS),
-        Rule("/finanzas", "Finanzas", "Control", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything")),
+        Rule("/dashboard", "Inicio", "Operación", Icons.Outlined.Home),
+        Rule("/finanzas", "Finanzas", "Operación", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything")),
+        Rule("/chat", "Chat", "Equipo", Icons.Outlined.ChatBubbleOutline),
+        Rule("/ubicacion", "Ubicación", "Equipo", Icons.Outlined.LocationOn, roles = ADMINS),
+        Rule("/events/new", "Nuevo evento", "Operación", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true),
+        Rule("/events", "Eventos", "Operación", Icons.Outlined.StarOutline, query = "scope=active", requiresEventOps = true),
+        Rule("/events", "Eventos pasados", "Operación", Icons.Outlined.History, query = "scope=past", requiresEventOps = true),
+        Rule("/calendar", "Calendario", "Operación", Icons.Outlined.CalendarMonth, requiresCalendar = true),
+        Rule("/tasks", "Tareas", "Operación", Icons.Outlined.CheckBox, roles = EVERYONE_BUT_FOLDERS),
         Rule("/purchase-orders", "Órdenes de compra", "Control", Icons.Outlined.Receipt, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true),
         Rule("/studio", "Studio web", "Marca", Icons.Outlined.Brush, permissions = listOf("studio.edit", "everything"), entities = listOf(ARTA)),
+        Rule("/testigos", "Testigos de publicidad", "Marca", Icons.Outlined.PhotoLibrary, permissions = listOf("testigos.edit", "everything"), hidden = true),
+        Rule("/studio/practicantes", "Perfiles de practicante", "Marca", Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
         Rule("/site", "Ver sitio Arta", "Marca", Icons.Outlined.Public, entities = listOf(ARTA)),
-        Rule("/testigos", "Testigos de publicidad", HIDDEN_GROUP, Icons.Outlined.PhotoLibrary, permissions = listOf("testigos.edit", "everything"), hidden = true),
-        Rule("/studio/practicantes", "Perfiles de practicante", HIDDEN_GROUP, Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
         Rule("/users", "Usuarios", "Admin", Icons.Outlined.Group, permissions = listOf("users.manage", "users.create"), roles = ADMINS),
         Rule("/settings", "Configuración", "Admin", Icons.Outlined.Settings, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
-        Rule("/organizations", "Organizaciones", "Admin", Icons.Outlined.Business, permissions = listOf("users.manage", "everything"), roles = ADMINS),
+        Rule("/organizations", "Organización", "Admin", Icons.Outlined.Business, permissions = listOf("users.manage", "everything"), roles = ADMINS),
         Rule("/security", "Seguridad", "Admin", Icons.Outlined.Security),
         Rule("/audit", "Auditoría", "Admin", Icons.AutoMirrored.Outlined.FactCheck, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
-        Rule("/webhooks", "Webhooks", "Admin", Icons.Outlined.Webhook, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
+        Rule("/webhooks", "Conexiones", "Admin", Icons.Outlined.Webhook, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
         Rule("/digests", "Resúmenes", "Admin", Icons.Outlined.Summarize, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
         Rule("/checklists", "Plantillas", HIDDEN_GROUP, Icons.Outlined.Checklist, permissions = listOf("checklist.edit", "everything"), requiresEventOps = true, hidden = true),
         Rule("/folders", "Carpetas generales", HIDDEN_GROUP, Icons.Outlined.Folder, permissions = listOf("folders.edit", "checklist.edit", "everything"), hidden = true),
@@ -240,6 +254,9 @@ object WebModules {
         Rule("/maintenance", "Mantenimiento", HIDDEN_GROUP, Icons.Outlined.Build, permissions = OPS, entities = listOf(EXPLANADA), requiresEventOps = true, hidden = true),
         Rule("/vendor", "PIN proveedores", HIDDEN_GROUP, Icons.Outlined.Key, permissions = listOf("vendor.pin", "everything"), requiresEventOps = true, hidden = true),
     )
+
+    /** Orden de los grupos del menú de la web. */
+    val GROUP_ORDER = listOf("Operación", "Equipo", "Control", "Marca", "Admin")
 
     fun roleLabel(roleKey: String?): String {
         if (roleKey.isNullOrBlank()) return ""
@@ -295,7 +312,7 @@ object WebModules {
             .filter { it.href !in NATIVE_TABS && canSee(role, user.permissions, it, entity) }
             .map { rule ->
                 when {
-                    needsFolders && rule.href == "/folders" -> WebModule(rule.path, rule.label, "Documentos", rule.icon, hidden = false)
+                    needsFolders && rule.href == "/folders" -> WebModule(rule.path, rule.label, "Equipo", rule.icon, hidden = false)
                     rule.href in surfaced -> WebModule(rule.path, rule.label, "Control", rule.icon, hidden = false)
                     else -> WebModule(rule.path, rule.label, rule.group, rule.icon, rule.hidden)
                 }
@@ -312,7 +329,10 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
     // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
     val entity = ActiveEntity.current.key
     val modules = remember(user, entity) { WebModules.visibleFor(user, entity) }
-    val visibleGroups = remember(modules) { modules.filter { !it.hidden }.groupBy { it.group }.toList() }
+    val visibleGroups = remember(modules) {
+        modules.filter { !it.hidden }.groupBy { it.group }.toList()
+            .sortedBy { (g, _) -> WebModules.GROUP_ORDER.indexOf(g).let { if (it < 0) 99 else it } }
+    }
     val hiddenModules = remember(modules) { modules.filter { it.hidden } }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
@@ -359,70 +379,84 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
             }
         }
 
+        // Cada grupo es una tarjeta blanca con renglones de 52, letra de 17 e icono en cuadro de color,
+        // como el menú del panel en el teléfono (Ajustes de iOS).
         visibleGroups.forEach { (group, items) ->
             item(key = "h-$group") { SectionLabel(group) }
-            items(items, key = { "m-${it.path}" }) { module ->
-                MoreRow(
-                    icon = module.icon,
-                    label = module.label,
-                    onClick = { nav.openWeb(module.path, module.label) },
-                )
+            item(key = "g-$group") {
+                MoreCard {
+                    items.forEachIndexed { i, module ->
+                        MoreRow(
+                            icon = module.icon,
+                            label = module.label,
+                            tile = moduleColor(module.path),
+                            divider = i > 0,
+                            onClick = { nav.openWeb(module.path, module.label) },
+                        )
+                    }
+                }
             }
         }
 
         if (hiddenModules.isNotEmpty()) {
-            item(key = "more-toggle") {
-                MoreRow(
-                    icon = if (showMore) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    label = if (showMore) "Ocultar herramientas" else "Más herramientas (${hiddenModules.size})",
-                    tint = ArtaColors.Muted,
-                    chevron = false,
-                    onClick = { showMore = !showMore },
-                )
-            }
-            if (showMore) {
-                items(hiddenModules, key = { "x-${it.path}" }) { module ->
-                    MoreRow(icon = module.icon, label = module.label, onClick = { nav.openWeb(module.path, module.label) })
+            item(key = "more-tools") {
+                Column(Modifier.padding(top = 16.dp)) {
+                    MoreCard {
+                        MoreRow(
+                            icon = if (showMore) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            label = if (showMore) "Ocultar herramientas" else "Más herramientas (${hiddenModules.size})",
+                            tile = SysGray,
+                            chevron = false,
+                            onClick = { showMore = !showMore },
+                        )
+                        if (showMore) {
+                            hiddenModules.forEach { module ->
+                                MoreRow(icon = module.icon, label = module.label, tile = moduleColor(module.path), divider = true, onClick = { nav.openWeb(module.path, module.label) })
+                            }
+                        }
+                    }
                 }
             }
         }
 
         item(key = "h-app") { SectionLabel("App") }
-        item(key = "notif") {
-            MoreRow(
-                icon = Icons.Outlined.NotificationsActive,
-                label = "Ajustes de avisos",
-                supporting = if (PushRegistration.available) "Qué te llega, horario silencioso y permiso" else "Esta compilación no tiene Firebase: no llegarán avisos push",
-                onClick = { nav.openNotificationPrefs() },
-            )
-        }
-        item(key = "dnd") {
-            MoreRow(
-                icon = Icons.Outlined.DoNotDisturbOn,
-                label = "No molestar",
-                supporting = dndLabel(dndUntil),
-                onClick = { dndDialog = true },
-            )
-        }
-        item(key = "blocked") {
-            MoreRow(
-                icon = Icons.Outlined.Block,
-                label = ModerationText.BLOCKED_USERS,
-                supporting = "Personas cuyos mensajes no ves en el chat",
-                onClick = { nav.openBlockedUsers() },
-            )
-        }
-        item(key = "cartelera") {
-            MoreRow(
-                icon = Icons.Outlined.ConfirmationNumber,
-                label = "Cartelera",
-                supporting = "Lo que viene y la temporada",
-                onClick = { nav.openCartelera() },
-            )
-        }
-        item(key = "browser") {
-            MoreRow(
-                icon = Icons.AutoMirrored.Outlined.OpenInNew,
+        item(key = "app") {
+            MoreCard {
+                MoreRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    label = "Ajustes de avisos",
+                    tile = SysRed,
+                    supporting = if (PushRegistration.available) "Qué te llega, horario silencioso y permiso" else "Esta compilación no tiene Firebase: no llegarán avisos push",
+                    onClick = { nav.openNotificationPrefs() },
+                )
+                MoreRow(
+                    icon = Icons.Outlined.DoNotDisturbOn,
+                    label = "No molestar",
+                    tile = SysIndigo,
+                    divider = true,
+                    supporting = dndLabel(dndUntil),
+                    onClick = { dndDialog = true },
+                )
+                MoreRow(
+                    icon = Icons.Outlined.Block,
+                    label = ModerationText.BLOCKED_USERS,
+                    tile = SysGray,
+                    divider = true,
+                    supporting = "Personas cuyos mensajes no ves en el chat",
+                    onClick = { nav.openBlockedUsers() },
+                )
+                MoreRow(
+                    icon = Icons.Outlined.ConfirmationNumber,
+                    label = "Cartelera",
+                    tile = SysPurple,
+                    divider = true,
+                    supporting = "Lo que viene y la temporada",
+                    onClick = { nav.openCartelera() },
+                )
+                MoreRow(
+                    icon = Icons.AutoMirrored.Outlined.OpenInNew,
+                    tile = SysBlue,
+                    divider = true,
                 label = if (openingBrowser) "Abriendo…" else "Abrir en el navegador",
                 supporting = "Con tu sesión, sin volver a entrar",
                 onClick = {
@@ -446,9 +480,11 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
                         }
                     }
                 },
-            )
+                )
+            }
         }
         item(key = "logout") {
+            Column(Modifier.padding(top = 16.dp)) { MoreCard {
             if (demo) {
                 // Sin sesión que cerrar: sale del modo demo de una vez, como «Salir» de la pastilla.
                 MoreRow(
@@ -462,49 +498,51 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
                 MoreRow(
                     icon = Icons.AutoMirrored.Outlined.Logout,
                     label = if (loggingOut) "Cerrando sesión…" else "Cerrar sesión",
-                    tint = ArtaColors.Danger,
+                    tile = SysRed,
                     textColor = ArtaColors.Danger,
                     chevron = false,
                     onClick = { if (!loggingOut) confirmLogout = true },
                 )
             }
+            } }
         }
 
         // Política de datos de Play: privacidad, términos y borrado de cuenta a
         // la vista. Se abren en el navegador (son páginas públicas).
         item(key = "h-legal") { SectionLabel("Legal y soporte") }
-        item(key = "privacy") {
+        item(key = "legal") { MoreCard {
             MoreRow(
                 icon = Icons.Outlined.PrivacyTip,
                 label = "Aviso de privacidad",
+                tile = SysGray,
                 onClick = { LegalLinks.open(context, LegalLinks.PRIVACY) },
             )
-        }
-        item(key = "terms") {
             MoreRow(
                 icon = Icons.Outlined.Description,
                 label = "Términos de uso",
+                tile = SysGray,
+                divider = true,
                 onClick = { LegalLinks.open(context, LegalLinks.TERMS) },
             )
-        }
-        item(key = "support") {
             MoreRow(
                 icon = Icons.Outlined.SupportAgent,
                 label = "Soporte",
+                tile = SysBlue,
+                divider = true,
                 onClick = { LegalLinks.open(context, LegalLinks.SUPPORT) },
             )
-        }
-        item(key = "delete-account") {
             // No hay alta desde la app: las cuentas las crea el administrador de
             // la organización, así que la baja también se solicita, no se ejecuta aquí.
             // Baja = cuenta desactivada; lo que creó se queda en la organización.
             MoreRow(
                 icon = Icons.Outlined.PersonRemove,
                 label = "Eliminar mi cuenta",
+                tile = SysRed,
+                divider = true,
                 supporting = "Solicita la baja; lo que creaste se queda en tu equipo",
                 onClick = { LegalLinks.open(context, LegalLinks.DELETE_ACCOUNT) },
             )
-        }
+        } }
         item(key = "version") {
             Text(
                 "ARTA · versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -607,12 +645,63 @@ private fun ProfileHeader(user: UserDto) {
 
 @Composable
 private fun SectionLabel(text: String) {
+    // El rótulo gris de 15 del grupo, como `.nav-group-label` del panel en el teléfono.
     Text(
         text,
         color = ArtaColors.Tertiary,
-        style = ArtaType.Cap,
-        modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
     )
+}
+
+/** La tarjeta blanca de radio 10 que agrupa renglones (Ajustes de iOS). */
+@Composable
+private fun MoreCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(ArtaColors.BgElev),
+    ) { content() }
+}
+
+/** Colores del sistema de Apple, los mismos del mapa `$mods` de la web. */
+private val SysRed = Color(0xFFFF3B30)
+private val SysOrange = Color(0xFFFF9500)
+private val SysGreen = Color(0xFF34C759)
+private val SysMint = Color(0xFF00C7BE)
+private val SysTeal = Color(0xFF30B0C7)
+private val SysCyan = Color(0xFF32ADE6)
+private val SysBlue = Color(0xFF007AFF)
+private val SysIndigo = Color(0xFF5856D6)
+private val SysPurple = Color(0xFFAF52DE)
+private val SysPink = Color(0xFFFF2D55)
+private val SysBrown = Color(0xFFA2845E)
+private val SysGray = Color(0xFF8E8E93)
+private val SysGraphite = Color(0xFF636366)
+
+/** Color del módulo por su ruta (`$mods` de `_color.scss`). */
+private fun moduleColor(path: String): Color {
+    if (path.startsWith("/events/new")) return SysPurple
+    if (path.contains("scope=past")) return SysGray
+    if (path.startsWith("/studio/practicantes")) return SysTeal
+    return when (path.removePrefix("/").substringBefore('/').substringBefore('?')) {
+        "dashboard", "site", "users", "folders" -> SysBlue
+        "finanzas", "finance", "advances" -> SysGreen
+        "chat" -> SysMint
+        "ubicacion", "vendor" -> SysTeal
+        "events", "webhooks", "arts" -> SysPurple
+        "calendar", "security", "pendones", "notifications" -> SysRed
+        "tasks", "digests", "checklists", "catering", "risk" -> SysOrange
+        "purchase-orders", "organizations" -> SysBrown
+        "campaigns", "press", "testigos" -> SysPink
+        "ticketing", "hospitality" -> SysIndigo
+        "studio", "transport" -> SysCyan
+        "audit" -> SysGraphite
+        else -> SysGray
+    }
 }
 
 @Composable
@@ -621,25 +710,39 @@ private fun MoreRow(
     label: String,
     onClick: () -> Unit,
     supporting: String? = null,
-    tint: Color = ArtaColors.Muted,
+    tile: Color = SysGray,
     textColor: Color = ArtaColors.Text,
     chevron: Boolean = true,
+    divider: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") tint: Color = Color.Unspecified,
 ) {
+    val line = ArtaColors.Line
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(start = 20.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            // Filete interior desde el texto (52), como `.nav-group__items > a + a::before`.
+            .then(if (divider) Modifier.drawBehind { drawLine(line, Offset(52.dp.toPx(), 0f), Offset(size.width, 0f), 0.5.dp.toPx()) } else Modifier)
+            .heightIn(min = 52.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = textColor, style = MaterialTheme.typography.bodyLarge)
-            supporting?.let { Text(it, color = ArtaColors.Tertiary, style = MaterialTheme.typography.bodySmall) }
+        // Icono blanco en cuadro de color con brillo, como Ajustes del Sistema.
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.28f), tile))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
-        if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, color = textColor, fontSize = 17.sp, lineHeight = 22.sp)
+            supporting?.let { Text(it, color = ArtaColors.Tertiary, fontSize = 13.sp, lineHeight = 18.sp) }
+        }
+        if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
     }
 }
 

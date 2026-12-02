@@ -55,7 +55,7 @@ struct MoreView: View {
                 Section {
                     ForEach(section.modules) { module in
                         NavigationLink(value: route(for: module)) {
-                            rowLabel(module.label, systemImage: module.icon)
+                            rowLabel(module.label, systemImage: module.icon, tile: ModuleTint.color(for: module.path))
                         }
                     }
                 } header: {
@@ -76,7 +76,7 @@ struct MoreView: View {
             // Qué llega al teléfono, horario silencioso, No molestar y el permiso de iOS.
             Section {
                 NavigationLink(value: AppRoute.cartelera) {
-                    rowLabel("Cartelera", systemImage: "ticket")
+                    rowLabel("Cartelera", systemImage: "ticket", tile: ModuleTint.purple)
                 }
                 .accessibilityIdentifier("more-cartelera")
             } header: {
@@ -86,7 +86,7 @@ struct MoreView: View {
 
             Section {
                 NavigationLink(value: AppRoute.notificationPreferences) {
-                    rowLabel("Preferencias de avisos", systemImage: "bell.badge")
+                    rowLabel("Preferencias de avisos", systemImage: "bell.badge", tile: ModuleTint.red)
                 }
                 .accessibilityIdentifier("more-notification-prefs")
             } header: {
@@ -97,7 +97,7 @@ struct MoreView: View {
             // Apple (1.2): quien bloquea en el chat puede revisar y deshacer el bloqueo.
             Section {
                 NavigationLink(value: AppRoute.blockedUsers) {
-                    rowLabel("Usuarios bloqueados", systemImage: "person.crop.circle.badge.xmark")
+                    rowLabel("Usuarios bloqueados", systemImage: "person.crop.circle.badge.xmark", tile: ModuleTint.gray)
                 }
                 .accessibilityIdentifier("more-blocked-users")
             } header: {
@@ -116,7 +116,7 @@ struct MoreView: View {
                     }
                 } label: {
                     HStack {
-                        rowLabel("Abrir en Safari", systemImage: "safari")
+                        rowLabel("Abrir en Safari", systemImage: "safari", tile: ModuleTint.blue)
                         Spacer(minLength: ArtaSpace.s)
                         if openingSafari { ProgressView().tint(ArtaColor.tertiary) }
                     }
@@ -240,20 +240,34 @@ struct MoreView: View {
         }
     }
 
-    /// La misma fila en todo Más: texto en tinta o plata clara e ícono secundario.
-    private func rowLabel(_ title: String, systemImage: String) -> some View {
+    /// La misma fila en todo Más, como el menú del panel en el teléfono (Ajustes de iOS): letra de 17 e
+    /// ícono blanco en cuadro de color con brillo, del color del módulo.
+    private func rowLabel(_ title: String, systemImage: String, tile: Color = ModuleTint.gray) -> some View {
         Label {
-            Text(title).foregroundStyle(ArtaColor.text)
+            Text(title)
+                .font(.system(size: 17))
+                .foregroundStyle(ArtaColor.text)
         } icon: {
-            Image(systemName: systemImage).foregroundStyle(ArtaColor.muted)
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .background(
+                    ZStack {
+                        tile
+                        LinearGradient(colors: [Color.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom)
+                    },
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
         }
+        .frame(minHeight: 36)
     }
 
     private func legalRow(_ title: String, systemImage: String, url: URL, id: String) -> some View {
         Button {
             legalPage = SafariPage(url: url)
         } label: {
-            rowLabel(title, systemImage: systemImage)
+            rowLabel(title, systemImage: systemImage, tile: ModuleTint.gray)
         }
         .accessibilityIdentifier(id)
     }
@@ -317,20 +331,21 @@ struct WebModule: Identifiable, Hashable {
 
     /// Inicio, Chat y Tareas no están: son pestañas nativas.
     static let catalog: [WebModule] = [
-        WebModule(path: "/ubicacion", label: "Ubicación del equipo", icon: "location", group: "Equipo",
-                  roles: admins),
-
-        WebModule(path: "/events/new", label: "Crear evento", icon: "plus.circle", group: "Eventos",
+        // Mismos nombres, grupos y orden que el menú del panel (`NAV_ITEMS`).
+        WebModule(path: "/finanzas", label: "Finanzas", icon: "chart.line.uptrend.xyaxis", group: "Operación",
+                  permissions: ["finanzas.view", "everything"]),
+        WebModule(path: "/events/new", label: "Nuevo evento", icon: "plus", group: "Operación",
                   permissions: ["event.create", "everything"], requiresEventOps: true),
-        WebModule(path: "/events?scope=active", label: "Eventos actuales", icon: "calendar.badge.clock", group: "Eventos",
+        WebModule(path: "/events?scope=active", label: "Eventos", icon: "star", group: "Operación",
                   requiresEventOps: true),
-        WebModule(path: "/events?scope=past", label: "Eventos pasados", icon: "clock.arrow.circlepath", group: "Eventos",
+        WebModule(path: "/events?scope=past", label: "Eventos pasados", icon: "clock.arrow.circlepath", group: "Operación",
                   requiresEventOps: true),
-        WebModule(path: "/calendar", label: "Calendario", icon: "calendar", group: "Eventos",
+        WebModule(path: "/calendar", label: "Calendario", icon: "calendar", group: "Operación",
                   requiresCalendar: true),
 
-        WebModule(path: "/finanzas", label: "Finanzas", icon: "chart.line.uptrend.xyaxis", group: "Control",
-                  permissions: ["finanzas.view", "everything"]),
+        WebModule(path: "/ubicacion", label: "Ubicación", icon: "location", group: "Equipo",
+                  roles: admins),
+
         WebModule(path: "/purchase-orders", label: "Órdenes de compra", icon: "doc.text", group: "Control",
                   permissions: ["po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"], requiresEventOps: true),
         WebModule(path: "/campaigns", label: "Campañas", icon: "megaphone", group: "Control",
@@ -347,12 +362,12 @@ struct WebModule: Identifiable, Hashable {
                   permissions: ["users.manage", "users.create"], roles: admins),
         WebModule(path: "/settings", label: "Configuración", icon: "gearshape", group: "Admin",
                   permissions: adminPerms, roles: direction),
-        WebModule(path: "/organizations", label: "Organizaciones", icon: "building.2", group: "Admin",
+        WebModule(path: "/organizations", label: "Organización", icon: "building.2", group: "Admin",
                   permissions: adminPerms, roles: admins),
         WebModule(path: "/security", label: "Seguridad", icon: "lock.shield", group: "Admin"),
         WebModule(path: "/audit", label: "Auditoría", icon: "list.bullet.clipboard", group: "Admin",
                   permissions: adminPerms, roles: direction),
-        WebModule(path: "/webhooks", label: "Webhooks", icon: "arrow.triangle.branch", group: "Admin",
+        WebModule(path: "/webhooks", label: "Conexiones", icon: "arrow.triangle.branch", group: "Admin",
                   permissions: adminPerms, roles: direction),
         WebModule(path: "/digests", label: "Resúmenes", icon: "envelope.open", group: "Admin",
                   permissions: adminPerms, roles: direction),
@@ -434,14 +449,21 @@ struct WebModule: Identifiable, Hashable {
         for module in catalog where canSee(module, access: access, entity: entity) {
             var group = module.group
             if module.path == "/folders" && needsFolders {
-                group = "Documentos"
+                group = "Equipo"
             } else if surfaced.contains(module.path) {
                 group = "Control"
             }
             if groups[group] == nil { order.append(group) }
             groups[group, default: []].append(module)
         }
-        return order.map { WebModuleSection(group: $0, modules: groups[$0] ?? []) }
+        // Los grupos en el orden del menú de la web; lo demás al final.
+        let rank = ["Operación", "Equipo", "Control", "Marca", "Admin"]
+        let sorted = order.enumerated().sorted { a, b in
+            let ra = rank.firstIndex(of: a.element) ?? (rank.count + a.offset)
+            let rb = rank.firstIndex(of: b.element) ?? (rank.count + b.offset)
+            return ra < rb
+        }.map(\.element)
+        return sorted.map { WebModuleSection(group: $0, modules: groups[$0] ?? []) }
     }
 
     private static func canSee(_ module: WebModule, access: WebAccess, entity: String) -> Bool {
@@ -468,5 +490,44 @@ struct WebModule: Identifiable, Hashable {
         if role == "super_admin" || role == "dir_general" { return true }
         if access.permissions.contains("everything") { return true }
         return needed.contains { Rbac.hasPermission(role, access.permissions, $0) }
+    }
+}
+
+/// Colores del sistema de Apple por módulo: el mismo mapa `$mods` de `apps/web/styles/_color.scss`.
+enum ModuleTint {
+    static let red = Color(hex: 0xFF3B30)
+    static let orange = Color(hex: 0xFF9500)
+    static let green = Color(hex: 0x34C759)
+    static let mint = Color(hex: 0x00C7BE)
+    static let teal = Color(hex: 0x30B0C7)
+    static let cyan = Color(hex: 0x32ADE6)
+    static let blue = Color(hex: 0x007AFF)
+    static let indigo = Color(hex: 0x5856D6)
+    static let purple = Color(hex: 0xAF52DE)
+    static let pink = Color(hex: 0xFF2D55)
+    static let brown = Color(hex: 0xA2845E)
+    static let gray = Color(hex: 0x8E8E93)
+    static let graphite = Color(hex: 0x636366)
+
+    static func color(for path: String) -> Color {
+        if path.hasPrefix("/events/new") { return purple }
+        if path.contains("scope=past") { return gray }
+        if path.hasPrefix("/studio/practicantes") { return teal }
+        let key = path.dropFirst().split(separator: "/").first.map { String($0.split(separator: "?").first ?? "") } ?? ""
+        switch key {
+        case "dashboard", "site", "users", "folders": return blue
+        case "finanzas", "finance", "advances": return green
+        case "chat": return mint
+        case "ubicacion", "vendor": return teal
+        case "events", "webhooks", "arts": return purple
+        case "calendar", "security", "pendones", "notifications": return red
+        case "tasks", "digests", "checklists", "catering", "risk": return orange
+        case "purchase-orders", "organizations": return brown
+        case "campaigns", "press", "testigos": return pink
+        case "ticketing", "hospitality": return indigo
+        case "studio", "transport": return cyan
+        case "audit": return graphite
+        default: return gray
+        }
     }
 }
