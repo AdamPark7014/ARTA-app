@@ -36,6 +36,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.artaproducciones.ops.ui.theme.SegmentedControl
+import com.artaproducciones.ops.ui.theme.SearchField
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.theme.ArtaColors
@@ -219,6 +223,56 @@ private fun TaskListRow(t: TaskDto, today: LocalDate, onClick: () -> Unit) {
         t.assigneePeople().firstOrNull()?.let {
             Spacer(Modifier.width(8.dp))
             Avatar(it.fullName, size = 28.dp)
+        }
+    }
+}
+
+/**
+ * El mosaico blanco de controles de la web (`.tk-bar`): «Mías | Las que pedí», «Buscar tarea o persona»
+ * y los filtros en un solo renglón que se desliza, cada uno con su cuenta (la de vencidas en rojo).
+ */
+@Composable
+internal fun TaskControlsCard(
+    views: List<String>,
+    selectedView: Int,
+    onView: (Int) -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    filters: List<Triple<String, Int, Boolean>>,
+    selectedFilter: Int,
+    onFilter: (Int) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(ArtaColors.BgElev)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (views.size > 1) SegmentedControl(options = views, selected = selectedView, onSelect = onView)
+        SearchField(value = query, onValueChange = onQuery, placeholder = "Buscar tarea o persona", compactPlaceholder = "Buscar tarea", modifier = Modifier.fillMaxWidth())
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(filters) { i, (label, count, late) ->
+                val on = i == selectedFilter
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(if (on) ArtaColors.Surface2.copy(alpha = 0.5f) else ArtaColors.BgElev)
+                        .border(if (on) 1.5.dp else 1.dp, if (on) TaskInk else ArtaColors.Line, CircleShape)
+                        .clickable(role = Role.Tab, onClick = { onFilter(i) })
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, color = ArtaColors.Text, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                    if (count > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Text("$count", color = if (late) TaskLate else ArtaColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
     }
 }

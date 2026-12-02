@@ -58,11 +58,9 @@ struct TasksView: View {
     var body: some View {
         content
             .artaScreenBackground(glow: false)
-            .safeAreaInset(edge: .top, spacing: 0) { header }
             .navigationTitle("Tareas")
-            // Con el encabezado fijo (segmentado y filtros) el título grande no se muestra.
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Buscar tarea o persona")
+            // Como la web: título grande, «Nueva tarea», el mosaico de hoy y debajo el mosaico de controles.
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     // El API responde 403 a quien no crea tareas (carpetas, practicante, contenido y catering).
@@ -116,7 +114,7 @@ struct TasksView: View {
             // Tarjetas propias en vez de la lista agrupada del sistema: esquinas de la entidad
             // (16 en ARTA, 6 en Auditorio) y encabezados «cap» con su contador, como el resto.
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: ArtaSpace.xl) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     if let refreshError {
                         InlineErrorRow(message: refreshError) {
                             Task { await load() }
@@ -128,6 +126,7 @@ struct TasksView: View {
                     if !tasks.isEmpty {
                         inkTile
                     }
+                    header
                     ForEach(groups, id: \.bucket) { group in
                         CardSection(title: group.bucket.title, count: group.tasks.count, alert: group.bucket == .overdue,
                                     items: group.tasks, dividerInset: 36, rowPadding: ArtaSpace.s) { task in
@@ -156,32 +155,45 @@ struct TasksView: View {
         }
     }
 
+    /// El mosaico blanco de controles de la web (`.tk-bar`): segmentado, búsqueda y filtros con su cuenta.
     private var header: some View {
-        VStack(spacing: ArtaSpace.s) {
-            Picker("Vista", selection: $scope) {
-                ForEach(scopes) { s in
-                    Text(s.title).tag(s)
+        VStack(spacing: 8) {
+            if scopes.count > 1 {
+                Picker("Vista", selection: $scope) {
+                    ForEach(scopes) { s in
+                        Text(s.title).tag(s)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(ArtaColor.tertiary)
+                TextField("Buscar tarea o persona", text: $query)
+                    .font(.system(size: 17))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(ArtaColor.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Borrar búsqueda")
                 }
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, ArtaLayout.gutter)
-
-            // Los chips corren de borde a borde: arrancan en el margen, se desvanecen en las
-            // orillas y al final dejan el mismo margen (ninguna etiqueta queda partida).
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ArtaColor.lineStrong, lineWidth: 1))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: ArtaSpace.s) {
+                HStack(spacing: 8) {
                     ForEach(Filter.allCases) { f in
                         chip(f)
                     }
                 }
-                .padding(.horizontal, ArtaLayout.gutter)
             }
-            .artaHorizontalEdgeFade(ArtaLayout.gutter)
         }
-        // Los chips ya traen su aire vertical (44 pt de toque): abajo sobra poco.
-        .padding(.top, ArtaSpace.s)
-        .padding(.bottom, ArtaSpace.xs)
-        .background(ArtaColor.bg)
+        .padding(8)
+        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     /// «Nueva tarea: escribe qué hay que hacer», el campo de arriba de la web; abre el formulario.
@@ -259,12 +271,32 @@ struct TasksView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Píldora de filtro de la web: blanca con filete; la elegida con filete oscuro. La cuenta de vencidas en rojo.
     private func chip(_ f: Filter) -> some View {
         let n = count(f)
-        return FilterChip(title: n > 0 ? "\(f.title) \(n)" : f.title, isOn: f == filter) {
+        let on = f == filter
+        return Button {
             withAnimation(.snappy(duration: 0.22)) { filter = f }
             Haptics.selection()
+        } label: {
+            HStack(spacing: 8) {
+                Text(f.title)
+                    .font(.system(size: 16, weight: on ? .semibold : .regular))
+                    .foregroundStyle(ArtaColor.text)
+                if n > 0 {
+                    Text("\(n)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(f == .overdue ? Color(hex: 0xC4170C) : ArtaColor.muted)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(on ? ArtaColor.surface2.opacity(0.5) : ArtaColor.bgElev, in: Capsule())
+            .overlay(Capsule().stroke(on ? EventsInk.ink : ArtaColor.line, lineWidth: on ? 1.5 : 1))
         }
+        .buttonStyle(ArtaPressStyle(scale: 0.97))
+        .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("tasks-filter-\(f.rawValue)")
     }
 

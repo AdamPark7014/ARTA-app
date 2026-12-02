@@ -223,38 +223,6 @@ fun TasksScreen(nav: ModuleNav) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenTitle("Tareas")
-            if (views.size > 1) {
-                SegmentedControl(
-                    options = views.map { it.label },
-                    selected = views.indexOf(view).coerceAtLeast(0),
-                    onSelect = { view = views[it] },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            SearchField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = "Buscar tarea o persona",
-                compactPlaceholder = "Buscar tarea",
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
-            )
-            // Los seis filtros caben en dos renglones: nada se corta en el borde de la pantalla.
-            FlowRow(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusFilter.entries.forEach { f ->
-                    // Cada filtro con su cuenta, como la web («Pendientes 4»).
-                    val count = rows.orEmpty().count { f.matches(it, today) }
-                    FilterChip(
-                        selected = filter == f,
-                        onClick = { filter = f },
-                        label = { Text(if (count > 0) "${f.label} $count" else f.label) },
-                        colors = artaFilterChipColors(),
-                        border = artaFilterChipBorder(filter == f),
-                    )
-                }
-            }
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -279,6 +247,19 @@ fun TasksScreen(nav: ModuleNav) {
                             }
                             if (!rows.isNullOrEmpty()) {
                                 item(key = "ink") { TasksInk(rows.orEmpty(), view == TaskView.REQUESTED, today) }
+                            }
+                            // El mosaico blanco de controles de la web: segmentado, búsqueda y filtros con su cuenta.
+                            item(key = "controls") {
+                                TaskControlsCard(
+                                    views = views.map { it.label },
+                                    selectedView = views.indexOf(view).coerceAtLeast(0),
+                                    onView = { view = views[it] },
+                                    query = query,
+                                    onQuery = { query = it },
+                                    filters = StatusFilter.entries.map { f -> Triple(f.label, rows.orEmpty().count { f.matches(it, today) }, f == StatusFilter.OVERDUE) },
+                                    selectedFilter = filter.ordinal,
+                                    onFilter = { filter = StatusFilter.entries[it] },
+                                )
                             }
                             if (groups.isEmpty()) {
                                 item(key = "empty") {
