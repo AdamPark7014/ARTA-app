@@ -165,7 +165,7 @@ try:
     PESTANA = 'Eventos'
     tocar(pestana, 'pestaña Eventos', intentos=10)
     time.sleep(10)
-    tocar(por_texto('Noche de Boleros'), 'evento de muestra', intentos=15)
+    tocar(por_texto('Abrir evento'), 'abrir el evento de muestra', intentos=15)
     time.sleep(14)
     captura('16-evento')
     shell('input', 'swipe', '540', '1700', '540', '700', '600', check=False)
