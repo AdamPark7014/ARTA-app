@@ -360,7 +360,7 @@ function Empty({ title, text }: { title: string; text?: string }) {
 function OrderName({ o }: { o: OrderRow }) {
   return (
     <div className="fin-who">
-      <Link className="fin-who__name" href={`/purchase-orders?po=${o.id}`}>
+      <Link className="fin-who__name" href={`/purchase-orders/${o.id}`}>
         {o.vendorName || o.rubro}
       </Link>
       {o.requestedBy ? <span className="fin-who__sub">Pidió {o.requestedBy}</span> : null}
@@ -411,7 +411,7 @@ function OrdersTable({
             {rows.map((o) => {
               const missing = o.needsProof && !o.proofs.length;
               return (
-                <tr key={o.id} className="fin-row">
+                <tr key={o.id} className="fin-row is-link" data-href={`/purchase-orders/${o.id}`}>
                   <td className="card-full fin-cell-who">
                     <OrderName o={o} />
                   </td>
@@ -486,10 +486,10 @@ function AdendumTable({ rows }: { rows: OrderRow[] }) {
           </thead>
           <tbody>
             {rows.map((o) => (
-              <tr key={o.id} className="fin-row">
+              <tr key={o.id} className="fin-row is-link" data-href={`/purchase-orders/${o.id}`}>
                 <td className="card-full fin-cell-who">
                   <div className="fin-who">
-                    <Link className="fin-who__name" href={`/purchase-orders?po=${o.id}`}>
+                    <Link className="fin-who__name" href={`/purchase-orders/${o.id}`}>
                       {o.adendum?.person || o.vendorName || '—'}
                     </Link>
                   </div>
@@ -537,7 +537,7 @@ function AdvancesTable({ rows }: { rows: AdvanceRow[] }) {
           </thead>
           <tbody>
             {rows.map((a) => (
-              <tr key={a.id} className="fin-row">
+              <tr key={a.id} className="fin-row is-link" data-href={`/advances?advance=${a.id}`}>
                 <td className="card-full fin-cell-who">
                   <div className="fin-who">
                     <Link className="fin-who__name" href={`/advances?advance=${a.id}`}>
@@ -587,7 +587,7 @@ function EventsTable({ rows }: { rows: EventRow[] }) {
           </thead>
           <tbody>
             {rows.map((e) => (
-              <tr key={e.id} className="fin-row">
+              <tr key={e.id} className="fin-row is-link" data-href={`/events/${e.id}?tab=ocs`}>
                 <td className="card-full fin-cell-who" data-label="Evento">
                   <div className="fin-who">
                     <Link className="fin-who__name" href={`/events/${e.id}?tab=ocs`} title={e.name}>

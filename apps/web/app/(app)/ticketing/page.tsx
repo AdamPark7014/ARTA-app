@@ -339,7 +339,7 @@ export default function TicketingPage() {
                   const meta = [eventWhen(event.startsAt, event.endsAt), setup?.boletera ?? sale?.boletera].filter(Boolean).join(' · ');
                   const pct = sale ? Math.max(0, Math.min(100, sale.sellThroughPct || 0)) : 0;
                   return (
-                    <tr key={event.id} className={setup || sale ? undefined : 'is-missing'}>
+                    <tr key={event.id} className={`is-link ${setup || sale ? '' : 'is-missing'}`.trim()} data-href={href}>
                       <td className="bol-list__ev">
                         <Link className="bol-list__event" href={href} id={`bol-ev-${event.id}`}>
                           {event.name}

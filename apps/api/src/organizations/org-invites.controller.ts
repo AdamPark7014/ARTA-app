@@ -391,7 +391,7 @@ export class OrgInvitesController {
         type: 'org.invite_accepted',
         title: `${user.fullName || email} aceptó tu invitación`,
         body: `Ya entró a ARTA · ${email}`,
-        linkUrl: '/users',
+        linkUrl: `/users?user=${user.id}`,
       });
     }
 

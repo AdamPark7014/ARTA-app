@@ -315,7 +315,7 @@ export default function CampaignsPage() {
                     {filtered.map((r) => {
                       const href = `/events/${r.event.id}?tab=campaign`;
                       return (
-                        <tr key={r.id} className="cmps-row">
+                        <tr key={r.id} className="cmps-row is-link" data-href={href}>
                           <td className="cmps-row__ev">
                             <Link className="cmps-row__link" href={href}>
                               {r.event.name}

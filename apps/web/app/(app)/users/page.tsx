@@ -310,6 +310,33 @@ export default function UsersPage() {
   }, [fresh]);
 
   const users = canManage ? gov?.users || [] : team;
+
+  /**
+   * `?user=<id>`: la ficha de una persona tiene su liga (auditoría, avisos de invitación, compartir).
+   * Se abre en cuanto llega la lista y la URL sigue a la ficha abierta, así «atrás» y copiar la liga funcionan.
+   */
+  const linkedUser = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    linkedUser.current = new URLSearchParams(window.location.search).get('user');
+  }, []);
+  useEffect(() => {
+    const want = linkedUser.current;
+    if (!want || !canManage || !users.length) return;
+    linkedUser.current = null;
+    const u = users.find((x) => x.id === want);
+    if (u) openEdit(u);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users, canManage]);
+  const editId = edit?.id ?? null;
+  useEffect(() => {
+    if (typeof window === 'undefined' || linkedUser.current) return;
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get('user') || null) === editId) return;
+    if (editId) url.searchParams.set('user', editId);
+    else url.searchParams.delete('user');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, [editId]);
   const pendingInvites = useMemo(
     () => invites.filter((i) => !i.acceptedAt && !i.revokedAt && new Date(i.expiresAt) > new Date()),
     [invites],

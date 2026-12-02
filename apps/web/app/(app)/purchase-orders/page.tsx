@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
 import { EmptyLite, Pill } from '@/components/ui/Lite';
@@ -14,8 +14,6 @@ import { PayDaysNote, safePoWindow } from '@/components/purchase-orders/PoWindow
 import { PoStateChips } from '@/components/purchase-orders/PoStateChips';
 import { uploadPoProof } from '@/components/purchase-orders/PoProofsBlock';
 import { NewOrderPicker } from '@/components/purchase-orders/NewOrderPicker';
-import { PoDetail } from '@/components/events/EventPurchaseOrdersPanel';
-import type { Po } from '@/components/events/event-detail.types';
 import { api, userMessage } from '@/lib/api';
 import { mxn } from '@/lib/price-list';
 import { payBlockedLabel, payDaysLabel, usePoWindow } from '@/lib/po-window';
@@ -110,6 +108,7 @@ type Notice = { text: string; tone: 'ok' | 'error' };
 function PurchaseOrdersPageInner() {
   const { entity, user } = useUser();
   const searchParams = useSearchParams();
+  const router = useRouter();
   /** Una cadena y no el objeto: cambia solo cuando cambia la URL, y con eso se vuelve a leer. */
   const paramsKey = searchParams.toString();
   const roleKey = user?.roleKey || '';
@@ -126,12 +125,7 @@ function PurchaseOrdersPageInner() {
   const [section, setSection] = useState<PoSection | null>(null);
   /** Filtro por estado preciso (chips); `?estado=no_proof` lo trae puesto desde el inicio. */
   const [stateFilter, setStateFilter] = useState<PoStateKey | null>(null);
-  /** `?po=<id>`: el aviso lleva a la orden; se abre en cuanto carga la lista. */
-  const [linkedPo, setLinkedPo] = useState<string | null>(null);
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [details, setDetails] = useState<Record<string, Po>>({});
-  const [detailError, setDetailError] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [picking, setPicking] = useState(false);
@@ -139,7 +133,6 @@ function PurchaseOrdersPageInner() {
   /** Cambiar de sección quita el chip si ese estado no vive en ella. */
   function pickSection(k: PoSection) {
     setSection(k);
-    setOpenId(null);
     setStateFilter((cur) => (cur && k !== 'all' && poSectionOfState(cur) !== k ? null : cur));
   }
 
@@ -158,7 +151,6 @@ function PurchaseOrdersPageInner() {
     setRows(null);
     setLoadError(null);
     setSection(null);
-    setOpenId(null);
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity]);
@@ -167,6 +159,12 @@ function PurchaseOrdersPageInner() {
   // cambiar de entidad, porque arriba se acaba de limpiar la sección.
   useEffect(() => {
     const params = new URLSearchParams(paramsKey);
+    // `?po=<id>` (avisos, apps del teléfono, ligas viejas): la orden tiene su propia página.
+    const po = params.get('po');
+    if (po) {
+      router.replace(`/purchase-orders/${encodeURIComponent(po)}`);
+      return;
+    }
     const estado = params.get('estado');
     const seccion = params.get('seccion');
     if (isPoStateKey(estado)) {
@@ -176,20 +174,9 @@ function PurchaseOrdersPageInner() {
       setStateFilter(null);
       if (isPoSection(seccion)) setSection(seccion);
     }
-    setLinkedPo(params.get('po'));
     if (params.get('nueva') === '1' && canCreate) setPicking(true);
-  }, [paramsKey, entity, canCreate]);
-
-  useEffect(() => {
-    if (!linkedPo || !rows) return;
-    const row = rows.find((r) => r.id === linkedPo);
-    setLinkedPo(null);
-    if (!row) return;
-    setStateFilter(null);
-    setSection('all');
-    void openDetail(row);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkedPo, rows]);
+  }, [paramsKey, entity, canCreate]);
 
   const stats = useMemo(() => poSectionStats(rows ?? []), [rows]);
   const current: PoSection = section ?? (stats.auth.count > 0 ? 'auth' : stats.pay.count > 0 ? 'pay' : 'all');
@@ -267,32 +254,6 @@ function PurchaseOrdersPageInner() {
     [rows],
   );
 
-  /** Trae las órdenes del evento (con partidas y comprobantes) y las guarda por id. */
-  async function fetchEventOrders(eventId: string) {
-    const list = await api<Po[]>(`/purchase-orders/event/${eventId}`);
-    setDetails((prev) => {
-      const next = { ...prev };
-      for (const po of list) next[po.id] = po;
-      return next;
-    });
-  }
-
-  async function openDetail(row: PoRow) {
-    setOpenId(row.id);
-    if (details[row.id]) return;
-    setDetailError((prev) => ({ ...prev, [row.id]: '' }));
-    try {
-      await fetchEventOrders(row.eventId);
-    } catch (e) {
-      setDetailError((prev) => ({ ...prev, [row.id]: userMessage(e, 'abrir el detalle') }));
-    }
-  }
-
-  function toggle(row: PoRow) {
-    if (openId === row.id) setOpenId(null);
-    else void openDetail(row);
-  }
-
   /** Cambia la fila en su lugar (sin recargar toda la lista ni perder la que se miraba). */
   function patchRow(id: string, patch: Partial<PoRow>) {
     // `state` venía del API con el estatus viejo: se descarta y se arma con el nuevo.
@@ -317,7 +278,7 @@ function PurchaseOrdersPageInner() {
             ? `Registraste el pago de ${vendorOf(row)} por ${mxn(row.amount)}. Ya está en «Pagadas».`
             : `Autorizaste la orden de ${vendorOf(row)}. Ya está en «Por pagar»${payDays ? `; se paga ${payDays}` : ''}.`,
       });
-      void Promise.all([load(true), details[row.id] ? fetchEventOrders(row.eventId).catch(() => undefined) : null]);
+      void load(true);
     } catch (e) {
       setNotice({ tone: 'error', text: userMessage(e, status === 'PAID' ? 'registrar el pago' : 'autorizar la orden') });
     } finally {
@@ -375,26 +336,9 @@ function PurchaseOrdersPageInner() {
           ? `Subiste el comprobante de ${vendorOf(row)}. Se marca pagada en día de cobro (${blocked.replace(/^Cobro /, '')}).`
           : `Subiste el comprobante de ${vendorOf(row)}. Ya puedes marcarla pagada.`,
       });
-      void Promise.all([load(true), details[row.id] ? fetchEventOrders(row.eventId).catch(() => undefined) : null]);
+      void load(true);
     } catch (e) {
       setNotice({ tone: 'error', text: userMessage(e, 'subir el comprobante') });
-    }
-  }
-
-  async function refreshRow(row: PoRow) {
-    await Promise.all([fetchEventOrders(row.eventId).catch(() => undefined), load(true)]);
-  }
-
-  async function downloadPdf(po: Po, row: PoRow) {
-    setBusy(`pdf-${row.id}`);
-    try {
-      const { downloadPurchaseOrderPdf } = await import('@/lib/po-pdf');
-      await downloadPurchaseOrderPdf({ po, event: { name: row.eventName }, payDaysLabel: payDaysLabel(win) });
-    } catch (e) {
-      console.error(e);
-      setNotice({ tone: 'error', text: 'No se pudo generar el PDF. Intenta de nuevo.' });
-    } finally {
-      setBusy(null);
     }
   }
 
@@ -417,9 +361,8 @@ function PurchaseOrdersPageInner() {
       );
     }
     if (row.status === 'AUTHORIZED' && canMarkPaid) {
-      const d = details[row.id];
-      const method = d?.paymentMethod || row.paymentMethod || 'TRANSFERENCIA';
-      const proofs = d?.proofs?.length ?? row.proofCount ?? 0;
+      const method = row.paymentMethod || 'TRANSFERENCIA';
+      const proofs = row.proofCount ?? 0;
       if (poNeedsProof(method) && proofs === 0) {
         return (
           <UploadButton
@@ -614,27 +557,17 @@ function PurchaseOrdersPageInner() {
                         <td colSpan={cols - 2} className="oc-grp-rest" aria-hidden />
                       </tr>
                       {g.rows.map((row) => {
-                        const open = openId === row.id;
+                        const href = `/purchase-orders/${row.id}`;
                         const state = poStateView(row);
                         const pill = poStatePill(state);
                         const waiting = poIsPending(row.status) || row.status === 'AUTHORIZED';
                         const late = waiting && row.ageDays > LATE_DAYS;
-                        const detail = details[row.id];
-                        const closedEvent = !!row.eventStatus && CLOSED_EVENT.has(row.eventStatus);
                         const act = action(row);
                         return (
                           <Fragment key={row.id}>
-                            <tr className={`oc-row ${open ? 'is-open' : ''}`} onClick={() => toggle(row)}>
+                            <tr className="oc-row is-link" data-href={href}>
                               <td className="oc-cell-vendor">
-                                <button
-                                  type="button"
-                                  className="oc-vendor"
-                                  aria-expanded={open}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggle(row);
-                                  }}
-                                >
+                                <Link className="oc-vendor" href={href}>
                                   <span className="oc-vendor__name" title={row.vendorName || undefined}>
                                     {row.vendorName || 'Sin proveedor'}
                                   </span>
@@ -646,7 +579,7 @@ function PurchaseOrdersPageInner() {
                                       </span>
                                     ) : null}
                                   </span>
-                                </button>
+                                </Link>
                               </td>
                               <td className="num t-money oc-amount">{mxn(row.amount)}</td>
                               <td className="oc-hide-sm oc-col-wait">
@@ -667,45 +600,10 @@ function PurchaseOrdersPageInner() {
                                   <Pill tone={pill.tone}>{pill.label}</Pill>
                                 </td>
                               ) : null}
-                              <td className={`col-act ${act ? '' : 'card-empty'}`} onClick={(e) => e.stopPropagation()}>
+                              <td className={`col-act ${act ? '' : 'card-empty'}`}>
                                 <div className="oc-actions">{act}</div>
                               </td>
                             </tr>
-                            {open ? (
-                              <tr className="oc-detail-row">
-                                <td className="dtable__detail" colSpan={cols}>
-                                  {detail ? (
-                                    <PoDetail
-                                      po={detail}
-                                      eventId={row.eventId}
-                                      closed={closedEvent}
-                                      onProofsChange={() => refreshRow(row)}
-                                    >
-                                      <button
-                                        type="button"
-                                        className="btn-quiet"
-                                        disabled={busy === `pdf-${row.id}`}
-                                        onClick={() => downloadPdf(detail, row)}
-                                      >
-                                        Descargar PDF
-                                      </button>
-                                      <Link className="btn-quiet" href={`/events/${row.eventId}?tab=ocs&po=${row.id}`}>
-                                        Abrir en el evento
-                                      </Link>
-                                    </PoDetail>
-                                  ) : detailError[row.id] ? (
-                                    <ErrorState
-                                      compact
-                                      title="No pudimos abrir el detalle"
-                                      detail={detailError[row.id]}
-                                      onRetry={() => openDetail(row)}
-                                    />
-                                  ) : (
-                                    <Skeleton shape="text" count={3} label="Cargando el detalle" />
-                                  )}
-                                </td>
-                              </tr>
-                            ) : null}
                           </Fragment>
                         );
                       })}

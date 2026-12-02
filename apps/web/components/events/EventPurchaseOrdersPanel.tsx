@@ -680,12 +680,18 @@ export function PoDetail({
   eventId,
   closed,
   onProofsChange,
+  hideTrail = false,
+  hideProofUpload = false,
   children,
 }: {
   po: Po;
   eventId: string;
   closed: boolean;
   onProofsChange: () => void | Promise<void>;
+  /** La página propia de la orden ya enseña quién, cuándo y cómo se paga en «Datos». */
+  hideTrail?: boolean;
+  /** La acción «Subir comprobante» ya está arriba como la acción de la página: no se repite abajo. */
+  hideProofUpload?: boolean;
   /** Acciones secundarias al pie (Rechazar, PDF…). */
   children?: ReactNode;
 }) {
@@ -809,11 +815,13 @@ export function PoDetail({
         </dl>
       ) : null}
 
+      {hideTrail ? null : (
       <p className="oc-trail">
         {trail.map((f, i) => (
           <span key={i}>{f}</span>
         ))}
       </p>
+      )}
 
       {showProofs ? (
         <PoProofsBlock
@@ -821,7 +829,7 @@ export function PoDetail({
           eventId={eventId}
           poAmount={Number(po.amount)}
           proofs={po.proofs}
-          canUpload={!closed && po.status === 'AUTHORIZED'}
+          canUpload={!closed && po.status === 'AUTHORIZED' && !hideProofUpload}
           required={po.status === 'AUTHORIZED'}
           onChange={onProofsChange}
         />
@@ -1196,6 +1204,9 @@ export function EventPurchaseOrdersPanel({
                     </button>
                   </>
                 ) : null}
+                <Link className="btn-quiet oc-full" href={`/purchase-orders/${po.id}`}>
+                  Ver orden completa
+                </Link>
               </PoDetail>
             </td>
           </tr>
