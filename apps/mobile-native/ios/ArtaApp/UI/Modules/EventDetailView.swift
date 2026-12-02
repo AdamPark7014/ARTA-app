@@ -235,7 +235,7 @@ struct EventDetailView: View {
         let showPo = sees(.po, event)
         let anyFigure = !checklists.isEmpty || (showPo && !orders.isEmpty)
         var facts: [(String, String)] = [
-            ("Fecha del evento", EventWebText.dateLabel(event.startsAt) ?? "—"),
+            ("Fecha del evento", EventSheetText.dateLabel(event.startsAt) ?? "—"),
             ("Horario", event.schedule?.moduleTrimmed.nilIfEmpty ?? "—"),
             ("Funciones", event.functions.map(String.init) ?? "—"),
             ("Recinto", [event.venue, event.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty ?? "—"),
@@ -284,7 +284,7 @@ struct EventDetailView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(alignment: .firstTextBaseline) {
-                                        Text(EventWebText.shortTitle(checklist.title, max: 64))
+                                        Text(EventSheetText.shortTitle(checklist.title, max: 64))
                                             .font(.system(size: 16, weight: .semibold))
                                             .foregroundStyle(ArtaColor.text)
                                             .lineLimit(2)

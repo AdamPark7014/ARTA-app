@@ -5,7 +5,7 @@ import SwiftUI
 // Resumen | Producción | Dinero con sus módulos debajo, el mosaico de tinta «Lo siguiente» y
 // «Datos del evento» con la etiqueta arriba del dato.
 
-enum EventWebText {
+enum EventSheetText {
     private static let mexico = TimeZone(identifier: "America/Mexico_City") ?? .current
 
     private static let dayFormatter: DateFormatter = {
@@ -95,7 +95,7 @@ struct EventNextSteps {
         openTasksPane: @escaping () -> Void
     ) -> EventNextSteps? {
         if event.isClosed { return nil }
-        let days = EventWebText.daysTo(event.startsAt)
+        let days = EventSheetText.daysTo(event.startsAt)
         if let days, days < 0 { return nil }
         let checklists = event.checklists ?? []
         let todo = checklists.filter { ChecklistBucket.of($0, eventDone: false) == .todo }
@@ -120,13 +120,13 @@ struct EventNextSteps {
         } else if !todo.isEmpty {
             let worst = todo.min { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) } ?? todo[0]
             let pct = Int((worst.progressPct ?? 0).rounded())
-            headline = todo.count == 1 ? "Falta un formato: \(EventWebText.shortTitle(worst.title))" : "Faltan \(todo.count) formatos"
+            headline = todo.count == 1 ? "Falta un formato: \(EventSheetText.shortTitle(worst.title))" : "Faltan \(todo.count) formatos"
             let who: String = {
                 if let name = worst.owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return "Lo debe \(name)" }
                 return "Sin responsable"
             }()
             detail = [
-                "\(todo.count == 1 ? "Es" : "El más atrasado:") \(EventWebText.shortTitle(worst.title)) (\(pct) %)",
+                "\(todo.count == 1 ? "Es" : "El más atrasado:") \(EventSheetText.shortTitle(worst.title)) (\(pct) %)",
                 who,
                 MDate.dueText(worst.dueAt),
                 when,
@@ -134,27 +134,27 @@ struct EventNextSteps {
             label = "Abrir formato"
             action = { openChecklist(worst) }
         } else if !review.isEmpty {
-            headline = "\(EventWebText.plural(review.count, "formato espera", "formatos esperan")) autorización"
+            headline = "\(EventSheetText.plural(review.count, "formato espera", "formatos esperan")) autorización"
             detail = when
             label = "Ver cuáles"
             action = { openFormats("revision") }
         } else {
             headline = "Formatos al día"
-            detail = [EventWebText.plural(checklists.count, "formato terminado", "formatos terminados"), when].compactMap { $0 }.joined(separator: ". ")
+            detail = [EventSheetText.plural(checklists.count, "formato terminado", "formatos terminados"), when].compactMap { $0 }.joined(separator: ". ")
         }
         if !seesFormats { label = nil; action = nil }
 
         var extras: [EventNextExtra] = []
         if !todo.isEmpty && !review.isEmpty && seesFormats {
-            extras.append(EventNextExtra(id: "review", label: EventWebText.plural(review.count, "formato espera autorización", "formatos esperan autorización"), cta: "Ver") { openFormats("revision") })
+            extras.append(EventNextExtra(id: "review", label: EventSheetText.plural(review.count, "formato espera autorización", "formatos esperan autorización"), cta: "Ver") { openFormats("revision") })
         }
         let poPending = (event.purchaseOrders ?? []).filter { $0.status == "PENDING_AUTH" }.count
         if poPending > 0 && canAuthorizePo {
-            extras.append(EventNextExtra(id: "po", label: EventWebText.plural(poPending, "orden espera tu autorización", "órdenes esperan tu autorización"), cta: "Revisar", action: openOrders))
+            extras.append(EventNextExtra(id: "po", label: EventSheetText.plural(poPending, "orden espera tu autorización", "órdenes esperan tu autorización"), cta: "Revisar", action: openOrders))
         }
         let overdue = openTasks.filter { DueBucket.of($0) == .overdue }.count
         if overdue > 0 && seesTasks {
-            extras.append(EventNextExtra(id: "tasks", label: EventWebText.plural(overdue, "tarea vencida", "tareas vencidas"), cta: "Ver", action: openTasksPane))
+            extras.append(EventNextExtra(id: "tasks", label: EventSheetText.plural(overdue, "tarea vencida", "tareas vencidas"), cta: "Ver", action: openTasksPane))
         }
         return EventNextSteps(headline: headline, detail: detail, actionLabel: label, action: action, extras: Array(extras.prefix(3)))
     }
@@ -166,7 +166,7 @@ struct EventWebHeader: View {
 
     private var meta: Text {
         var parts: [String] = []
-        if let day = EventWebText.dateLabel(event.startsAt) { parts.append(day) }
+        if let day = EventSheetText.dateLabel(event.startsAt) { parts.append(day) }
         if let schedule = event.schedule?.trimmingCharacters(in: .whitespacesAndNewlines), !schedule.isEmpty { parts.append(schedule) }
         // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
         let tail = parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: "\u{00A0}· ")
