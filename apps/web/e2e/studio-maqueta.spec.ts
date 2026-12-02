@@ -316,7 +316,7 @@ test.describe('Studio · quien publica', () => {
     await page.getByRole('button', { name: 'Publicar', exact: true }).last().click();
     await expect(page.getByText(PUBLISHED)).toBeVisible();
     expect(lastCall(state, '/studio/pages')?.body).toMatchObject({ sectionKey: 'home_ubicacion', contentJson: { address: 'Otra calle 123, Puebla' } });
-    await expect(previewFrame(page).getByText('Otra calle 123, Puebla')).toBeVisible();
+    await expect(previewFrame(page).locator('address', { hasText: 'Otra calle 123, Puebla' })).toBeVisible();
   });
 
   test('los datos del sitio llegan al pie de página', async ({ page }) => {
