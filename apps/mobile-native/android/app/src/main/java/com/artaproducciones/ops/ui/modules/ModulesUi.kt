@@ -210,13 +210,14 @@ val TASK_ACTION_LABEL = mapOf(
 )
 
 enum class DueBucket(val label: String) {
+    // Los mismos grupos y palabras que la web (`BUCKET_LABEL`): mañana cae en «Esta semana».
     OVERDUE("Vencidas"),
-    TODAY("Hoy"),
-    TOMORROW("Mañana"),
+    TODAY("Para hoy"),
+    TOMORROW("Esta semana"),
     WEEK("Esta semana"),
-    LATER("Después"),
+    LATER("Más adelante"),
     NONE("Sin fecha"),
-    DONE("Completadas"),
+    DONE("Hechas"),
 }
 
 /**
@@ -251,7 +252,6 @@ fun TaskDto.bucket(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.sys
     return when {
         diff < 0 -> DueBucket.OVERDUE
         diff == 0L -> DueBucket.TODAY
-        diff == 1L -> DueBucket.TOMORROW
         diff <= 7 -> DueBucket.WEEK
         else -> DueBucket.LATER
     }

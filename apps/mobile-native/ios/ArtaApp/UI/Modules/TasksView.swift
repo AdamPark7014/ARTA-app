@@ -10,15 +10,16 @@ struct TasksView: View {
 
         var title: String {
             switch self {
-            case .mine: return "Mis tareas"
-            case .requested: return "Pedidas por mí"
+            case .mine: return "Mías"
+            case .requested: return "Las que pedí"
             case .team: return "Todas"
             }
         }
     }
 
     enum Filter: String, CaseIterable, Identifiable {
-        case open, overdue, blocked, approval, done, all
+        // Mismo orden que los filtros de la web.
+        case open, overdue, approval, blocked, done, all
 
         var id: String { rawValue }
 
@@ -61,7 +62,7 @@ struct TasksView: View {
             .navigationTitle("Tareas")
             // Con el encabezado fijo (segmentado y filtros) el título grande no se muestra.
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Buscar tarea, persona, evento…")
+            .searchable(text: $query, prompt: "Buscar tarea o persona")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     // El API responde 403 a quien no crea tareas (carpetas, practicante, contenido y catering).
@@ -121,6 +122,12 @@ struct TasksView: View {
                             Task { await load() }
                         }
                     }
+                    if profile?.canCreateTasks != false {
+                        quickAdd
+                    }
+                    if !tasks.isEmpty {
+                        inkTile
+                    }
                     ForEach(groups, id: \.bucket) { group in
                         CardSection(title: group.bucket.title, count: group.tasks.count, alert: group.bucket == .overdue,
                                     items: group.tasks, dividerInset: 36, rowPadding: ArtaSpace.s) { task in
@@ -177,8 +184,84 @@ struct TasksView: View {
         .background(ArtaColor.bg)
     }
 
+    /// «Nueva tarea: escribe qué hay que hacer», el campo de arriba de la web; abre el formulario.
+    private var quickAdd: some View {
+        Button {
+            Haptics.tap()
+            showCreate = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(ArtaColor.tertiary)
+                Text("Nueva tarea: escribe qué hay que hacer")
+                    .font(.system(size: 16))
+                    .foregroundStyle(ArtaColor.tertiary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
+        .accessibilityLabel("Nueva tarea")
+    }
+
+    private func count(_ f: Filter) -> Int {
+        switch f {
+        case .open: return tasks.filter { !$0.isDone }.count
+        case .overdue: return tasks.filter { DueBucket.of($0) == .overdue }.count
+        case .approval: return tasks.filter { $0.isPendingApproval }.count
+        case .blocked: return tasks.filter { $0.status == "BLOCKED" }.count
+        case .done: return tasks.filter { $0.isDone }.count
+        case .all: return tasks.count
+        }
+    }
+
+    /// El dato que manda (mosaico de tinta de la web): lo que vence hoy o ya venció; en «Las que pedí»,
+    /// las entregas que esperan tu visto bueno.
+    private var inkTile: some View {
+        let overdue = tasks.filter { DueBucket.of($0) == .overdue }.count
+        let today = tasks.filter { DueBucket.of($0) == .today }.count
+        let open = tasks.filter { !$0.isDone }.count
+        let review = tasks.filter { $0.isPendingApproval }.count
+        let requested = scope == .requested
+        let value = requested ? review : overdue + today
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(requested ? "Por aprobar" : "Para hoy")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                Group {
+                    if requested {
+                        Text(review == 0 ? "Ninguna entrega espera tu visto bueno" : review == 1 ? "Una entrega espera tu visto bueno" : "\(review) entregas esperan tu visto bueno")
+                    } else if overdue > 0 || today > 0 {
+                        (overdue > 0 ? Text(overdue == 1 ? "1 vencida" : "\(overdue) vencidas").foregroundColor(Color(hex: 0xFF6961)) : Text(""))
+                            + Text(overdue > 0 && today > 0 ? " y " : "")
+                            + Text(today > 0 ? "\(today) de hoy" : "")
+                    } else {
+                        Text(open > 0 ? "Nada vence hoy. \(open) \(open == 1 ? "pendiente" : "pendientes") en total" : "Nada vence hoy")
+                    }
+                }
+                .font(.system(size: 15))
+                .foregroundStyle(EventsInk.muted)
+            }
+            Spacer(minLength: 8)
+            Text("\(value)")
+                .font(.system(size: 28, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EventsInk.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
     private func chip(_ f: Filter) -> some View {
-        FilterChip(title: f.title, isOn: f == filter) {
+        let n = count(f)
+        return FilterChip(title: n > 0 ? "\(f.title) \(n)" : f.title, isOn: f == filter) {
             withAnimation(.snappy(duration: 0.22)) { filter = f }
             Haptics.selection()
         }
@@ -328,6 +411,10 @@ struct TaskRow: View {
         if showEvent, let name = task.event?.name?.moduleTrimmed, !name.isEmpty {
             parts.append(Text(name).foregroundColor(ArtaColor.tertiary))
         }
+        // Lo normal (en curso, sin abrir, vista) va en gris dentro del renglón, como la web.
+        if let state = TaskInfo.webState(task), state.plain {
+            parts.append(Text(state.label).foregroundColor(ArtaColor.tertiary))
+        }
         guard let first = parts.first else { return nil }
         return parts.dropFirst().reduce(first) { $0 + Text(" · ").foregroundColor(ArtaColor.tertiary) + $1 }
     }
@@ -366,8 +453,8 @@ struct TaskRow: View {
                 HStack(alignment: .center, spacing: ArtaSpace.s) {
                     PeopleLine(names: task.people.map(\.name))
                     Spacer(minLength: ArtaSpace.s)
-                    if let engagement = TaskInfo.engagement(task) {
-                        StatusPill(text: engagement.0, tone: engagement.1)
+                    if let state = TaskInfo.webState(task), !state.plain {
+                        StatusPill(text: state.label, tone: state.tone)
                     }
                 }
                 .padding(.top, ArtaSpace.xxs)

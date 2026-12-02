@@ -356,6 +356,8 @@ html[data-entity] .tk-due input.tk-due__input {
 
 html[data-entity] .tk-bar__search .field--search {
   width: 100%;
+  /* El buscador cabe en su lugar junto a «Lista | Tablero»: sin el mínimo de 200 no se mete debajo. */
+  min-width: 0;
   max-width: none !important;
 }
 
