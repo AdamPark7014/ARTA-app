@@ -1260,14 +1260,26 @@ html[data-entity] .shell .cal-ink__next .cal-ink__when {
     width: var(--control-h-sm, 32px);
   }
 }
-/* Filas de órdenes de compra a 44–48 como las tablas del Mac (dos renglones en la celda del proveedor). */
+/* Filas de órdenes de compra a 44 como las tablas del Mac (dos renglones pegados en la celda del proveedor). */
 @media (min-width: 769px) {
-  html[data-entity] .shell .oc-table .oc-row > td {
+  #{$S} .oc-table .oc-row > td {
     padding-top: 4px;
     padding-bottom: 4px;
   }
-  html[data-entity] .shell .oc-table .grp-row > td {
-    padding-top: 12px;
+  #{$S} .oc-table .oc-row .oc-vendor {
+    min-height: 36px;
+    gap: 0;
+  }
+  /* El menú «más» de la fila mide lo mismo que sus botones (32), como en la barra de una tabla del Mac. */
+  @media (pointer: fine) {
+    #{$S} .oc-table .oc-actions :is(.tk-menu, .tk-menu__btn) {
+      width: 32px;
+      height: 32px;
+      min-height: 32px;
+    }
+  }
+  #{$S} .oc-table .grp-row > td {
+    padding-top: 8px;
     padding-bottom: 8px;
   }
 }
@@ -1308,4 +1320,21 @@ html[data-entity] .shell .cal-ink__next .cal-ink__when {
     font-size: var(--fs-14);
     line-height: var(--lh-14);
   }
+}
+/* El texto para lector de pantalla dentro de una tira que se desliza se queda en su celda (sin ensanchar la página). */
+html[data-entity] .shell :is(.mz-day, .mcal__day, .chat-reaction) {
+  position: relative;
+}
+/* Hoy en rojo del sistema accesible (#d70015, el rojo de alto contraste de Apple): texto blanco legible a 4.5:1. */
+#{$S} .mz-day.is-today,
+#{$S} .mcal__day.is-today .mcal__num {
+  background: #d70015;
+  color: #fff;
+}
+/* Los mosaicos que abren algo responden al dedo, como un botón del sistema. */
+html[data-entity] .shell a.mz-tile {
+  transition: transform 0.12s ease;
+}
+html[data-entity] .shell a.mz-tile:active {
+  transform: scale(0.98);
 }

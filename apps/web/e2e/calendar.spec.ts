@@ -20,7 +20,7 @@ test.describe('Calendario de eventos', () => {
       await page.waitForURL('**/calendar');
     }
 
-    await expect(page.getByRole('heading', { name: 'Calendario', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Calendario', level: 1 })).toBeVisible();
 
     // «Noche de Bandas» es de septiembre de 2026 (startsAt 2026-09-20T02:00Z, la
     // noche del 19 en Puebla) y el calendario abre en el mes de hoy: se camina

@@ -241,7 +241,7 @@ test.describe('Pantalla de avisos', () => {
     });
     await page.goto('/notifications');
 
-    await expect(page.getByRole('heading', { name: 'Avisos', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Avisos', level: 1 })).toBeVisible();
     await expect(page.getByText('Aviso 0', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Ver avisos anteriores' }).click();

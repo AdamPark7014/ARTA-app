@@ -635,8 +635,9 @@ html[data-entity] .cal-note__text {
 
   .mcal--pick .mcal__num {
     align-self: center;
-    min-width: 28px;
-    height: 28px;
+    /* 32: el círculo del día como en Calendario de iOS, y su orilla cae en la misma línea que el resto de la página. */
+    min-width: 32px;
+    height: 32px;
     font-size: var(--fs-14);
     font-weight: var(--fw-600);
   }
