@@ -69,6 +69,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.artaproducciones.ops.ui.common.initialsOf
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import com.artaproducciones.ops.data.ActiveEntity
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.ChannelSummary
@@ -227,18 +237,24 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Chat", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton(onClick = { openChat(ChatRoutes.SEARCH) }) { Icon(Icons.Outlined.Search, "Buscar mensajes") }
-                IconButton(onClick = { openChat(ChatRoutes.SAVED) }) { Icon(Icons.Outlined.BookmarkBorder, "Guardados") }
-                // Nueva conversación arriba (como en la web): un botón flotante tapaba la fecha y los
-                // no leídos del último chat de la lista.
-                IconButton(onClick = { openChat(ChatRoutes.NEW) }) {
-                    Box(
-                        Modifier.size(34.dp).background(ArtaColors.Gold, LocalArtaTokens.current.controlShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Outlined.Edit, "Nueva conversación", tint = ArtaColors.OnAccent, modifier = Modifier.size(18.dp)) }
-                }
+                // La lupa de la barra de arriba de la web: busca dentro de los mensajes.
+                IconButton(onClick = { openChat(ChatRoutes.SEARCH) }) { Icon(Icons.Outlined.Search, "Buscar mensajes", tint = ArtaColors.Text) }
+            }
+            // Como la web en el teléfono: «Buscar» con la luna de No molestar y el lápiz al lado.
+            Row(
+                Modifier.fillMaxWidth().padding(start = Space.L, end = Space.XS, top = Space.XS, bottom = Space.XS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "Buscar",
+                    compactPlaceholder = "Buscar",
+                    leadingIcon = Icons.Outlined.Search,
+                    modifier = Modifier.weight(1f),
+                )
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Más opciones") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.Bedtime, "No molestar", tint = ArtaColors.Text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = ArtaColors.BgElev) {
                         Text(
                             "No molestar",
@@ -262,6 +278,14 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                         }
                     }
                 }
+                IconButton(onClick = { openChat(ChatRoutes.NEW) }) { Icon(Icons.Outlined.Edit, "Nueva conversación", tint = ArtaColors.Text) }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Space.L, vertical = Space.XS),
+                horizontalArrangement = Arrangement.spacedBy(Space.S),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChatPill("Guardados", Icons.Outlined.BookmarkBorder) { openChat(ChatRoutes.SAVED) }
             }
             dndLabel(dndUntil)?.let { label ->
                 Row(
@@ -277,27 +301,6 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                     Text(label, color = ArtaColors.Gold, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = { setDnd(null) }) { Text("Desactivar", color = ArtaColors.Gold) }
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.L, vertical = Space.XS),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.S),
-            ) {
-                SearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = "Ir a una conversación",
-                    compactPlaceholder = "Filtrar chats",
-                    leadingIcon = Icons.Outlined.FilterList,
-                    modifier = Modifier.weight(1f),
-                )
-                FilterChip(
-                    selected = unreadOnly,
-                    onClick = { unreadOnly = !unreadOnly },
-                    label = { Text("No leídos") },
-                    colors = artaFilterChipColors(),
-                    border = artaFilterChipBorder(unreadOnly),
-                )
             }
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -346,13 +349,12 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                             Section.entries.forEach { section ->
                                 val rows = grouped[section].orEmpty()
                                 if (rows.isEmpty()) return@forEach
-                                val open = filtering || section.key !in collapsed
+                                val open = true
                                 item(key = "h-" + section.key) {
                                     SectionHeader(
                                         title = section.title,
-                                        unread = rows.sumOf { if (it.muted) 0 else it.unreadCount },
-                                        open = open,
-                                    ) { collapsed = if (section.key in collapsed) collapsed - section.key else collapsed + section.key }
+                                        onAdd = if (section == Section.Events) null else ({ openChat(ChatRoutes.NEW) }),
+                                    )
                                 }
                                 if (open) {
                                     items(rows, key = { it.id }) { c ->
@@ -368,35 +370,42 @@ fun ChatListScreen(openChat: (String) -> Unit) {
     }
 }
 
+/** «Guardados» y la búsqueda en mensajes: píldoras blancas de 44 con ícono, como la web. */
 @Composable
-private fun SectionHeader(title: String, unread: Int, open: Boolean, onToggle: () -> Unit) {
-    val turn by animateFloatAsState(if (open) 0f else -90f, label = "sectionChevron")
+private fun ChatPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp).padding(start = Space.L, end = Space.L, top = Space.M, bottom = Space.XS),
+        Modifier
+            .clip(CircleShape)
+            .background(ArtaColors.BgElev)
+            .border(1.dp, ArtaColors.Line, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            Icons.Outlined.ExpandMore,
-            if (open) "Contraer" else "Expandir",
-            tint = ArtaColors.Muted,
-            modifier = Modifier.size(18.dp).rotate(turn),
-        )
-        Spacer(Modifier.width(Space.XS))
-        Text(
-            title,
-            color = ArtaColors.Tertiary,
-            style = ArtaType.Cap,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (!open && unread > 0) {
-            Badge(containerColor = ArtaColors.Gold, contentColor = ArtaColors.OnAccent) { Text(if (unread > 99) "99+" else "$unread") }
+        Icon(icon, null, tint = ArtaColors.Text, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = ArtaColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** «Canales», «Eventos», «Mensajes directos» en 15 y gris, con el + de la web donde se puede crear. */
+@Composable
+private fun SectionHeader(title: String, onAdd: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = Space.L, end = Space.XS, top = Space.M),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, color = ArtaColors.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f).semantics { heading() })
+        if (onAdd != null) {
+            IconButton(onClick = onAdd) { Icon(Icons.Outlined.Add, "Nueva conversación en $title", tint = ArtaColors.Muted, modifier = Modifier.size(20.dp)) }
         }
     }
 }
 
 /**
- * Conversación de la lista. Un canal de evento lleva el evento de título y el artista debajo
- * (como iOS); el título y la vista previa pasan a un segundo renglón antes de cortarse.
+ * Conversación de la lista como la web: cuadro de 32 con # (canal) o calendario (evento), cara gris
+ * de iniciales en directos; nombre en 16, hora a la derecha, una línea de vista previa y el globo azul.
  */
 @Composable
 private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -404,68 +413,76 @@ private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = 
     val direct = c.kind == "DIRECT" || c.isGroupDm
     val isEvent = !direct && c.eventId != null
     val name = EventChannelName(c.name, isEvent = isEvent)
-    Column(modifier) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = Space.L, vertical = Space.M),
-        verticalAlignment = Alignment.Top,
+            .heightIn(min = 56.dp)
+            .padding(horizontal = Space.L, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ConversationAvatar(c.name, c.kind, c.isGroupDm, online = online, size = 44.dp)
+        when {
+            c.isGroupDm -> ConversationAvatar(c.name, c.kind, true, online = online, size = 32.dp)
+            direct -> Box {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(ArtaColors.Surface2), contentAlignment = Alignment.Center) {
+                    Text(initialsOf(c.name), color = ArtaColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(ArtaColors.Bg).padding(2.dp)
+                        .clip(CircleShape).then(if (online) Modifier.background(Color(0xFF34C759)) else Modifier.border(1.dp, ArtaColors.Muted, CircleShape)),
+                )
+            }
+            else -> Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(ArtaColors.Surface2), contentAlignment = Alignment.Center) {
+                if (isEvent) Icon(Icons.Outlined.CalendarToday, null, tint = ArtaColors.Text, modifier = Modifier.size(16.dp))
+                else Text("#", color = ArtaColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         Spacer(Modifier.width(Space.M))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Top) {
-                if (c.kind == "PRIVATE" && !c.isGroupDm) Icon(Icons.Outlined.Lock, null, tint = ArtaColors.Muted, modifier = Modifier.padding(top = 3.dp, end = 2.dp).size(14.dp))
-                if (c.postingRestricted) Icon(Icons.Outlined.Campaign, null, tint = ArtaColors.Muted, modifier = Modifier.padding(top = 2.dp, end = 4.dp).size(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (c.kind == "PRIVATE" && !c.isGroupDm) Icon(Icons.Outlined.Lock, null, tint = ArtaColors.Muted, modifier = Modifier.padding(end = 4.dp).size(14.dp))
+                if (c.postingRestricted) Icon(Icons.Outlined.Campaign, null, tint = ArtaColors.Muted, modifier = Modifier.padding(end = 4.dp).size(16.dp))
                 Text(
-                    // El # solo en canales generales; un evento se lee por su nombre (SISTEMA-VISUAL.md › Acabado).
-                    if (direct || isEvent) name.title else "#${name.title}",
-                    fontWeight = if (unread && !c.muted) FontWeight.Bold else FontWeight.Medium,
+                    name.title,
+                    fontSize = 16.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = if (unread && !c.muted) FontWeight.Bold else FontWeight.SemiBold,
                     color = if (c.muted && !unread) ArtaColors.Muted else ArtaColors.Text,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(Space.S))
                 Text(
                     relativeTime(c.lastMessageAt),
-                    color = if (unread && !c.muted) ArtaColors.Text else ArtaColors.Tertiary,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR),
-                    fontWeight = if (unread && !c.muted) FontWeight.SemiBold else FontWeight.Normal,
+                    color = ArtaColors.Muted,
+                    fontSize = 13.sp,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR),
                     maxLines = 1,
-                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
-            name.context?.let {
-                Text(it, color = ArtaColors.Tertiary, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.Top) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     plainText(c.lastMessagePreview ?: c.topic ?: if (!c.isMember) "Toca para ver el canal" else ""),
-                    color = if (unread && !c.muted) ArtaColors.Text else ArtaColors.Muted,
-                    maxLines = 2,
+                    color = ArtaColors.Muted,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
-                if (c.muted) Icon(Icons.AutoMirrored.Outlined.VolumeOff, "Silenciado", tint = ArtaColors.Muted, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                if (c.muted) Icon(Icons.AutoMirrored.Outlined.VolumeOff, "Silenciado", tint = ArtaColors.Muted, modifier = Modifier.size(16.dp))
                 if (unread) {
                     Spacer(Modifier.width(Space.S))
-                    Box(Modifier.padding(top = 1.dp)) {
-                        if (c.muted) {
-                            Badge(containerColor = ArtaColors.Tertiary, contentColor = ArtaColors.OnAccent) {
-                                Text(if (c.unreadCount > 99) "99+" else "${c.unreadCount}", style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
-                            }
-                        } else {
-                            CountBadge(c.unreadCount)
-                        }
+                    Box(
+                        Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 20.dp).clip(CircleShape)
+                            .background(if (c.muted) ArtaColors.Tertiary else Color(0xFF0071E3)).padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(if (c.unreadCount > 99) "99+" else "${c.unreadCount}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
                     }
                 }
             }
         }
-    }
-    HorizontalDivider(color = ArtaColors.Line, thickness = 0.5.dp, modifier = Modifier.padding(start = 72.dp, end = Space.L))
     }
 }

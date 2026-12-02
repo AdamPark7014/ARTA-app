@@ -182,7 +182,7 @@ struct ChatListView: View {
         .artaTabBarScrim()
         .artaScreenBackground()
         .overlay { overlay }
-        .searchable(text: $model.query, prompt: "Buscar mensajes y conversaciones")
+        .searchable(text: $model.query, prompt: "Buscar")
         .refreshable { await model.load() }
         .navigationTitle("Chat")
         .toolbar { toolbar }
@@ -218,9 +218,10 @@ struct ChatListView: View {
 
     // MARK: Encabezado
 
+    /// Como la web en el teléfono: la luna de No molestar y el lápiz junto a «Buscar».
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
                 Section("No molestar") {
                     if model.dndActive {
@@ -230,27 +231,41 @@ struct ChatListView: View {
                     Button("8 horas") { model.setDnd(Date().addingTimeInterval(8 * 3_600)) }
                     Button("Hasta mañana a las 8:00") { model.setDnd(ChatListModel.tomorrowMorning()) }
                 }
-                Button { router.chatPath.append(.saved) } label: {
-                    Label("Mensajes guardados", systemImage: "bookmark")
-                }
-                Toggle(isOn: $model.unreadOnly) {
-                    Label("Solo no leídos", systemImage: "envelope.badge")
-                }
             } label: {
-                Image(systemName: model.dndActive ? "moon.fill" : "line.3.horizontal.decrease.circle")
-                    .foregroundStyle(model.dndActive || model.unreadOnly ? ArtaColor.accent : ArtaColor.text)
+                Image(systemName: model.dndActive ? "moon.fill" : "moon")
+                    .foregroundStyle(model.dndActive ? ArtaColor.accent : ArtaColor.text)
+                    .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Opciones de chat")
-        }
-        ToolbarItem(placement: .topBarTrailing) {
+            .accessibilityLabel("No molestar")
             Button {
                 Haptics.tap()
                 composing = true
             } label: {
-                Image(systemName: "square.and.pencil")
+                Image(systemName: "pencil")
+                    .foregroundStyle(ArtaColor.text)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Nueva conversación")
         }
+    }
+
+    /// «Guardados» en píldora blanca de 44, como la web.
+    private var savedPill: some View {
+        Button { router.chatPath.append(.saved) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "bookmark").font(.system(size: 15, weight: .medium))
+                Text("Guardados").font(.system(size: 16, weight: .semibold))
+            }
+            .foregroundStyle(ArtaColor.text)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(ArtaColor.bgElev, in: Capsule())
+            .overlay(Capsule().stroke(ArtaColor.line, lineWidth: 1))
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.98))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 4, leading: ArtaLayout.gutter, bottom: 4, trailing: ArtaLayout.gutter))
     }
 
     // MARK: Lista
@@ -258,9 +273,10 @@ struct ChatListView: View {
     @ViewBuilder
     private var conversationSections: some View {
         if model.dndActive { dndBanner }
-        section("Canales", items: model.channelSection, open: $channelsOpen)
-        section("Eventos", items: model.eventSection, open: $eventsOpen)
-        section("Mensajes directos", items: model.directSection, open: $directOpen)
+        savedPill
+        section("Canales", items: model.channelSection, canAdd: true)
+        section("Eventos", items: model.eventSection, canAdd: false)
+        section("Mensajes directos", items: model.directSection, canAdd: true)
         if !model.explore.isEmpty {
             Section {
                 if exploreOpen {
@@ -278,15 +294,36 @@ struct ChatListView: View {
         }
     }
 
+    /// «Canales», «Eventos», «Mensajes directos» en 15 y gris, con el + de la web donde se puede crear.
     @ViewBuilder
-    private func section(_ title: String, items: [ChannelSummary], open: Binding<Bool>) -> some View {
+    private func section(_ title: String, items: [ChannelSummary], canAdd: Bool) -> some View {
         if !items.isEmpty {
             Section {
-                if open.wrappedValue {
-                    ForEach(items) { channel in row(channel) }
-                }
+                ForEach(items) { channel in row(channel) }
             } header: {
-                sectionHeader(title, unread: items.reduce(0) { $0 + ($1.isMuted ? 0 : $1.unread) }, open: open)
+                HStack {
+                    Text(title)
+                        .font(.system(size: 15))
+                        .foregroundStyle(ArtaColor.muted)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if canAdd {
+                        Button {
+                            Haptics.tap()
+                            composing = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 16, weight: .regular))
+                                .foregroundStyle(ArtaColor.muted)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Nueva conversación en \(title)")
+                    }
+                }
+                .frame(minHeight: 44)
+                .textCase(nil)
             }
         }
     }
@@ -317,9 +354,13 @@ struct ChatListView: View {
     }
 
     private func row(_ channel: ChannelSummary) -> some View {
-        NavigationLink(value: ChatRoute.conversation(channelId: channel.id, focusMessageId: nil)) {
+        // Botón y no NavigationLink: la web no pinta la flecha de la derecha.
+        Button { router.chatPath.append(.conversation(channelId: channel.id, focusMessageId: nil)) } label: {
             ChannelRow(channel: channel, online: presence.isOnline(channel.peer?.id), draft: drafts[channel.id])
         }
+        .buttonStyle(.plain)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 8, leading: ArtaLayout.gutter, bottom: 8, trailing: ArtaLayout.gutter))
         // Para la prueba de interfaz de las capturas (abre el canal de un evento).
         .accessibilityIdentifier(channel.isEvent ? "chat-event-\(channel.id)" : "chat-row-\(channel.id)")
         .listRowBackground(Color.clear)
@@ -452,7 +493,7 @@ private struct ChannelRow: View {
     var body: some View {
         HStack(spacing: 12) {
             avatar
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     if channel.isPrivate && !channel.isGroup {
                         Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted)
@@ -461,50 +502,72 @@ private struct ChannelRow: View {
                         Image(systemName: "megaphone.fill").font(.caption2).foregroundStyle(ArtaColor.muted)
                     }
                     Text(name.title)
-                        .font(.body.weight(bold ? .semibold : .regular))
-                        .foregroundStyle(channel.isMuted ? ArtaColor.muted : ArtaColor.text)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .font(.system(size: 16, weight: bold ? .bold : .semibold))
+                        .foregroundStyle(channel.isMuted && !bold ? ArtaColor.muted : ArtaColor.text)
+                        .lineLimit(1)
                         .layoutPriority(1)
                     Spacer(minLength: 4)
                     Text(relativeTime(channel.lastMessageAt))
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .monospacedDigit()
-                        .foregroundStyle(bold ? ArtaColor.text : ArtaColor.tertiary)
+                        .foregroundStyle(ArtaColor.muted)
                         .fixedSize()
-                }
-                if let context = name.context {
-                    Text(context)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(ArtaColor.tertiary)
-                        .lineLimit(1)
                 }
                 HStack(spacing: 6) {
                     preview
-                        .font(.subheadline)
-                        .lineLimit(2)
+                        .font(.system(size: 15))
+                        .lineLimit(1)
                     Spacer(minLength: 4)
                     if channel.isMuted {
                         Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ArtaColor.muted)
                     }
-                    if channel.unread > 0 { CountBadge(count: channel.unread, muted: channel.isMuted) }
+                    if channel.unread > 0 {
+                        Text(channel.unread > 99 ? "99+" : "\(channel.unread)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minWidth: 22, minHeight: 20)
+                            .background(channel.isMuted ? ArtaColor.tertiary : NoticeWeb.blue, in: Capsule())
+                    }
                 }
             }
         }
-        .padding(.vertical, 5)
+        .frame(minHeight: 40)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
+    /// Cuadro de 32 con # (canal) o calendario (evento); en directos, la cara gris de iniciales (como la web).
     @ViewBuilder
     private var avatar: some View {
         if channel.isGroup {
-            StackedAvatars(names: groupMemberNames(channel.name), size: 50)
+            StackedAvatars(names: groupMemberNames(channel.name), size: 32)
         } else if channel.isDirect {
-            Avatar(name: channel.displayName, size: 50)
-                .overlay(alignment: .bottomTrailing) { PresenceDot(online: online, size: 14) }
+            Text(initials(channel.displayName))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(ArtaColor.text)
+                .frame(width: 32, height: 32)
+                .background(ArtaColor.surface2, in: Circle())
+                .overlay(alignment: .bottomTrailing) { PresenceDot(online: online, size: 10) }
         } else {
-            Avatar(name: channel.displayName, size: 50, channel: true)
+            Group {
+                if channel.isEvent {
+                    Image(systemName: "calendar").font(.system(size: 14, weight: .medium))
+                } else {
+                    Text("#").font(.system(size: 16, weight: .semibold))
+                }
+            }
+            .foregroundStyle(ArtaColor.text)
+            .frame(width: 32, height: 32)
+            .background(ArtaColor.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
+    }
+
+    private func initials(_ name: String) -> String {
+        let parts = name.split(whereSeparator: { $0 == " " }).prefix(2)
+        let s = parts.compactMap { $0.first.map { String($0).uppercased() } }.joined()
+        return s.isEmpty ? "A" : s
     }
 
     @ViewBuilder
