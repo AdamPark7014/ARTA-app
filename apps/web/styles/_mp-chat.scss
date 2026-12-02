@@ -63,7 +63,7 @@
 .chat .chat-search input.chat-search__input {
   width: 100%;
   height: var(--control-h, 40px);
-  padding: 0 14px 0 38px;
+  padding: 0 16px 0 40px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill, 999px);
   background: var(--tile-soft) !important;
@@ -308,7 +308,7 @@
 }
 
 .chat-avatar.chat-avatar--general {
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .chat-avatar.chat-avatar--general.chat-avatar--sm {
@@ -473,7 +473,7 @@
 
 .chat .chat-older {
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 16px;
   font-size: var(--fs-12);
 }
 
@@ -631,7 +631,7 @@
 
 .chat .ref-card__do {
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill, 999px);
   background: var(--card-bg);
@@ -802,7 +802,7 @@ html[data-entity] .chat textarea.chat-composer__input {
 
 .chat .chat-replybar {
   border-left: 2px solid var(--text);
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 10px 10px 0;
   background: var(--tile-soft);
 }
 
@@ -986,7 +986,7 @@ html[data-entity] .chat textarea.chat-composer__input {
 
   .chat .chat-search input.chat-search__input {
     height: var(--tap, 44px);
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .chat .chat-nav {

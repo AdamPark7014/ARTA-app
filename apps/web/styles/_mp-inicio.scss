@@ -573,7 +573,7 @@ a.mz-row:focus-visible {
     min-height: 60px;
   }
 
-  .home .mz-tile__head h3 {
+  .home .mz-tile__head :is(h2, h3) {
     font-size: var(--fs-20);
   }
 }

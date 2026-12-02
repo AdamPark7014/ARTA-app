@@ -15,7 +15,7 @@
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .chat-report__field {
@@ -23,14 +23,14 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
 }
 
 /* Cola de reportes. */
 
 .chat-reports {
   display: grid;
-  gap: 0.6rem;
+  gap: 10px;
   padding: 0.25rem 0.25rem 0;
 }
 
@@ -40,12 +40,12 @@
 
 .chat-report-card {
   display: grid;
-  gap: 0.45rem;
-  padding: 0.7rem 0.8rem;
+  gap: 8px;
+  padding: 12px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-soft);
-  font-size: 0.84rem;
+  font-size: 13px;
 }
 
 .chat-report-card__head {
@@ -57,7 +57,7 @@
 
 .chat-report-card__time {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 .chat-report-card__who,
@@ -73,10 +73,10 @@
 
 .chat-report-card__excerpt {
   margin: 0;
-  padding: 0.35rem 0.6rem;
+  padding: 6px 10px;
   border-left: 2px solid var(--line-strong);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
   overflow-wrap: anywhere;
 
   &.is-deleted {
@@ -88,7 +88,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 /* «Bloqueaste a X»: en voz baja, al final de la conversación. */

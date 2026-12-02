@@ -171,7 +171,7 @@ body[data-shell='app'] {
   }
 
   .content {
-    padding: 0.85rem 0.75rem 2rem;
+    padding: 12px 0.75rem 2rem;
   }
 
   /* Rejillas de una columna: sin esto la columna implícita crece hasta el
@@ -261,7 +261,7 @@ body[data-shell='app'] {
   .shell input:not([type='checkbox']):not([type='radio']):not([type='range']),
   .shell select,
   .shell textarea {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .shell input:not([type='checkbox']):not([type='radio']):not([type='range']),

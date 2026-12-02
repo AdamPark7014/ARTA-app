@@ -82,7 +82,7 @@
     min-height: 88px;
     padding: 12px;
     gap: 4px;
-    border-radius: 16px;
+    border-radius: 14px;
   }
 
   .oc-figs .fstrip .fstrip__label {
@@ -648,7 +648,7 @@
   min-height: 56px;
   align-content: center;
   padding: 8px 4px;
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--text);
   text-decoration: none;
 }
@@ -693,7 +693,7 @@
   min-height: var(--tap);
   padding: 0 12px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--tile-soft, var(--bg-soft));
   font-size: var(--fs-14);
 }
@@ -936,7 +936,7 @@
   }
 
   .adv-group__head {
-    padding: 14px 16px 8px;
+    padding: 16px 16px 8px;
   }
 
   .adv-toolbar__title {
@@ -1040,7 +1040,7 @@
   gap: 8px;
   min-height: var(--tap);
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--tile-soft, var(--bg-soft));
   color: var(--text);
   font-size: var(--fs-14);

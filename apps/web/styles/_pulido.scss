@@ -126,11 +126,11 @@ html [data-fade-x='both'] {
 
 .sidebar {
   gap: 16px;
-  padding: 22px 12px 12px;
+  padding: 24px 12px 12px;
 }
 
 .nav {
-  gap: 14px;
+  gap: 16px;
   margin: 0 -12px;
   padding: 2px 12px 10px;
   scroll-padding-block: 28px;
@@ -145,12 +145,12 @@ html [data-fade-x='both'] {
 }
 
 .nav-group-label {
-  padding: 0 12px 5px;
+  padding: 0 12px 6px;
 }
 
 .nav a {
   min-height: 34px;
-  padding: 7px 12px;
+  padding: 8px 12px;
 }
 
 .nav a:active:not(.active) {
@@ -211,7 +211,7 @@ html [data-fade-x='both'] {
   }
 
   .brand-wordmark__mark {
-    font-size: 21px;
+    font-size: 20px;
   }
 
   .entity-switch button {
@@ -228,7 +228,7 @@ html [data-fade-x='both'] {
   }
 
   .nav-group-label {
-    padding-bottom: 3px;
+    padding-bottom: 4px;
   }
 }
 
@@ -379,7 +379,7 @@ html[data-entity][data-scrolled] .topbar {
   }
 
   .tile {
-    padding: 14px 14px 12px;
+    padding: 16px 16px 12px;
   }
 }
 
@@ -445,7 +445,7 @@ a.tl__row:active {
 .ev-pins__sub {
   margin: 0;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 /* Vacío en un renglón: ícono, una frase y la acción. */
@@ -465,7 +465,7 @@ a.tl__row:active {
   border-radius: 50%;
   background: var(--fill-soft);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 [data-entity='EXPLANADA'] .empty-row__icon {
@@ -561,20 +561,20 @@ a.tl__row:active {
 
 @media (max-width: 640px) {
   .mcal__dow {
-    padding: 0.45rem 0;
-    font-size: 0.6rem;
+    padding: 8px 0;
+    font-size: 11px;
     letter-spacing: 0.04em;
     text-align: center;
   }
 
   .mcal__day {
     min-height: 3.9rem;
-    padding: 0.3rem 0.22rem;
+    padding: 4px 4px;
     gap: 2px;
   }
 
   .mcal__num {
-    font-size: 0.72rem;
+    font-size: 12px;
   }
 
   /* En el teléfono los shows y las notas son barras: el detalle vive en «Ver lista». */
@@ -585,7 +585,7 @@ a.tl__row:active {
     height: 5px;
     padding: 0;
     border: 0;
-    border-radius: 3px;
+    border-radius: 4px;
     font-size: 0;
     line-height: 0;
   }
@@ -603,7 +603,7 @@ a.tl__row:active {
   }
 
   .mcal__more {
-    font-size: 0.58rem;
+    font-size: 11px;
   }
 }
 

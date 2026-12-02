@@ -171,7 +171,7 @@ export function RefBacklinks({ kind, id }: { kind: ChatRef['kind']; id: string }
           <li key={l.messageId}>
             <Link href={l.href} className="ref-links__row">
               <span className="ref-links__where">{l.channelName}</span>
-              <span className="ref-links__text">
+              <span className="ref-links__text" title={`${l.author.fullName.split(/\s+/)[0]}: ${plainText(l.excerpt)}`}>
                 <strong>{l.author.fullName.split(/\s+/)[0]}:</strong> {plainText(l.excerpt)}
               </span>
               <time className="ref-links__time" dateTime={l.at}>

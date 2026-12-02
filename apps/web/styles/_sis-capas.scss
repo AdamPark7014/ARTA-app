@@ -169,7 +169,7 @@
 .layer__desc {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -206,7 +206,7 @@
   padding: 0 var(--layer-pad) var(--layer-pad);
   overflow: auto;
   overscroll-behavior: contain;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -337,7 +337,7 @@ html[data-entity] .askd__title {
 
 html[data-entity] .askd__body {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -345,14 +345,14 @@ html[data-entity] .askd__field {
   gap: 8px;
   margin-top: 8px;
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 html[data-entity] .askd__field input {
   min-height: 44px;
-  padding: 0 14px;
-  border-radius: 12px;
+  padding: 0 16px;
+  border-radius: 10px;
   font-weight: 400;
 }
 
@@ -403,8 +403,8 @@ html[data-entity] .flash:not(.flash--float) {
   gap: 12px;
   padding: 12px 16px;
   border: 0;
-  border-radius: 16px;
-  font-size: 14px;
+  border-radius: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.45;
 }
@@ -441,7 +441,7 @@ html[data-entity] .flash--float {
   background: var(--tile-ink);
   color: var(--tile-ink-fg);
   box-shadow: 0 16px 40px rgba(12, 12, 13, 0.24);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -638,7 +638,7 @@ html[data-entity] .loading-block {
 .skel--figure {
   width: 58%;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .skel-row {
@@ -770,7 +770,7 @@ html[data-entity] .loading-block {
 .errstate__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -779,7 +779,7 @@ html[data-entity] .loading-block {
   max-width: 44ch;
   margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -802,7 +802,7 @@ html[data-entity] .loading-block {
   justify-items: start;
   gap: 12px;
   padding: 12px 8px 12px 16px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--fill-soft);
   text-align: left;
 }
@@ -949,7 +949,7 @@ html[data-entity] .assignees-pop__title {
 
 .fpick__label {
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -963,10 +963,10 @@ html[data-entity] .assignees-pop__title {
   min-height: 96px;
   padding: 16px;
   border: 1px dashed var(--line-strong);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--fill-soft);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   transition:
     border-color 150ms ease,
     background-color 150ms ease;
@@ -1017,7 +1017,7 @@ html[data-entity] .assignees-pop__title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1085,7 +1085,7 @@ html[data-entity] .assignees-pop__title {
 
 .fieldx__label {
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.3;
 }

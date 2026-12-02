@@ -269,7 +269,7 @@ function TurnRow({ title, count, sub, verb, href }: Omit<Turn, 'key'>) {
       )}
       <span className="mz-turn__main">
         <span className="mz-turn__title">{title}</span>
-        {sub ? <small className="mz-turn__sub">{sub}</small> : null}
+        {sub ? <small className="mz-turn__sub" title={sub}>{sub}</small> : null}
       </span>
       <span className="mz-turn__act">
         <span className="mz-turn__verb">{verb}</span>
@@ -311,7 +311,7 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
   return (
     <section className="mz-tile mz-days" aria-labelledby="home-days">
       <div className="mz-tile__head">
-        <h3 id="home-days">Próximos 14 días</h3>
+        <h2 id="home-days">Próximos 14 días</h2>
         <span className="mz-tile__meta">{total === 0 ? 'Sin eventos' : plural(total, 'evento', 'eventos')}</span>
       </div>
       <ol className="mz-days__row">
@@ -376,7 +376,7 @@ function AttentionRow({ title, sub, state, tone, href }: { title: string; sub?: 
 function TileHead({ id, title, link }: { id: string; title: string; link?: { href: string; label: string } }) {
   return (
     <div className="mz-tile__head">
-      <h3 id={id}>{title}</h3>
+      <h2 id={id}>{title}</h2>
       {link ? (
         <Link className="mz-tile__link" href={link.href}>
           {link.label}
@@ -717,7 +717,7 @@ export default function DashboardPage() {
 
           <section className="mz-tile mz-turns" aria-labelledby="home-approvals">
             <div className="mz-tile__head">
-              <h3 id="home-approvals">Te toca a ti</h3>
+              <h2 id="home-approvals">Te toca a ti</h2>
               <span className="mz-tile__meta">
                 {waiting ? plural(waiting, 'pendiente', 'pendientes') : approvals.length ? '' : 'Al día'}
               </span>

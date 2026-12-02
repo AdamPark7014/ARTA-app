@@ -83,7 +83,7 @@
   flex: none;
   padding: 1px 6px;
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--muted);
   font-family: var(--font-body);
   font-size: 11px;
@@ -92,7 +92,7 @@
 }
 
 [data-entity='EXPLANADA'] .topbar-search__kbd {
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .topbar-search.has-query .topbar-search__kbd {
@@ -165,7 +165,7 @@
   background: var(--accent-fill);
   color: var(--on-accent);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   cursor: pointer;
 }
@@ -249,8 +249,8 @@
 .home-hero__hello {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 300;
+  font-size: 28px;
+  font-weight: 400;
   letter-spacing: -0.9px;
   line-height: 1.15;
 }
@@ -277,7 +277,7 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 16px 16px 14px;
+  padding: 16px 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--card-bg);
@@ -299,7 +299,7 @@ a.kpi-card:focus-visible {
 .kpi-card__value {
   overflow: hidden;
   font-size: 34px;
-  font-weight: 300;
+  font-weight: 400;
   letter-spacing: -1.2px;
   line-height: 1;
   text-overflow: ellipsis;
@@ -316,7 +316,7 @@ a.kpi-card:focus-visible {
   display: block;
   height: 3px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--fill-soft);
 }
 
@@ -340,7 +340,7 @@ a.kpi-card:focus-visible {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding: 16px 18px;
+  padding: 16px 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--card-bg);
@@ -357,7 +357,7 @@ a.kpi-card:focus-visible {
 .home-panel__head h3 {
   margin: 0;
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -377,9 +377,9 @@ a.kpi-card:focus-visible {
 
 .home-panel__sub {
   margin-top: 6px;
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .home-calm {
@@ -457,7 +457,7 @@ a.tl__row:hover {
 
 .tl__body small {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 /* «Esperan tu visto bueno»: concepto, monto tabular y estado. */
@@ -501,7 +501,7 @@ a.ap-row:hover {
 
 .ap-row__sub {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 
 .ap-row__amount {
@@ -512,11 +512,11 @@ a.ap-row:hover {
 .state {
   display: inline-flex;
   align-items: center;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-ctl);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.6px;
   line-height: 1.3;
   text-transform: uppercase;
@@ -524,7 +524,7 @@ a.ap-row:hover {
 }
 
 [data-entity='EXPLANADA'] .state {
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .state--fill {
@@ -550,7 +550,7 @@ a.ap-row:hover {
 
 @media (max-width: 640px) {
   .home-hero__hello {
-    font-size: 26px;
+    font-size: 28px;
   }
 
   .kpi-row {
@@ -592,8 +592,8 @@ a.ap-row:hover {
 .date-chip__month {
   margin-top: 0.15rem;
   color: var(--muted);
-  font-size: 0.62rem;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -625,8 +625,8 @@ a.ap-row:hover {
 .ev-card {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  padding: 0.95rem 1rem;
+  gap: 16px;
+  padding: 16px 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--card-bg);
@@ -643,13 +643,13 @@ a.ap-row:hover {
   display: grid;
   flex: 1;
   min-width: 0;
-  gap: 0.2rem;
+  gap: 4px;
 }
 
 .ev-card__name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 1.05rem;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -659,7 +659,7 @@ a.ap-row:hover {
 .ev-card__meta {
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -686,8 +686,8 @@ a.ap-row:hover {
 .folder-card {
   display: grid;
   align-content: start;
-  gap: 0.3rem;
-  padding: 1.05rem 1.1rem;
+  gap: 4px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--card-bg);
@@ -723,7 +723,7 @@ a.ap-row:hover {
   display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -731,7 +731,7 @@ a.ap-row:hover {
 .folder-card__count {
   margin-top: 0.2rem;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 12px;
 }
 
 .back-link {
@@ -755,7 +755,7 @@ a.ap-row:hover {
 
 .sidebar-foot__actions {
   display: flex;
-  gap: 0.15rem;
+  gap: 2px;
 }
 
 /* ── Capa de limpieza para pantallas que aún usan las piezas viejas ────────
@@ -785,28 +785,28 @@ a.ap-row:hover {
 }
 
 .panel-head {
-  padding: 0.95rem 1.25rem;
+  padding: 16px 1.25rem;
 }
 
 .panel-head h2 {
-  font-size: 0.95rem;
+  font-size: 15px;
 }
 
 .panel-body {
-  padding: 1.15rem 1.25rem;
+  padding: 20px 1.25rem;
 }
 
 .kpi {
-  padding: 1rem 1.1rem;
+  padding: 1rem 16px;
 }
 
 .kpi .label {
-  font-size: 0.7rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
 }
 
 .kpi .value {
-  font-size: 1.5rem;
+  font-size: 20px;
 }
 
 .module-banner {
@@ -815,12 +815,12 @@ a.ap-row:hover {
 }
 
 .table th {
-  font-size: 0.68rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
 }
 
 .table td {
-  padding: 0.65rem 0.6rem;
+  padding: 10px 10px;
 }
 
 @media (max-width: 720px) {

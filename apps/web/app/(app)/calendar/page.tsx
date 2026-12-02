@@ -319,7 +319,7 @@ function EventsCalendarPageInner() {
                 if (!dayNotes.length) return null;
                 return (
                   <span className="mcal__notes" aria-hidden>
-                    <span className="mcal__note">{dayNotes[0].text}</span>
+                    <span className="mcal__note" title={dayNotes[0].text}>{dayNotes[0].text}</span>
                     {dayNotes.length > 1 ? <span className="mcal__note-more">+{dayNotes.length - 1} nota{dayNotes.length > 2 ? 's' : ''}</span> : null}
                   </span>
                 );

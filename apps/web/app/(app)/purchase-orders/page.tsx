@@ -635,7 +635,9 @@ function PurchaseOrdersPageInner() {
                                     toggle(row);
                                   }}
                                 >
-                                  <span className="oc-vendor__name">{row.vendorName || 'Sin proveedor'}</span>
+                                  <span className="oc-vendor__name" title={row.vendorName || undefined}>
+                                    {row.vendorName || 'Sin proveedor'}
+                                  </span>
                                   <span className="oc-vendor__sub">
                                     <span>{poRubroLabel(row.rubro)}</span>
                                     {waiting ? (

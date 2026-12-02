@@ -19,8 +19,8 @@
 .sx-head__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.4rem;
-  font-weight: 560;
+  font-size: 20px;
+  font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -28,7 +28,7 @@
 .sx-head__sub {
   margin: 0.3rem 0 0;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -48,7 +48,7 @@
 
 .sx-stack {
   display: grid;
-  gap: 1.1rem;
+  gap: 16px;
 }
 
 /* ── Superficie ──────────────────────────────────────────────────────────── */
@@ -61,7 +61,7 @@
 }
 
 .surface--pad {
-  padding: 1.25rem 1.35rem;
+  padding: 1.25rem 20px;
 }
 
 .surface__head {
@@ -70,18 +70,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.95rem 1.25rem;
+  padding: 16px 1.25rem;
   border-bottom: 1px solid var(--line);
 }
 
 .surface__title {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .surface__body {
-  padding: 1.15rem 1.25rem;
+  padding: 20px 1.25rem;
 }
 
 /* ── Control segmentado ─────────────────────────────────────────────────── */
@@ -92,8 +92,8 @@
   width: fit-content;
   max-width: 100%;
   flex-wrap: wrap;
-  gap: 3px;
-  padding: 3px;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid var(--seg-line);
   border-radius: var(--radius-ctl);
   background: var(--seg-bg);
@@ -102,13 +102,13 @@
 .seg__btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 6px 14px;
+  gap: 8px;
+  padding: 6px 16px;
   border: 0;
   border-radius: var(--radius-ctl);
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
@@ -137,11 +137,11 @@
 
 .seg__count {
   min-width: 1.25rem;
-  padding: 0 0.35rem;
+  padding: 0 6px;
   border-radius: var(--radius-ctl);
   background: var(--fill-soft);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -162,12 +162,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border: 1px solid var(--pill-line, var(--line-strong));
   border-radius: var(--radius-ctl);
   color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.6px;
   line-height: 1.3;
   text-transform: uppercase;
@@ -217,18 +217,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .flow-lite__step {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .flow-lite__dot {
@@ -272,7 +272,7 @@
   border-radius: var(--radius-item);
   background: transparent;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 15px;
   line-height: 1;
   cursor: pointer;
   transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
@@ -296,13 +296,13 @@
 .btn-quiet {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.55rem;
+  gap: 6px;
+  padding: 6px 8px;
   border: 0;
   border-radius: var(--radius-item);
   background: none;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -328,7 +328,7 @@
   display: grid;
   align-content: start;
   gap: 10px;
-  padding: 16px 16px 14px;
+  padding: 16px 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--card-bg);
@@ -350,7 +350,7 @@ button.tile:hover {
 
 .tile__label {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 1.6px;
   text-transform: uppercase;
@@ -358,8 +358,8 @@ button.tile:hover {
 
 .tile__value {
   font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 300;
+  font-size: 28px;
+  font-weight: 400;
   letter-spacing: -1px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -396,15 +396,15 @@ button.tile:hover {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.88rem;
+  font-size: 15px;
 }
 
 .dtable th {
-  padding: 0.7rem 0.75rem;
+  padding: 12px 0.75rem;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 1.2px;
   text-align: left;
@@ -413,7 +413,7 @@ button.tile:hover {
 }
 
 .dtable td {
-  padding: 0.55rem 0.75rem;
+  padding: 8px 0.75rem;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -443,7 +443,7 @@ button.tile:hover {
 }
 
 .dtable tfoot td {
-  padding: 0.8rem 0.75rem;
+  padding: 12px 0.75rem;
   border-top: 1px solid var(--line-strong);
   font-weight: 600;
 }
@@ -467,12 +467,12 @@ button.tile:hover {
 .dtable textarea.cell {
   width: 100%;
   min-width: 0;
-  padding: 0.42rem 0.5rem;
+  padding: 6px 0.5rem;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent !important;
   color: var(--text) !important;
-  font-size: 0.88rem;
+  font-size: 15px;
   transition: border-color 0.12s ease, background 0.12s ease;
 }
 
@@ -523,25 +523,25 @@ button.tile:hover {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.75rem 2.25rem;
-  padding: 0.85rem 1.1rem;
+  padding: 12px 16px;
 }
 
 .totals__item {
   display: grid;
-  gap: 0.15rem;
+  gap: 2px;
   text-align: right;
 }
 
 .totals__label {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .totals__value {
   font-family: var(--font-display);
-  font-size: 1.3rem;
+  font-size: 20px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -555,8 +555,8 @@ button.tile:hover {
 .empty-lite {
   display: grid;
   justify-items: center;
-  gap: 0.45rem;
-  padding: 2.4rem 1rem;
+  gap: 8px;
+  padding: 40px 1rem;
   color: var(--muted);
   text-align: center;
 }
@@ -576,14 +576,14 @@ button.tile:hover {
 .empty-lite__title {
   margin: 0;
   color: var(--text);
-  font-size: 1rem;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .empty-lite p {
   max-width: 34rem;
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 13px;
   line-height: 1.5;
 }
 
@@ -601,8 +601,8 @@ button.tile:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.85rem 1rem;
+  gap: 12px;
+  padding: 12px 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--bg-elev);
@@ -617,8 +617,8 @@ button.tile:hover {
   border-radius: var(--radius-item);
   background: var(--fill-soft);
   color: var(--text);
-  font-size: 0.64rem;
-  font-weight: 750;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.06em;
 }
 
@@ -637,35 +637,35 @@ button.tile:hover {
 .file-row__meta {
   margin-top: 0.1rem;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 
 .file-row__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 6px;
 }
 
 /* ── Formulario limpio ──────────────────────────────────────────────────── */
 
 .fx {
   display: grid;
-  gap: 1.1rem;
+  gap: 16px;
 }
 
 .fx-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 0.9rem 1rem;
+  gap: 16px 1rem;
 }
 
 .fx label,
 .fx .fx-field {
   display: grid;
-  gap: 0.38rem;
+  gap: 6px;
   color: var(--muted);
-  font-size: 0.76rem;
-  font-weight: 560;
+  font-size: 12px;
+  font-weight: 500;
   letter-spacing: 0.01em;
 }
 
@@ -675,15 +675,15 @@ button.tile:hover {
 
 .fx .fx-hint {
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 12px;
   font-weight: 400;
 }
 
 .fx-legend {
   margin: 0 0 0.1rem;
   color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -693,7 +693,7 @@ button.tile:hover {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
-  padding-top: 0.2rem;
+  padding-top: 4px;
 }
 
 .fx-divider {
@@ -706,16 +706,16 @@ button.tile:hover {
 .choice {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .choice__opt {
-  padding: 0.45rem 0.85rem;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-ctl);
   background: transparent;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -736,10 +736,10 @@ button.tile:hover {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.55rem 0;
+  padding: 8px 0;
   color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 560;
+  font-size: 13px;
+  font-weight: 500;
   list-style: none;
   cursor: pointer;
 }
@@ -751,7 +751,7 @@ button.tile:hover {
 .disclose > summary::before {
   content: '›';
   display: inline-block;
-  font-size: 1.1rem;
+  font-size: 17px;
   line-height: 1;
   transition: transform 0.15s ease;
 }
@@ -786,10 +786,10 @@ button.tile:hover {
 }
 
 .timeline__corner {
-  padding: 0.6rem 0.9rem;
+  padding: 10px 16px;
   border-right: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -804,10 +804,10 @@ button.tile:hover {
   top: 0;
   bottom: 0;
   overflow: hidden;
-  padding: 0.62rem 0.55rem;
+  padding: 10px 8px;
   border-left: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -824,9 +824,9 @@ button.tile:hover {
 
 .timeline__label {
   overflow: hidden;
-  padding: 0.55rem 0.9rem;
+  padding: 8px 16px;
   border-right: 1px solid var(--line);
-  font-size: 0.83rem;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -834,7 +834,7 @@ button.tile:hover {
 .timeline__label small {
   display: block;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 
 .timeline__track {
@@ -863,10 +863,10 @@ button.tile:hover {
 .timeline__bar span {
   display: block;
   overflow: hidden;
-  padding: 0 0.6rem;
+  padding: 0 10px;
   color: var(--on-accent);
-  font-size: 0.68rem;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.4rem;
   white-space: nowrap;
 }
@@ -907,8 +907,8 @@ button.tile:hover {
   top: 0.55rem;
   margin-left: 6px;
   color: var(--text);
-  font-size: 0.6rem;
-  font-weight: 750;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -938,14 +938,14 @@ button.tile:hover {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 1.1rem;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line);
 }
 
 .mcal__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -960,10 +960,10 @@ button.tile:hover {
 }
 
 .mcal__dow {
-  padding: 0.5rem 0.6rem;
+  padding: 0.5rem 10px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -971,9 +971,9 @@ button.tile:hover {
 .mcal__day {
   display: grid;
   align-content: start;
-  gap: 3px;
+  gap: 4px;
   min-height: 6.5rem;
-  padding: 0.4rem;
+  padding: 6px;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -992,7 +992,7 @@ button.tile:hover {
 
 .mcal__num {
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1004,17 +1004,17 @@ button.tile:hover {
   border-radius: 50%;
   background: var(--accent-fill);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .mcal__chip {
   display: block;
   overflow: hidden;
-  padding: 0.12rem 0.4rem;
-  border-radius: 5px;
+  padding: 0.12rem 6px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--text);
-  font-size: 0.68rem;
+  font-size: 11px;
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1023,12 +1023,12 @@ button.tile:hover {
 .mcal__chip--show {
   background: var(--accent-fill);
   color: var(--on-accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .mcal__more {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 11px;
 }
 
 .mcal__day.is-clickable {
@@ -1046,12 +1046,12 @@ button.tile:hover {
 .mcal__note {
   display: flex;
   align-items: flex-start;
-  gap: 0.3rem;
-  padding: 0.14rem 0.35rem;
-  border-radius: 5px;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
-  font-size: 0.68rem;
+  font-size: 11px;
   line-height: 1.3;
   text-align: left;
   cursor: pointer;
@@ -1072,15 +1072,15 @@ button.tile:hover {
 .mcal__note-by {
   display: block;
   color: var(--muted);
-  font-size: 0.6rem;
+  font-size: 11px;
 }
 
 .mcal__add-note {
-  padding: 0.1rem 0.35rem;
+  padding: 0.1rem 6px;
   border: 1px dashed var(--line);
-  border-radius: 5px;
+  border-radius: 4px;
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 11px;
   text-align: left;
   opacity: 0;
   transition: opacity 0.12s ease;
@@ -1093,7 +1093,7 @@ button.tile:hover {
 
 .mcal__note-form {
   display: grid;
-  gap: 0.3rem;
+  gap: 4px;
   margin-top: 0.15rem;
   cursor: default;
 }
@@ -1101,14 +1101,14 @@ button.tile:hover {
 .mcal__note-form textarea {
   width: 100%;
   min-height: 2.6rem;
-  padding: 0.3rem 0.4rem;
+  padding: 4px 6px;
   border-radius: 6px;
-  font-size: 0.72rem;
+  font-size: 12px;
   resize: vertical;
 }
 
 .mcal__note-form .row {
-  gap: 0.3rem;
+  gap: 4px;
 }
 
 @media (max-width: 720px) {
@@ -1117,7 +1117,7 @@ button.tile:hover {
   }
 
   .mcal__chip {
-    font-size: 0.6rem;
+    font-size: 11px;
   }
 }
 
@@ -1126,7 +1126,7 @@ button.tile:hover {
 .ev-hero {
   display: grid;
   gap: 1rem;
-  padding: 1.5rem 1.6rem;
+  padding: 1.5rem 24px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--hero-glow, none), var(--card-bg);
@@ -1145,10 +1145,10 @@ button.tile:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem;
+  gap: 8px;
   margin: 0 0 0.45rem;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1157,7 +1157,7 @@ button.tile:hover {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.6rem, 2.6vw, 2.15rem);
-  font-weight: 560;
+  font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 1.1;
 }
@@ -1165,18 +1165,18 @@ button.tile:hover {
 .ev-hero__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1.1rem;
+  gap: 6px 16px;
   margin: 0.65rem 0 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 15px;
 }
 
 .ev-hero__meta li {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .ev-hero__meta svg {
@@ -1193,7 +1193,7 @@ button.tile:hover {
 
 .ev-hero__days {
   font-family: var(--font-display);
-  font-size: 2.1rem;
+  font-size: 34px;
   line-height: 1;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -1201,7 +1201,7 @@ button.tile:hover {
 
 .ev-hero__days-label {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1232,7 +1232,7 @@ button.tile:hover {
   left: 0;
   display: grid;
   min-width: 12rem;
-  padding: 0.35rem;
+  padding: 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--bg-elev);
@@ -1240,12 +1240,12 @@ button.tile:hover {
 }
 
 .ev-more__menu button {
-  padding: 0.55rem 0.7rem;
+  padding: 8px 12px;
   border: 0;
   border-radius: var(--radius-item);
   background: none;
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -1261,28 +1261,28 @@ button.tile:hover {
 .ev-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 1.1rem 1.5rem;
+  gap: 16px 1.5rem;
   margin: 0;
 }
 
 .ev-facts dt {
   margin-bottom: 0.25rem;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .ev-facts dd {
   margin: 0;
-  font-size: 0.98rem;
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 
 .ev-description {
   margin: 0;
   color: color-mix(in srgb, var(--text) 86%, var(--muted));
-  font-size: 0.95rem;
+  font-size: 15px;
   line-height: 1.65;
   white-space: pre-wrap;
 }
@@ -1294,8 +1294,8 @@ button.tile:hover {
 }
 
 .event-tabs .tab-bar__btn {
-  padding: 0.8rem 1rem;
-  font-size: 0.86rem;
+  padding: 12px 1rem;
+  font-size: 13px;
 }
 
 .event-tabs .tab-bar__count:empty {
@@ -1309,7 +1309,7 @@ button.tile:hover {
 }
 
 .t-small {
-  font-size: 0.8rem;
+  font-size: 13px;
 }
 
 .t-money {
@@ -1324,9 +1324,9 @@ button.tile:hover {
 .inline-note {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 8px;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 13px;
 }
 
 .inline-note strong {
@@ -1357,17 +1357,17 @@ button.tile:hover {
 
 .new-event__card {
   display: grid;
-  gap: 1.35rem;
+  gap: 20px;
   width: 100%;
   max-width: 780px;
-  padding: 1.75rem 1.9rem;
+  padding: 1.75rem 32px;
 }
 
 .new-event__eyebrow {
   margin: 0 0 0.35rem;
   color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -1375,16 +1375,16 @@ button.tile:hover {
 .new-event__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.85rem;
-  font-weight: 560;
+  font-size: 28px;
+  font-weight: 500;
   letter-spacing: -0.025em;
 }
 
 .fx input.fx-input-lg,
 .shell .fx input.fx-input-lg {
-  padding: 0.85rem 0.95rem;
+  padding: 12px 16px;
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: 20px;
 }
 
 .fx textarea {
@@ -1406,7 +1406,7 @@ button.tile:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem 1rem;
+  gap: 10px 1rem;
 }
 
 .finance-viewer {
@@ -1423,13 +1423,13 @@ button.tile:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem 1rem;
-  padding: 0.7rem 0.9rem 0.7rem 1.1rem;
+  gap: 10px 1rem;
+  padding: 12px 16px 12px 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-ctl);
   background: var(--bg-elev);
   box-shadow: var(--shadow-md);
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 
 .savebar__text {
@@ -1452,7 +1452,7 @@ button.tile:hover {
 .nav a .nav-badge {
   min-width: 22px;
   margin-left: auto;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: var(--radius-ctl);
   background: var(--count-bg, var(--fill-soft));
   color: var(--count-fg, var(--text));
@@ -1464,7 +1464,7 @@ button.tile:hover {
 }
 
 [data-entity='EXPLANADA'] .nav a .nav-badge {
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .nav a.active .nav-badge {

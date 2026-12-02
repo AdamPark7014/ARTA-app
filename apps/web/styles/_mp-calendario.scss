@@ -187,7 +187,7 @@
   bottom: 5px;
   left: 5px;
   width: 3px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--text);
 }
 
@@ -268,7 +268,7 @@
   width: 64%;
   height: 6px;
   margin-top: var(--sp-8);
-  border-radius: 3px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--text) 9%, transparent);
   animation: cal-wait 1.2s ease-in-out infinite alternate;
 }
@@ -628,7 +628,7 @@ html[data-entity] .cal-note__text {
   .mcal--pick .mcal__day:nth-child(7n) {
     align-items: center;
     justify-content: flex-start;
-    gap: 3px;
+    gap: 4px;
     padding: 6px 2px;
     border-radius: 10px;
   }
@@ -649,7 +649,7 @@ html[data-entity] .cal-note__text {
   .mcal--pick .mcal__dots {
     display: flex;
     justify-content: center;
-    gap: 3px;
+    gap: 4px;
     height: 6px;
   }
 

@@ -97,7 +97,7 @@ html[data-entity] .shell .qc__text {
 
   html[data-entity] .shell .qc__text {
     display: inline;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     line-height: 20px;
   }
@@ -134,7 +134,7 @@ html[data-entity] .shell .notif-badge {
   right: 0;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--accent-fill);
   color: var(--on-accent);
@@ -185,7 +185,7 @@ html[data-entity] .shell .account__face {
     right: -10px;
     z-index: 1;
     min-width: 18px;
-    padding: 0 5px;
+    padding: 0 6px;
     background: var(--accent-fill);
     color: var(--on-accent);
     box-shadow: 0 0 0 2px var(--card-bg);
@@ -237,7 +237,7 @@ html[data-entity] .shell .qc__item {
   justify-content: center;
   min-height: 56px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 html[data-entity] .shell :is(.qc__item, .account__item):hover,
@@ -262,7 +262,7 @@ html[data-entity] .shell .account__who {
 }
 
 html[data-entity] .shell .account__who strong {
-  font-size: 14px;
+  font-size: 13px;
 }
 
 html[data-entity] .shell .account__who span {
@@ -274,8 +274,8 @@ html[data-entity] .shell .account__item {
   align-items: center;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 12px;
-  font-size: 14px;
+  border-radius: 10px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -333,7 +333,7 @@ html[data-entity] .shell > .sidebar .entity-switch button {
   min-height: 36px;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -373,7 +373,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
   html[data-entity] .shell > .sidebar .nav a {
     min-height: 36px;
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 
@@ -391,7 +391,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     padding: 8px 16px calc(var(--bnav-clear, 66px) + 16px);
     border: 1px solid var(--layer-line);
     border-bottom: 0;
-    border-radius: 24px 24px 0 0;
+    border-radius: 20px 20px 0 0;
     background: var(--layer-bg);
     box-shadow: var(--layer-shadow);
     overflow: hidden;
@@ -475,7 +475,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
   html[data-entity] .shell > .sidebar .entity-switch button {
     min-height: 44px;
-    font-size: 16px;
+    font-size: 15px;
   }
 
   html[data-entity] .shell > .sidebar .sidebar-foot {
@@ -497,7 +497,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     min-height: 48px;
     padding: 0 12px;
     border-radius: 14px;
-    font-size: 16px;
+    font-size: 15px;
   }
 
   html[data-entity] .shell > .sidebar .nav a svg {
@@ -507,7 +507,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
   html[data-entity] .shell > .sidebar .nav-more {
     min-height: 48px;
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 
@@ -550,7 +550,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     inset: 50% auto auto 0;
     max-width: 100%;
     margin: 0;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 600;
     opacity: 0;
     transform: translateY(calc(-50% + 4px));
@@ -589,7 +589,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     padding: 0 12px 0 6px;
     border-radius: 999px;
     color: var(--text);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 600;
     text-decoration: none;
   }
@@ -673,11 +673,11 @@ html[data-entity] .shell > .sidebar .nav-group-label {
   /* Menú de cuenta y «+»: renglones de 48 con letra de 16 (telefono-02). */
   html[data-entity] .shell .account__item {
     min-height: 48px;
-    font-size: 16px;
+    font-size: 15px;
   }
 
   html[data-entity] .shell .qc__label {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   /* De lado a lado bajo la barra (la barra lleva backdrop-filter: `fixed` se mide contra ella). */
@@ -784,7 +784,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
 .skel-shell--tile {
   height: 160px;
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--card-bg);
 }
 
@@ -838,7 +838,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
   place-items: center;
   min-height: 50vh;
   padding: 24px;
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--card-bg);
 }
 
@@ -856,7 +856,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
   padding: 0 12px 0 4px;
   border-radius: 999px;
   color: var(--text);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
   text-decoration: none;
 }
@@ -882,7 +882,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 }
 
 .shortcuts__toggle strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 

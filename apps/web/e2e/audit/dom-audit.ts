@@ -318,7 +318,18 @@ export function domAudit(): AuditResult {
       const rb = rects[j];
       const ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
       const oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-      if (ox > 2 && oy > 2) {
+      // Dos enlaces en línea dentro de un párrafo que salta de renglón: sus cajas se cruzan, sus renglones no.
+      const lineBoxes = (el: Element) => Array.from(el.getClientRects());
+      const inline = (el: Element) => getComputedStyle(el).display === 'inline';
+      const linesTouch =
+        inline(a) && inline(b)
+          ? lineBoxes(a).some((x) =>
+              lineBoxes(b).some(
+                (y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 2 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 2,
+              ),
+            )
+          : true;
+      if (ox > 2 && oy > 2 && linesTouch) {
         out.overlap.push({
           kind: 'overlap',
           path: `${path(a)}  ×  ${path(b)}`,
@@ -388,7 +399,11 @@ export function domAudit(): AuditResult {
     const m = img.match(/rgba?\([^)]+\)/g);
     if (!m || !m.length) return null;
     // Promedio simple de las paradas: aproximación suficiente para degradados suaves.
-    const cs = m.map((x) => parse(x)!).filter(Boolean);
+    const stops = m.map((x) => parse(x)!).filter(Boolean);
+    // Con varias capas (auroras translúcidas sobre una base sólida), manda la base: se promedian solo las paradas
+    // opacas. Promediar también los velos transparentes aclaraba de más el fondo de los mosaicos de tinta.
+    const opaque = stops.filter((c) => c[3] >= 0.999);
+    const cs = opaque.length ? opaque : stops;
     const n = cs.length;
     return [
       cs.reduce((s, c) => s + c[0], 0) / n,

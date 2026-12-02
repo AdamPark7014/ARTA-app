@@ -123,8 +123,10 @@ export const TaskRow = memo(function TaskRow({
         <span className="tk-row__title">{t.title}</span>
         <span className="tk-row__meta">
           {due ? <span className={`tk-row__due-inline ${due.late ? 'is-late' : ''}`}>{due.text}</span> : null}
-          <span className="tk-row__event">{t.event ? t.event.name : t.module || 'Sin evento'}</span>
-          {showRequester && t.createdBy ? <span className="tk-row__from">pidió {t.createdBy.fullName}</span> : null}
+          <span className="tk-row__event" title={t.event ? t.event.name : t.module || undefined}>
+            {t.event ? t.event.name : t.module || 'Sin evento'}
+          </span>
+          {showRequester && t.createdBy ? <span className="tk-row__from" title={`pidió ${t.createdBy.fullName}`}>pidió {t.createdBy.fullName}</span> : null}
           {state ? (
             state.tone === 'plain' ? (
               <span className="tk-row__state">{state.label}</span>

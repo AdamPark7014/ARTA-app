@@ -14,25 +14,25 @@
 $paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-editor, .sheet-ribbon, .sheet-toolbar, .fsign, .docedit, .pdfedit';
 
 /* ═══ 1 · Tokens ═════════════════════════════════════════════════════════════
-   Escala cerrada: tamaños 12/14/16/20/28/40, pesos 400/500/600, interlineados en múltiplos de 4,
+   Escala cerrada (capataz 01-12): los nombres quedan, los valores van a 12/13/15/20/28/34, pesos 400/500/600, interlineados en múltiplos de 4,
    espacios de 4 en 4, radios por papel. Los colores viven en los bloques de entidad (globals y mosaico). */
 
 :root {
   --fs-12: 12px;
-  --fs-14: 14px;
-  --fs-16: 16px;
+  --fs-14: 13px;
+  --fs-16: 15px;
   --fs-20: 20px;
   --fs-28: 28px;
-  --fs-40: 40px;
+  --fs-40: 34px;
   --fw-400: 400;
   --fw-500: 500;
   --fw-600: 600;
   --lh-12: 16px;
-  --lh-14: 20px;
-  --lh-16: 24px;
+  --lh-14: 18px;
+  --lh-16: 22px;
   --lh-20: 26px;
   --lh-28: 32px;
-  --lh-40: 44px;
+  --lh-40: 40px;
   --lh-tight: 1.1;
   --lh-snug: 1.3;
   --lh-body: 1.5;
@@ -200,7 +200,7 @@ html[data-entity] .btn:not(.ghost):hover:not(:disabled) {
 .btn.btn-sm,
 .oc-actions .btn-sm {
   min-height: var(--control-h-sm);
-  padding: 0 14px;
+  padding: 0 16px;
   font-size: var(--fs-14);
   line-height: var(--lh-14);
 }
@@ -344,7 +344,7 @@ select.field {
 :where(.shell, .panel, .tpl-editor, .form) :is(.fx, .form, .oc-form, .set-sec, .askd, .modal) textarea:not(.cell) {
   height: auto;
   min-height: 96px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   border-radius: var(--radius-field);
   font-size: var(--fs-14);
   line-height: var(--lh-14);
@@ -499,7 +499,7 @@ html[data-entity] .notif-panel__seg .seg__btn {
   justify-content: center;
   gap: var(--sp-8);
   min-height: calc(var(--control-h) - 8px);
-  padding: 0 14px;
+  padding: 0 16px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -544,7 +544,7 @@ html[data-entity] .notif-panel__seg .seg__btn.is-on {
   gap: var(--sp-8);
   min-height: calc(var(--control-h) - 8px);
   height: auto;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -901,7 +901,7 @@ html[data-entity] .kpi-grid-dense > .kpi {
 
 .sx-head__title,
 .panel-head h2,
-.mz-tile__head h3,
+.mz-tile__head :is(h2, h3),
 .home-panel__head h3,
 .surface__title,
 .set-sec__title,

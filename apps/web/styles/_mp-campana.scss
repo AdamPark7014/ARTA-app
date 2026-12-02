@@ -171,7 +171,7 @@
 .ink-steps__bar i {
   display: block;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--tile-ink-fg) 18%, transparent);
 }
 
@@ -754,7 +754,7 @@ button.cmp-rows__row:active {
 
 .ink-split__bar {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   height: 8px;
 }
 
@@ -800,7 +800,7 @@ button.cmp-rows__row:active {
   content: '';
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--tile-ink-fg);
 }
 
@@ -980,7 +980,7 @@ button.cmp-rows__row:active {
 .bol-sale__tick {
   width: 2px;
   height: 12px;
-  border-radius: 1px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--tile-ink-fg) 40%, transparent);
 }
 
@@ -1270,7 +1270,7 @@ button.cmp-rows__row:active {
     min-height: 0;
     padding: var(--sp-12);
     gap: var(--sp-4);
-    border-radius: 16px;
+    border-radius: 14px;
   }
 
   .bol-figs .fstrip .fstrip__item:not(.fstrip__item--ink) .fstrip__value {
@@ -1601,7 +1601,7 @@ button.cmp-rows__row:active {
     min-height: 0;
     padding: var(--sp-12);
     gap: var(--sp-4);
-    border-radius: 16px;
+    border-radius: 14px;
   }
 
   .cmps-tiles.tiles > .tile:not(.tile--ink) .tile__label {
