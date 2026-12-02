@@ -160,7 +160,9 @@ function ChannelRow({
           {c.lastMessageAt ? <span className="chat-row__time">{listTime(c.lastMessageAt, now)}</span> : null}
         </span>
         <span className="chat-row__bottom">
-          <span className="chat-row__preview">{preview}</span>
+          <span className="chat-row__preview">
+            <span>{preview}</span>
+          </span>
           {c.muted ? (
             <span className="chat-row__muted" aria-label="Silenciado">
               <Icon d={ICONS.bellOff} size={13} />

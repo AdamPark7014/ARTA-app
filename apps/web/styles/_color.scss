@@ -220,6 +220,8 @@ html[data-entity] :is(
     radial-gradient(60% 90% at 78% 110%, color-mix(in srgb, var(--mod) 30%, transparent), transparent 60%),
     radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.08), transparent 55%),
     linear-gradient(180deg, #26262a 0%, #18181a 100%);
+  /* El color de fondo es el grafito: lo que mide contraste (y el lector de modo alto contraste) no ve degradados. */
+  background-color: #1f1f22;
 }
 
 html[data-entity='EXPLANADA'] :is(.mz-hero, .ev-lead, .next-steps:not(.next-steps--ok), .tk-ink, .eq-ink):not(.mz-skel) {
@@ -227,6 +229,7 @@ html[data-entity='EXPLANADA'] :is(.mz-hero, .ev-lead, .next-steps:not(.next-step
     radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, var(--mod) 45%, transparent), transparent 62%),
     radial-gradient(60% 90% at 78% 110%, color-mix(in srgb, var(--mod) 25%, transparent), transparent 60%),
     linear-gradient(180deg, #3a3a3f 0%, #2a2a2e 100%);
+  background-color: #2c2c2e;
 }
 
 /* El avance dentro del mosaico de tinta, en el color del módulo. */

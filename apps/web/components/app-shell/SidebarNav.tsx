@@ -142,12 +142,17 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
                     href={navHref(item)}
                     className={key === activeKey ? 'active' : ''}
                     aria-current={key === activeKey ? 'page' : undefined}
-                    aria-label={badge ? `${item.label}, ${badge} sin leer` : undefined}
                     title={rail ? item.label : undefined}
                   >
                     <NavIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} />
                     <span>{item.label}</span>
-                    {badge ? <span className="nav-badge">{badge > 99 ? '99+' : badge}</span> : null}
+                    {badge ? (
+                      <span className="nav-badge">
+                        <span className="sr-only">, </span>
+                        {badge > 99 ? '99+' : badge}
+                        <span className="sr-only"> sin leer</span>
+                      </span>
+                    ) : null}
                   </Link>
                 );
               })}

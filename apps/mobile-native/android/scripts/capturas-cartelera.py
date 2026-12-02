@@ -119,18 +119,40 @@ else:
     print('sin shows en la cartelera: se omite 04-show', flush=True)
 
 # App por dentro con datos de muestra (modo demo, sin cuenta): cada pestaña de abajo y la campana,
-# para revisarlas junto al panel web en teléfono (capataz §2d).
-DEMO = [
-    ('10-inicio', 'home'),
-    ('11-eventos', 'events'),
-    ('12-tareas', 'tasks'),
-    ('13-chat', 'chats'),
-    ('14-mas', 'more'),
-    ('15-avisos', 'notifications'),
-    ('16-aprobaciones', 'approvals'),
-]
-for nombre, tab in DEMO:
-    shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', 'arta_demo_tab', tab, check=False)
-    time.sleep(9)
-    captura(nombre)
+# para revisarlas junto al panel web en teléfono (capataz §2d). Se abre una vez y se tocan las pestañas
+# (el emulador sin GPU tarda en pintar: esperas largas).
+shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', 'arta_demo_tab', 'home', check=False)
+for _ in range(60):
+    if buscar(por_texto('Hola')):
+        break
+    time.sleep(1)
+time.sleep(20)
+captura('10-inicio')
+
+
+def pestana(n):
+    """Una pestaña de la barra de abajo (las etiquetas están en el último quinto de la pantalla)."""
+    if n.get('text', '') != PESTANA:
+        return False
+    m = re.match(r'\[(\d+),(\d+)\]', n.get('bounds', ''))
+    return bool(m) and int(m.group(2)) > 1800
+
+
+for nombre, etiqueta in [('11-eventos', 'Eventos'), ('12-tareas', 'Tareas'), ('13-chat', 'Chat'), ('14-mas', 'Más')]:
+    PESTANA = etiqueta
+    try:
+        tocar(pestana, 'pestaña ' + etiqueta, intentos=10)
+        time.sleep(14)
+        captura(nombre)
+    except SystemExit as e:
+        print(e, flush=True)
+try:
+    PESTANA = 'Inicio'
+    tocar(pestana, 'pestaña Inicio', intentos=10)
+    time.sleep(6)
+    tocar(lambda n: n.get('content-desc', '').startswith('Avisos'), 'campana de avisos', intentos=10)
+    time.sleep(14)
+    captura('15-avisos')
+except SystemExit as e:
+    print(e, flush=True)
 print('listo', SALIDA, flush=True)

@@ -318,7 +318,7 @@ export function AppShell({
             <span className="topbar-mod" aria-hidden>
               <NavIcon href={`/${mod}`} />
             </span>
-            <Link href="/dashboard" className="topbar-brand" aria-label="Ir al inicio">
+            <Link href="/dashboard" className="topbar-brand" title="Ir al inicio">
               {entity === 'ARTA' ? 'arta' : 'Explanada'}
             </Link>
             {crumb ? (
