@@ -16,6 +16,29 @@ que se creen después).
 | Llave JSON | Solo en la computadora de Adam: `%USERPROFILE%\.claves\play-publisher.json`. **Nunca en el repo, chat ni correo.** |
 | Script | `apps/mobile-native/android/scripts/subir-play.py` |
 
+## Guardar la llave en un lugar seguro (cualquiera puede hacerlo)
+
+La llave es un archivo `.json` que Google Cloud descarga a la carpeta Descargas con un nombre
+como `nexara-app-1a2b3c4d5e6f.json`. Quien la tenga puede publicar en todas las apps de la
+cuenta, así que:
+
+1. **Muévela, no la copies**, a la carpeta `.claves` de tu usuario, con el nombre fijo
+   `play-publisher.json`. En Windows, en PowerShell:
+   ```powershell
+   $dir = "$env:USERPROFILE\.claves"
+   New-Item -ItemType Directory -Force $dir | Out-Null
+   $llave = Get-ChildItem "$env:USERPROFILE\Downloads\nexara-app-*.json" | Sort-Object LastWriteTime | Select-Object -Last 1
+   Move-Item $llave.FullName "$dir\play-publisher.json" -Force
+   icacls $dir /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"
+   (Get-Content "$dir\play-publisher.json" | ConvertFrom-Json).client_email   # debe decir arta-play-publisher@…
+   ```
+   En Mac o Linux: `mkdir -p ~/.claves && mv ~/Downloads/nexara-app-*.json ~/.claves/play-publisher.json && chmod 600 ~/.claves/play-publisher.json`.
+2. Revisa que ya no quede copia en Descargas ni en la papelera.
+3. **Nunca** la subas al repo, a Drive, a un chat o a un correo. Si alguien más necesita subir
+   apps desde otra computadora, se crea **otra llave** para esa computadora (Google Cloud >
+   cuenta de servicio > Claves > Agregar clave > Crear clave nueva > JSON) en vez de pasar esta.
+4. Si una llave se pierde o se filtra, bórrala en esa misma pantalla de Claves y crea otra.
+
 ## Subir una versión (lo de todos los días)
 
 1. Compila el AAB firmado con la llave de subida de esa app. En ARTA:
