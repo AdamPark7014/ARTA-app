@@ -23,15 +23,15 @@ enum ArtaEntity: String, CaseIterable, Identifiable {
 
     var other: ArtaEntity { self == .arta ? .explanada : .arta }
 
-    /// Acento sólido (docs/diseno/SISTEMA-VISUAL.md): tinta en Arta (tema claro), plata en
-    /// Auditorio (tema oscuro). El resto de los tokens vive en `ArtaColor`.
-    var accent: Color { self == .arta ? Color(hex: 0x0C0C0D) : Color(hex: 0xC7CCD4) }
+    /// Acento: el azul del sistema de Apple, el mismo del panel web (#0071e3 en claro, #0a84ff en
+    /// oscuro). Solo para acción y estado. El resto de los tokens vive en `ArtaColor`.
+    var accent: Color { self == .arta ? Color(hex: 0x0071E3) : Color(hex: 0x0A84FF) }
 
     /// Tono profundo del acento (bordes). Mismos valores que Android.
-    var accentDeep: Color { self == .arta ? Color(hex: 0x55555C) : Color(hex: 0x9AA1AC) }
+    var accentDeep: Color { self == .arta ? Color(hex: 0x0064C8) : Color(hex: 0x3395FF) }
 
-    /// Burbuja de mis mensajes: hueso un tono abajo del papel en Arta; grafito con plata en Auditorio.
-    var mineBubble: Color { self == .arta ? Color(hex: 0xEAE8E2) : Color(hex: 0x1C1E22) }
+    /// Burbuja de mis mensajes: gris de sistema (como el panel, sin color de marca).
+    var mineBubble: Color { self == .arta ? Color(hex: 0xE9E9EB) : Color(hex: 0x3A3A3C) }
 }
 
 /// Copia de la entidad activa que se puede leer desde cualquier hilo: la usan
@@ -208,17 +208,11 @@ struct EntityNoticeBanner: View {
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
                 }
-                .foregroundStyle(light ? Color.white : Color(hex: 0x0A0A0B))
+                .foregroundStyle(Color.white)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
                 .background(
-                    Group {
-                        if light {
-                            Capsule(style: .continuous).fill(Color(hex: 0x0C0C0D))
-                        } else {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ArtaColor.silver)
-                        }
-                    }
+                    Capsule(style: .continuous).fill(light ? Color(hex: 0x1D1D1F) : Color(hex: 0x3A3A3C))
                 )
                 .shadow(color: .black.opacity(light ? 0.22 : 0.6), radius: light ? 12 : 17, x: 0, y: light ? 8 : 14)
                 .padding(.top, 6)
@@ -258,12 +252,11 @@ struct EntityChip: View {
     }
 
     private func chipBody(_ entity: ArtaEntity, switchable: Bool) -> some View {
-        let light = entity == .arta
         let shape = ArtaControlShape()
         return HStack(spacing: 6) {
             Circle()
-                .fill(light ? Color.white : Color(hex: 0xC7CCD4))
-                .frame(width: 5, height: 5)
+                .fill(ArtaColor.accent)
+                .frame(width: 6, height: 6)
             Text(entity.shortName)
                 .font(.system(size: 12, weight: .semibold))
             if switchable {
@@ -272,11 +265,10 @@ struct EntityChip: View {
                     .opacity(0.6)
             }
         }
-        .foregroundStyle(light ? Color.white : Color(hex: 0xC7CCD4))
-        .padding(.horizontal, 11)
+        .foregroundStyle(ArtaColor.text)
+        .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(shape.fill(light ? Color(hex: 0x0C0C0D) : Color.white.opacity(0.04)))
-        .overlay(shape.strokeBorder(light ? Color.clear : Color.white.opacity(0.1), lineWidth: 1))
+        .background(shape.fill(ArtaColor.surface2))
         // La píldora mide ~28 pt; el dedo alcanza 44 sin moverla.
         .contentShape(ArtaHitArea(dx: ArtaSpace.xs, dy: ArtaSpace.s))
     }

@@ -18,7 +18,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -28,9 +27,9 @@ import com.artaproducciones.ops.data.ActiveEntity
 import com.artaproducciones.ops.data.BizEntity
 
 /**
- * Tokens del sistema visual aprobado (docs/diseno/SISTEMA-VISUAL.md). Opuestos: ARTA es papel y
- * tinta (claro, redondeado, sombras suaves); Auditorio es negro profundo con reflector y plata
- * (oscuro, esquinas rectas, líneas finas). Todo sale de aquí según la entidad activa.
+ * Tokens del panel web (capataz de diseño, 12-2026): grises de Apple. ARTA es claro (#f5f5f7 con
+ * tarjetas blancas); Auditorio es oscuro (#1c1c1e con tarjetas #2a2a2d). Las dos con las mismas
+ * esquinas y el azul del sistema solo para acción y estado. Mismos valores que iOS.
  */
 @Immutable
 data class ArtaTokens(
@@ -87,6 +86,9 @@ data class ArtaTokens(
      */
     fun inMine(): ArtaTokens = if (isDark) {
         copy(fill = Color(0x17FFFFFF), surface = Color(0x0FFFFFFF), line = Color(0x1AFFFFFF))
+    } else if (mine.luminanceIsLight()) {
+        // Burbuja gris clara (como iOS y el panel): el texto sigue oscuro, solo se oscurece el relleno.
+        copy(fill = Color(0x0F000000), surface = Color(0x0A000000), line = Color(0x14000000))
     } else {
         copy(
             text = onMine,
@@ -110,71 +112,63 @@ data class ArtaTokens(
         val ARTA = ArtaTokens(
             entity = BizEntity.ARTA,
             isDark = false,
-            bg = Color(0xFFF7F6F3),
+            bg = Color(0xFFF5F5F7),
             glow = Color.Transparent,
             surface = Color(0xFFFFFFFF),
-            surfaceSoft = Color(0xFFFCFBF9),
-            fill = Color(0xFFEFEDE8),
-            text = Color(0xFF0C0C0D),
-            secondary = Color(0xFF55555C),
-            // AA como la web: #8b8b92 daba 3.4:1 sobre blanco.
-            tertiary = Color(0xFF6B6B73),
-            line = Color(0x120C0C0D),
-            lineStrong = Color(0x1F0C0C0D),
-            accent = Color(0xFF0C0C0D),
-            accentBrush = SolidColor(Color(0xFF0C0C0D)),
+            surfaceSoft = Color(0xFFFAFAFC),
+            fill = Color(0xFFE8E8ED),
+            text = Color(0xFF1D1D1F),
+            secondary = Color(0xFF515154),
+            // AA sobre blanco y sobre #f5f5f7, como la web.
+            tertiary = Color(0xFF6E6E73),
+            line = Color(0x14000000),
+            lineStrong = Color(0x24000000),
+            accent = Color(0xFF0071E3),
+            accentBrush = SolidColor(Color(0xFF0071E3)),
             onAccent = Color(0xFFFFFFFF),
-            accentSoft = Color(0x0F0C0C0D),
-            danger = Color(0xFFB42318),
-            ok = Color(0xFF067647),
-            warn = Color(0xFFB54708),
-            mine = Color(0xFF0C0C0D),
-            onMine = Color(0xFFFFFFFF),
-            onMineSecondary = Color(0xA6FFFFFF),
+            accentSoft = Color(0x1A0071E3),
+            danger = Color(0xFFD70015),
+            ok = Color(0xFF248A3D),
+            warn = Color(0xFFC93400),
+            mine = Color(0xFFE9E9EB),
+            onMine = Color(0xFF1D1D1F),
+            onMineSecondary = Color(0xFF515154),
             cardBrush = SolidColor(Color(0xFFFFFFFF)),
-            cardRadius = 16.dp,
+            cardRadius = 14.dp,
             controlRadius = null,
-            itemRadius = 10.dp,
-            cardElevation = 3.dp,
-            shadow = Color(0x330C0C0D),
-        )
-
-        private val SILVER = Brush.linearGradient(
-            0f to Color(0xFFF1F3F6),
-            0.55f to Color(0xFFC7CCD4),
-            1f to Color(0xFF9AA1AC),
-            start = Offset.Zero,
-            end = Offset.Infinite,
+            itemRadius = 8.dp,
+            cardElevation = 2.dp,
+            shadow = Color(0x1F000000),
         )
 
         val AUDITORIO = ArtaTokens(
             entity = BizEntity.EXPLANADA,
             isDark = true,
-            bg = Color(0xFF08080A),
-            glow = Color(0x29C7CCD4),
-            surface = Color(0xFF111114),
-            surfaceSoft = Color(0xFF121215),
-            fill = Color(0xFF1A1A1E),
-            text = Color(0xFFF2F2F4),
-            secondary = Color(0xFFA1A1AA),
-            // AA como la web: bajo el reflector #85858e quedaba en 4.4:1.
-            tertiary = Color(0xFF8A8A93),
-            line = Color(0x12FFFFFF),
-            lineStrong = Color(0x1FFFFFFF),
-            accent = Color(0xFFC7CCD4),
-            accentBrush = SILVER,
-            onAccent = Color(0xFF0A0A0B),
-            accentSoft = Color(0x24C7CCD4),
-            danger = Color(0xFFF97066),
-            ok = Color(0xFF47CD89),
-            warn = Color(0xFFFDB022),
-            mine = Color(0xFF24272D),
-            onMine = Color(0xFFF2F2F4),
-            onMineSecondary = Color(0xFFA1A1AA),
-            cardBrush = Brush.verticalGradient(listOf(Color(0x08FFFFFF), Color(0x03FFFFFF))),
-            cardRadius = 6.dp,
-            controlRadius = 4.dp,
-            itemRadius = 4.dp,
+            bg = Color(0xFF1C1C1E),
+            glow = Color.Transparent,
+            surface = Color(0xFF2A2A2D),
+            surfaceSoft = Color(0xFF2C2C30),
+            fill = Color(0xFF3A3A3C),
+            text = Color(0xFFF5F5F7),
+            secondary = Color(0xFFC2C2C8),
+            // AA sobre las tarjetas #2a2a2d, como la web.
+            tertiary = Color(0xFFA8A8B0),
+            line = Color(0x14FFFFFF),
+            lineStrong = Color(0x24FFFFFF),
+            accent = Color(0xFF0A84FF),
+            accentBrush = SolidColor(Color(0xFF0A84FF)),
+            onAccent = Color(0xFFFFFFFF),
+            accentSoft = Color(0x2E0A84FF),
+            danger = Color(0xFFFF6961),
+            ok = Color(0xFF30D158),
+            warn = Color(0xFFFF9F0A),
+            mine = Color(0xFF3A3A3C),
+            onMine = Color(0xFFF5F5F7),
+            onMineSecondary = Color(0xFFC2C2C8),
+            cardBrush = SolidColor(Color(0xFF2A2A2D)),
+            cardRadius = 14.dp,
+            controlRadius = null,
+            itemRadius = 8.dp,
             cardElevation = 0.dp,
             shadow = Color.Transparent,
         )
@@ -209,7 +203,7 @@ object ArtaColors {
     val Warn: Color @Composable @ReadOnlyComposable get() = LocalArtaTokens.current.warn
 
     /** Texto sobre un botón de peligro: blanco en ARTA, negro sobre el coral de Auditorio. */
-    val OnDanger: Color @Composable @ReadOnlyComposable get() = if (LocalArtaTokens.current.isDark) Color(0xFF0A0A0B) else Color.White
+    val OnDanger: Color @Composable @ReadOnlyComposable get() = Color.White
 
     /** Estado «en curso / visto»: monocromo, el texto principal. */
     val Read: Color @Composable @ReadOnlyComposable get() = LocalArtaTokens.current.text
@@ -227,16 +221,16 @@ private fun schemeFor(t: ArtaTokens): ColorScheme = if (t.isDark) {
     darkColorScheme(
         primary = t.accent,
         onPrimary = t.onAccent,
-        primaryContainer = Color(0xFF26282D),
+        primaryContainer = t.fill,
         onPrimaryContainer = t.text,
-        inversePrimary = Color(0xFF55555C),
+        inversePrimary = Color(0xFF0071E3),
         secondary = t.accent,
         onSecondary = t.onAccent,
-        secondaryContainer = Color(0xFF222226),
+        secondaryContainer = t.fill,
         onSecondaryContainer = t.text,
         tertiary = t.accent,
         onTertiary = t.onAccent,
-        tertiaryContainer = Color(0xFF222226),
+        tertiaryContainer = t.fill,
         onTertiaryContainer = t.text,
         background = t.bg,
         onBackground = t.text,
@@ -254,13 +248,13 @@ private fun schemeFor(t: ArtaTokens): ColorScheme = if (t.isDark) {
         outline = t.lineStrong,
         outlineVariant = t.line,
         scrim = Color.Black,
-        surfaceBright = Color(0xFF1E1E22),
+        surfaceBright = t.fill,
         surfaceDim = t.bg,
-        surfaceContainerLowest = Color(0xFF0C0C0E),
+        surfaceContainerLowest = t.bg,
         surfaceContainerLow = t.surface,
-        surfaceContainer = Color(0xFF141417),
-        surfaceContainerHigh = Color(0xFF17171A),
-        surfaceContainerHighest = Color(0xFF1C1C20),
+        surfaceContainer = t.surface,
+        surfaceContainerHigh = t.surfaceSoft,
+        surfaceContainerHighest = t.fill,
     )
 } else {
     lightColorScheme(
@@ -268,7 +262,7 @@ private fun schemeFor(t: ArtaTokens): ColorScheme = if (t.isDark) {
         onPrimary = t.onAccent,
         primaryContainer = t.fill,
         onPrimaryContainer = t.text,
-        inversePrimary = Color(0xFFC7CCD4),
+        inversePrimary = Color(0xFF0A84FF),
         secondary = t.accent,
         onSecondary = t.onAccent,
         secondaryContainer = t.fill,
@@ -303,23 +297,15 @@ private fun schemeFor(t: ArtaTokens): ColorScheme = if (t.isDark) {
     )
 }
 
-private fun shapesFor(t: ArtaTokens): Shapes = if (t.isDark) {
-    Shapes(
-        extraSmall = RoundedCornerShape(4.dp),
-        small = RoundedCornerShape(4.dp),
-        medium = RoundedCornerShape(6.dp),
-        large = RoundedCornerShape(6.dp),
-        extraLarge = RoundedCornerShape(8.dp),
-    )
-} else {
-    Shapes(
-        extraSmall = RoundedCornerShape(10.dp),
-        small = RoundedCornerShape(percent = 50),
-        medium = RoundedCornerShape(16.dp),
-        large = RoundedCornerShape(20.dp),
-        extraLarge = RoundedCornerShape(24.dp),
-    )
-}
+/** Las mismas esquinas en las dos entidades, como el panel web. */
+@Suppress("UNUSED_PARAMETER")
+private fun shapesFor(t: ArtaTokens): Shapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(percent = 50),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
 
 /**
  * Ripple por entidad: sobre el papel de ARTA un velo de tinta muy tenue (el de Material se ve
@@ -349,3 +335,6 @@ fun ArtaTheme(content: @Composable () -> Unit) {
         )
     }
 }
+
+/** Color claro (burbuja gris) contra oscuro (burbuja de tinta): decide cómo se pinta lo que va dentro. */
+private fun Color.luminanceIsLight(): Boolean = (0.2126f * red + 0.7152f * green + 0.0722f * blue) > 0.6f

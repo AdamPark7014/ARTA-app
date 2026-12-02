@@ -888,3 +888,230 @@ html[data-entity] .shell.shell .topbar-search__results {
 html[data-entity] .shell.shell .topbar-search__input:focus-visible {
   outline: none;
 }
+
+/* ═══ §25 · Teléfono como iOS ══════════════════════════════════════════════════════════════════════════════
+   Adam (02-12): en el teléfono las tarjetas estaban enormes y no se parecían a una app. iOS agrupa en tarjetas a
+   16 px de la orilla, con relleno de 16, planas (sin degradados) y cifras de 28 como mucho (Large Title es 34 y es
+   solo el título de la pantalla). El capataz lo mide en cada pantalla del teléfono. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .content {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  /* Tarjetas de tinta y de cifras: planas y compactas. */
+  html[data-entity] .shell.shell.shell.shell.shell :is(
+      .tile,
+      .fstrip__item,
+      .tk-ink,
+      .eq-ink,
+      .mz-hero,
+      .ev-lead,
+      .next-steps,
+      .ink-sum,
+      .nt-ink,
+      .cal-ink,
+      .wt-ink,
+      .eq-tile,
+      .mz-fig
+    ) {
+    background-image: none;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  html[data-entity] .shell.shell :is(.tile, .fstrip__item, .tk-ink, .eq-ink, .ink-sum, .nt-ink, .cal-ink, .wt-ink, .next-steps) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  html[data-entity] .shell.shell :is(.mz-hero, .ev-lead) {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  html[data-entity] .shell.shell :is(.mz-hero, .ev-lead)::before,
+  html[data-entity] .shell.shell :is(.mz-hero, .ev-lead)::after {
+    display: none;
+  }
+
+  /* Cifras: 28 como máximo. */
+  html[data-entity] .shell.shell :is(
+      .cal-ink__value,
+      .eq-ink__value,
+      .ink-sum__value,
+      .nt-ink__value,
+      .fstrip__value,
+      .tile__value,
+      .tk-ink__value,
+      .next-steps__num
+    ) {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.4px;
+  }
+
+  /* Foto del testigo: apaisada, para que la tarjeta no ocupe media pantalla. */
+  html[data-entity] .shell.shell .wt-card__media {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 768px) {
+  /* La tinta en teléfono es un color liso (grafito), no un fondo de pantalla. */
+  html[data-entity] .shell.shell.shell.shell.shell :is(
+      .mz-hero,
+      .tiles > .tile:first-child,
+      .fstrip .fstrip__item:first-child,
+      .oc-figs .fstrip .fstrip__item.is-on,
+      .next-steps:not(.next-steps--ok),
+      .ev-lead,
+      .tk-ink,
+      .eq-ink,
+      .ad-ink
+    ):not(.mz-skel) {
+    background: var(--tile-ink, #1d1d1f);
+  }
+  html[data-entity='EXPLANADA'] .shell.shell.shell.shell.shell :is(
+      .mz-hero,
+      .tiles > .tile:first-child,
+      .fstrip .fstrip__item:first-child,
+      .oc-figs .fstrip .fstrip__item.is-on,
+      .next-steps:not(.next-steps--ok),
+      .ev-lead,
+      .tk-ink,
+      .eq-ink,
+      .ad-ink
+    ):not(.mz-skel) {
+    background: #2c2c2e;
+  }
+}
+
+/* Entrada en teléfono: misma orilla de 16 que el panel. */
+@media (max-width: 640px) {
+  html .lg-main.lg-main {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Tira de cifras en teléfono: la principal a todo lo ancho y las demás de dos en dos, como los widgets de iOS.
+     Tres columnas con cifras de 28 no caben en 390 (scroll lateral en Órdenes y Anticipos). */
+  html[data-entity] .shell.shell.shell .fstrip {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html[data-entity] .shell.shell.shell .fstrip > .fstrip__item:first-child {
+    grid-column: 1 / -1;
+  }
+  html[data-entity] .shell.shell.shell.shell .fstrip > .fstrip__item:not(:first-child) .fstrip__value {
+    font-size: 20px;
+    line-height: 26px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Con «Lo siguiente» en tinta, la primera cifra del resumen sigue blanca (§9) también en teléfono. */
+  html[data-entity] .shell.shell.shell.shell.shell.shell .next-steps:not(.next-steps--ok) ~ * .tiles > .tile.tile:first-child:not(.mz-skel),
+  html[data-entity] .shell.shell.shell.shell.shell.shell .next-steps:not(.next-steps--ok) ~ .tiles > .tile.tile:first-child:not(.mz-skel) {
+    background: var(--card-bg);
+    color: var(--text);
+  }
+
+  /* Usuarios en teléfono: el puesto y el vencimiento se leen completos, en dos renglones si hace falta. */
+  html[data-entity] .shell.shell .eq-row__mail.eq-only-phone {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell.shell .ink-sum {
+    gap: 8px;
+  }
+  html[data-entity] .shell.shell.shell .ink-sum :is(.ink-sum__top, .ink-sum__figs, .ink-sum__foot) {
+    gap: 8px;
+  }
+
+  /* Tres cifras chicas no caben en tres columnas (el «Ahorro (cliente – interno)» quedaba en tres renglones):
+     de dos en dos, con la primera a todo lo ancho. */
+  html[data-entity] .shell.shell.shell .tiles:has(> .tile:nth-child(3):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-entity] .shell.shell.shell .tiles:has(> .tile:nth-child(3):last-child) > .tile:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell.shell.shell .ink-sum .ink-sum__value {
+    line-height: 32px;
+  }
+}
+
+/* ═══ §26 · Menú «Más» del teléfono como Ajustes de iOS ════════════════════════════════════════════════════
+   Fondo gris agrupado; cada grupo es una tarjeta blanca con renglones de 44, filete interior desde el texto y
+   chevrón a la derecha. La selección es el gris de iOS, no un bloque. */
+@media (max-width: 768px) {
+  #{$S} > .sidebar {
+    background: #f2f2f7;
+  }
+  html[data-entity='EXPLANADA'] .shell.shell--side.shell--side:not(.x) > .sidebar {
+    background: #1c1c1e;
+  }
+  #{$S} > .sidebar .nav-group {
+    margin: 0 0 8px;
+  }
+  #{$S} > .sidebar .nav-group-label {
+    padding-left: 16px;
+    color: var(--text-3);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  #{$S} > .sidebar .nav-group__items {
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--card-bg);
+  }
+  #{$S} > .sidebar .nav-group__items > a {
+    position: relative;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 32px 0 12px;
+    border-radius: 0;
+    background: transparent;
+    font-weight: 400;
+  }
+  #{$S} > .sidebar .nav-group__items > a + a::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 52px;
+    height: 0.5px;
+    background: var(--line-strong);
+  }
+  #{$S} > .sidebar .nav-group__items > a::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    width: 7px;
+    height: 7px;
+    border-top: 1.5px solid var(--text-3);
+    border-right: 1.5px solid var(--text-3);
+    opacity: 0.6;
+    transform: translateY(-50%) rotate(45deg);
+  }
+  #{$S} > .sidebar .nav-group__items > a.active {
+    background: var(--mac-select);
+    font-weight: 400;
+  }
+  #{$S} > .sidebar .nav-group__items > a .nav-badge {
+    margin-right: 4px;
+  }
+  #{$S} > .sidebar .sidebar-foot {
+    border-radius: 10px;
+    background: var(--card-bg);
+  }
+}

@@ -165,9 +165,9 @@ struct InicioView: View {
                 .accessibilityLabel("Arta Producciones")
         } else {
             Text("EXPLANADA")
-                .font(.system(size: 19, weight: .heavy))
-                .tracking(1.4)
-                .foregroundStyle(ArtaColor.silver)
+                .font(.system(size: 20, weight: .bold))
+                .tracking(1.2)
+                .foregroundStyle(ArtaColor.text)
                 .accessibilityLabel("Auditorio Explanada")
         }
     }
@@ -849,16 +849,14 @@ struct InicioView: View {
 }
 
 /// Punto de la línea de tiempo: relleno = hecho o en curso; contorno = pendiente.
-/// En Auditorio, el relleno plata lleva un brillo.
+/// Relleno y contorno en el azul del sistema.
 struct TimelineDot: View {
     let active: Bool
 
     var body: some View {
-        let light = ArtaTheme.isLight
         Circle()
             .fill(active ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.bg))
             .overlay(Circle().strokeBorder(ArtaColor.accent, lineWidth: 2))
             .frame(width: 9, height: 9)
-            .shadow(color: active && !light ? Color(hex: 0xC7CCD4, opacity: 0.5) : .clear, radius: 5)
     }
 }

@@ -58,8 +58,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -389,7 +387,7 @@ private fun KpiCard(k: Kpi, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(k.label, style = ArtaType.Cap, color = ArtaColors.Tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val valueStyle = if (k.silver) ArtaType.Kpi.copy(brush = t.accentBrush) else ArtaType.Kpi.copy(color = ArtaColors.Text)
+        val valueStyle = ArtaType.Kpi.copy(color = ArtaColors.Text)
         Text(k.value, style = valueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         k.detail?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = if (k.alert) ArtaColors.Danger else ArtaColors.Tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -587,20 +585,13 @@ private fun TimelineRow(m: Moment, onClick: () -> Unit) {
     }
 }
 
-/** Punto de la línea de tiempo: relleno = hecho o en curso; contorno = pendiente. En Auditorio, con brillo. */
+/** Punto de la línea de tiempo: relleno = hecho o en curso; contorno = pendiente. */
 @Composable
 private fun TimelineDot(done: Boolean) {
     val t = LocalArtaTokens.current
     val accent = t.accent
-    val glow = if (done && t.isDark) {
-        Modifier.drawBehind {
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent)), radius = size.minDimension * 1.2f)
-        }
-    } else {
-        Modifier
-    }
     Box(
-        glow
+        Modifier
             .size(10.dp)
             .clip(CircleShape)
             .background(if (done) accent else t.bg)

@@ -474,7 +474,7 @@ struct EventRow: View {
             VStack(spacing: 0) {
                 if let startDate {
                     Text(MDate.shortMonth(startDate))
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(ArtaColor.tertiary)
                     Text(MDate.dayNumber(startDate))
                         .font(.system(size: 20, weight: .semibold))

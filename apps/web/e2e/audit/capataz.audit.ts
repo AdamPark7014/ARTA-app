@@ -290,8 +290,70 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
     }
   }
 
+  // Teléfono (iOS): tarjetas como grupos de una lista de iOS. Margen lateral de 16, relleno de 16 o menos, nada de
+  // tarjetas que se coman la pantalla, una sola tinta, sin degradados, cifras de 28 como máximo. Lo pidió Adam
+  // (02-12): «las cards están enormes, no hay correspondencia con móvil».
+  const telefono = { margenes: {} as Record<string, string[]>, rellenos: {} as Record<string, string[]>, enormes: [] as string[], tintas: [] as string[], degradados: [] as string[], cifras: [] as string[], menus: [] as string[] };
+  if (vw < 768) {
+    const lum = (c: string) => {
+      const m = c.match(/[\d.]+/g);
+      if (!m) return 1;
+      const [r, g, b, a = 1] = m.map(Number);
+      // Un velo casi transparente (riel gris de un segmentado) no es una tarjeta oscura.
+      if (a < 0.5) return 1;
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    };
+    const pageDark = lum(getComputedStyle(document.body).backgroundColor) < 0.3;
+    const content = document.querySelector('main, .content') || document.body;
+    const seen = new Set<Element>();
+    for (const el of Array.from(content.querySelectorAll('*'))) {
+      if (el.closest(PAPER) || el.closest('.bnav, .topbar, [role=dialog], [role=menu], [role=listbox], [inert], .sidebar') || !visible(el)) continue;
+      if (el.matches('input, select, textarea, button, a, [role=tablist], .seg, .tab-bar')) continue;
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (r.width < vw * 0.6 || r.top > vh * 1.5) continue;
+      const bgc = cs.backgroundColor;
+      const filled = (!/rgba\(0, 0, 0, 0\)|transparent/.test(bgc) || cs.backgroundImage !== 'none') && px(cs.borderTopLeftRadius) >= 8;
+      if (!filled) continue;
+      // Solo la tarjeta de afuera: lo que va dentro de otra tarjeta es su contenido.
+      let inside = false;
+      for (let a = el.parentElement; a && a !== content; a = a.parentElement) if (seen.has(a)) inside = true;
+      if (inside) continue;
+      seen.add(el);
+      const name = tag(el);
+      const left = Math.round(r.left);
+      if (r.width < vw - 8) (telefono.margenes[String(left)] ||= []).length < 3 && telefono.margenes[String(left)].push(name);
+      const pad = Math.max(px(cs.paddingLeft), px(cs.paddingRight));
+      if (pad > 16) (telefono.rellenos[String(pad)] ||= []).length < 3 && telefono.rellenos[String(pad)].push(name);
+      const rows = el.querySelectorAll('li, tr, [role=row], a[href], button, input, select, textarea').length;
+      // Una tarjeta de foto (testigo, portada) mide lo que su foto: no es relleno de más.
+      const photo = Array.from(el.querySelectorAll('img, picture, video')).some((m) => m.getBoundingClientRect().height > r.height * 0.4);
+      if (r.height > vh * 0.3 && rows < 3 && !photo) telefono.enormes.push(`${name} ${Math.round(r.height)} px`);
+      if (!pageDark && (lum(bgc) < 0.3 && !/rgba\(0, 0, 0, 0\)/.test(bgc) || /gradient/.test(cs.backgroundImage) && lum(bgc) < 0.5)) telefono.tintas.push(name);
+      if (/gradient/.test(cs.backgroundImage)) telefono.degradados.push(name);
+    }
+    for (const el of Array.from(content.querySelectorAll('*'))) {
+      if (el.closest(PAPER) || el.closest('h1, .bnav, .topbar') || !visible(el)) continue;
+      const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent || '').trim());
+      if (own && px(getComputedStyle(el).fontSize) > 28) telefono.cifras.push(`${tag(el)} ${px(getComputedStyle(el).fontSize)} px`);
+    }
+    // Menús abiertos: renglones de 44 y la hoja con margen de 8 a 16 (o de orilla a orilla).
+    for (const m of Array.from(document.querySelectorAll('[role=menu], [role=listbox], .notif-panel'))) {
+      if (!visible(m)) continue;
+      const r = m.getBoundingClientRect();
+      const ml = Math.round(r.left);
+      const mr = Math.round(vw - r.right);
+      if (!(ml === 0 && mr === 0) && !(ml >= 8 && ml <= 16 && Math.abs(ml - mr) <= 1)) telefono.menus.push(`${tag(m)}: márgenes ${ml}/${mr}`);
+      for (const it of Array.from(m.querySelectorAll('[role=menuitem], [role=option], a, button'))) {
+        const ir = it.getBoundingClientRect();
+        if (visible(it) && ir.height < 44) telefono.menus.push(`${tag(it)} ${Math.round(ir.height)} px de alto`);
+      }
+    }
+  }
+
   return {
     vw,
+    telefono,
     sizes,
     weights,
     families,

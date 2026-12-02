@@ -30,11 +30,22 @@ export const RUBRICA = [
   { nombre: 'Movimiento', max: 5, regla: 'Transiciones de 0.4 s o menos y respeto a «reducir movimiento».' },
   { nombre: 'Accesibilidad', max: 15, regla: 'Todo control con nombre, foco visible con teclado, objetivos de 24 px en escritorio.' },
   { nombre: 'Consistencia', max: 15, regla: `Esquinas de ${RADIOS.join('/')} y máximo 5 distintas; máximo 4 sombras distintas.` },
-  { nombre: 'Cortes y teléfono', max: 10, regla: 'Sin scroll lateral, sin texto cortado, sin recortes, sin controles ni textos encimados; en teléfono, toques de 44 px.' },
+  { nombre: 'Cortes y teléfono', max: 10, regla: 'Sin scroll lateral, sin texto cortado, sin recortes, sin controles ni textos encimados; en teléfono, toques de 44 px y menús como hoja de iOS (márgenes iguales de 8 a 16, renglones de 44). En teléfono, además: tarjetas a 16 px de la orilla con relleno de 16 o menos, ninguna de más de 30 % de la pantalla, una sola tinta, sin degradados y cifras de 28 px como máximo.' },
 ] as const;
+
+export type Telefono = {
+  margenes: Record<string, string[]>;
+  rellenos: Record<string, string[]>;
+  enormes: string[];
+  tintas: string[];
+  degradados: string[];
+  cifras: string[];
+  menus: string[];
+};
 
 export type Medicion = {
   vw: number;
+  telefono?: Telefono;
   sizes: Record<string, string[]>;
   weights: Record<string, string[]>;
   families: Record<string, string[]>;
@@ -130,6 +141,18 @@ export function calificar(m: Medicion) {
     add(8, o.kind === 'occluded' ? 'control tapado' : 'controles encimados', 2, [`${o.path} ${o.detail || ''}`]);
   for (const t of m.textOverlap) add(8, 'texto encima de otro texto', 2, [t]);
   if (phone && m.small.length) add(8, `${m.small.length} toques de menos de 44 px`, m.small.length, m.small);
+
+  // 10 · Teléfono (iOS): las faltas caen en la categoría de lo que miden.
+  const t = m.telefono;
+  if (phone && t) {
+    for (const [l, where] of Object.entries(t.margenes)) if (l !== '16') add(4, `tarjeta con margen lateral de ${l}px (iOS: 16)`, 2, where);
+    for (const [p, where] of Object.entries(t.rellenos)) add(4, `tarjeta con relleno de ${p}px en teléfono (máximo 16)`, 1, where);
+    if (t.enormes.length) add(7, `${t.enormes.length} tarjetas que ocupan más de 30 % de la pantalla`, 3 * t.enormes.length, t.enormes);
+    if (t.tintas.length > 1) add(7, `${t.tintas.length} tarjetas oscuras en una pantalla clara (máximo 1)`, 2 * (t.tintas.length - 1), t.tintas);
+    if (t.degradados.length) add(7, `${t.degradados.length} tarjetas con degradado en teléfono (iOS es plano)`, 2 * t.degradados.length, t.degradados);
+    if (t.cifras.length) add(0, `${t.cifras.length} cifras de más de 28 px en teléfono`, 2 * Math.min(3, t.cifras.length), t.cifras);
+    if (t.menus.length) add(8, `menú del teléfono fuera de forma (${t.menus.length})`, Math.min(6, 2 * t.menus.length), t.menus);
+  }
 
   const categorias = cats.map((c) => {
     const menos = c.faltas.reduce((a, f) => a + f.menos, 0);
