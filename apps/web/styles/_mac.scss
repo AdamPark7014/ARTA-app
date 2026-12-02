@@ -699,8 +699,11 @@ html[data-entity='EXPLANADA'] * {
 
 /* La pantalla entra con un fundido corto, como al cambiar de pestaña en una app de Mac. */
 @media (prefers-reduced-motion: no-preference) {
+  /* «backwards», nunca «both»: un transform que se queda al final convierte la pantalla en el
+     bloque contenedor de todo lo `position: fixed` de adentro (barras de acción, hojas, avisos),
+     que entonces se pega al final del contenido en vez de a la ventana y lo tapa. */
   html[data-entity] .shell:not(.shell--loading) > .main > .content > * {
-    animation: mac-in 0.22s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+    animation: mac-in 0.22s cubic-bezier(0.25, 0.1, 0.25, 1) backwards;
   }
 }
 
