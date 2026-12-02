@@ -10,7 +10,7 @@
   background: var(--bg-elev);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  padding: 0.7rem 0.8rem;
+  padding: 12px 12px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -24,7 +24,7 @@
 .quick-add__title {
   flex: 1 1 260px;
   min-width: 200px;
-  font-size: 0.98rem;
+  font-size: 15px;
 }
 
 .quick-add__who {
@@ -40,7 +40,7 @@
 
 .quick-add__more {
   display: grid;
-  gap: 0.6rem;
+  gap: 8px;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--line);
@@ -48,8 +48,8 @@
 
 .quick-add__more label {
   display: grid;
-  gap: 0.3rem;
-  font-size: 0.82rem;
+  gap: 4px;
+  font-size: var(--fs-14);
   color: var(--muted);
 }
 
@@ -58,7 +58,7 @@
 .chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 8px;
 }
 
 .chip {
@@ -66,8 +66,8 @@
   background: transparent;
   color: var(--muted);
   border-radius: var(--radius-ctl);
-  padding: 6px 12px;
-  font-size: 12.5px;
+  padding: 8px 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -127,8 +127,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.6rem 0.85rem;
+  gap: 8px;
+  padding: 12px 12px;
   border-radius: var(--radius);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-strong));
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-elev));
@@ -136,7 +136,7 @@
 }
 
 .bulk-bar__count {
-  font-size: 0.88rem;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -192,8 +192,8 @@
 .task-group__head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.9rem;
+  gap: 8px;
+  padding: 12px 16px;
   background: var(--hover);
   border-bottom: 1px solid var(--line);
 }
@@ -217,7 +217,7 @@
 
 .task-group__toggle h2 {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--fs-14);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -248,8 +248,8 @@
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) 11rem 9.5rem auto;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.6rem 0.9rem;
+  gap: 12px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -281,7 +281,7 @@
   border: 1.5px solid color-mix(in srgb, var(--text) 32%, transparent);
   background: transparent;
   color: var(--on-accent);
-  font-size: 0.72rem;
+  font-size: var(--fs-12);
   line-height: 1;
   cursor: pointer;
   flex: 0 0 auto;
@@ -309,7 +309,7 @@
 }
 
 .task-row__title {
-  font-size: 0.94rem;
+  font-size: 15px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -357,7 +357,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 8px;
   margin-top: 0.2rem;
 }
 
@@ -366,13 +366,13 @@
 }
 
 .task-row__detail {
-  font-size: 0.82rem;
+  font-size: var(--fs-14);
   margin-top: 0.2rem;
   color: var(--muted);
 }
 
 .task-row__who {
-  font-size: 0.85rem;
+  font-size: var(--fs-14);
 }
 
 .task-row__actions {
@@ -396,7 +396,7 @@
 @media (max-width: 900px) {
   .task-row {
     grid-template-columns: auto auto minmax(0, 1fr);
-    row-gap: 0.45rem;
+    row-gap: 8px;
   }
 
   .task-row .assignees,
@@ -425,7 +425,7 @@
 }
 
 .task-row__extras {
-  padding: 0 0.9rem 0.85rem 3.6rem;
+  padding: 0 16px 12px 56px;
 }
 
 /* Entregada, en espera de visto bueno: anillo de aviso, no el relleno de «hecha». */
@@ -461,7 +461,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.65rem 0.75rem;
+  padding: 12px 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-soft);
@@ -469,13 +469,13 @@
 
 .task-approval__note {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 15px;
 }
 
 .task-evidence-list {
   margin: 0;
-  padding-left: 1.1rem;
-  font-size: 0.85rem;
+  padding-left: 16px;
+  font-size: var(--fs-14);
 }
 
 .task-timeline__toggle {
@@ -494,12 +494,12 @@
 }
 
 .task-timeline__action {
-  font-size: 0.88rem;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .task-timeline__detail {
-  font-size: 0.85rem;
+  font-size: var(--fs-14);
   margin-top: 0.15rem;
   color: var(--muted);
 }
@@ -509,10 +509,10 @@
 .save-status {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
+  gap: 8px;
+  font-size: var(--fs-12);
   color: var(--muted);
-  padding: 0.25rem 0.6rem;
+  padding: 0.25rem 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--hover);
@@ -569,7 +569,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 8px;
   margin-top: 0.35rem;
 }
 
@@ -582,7 +582,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding-bottom: 0.9rem;
+  padding-bottom: 16px;
   margin-bottom: 0.9rem;
   border-bottom: 1px solid var(--line);
 }
@@ -611,8 +611,8 @@
   position: sticky;
   top: 0.5rem;
   display: grid;
-  gap: 0.15rem;
-  padding: 0.6rem;
+  gap: 2px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-soft);
@@ -623,8 +623,8 @@
 .checklist-index__title {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 0.7rem;
-  padding: 0 0.35rem 0.3rem;
+  font-size: 11px;
+  padding: 0 8px 4px;
 }
 
 .checklist-index__item {
@@ -635,10 +635,10 @@
   background: transparent;
   border: 0;
   border-radius: 6px;
-  padding: 0.4rem 0.35rem;
+  padding: 8px 8px;
   color: var(--muted);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--fs-14);
   text-align: left;
   cursor: pointer;
 }
@@ -676,7 +676,7 @@
 
 .checklist-sections {
   display: grid;
-  gap: 0.9rem;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -700,8 +700,8 @@
 }
 
 .panel--strip .panel-body {
-  padding-top: 0.7rem;
-  padding-bottom: 0.7rem;
+  padding-top: 12px;
+  padding-bottom: 12px;
 }
 
 @media (max-width: 1100px) {
@@ -767,7 +767,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.35rem;
+  gap: 8px;
 }
 
 .revision-item {
@@ -780,9 +780,9 @@
 .revision-item__head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 8px;
   width: 100%;
-  padding: 0.5rem 0.7rem;
+  padding: 0.5rem 12px;
   background: transparent;
   border: 0;
   color: inherit;
@@ -811,7 +811,7 @@
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 999px;
-  padding: 0.1rem 0.45rem;
+  padding: 0.1rem 8px;
 }
 
 .revision-item__main {
@@ -822,7 +822,7 @@
 }
 
 .revision-item__who {
-  font-size: 0.88rem;
+  font-size: 15px;
   font-weight: 500;
 }
 
@@ -832,24 +832,24 @@
 }
 
 .revision-item__body {
-  padding: 0.2rem 0.7rem 0.7rem;
+  padding: 4px 12px 12px;
   border-top: 1px solid var(--line);
 }
 
 .revision-restore summary {
   cursor: pointer;
-  padding: 0.4rem 0;
+  padding: 8px 0;
 }
 
 /* ── Diff campo por campo ────────────────────────────────────────────────── */
 
 .field-diff {
   display: grid;
-  gap: 0.6rem;
+  gap: 8px;
 }
 
 .field-diff__scope {
-  font-size: 0.72rem;
+  font-size: var(--fs-12);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--muted);
@@ -869,10 +869,10 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem;
-  padding: 0.3rem 0.5rem;
+  padding: 4px 0.5rem;
   border-radius: 6px;
   background: var(--hover);
-  font-size: 0.85rem;
+  font-size: var(--fs-14);
 }
 
 .field-diff__label {
@@ -884,7 +884,7 @@
 .field-diff__values {
   display: flex;
   align-items: baseline;
-  gap: 0.4rem;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -911,8 +911,8 @@
 
 .conflict-notice {
   display: grid;
-  gap: 0.6rem;
-  padding: 0.85rem 1rem;
+  gap: 8px;
+  padding: 12px 1rem;
   border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line-strong));
   background: color-mix(in srgb, var(--warn) 10%, var(--bg-elev));
@@ -922,11 +922,11 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 8px;
 }
 
 .conflict-notice__diff {
-  padding: 0.6rem;
+  padding: 12px;
   border-radius: var(--radius);
   background: var(--bg-soft);
   max-height: 40vh;
@@ -943,7 +943,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 8px;
   margin-top: 0.4rem;
 }
 
@@ -951,7 +951,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 8px;
 }
 
 .status-reopen .field {

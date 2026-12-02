@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import type { NavItem } from '@/lib/access-matrix';
 import { navHref } from '@/lib/access-matrix';
 
+import { NavIcon } from './NavIcon';
+
 type Tab = { href: string; label: string };
 
 const T: Record<string, Tab> = {
@@ -75,6 +77,9 @@ export function BottomNav({
           aria-label={t.href === '/chat' && chatUnread > 0 ? `${t.label}, ${chatUnread} sin leer` : undefined}
         >
           <span className="bnav__mark" aria-hidden />
+          <span className="bnav__ico" aria-hidden>
+            <NavIcon href={t.href} size={22} />
+          </span>
           <span className="bnav__label">{t.label}</span>
           {t.href === '/chat' && chatUnread > 0 ? <span className="bnav__dot" aria-hidden /> : null}
         </Link>
@@ -87,6 +92,13 @@ export function BottomNav({
         onClick={onMore}
       >
         <span className="bnav__mark" aria-hidden />
+        <span className="bnav__ico" aria-hidden>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+            <circle cx="5" cy="12" r="1.25" />
+            <circle cx="12" cy="12" r="1.25" />
+            <circle cx="19" cy="12" r="1.25" />
+          </svg>
+        </span>
         <span className="bnav__label">Más</span>
       </button>
     </nav>

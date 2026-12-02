@@ -351,7 +351,7 @@ function EventsPageInner() {
 
             <section className="mz-tile ev-sum" aria-labelledby="ev-sum-title">
               <div className="mz-tile__head">
-                <h3 id="ev-sum-title">Lo que viene</h3>
+                <h2 id="ev-sum-title">Lo que viene</h2>
               </div>
               <dl className="ev-sum__list">
                 <div>
@@ -373,7 +373,7 @@ function EventsPageInner() {
 
         {rows.length ? (
           <section className="mz-tile ev-listtile" aria-label={revision ? 'Eventos con formatos por autorizar' : pageTitle}>
-            {lead ? <h3 className="ev-listtile__title">Después</h3> : null}
+            {lead ? <h2 className="ev-listtile__title">Después</h2> : null}
             {groups.map((g) => (
               <div key={g.key} className="ev-group">
                 {g.title ? <h3 className="ev-group__title">{g.title}</h3> : null}

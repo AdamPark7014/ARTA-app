@@ -379,7 +379,6 @@ export function MessageItem({
                   type="button"
                   className={`chat-reaction${me ? ' is-mine' : ''}`}
                   data-tip={who}
-                  aria-label={who}
                   aria-pressed={me}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -388,6 +387,7 @@ export function MessageItem({
                 >
                   <span className="chat-reaction__emoji">{r.emoji}</span>
                   <span className="chat-reaction__count">{r.count}</span>
+                  <span className="sr-only">, {who}</span>
                 </button>
               );
             })}

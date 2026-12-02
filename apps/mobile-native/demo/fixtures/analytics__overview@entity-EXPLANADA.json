@@ -1,0 +1,31 @@
+{
+  "entity": "EXPLANADA",
+  "kpis": {
+    "pendingAuthorized": 0,
+    "openTasks": 0,
+    "overdueTasks": 0,
+    "poPipelineAmount": 0
+  },
+  "poStates": [],
+  "upcoming": [
+    {
+      "id": "c159b2f535555db3effcb05ba",
+      "name": "Eco de Volcanes · Gira 2026",
+      "artist": "Eco de Volcanes",
+      "startsAt": "2026-10-31T03:00:00.000Z",
+      "status": "ACTIVE",
+      "avgProgress": 0
+    }
+  ],
+  "eventHealth": [
+    {
+      "id": "c159b2f535555db3effcb05ba",
+      "name": "Eco de Volcanes · Gira 2026",
+      "artist": "Eco de Volcanes",
+      "startsAt": "2026-10-31T03:00:00.000Z",
+      "status": "ACTIVE",
+      "avgProgress": 0,
+      "reviewChecklists": 0
+    }
+  ]
+}

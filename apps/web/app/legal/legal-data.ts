@@ -6,7 +6,7 @@
  * eventos y recintos); Arta Producciones es la primera y presta su nombre. Mismos
  * datos de empresa que el aviso oficial de NEXARA (nexara.com.mx/legal/privacidad).
  */
-export const PUBLISHER = 'NEW ENGINEERING EXPERTISE AND RESOURCE ADVANCEMENT S.A. DE C.V.';
+export const PUBLISHER = 'New Engineering Expertise and Resource Advancement, S.A. de C.V.';
 export const PUBLISHER_SHORT = 'NEXARA';
 export const PUBLISHER_ADDRESS =
   'Ignacio Allende 512 local 2, Santiago Momoxpan, San Pedro Cholula, Puebla, C.P. 72775';

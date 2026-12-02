@@ -74,8 +74,8 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     await expect(chips.getByRole('button', { name: /^Vencidas/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(chips.getByRole('button', { name: /^Pendientes/ })).toHaveAttribute('aria-pressed', 'false');
     // Solo la vencida queda en la lista; el título abre la tarea arriba.
-    await expect(page.getByRole('button', { name: 'Abrir Cotizar luces' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Abrir Rider de audio' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Cotizar luces/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Rider de audio/ })).toHaveCount(0);
   });
 
   test('/tasks?nueva=1 deja el alta abierta con el cursor en el título', async ({ page, baseURL }) => {

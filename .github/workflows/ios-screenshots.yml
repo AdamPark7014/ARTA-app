@@ -555,6 +555,22 @@ jobs:
           echo "validas=$VALIDAS" >> "$GITHUB_OUTPUT"
           exit 0
 
+      # Copia chica de cada captura en el log (JPEG en base64), para revisarlas desde donde no se pueden bajar
+      # artefactos. No cambia las capturas de la tienda.
+      - name: Capturas en el log (vista previa)
+        if: ${{ always() }}
+        run: |
+          set +e
+          mkdir -p build/preview
+          for f in build/ios-screenshots/*.png; do
+            [ -f "$f" ] || continue
+            n="$(basename "$f" .png)"
+            sips -s format jpeg -s formatOptions 70 -Z 1400 "$f" --out "build/preview/$n.jpg" >/dev/null
+            echo "=====CAPTURA-INICIO $n"
+            base64 -i "build/preview/$n.jpg" | fold -w 4000
+            echo "=====CAPTURA-FIN $n"
+          done
+
       - name: Subir capturas
         if: ${{ always() }}
         uses: actions/upload-artifact@v4

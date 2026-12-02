@@ -638,6 +638,19 @@ enum TaskInfo {
     }
 
     /// Mismo texto que la web: qué tan atendida está la tarea.
+    /// `taskStateLabel` de la web: lo normal (en curso, sin abrir, vista) va en gris dentro del renglón
+    /// (`plain`); lo que pide atención, en píldora.
+    static func webState(_ task: ArtaTask) -> (label: String, tone: PillTone, plain: Bool)? {
+        if task.isDone { return nil }
+        if task.isPendingApproval { return ("Por aprobar", .accent, false) }
+        if task.status == "BLOCKED" { return ("Bloqueada", .warn, false) }
+        if let note = task.rejectionNote, !note.isEmpty, task.status == "OPEN" { return ("Pidieron cambios", .warn, false) }
+        if task.allAssigneeIds.isEmpty { return ("Sin responsable", .neutral, false) }
+        if task.status == "IN_PROGRESS" { return ("En curso", .neutral, true) }
+        if task.seenAt == nil { return ("Sin abrir", .neutral, true) }
+        return ("Vista, sin avance", .neutral, true)
+    }
+
     static func engagement(_ task: ArtaTask) -> (String, PillTone)? {
         if task.isDone { return ("Hecha", .ok) }
         if task.isPendingApproval { return ("Por aprobar", .warn) }
@@ -682,12 +695,13 @@ enum DueBucket: Int, CaseIterable {
     var title: String {
         switch self {
         case .overdue: return "Vencidas"
-        case .today: return "Hoy"
-        case .tomorrow: return "Mañana"
+        // Los mismos grupos y palabras que la web (`BUCKET_LABEL`): mañana cae en «Esta semana».
+        case .today: return "Para hoy"
+        case .tomorrow: return "Esta semana"
         case .week: return "Esta semana"
-        case .later: return "Después"
+        case .later: return "Más adelante"
         case .someday: return "Sin fecha"
-        case .done: return "Completadas"
+        case .done: return "Hechas"
         }
     }
 
@@ -697,7 +711,6 @@ enum DueBucket: Int, CaseIterable {
         let n = MDate.daysFromToday(day)
         if n < 0 { return .overdue }
         if n == 0 { return .today }
-        if n == 1 { return .tomorrow }
         if n <= 7 { return .week }
         return .later
     }

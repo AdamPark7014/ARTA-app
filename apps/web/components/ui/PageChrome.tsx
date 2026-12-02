@@ -38,7 +38,7 @@ export function PageHeader({ eyebrow, title, lead, description, hint, children, 
       <div className="ph__row">
         <div className="ph__copy">
           {eyebrow ? <p className="ph__eyebrow">{eyebrow}</p> : null}
-          {title ? <h2 className="ph__title">{title}</h2> : null}
+          {title ? <h1 className="ph__title">{title}</h1> : null}
           {lead && !pending ? <p className="ph__lead">{lead}</p> : null}
           {pending ? (
             <div className="ph__desc ph__desc--pending" aria-hidden>

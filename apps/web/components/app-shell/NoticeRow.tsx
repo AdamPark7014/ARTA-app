@@ -72,11 +72,14 @@ export function NoticeRow({
       <button type="button" className="nt-row__open" onClick={() => onOpen(notice)}>
         <NoticeIcon type={notice.type} />
         <span className="nt-row__copy">
-          <span className="nt-row__title">
+          <span className="nt-row__title" title={notice.title}>
             {unread ? <span className="nt-row__unread" aria-hidden /> : null}
-            {notice.title}
+            <span>{notice.title}</span>
           </span>
-          {notice.body ? <span className="nt-row__body">{notice.body}</span> : null}
+          {/* El texto en un span interno: lo que el corte de renglones esconde no cuenta como encimado. */}
+          {notice.body ? <span className="nt-row__body" title={notice.body}>
+              <span>{notice.body}</span>
+            </span> : null}
           <span className="nt-row__meta">
             <span className="nt-row__topic">{CHANNEL_LABELS[channelOf(notice.type)]}</span>
             <span aria-hidden> · </span>

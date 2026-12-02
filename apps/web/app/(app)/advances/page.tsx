@@ -572,8 +572,12 @@ function AdvanceRow({
   return (
     <li className={`adv-row ${action ? 'has-action' : ''}`}>
       <button type="button" className="adv-row__main" onClick={onOpen}>
-        <span className="adv-row__title">{titleOf(advance)}</span>
-        {showEvent && advance.event ? <span className="adv-row__event">{advance.event.name}</span> : null}
+        <span className="adv-row__title" title={titleOf(advance)}>
+          {titleOf(advance)}
+        </span>
+        {showEvent && advance.event ? <span className="adv-row__event" title={advance.event.name}>
+            {advance.event.name}
+          </span> : null}
         <span className="adv-row__meta">
           <span>{who}</span>
           <time dateTime={advance.createdAt} title={fullDateTime(advance.createdAt)}>

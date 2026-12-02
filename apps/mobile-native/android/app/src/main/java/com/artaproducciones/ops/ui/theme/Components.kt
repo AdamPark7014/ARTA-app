@@ -562,7 +562,7 @@ fun SegmentedControl(
                     .fillMaxHeight()
                     .width(activeWidth)
                     .then(
-                        if (t.isDark) Modifier.background(t.accentBrush, inner)
+                        if (t.isDark) Modifier.background(t.fill, inner)
                         else Modifier.shadow(2.dp, inner, ambientColor = t.shadow, spotColor = t.shadow).background(t.surface, inner),
                     ),
             )
@@ -616,10 +616,10 @@ fun BrandMark(entity: BizEntity, modifier: Modifier = Modifier) {
             "EXPLANADA",
             modifier = modifier.semantics { contentDescription = entity.brand },
             style = TextStyle(
-                brush = Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC7CCD4), Color(0xFF8E95A0))),
+                color = t.text,
                 fontFamily = InterTight,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
                 letterSpacing = 1.4.sp,
             ),
             maxLines = 1,

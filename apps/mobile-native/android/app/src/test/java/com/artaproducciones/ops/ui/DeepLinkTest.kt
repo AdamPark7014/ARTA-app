@@ -19,7 +19,7 @@ class DeepLinkTest {
         assertEquals(DeepLink.Section(Tab.Inicio), link(""))
         assertEquals(DeepLink.Section(Tab.Chats), link("/chat"))
         assertEquals(DeepLink.Section(Tab.Tareas), link("/tasks"))
-        assertEquals(DeepLink.Section(Tab.Avisos), link("/notifications"))
+        assertEquals(DeepLink.Notices, link("/notifications"))
         assertEquals(DeepLink.SentNotices, link("/notifications?tab=enviados"))
         // Sin la diagonal inicial también se entiende.
         assertEquals(DeepLink.Section(Tab.Tareas), link("tasks"))
@@ -66,7 +66,7 @@ class DeepLinkTest {
         assertEquals(DeepLink.Task("t1"), link("/events/e1?tab=tasks&task=t1"))
         assertEquals(DeepLink.Web("/events/new"), link("/events/new"))
         assertEquals(DeepLink.Web("/events/e1/algo"), link("/events/e1/algo"))
-        assertEquals(DeepLink.Events, link("/events"))
+        assertEquals(DeepLink.Section(Tab.Eventos), link("/events"))
         assertEquals(DeepLink.Web("/events?scope=past"), link("/events?scope=past"))
     }
 

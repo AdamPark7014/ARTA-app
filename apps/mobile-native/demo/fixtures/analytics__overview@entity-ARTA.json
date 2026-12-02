@@ -1,0 +1,63 @@
+{
+  "entity": "ARTA",
+  "kpis": {
+    "pendingAuthorized": 0,
+    "openTasks": 3,
+    "overdueTasks": 0,
+    "poPipelineAmount": 50500
+  },
+  "poStates": [
+    {
+      "key": "no_proof",
+      "count": 1,
+      "amount": 12800,
+      "over7": 0,
+      "oldestDays": 0
+    },
+    {
+      "key": "unauthorized",
+      "count": 1,
+      "amount": 37700,
+      "over7": 0,
+      "oldestDays": 0
+    }
+  ],
+  "upcoming": [
+    {
+      "id": "cbf9b2784b0797342c1629b09",
+      "name": "Noche de Boleros",
+      "artist": "Trío Luna de Plata",
+      "startsAt": "2026-10-10T02:30:00.000Z",
+      "status": "ACTIVE",
+      "avgProgress": 0
+    },
+    {
+      "id": "c72e8945a29563ab6a5da1ece",
+      "name": "Festival Sabores del Valle",
+      "artist": "Varios artistas",
+      "startsAt": "2026-10-16T18:00:00.000Z",
+      "status": "ACTIVE",
+      "avgProgress": 0
+    }
+  ],
+  "eventHealth": [
+    {
+      "id": "cbf9b2784b0797342c1629b09",
+      "name": "Noche de Boleros",
+      "artist": "Trío Luna de Plata",
+      "startsAt": "2026-10-10T02:30:00.000Z",
+      "status": "ACTIVE",
+      "avgProgress": 0,
+      "reviewChecklists": 0
+    },
+    {
+      "id": "c72e8945a29563ab6a5da1ece",
+      "name": "Festival Sabores del Valle",
+      "artist": "Varios artistas",
+      "startsAt": "2026-10-16T18:00:00.000Z",
+      "status": "ACTIVE",
+      "avgProgress": 0,
+      "reviewChecklists": 0
+    }
+  ]
+}

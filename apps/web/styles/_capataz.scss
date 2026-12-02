@@ -1,0 +1,1544 @@
+// Capataz de diseño (01-12-2026). Pedido de Adam: «que parezca una Mac… y que hasta que no tenga 100 de
+// calificación no lo deje salir a producción». Va al final de globals.scss y manda sobre todo lo anterior.
+//
+// La escala de letra, pesos, esquinas y espacios ya la puso scripts/capataz-normaliza.mjs en cada archivo.
+// Aquí van las decisiones que no son de escala, cada una sacada de cómo lo resuelve macOS:
+//
+//   1. Acento del sistema: el botón por omisión es azul (#007AFF), no grafito. Foco con anillo azul.
+//   2. Barra lateral tipo Finder: selección gris suave con el texto en seminegritas, no un bloque negro.
+//   3. Barra de arriba: «Crear» es un botón de barra de herramientas (neutro); el único botón lleno es el de la
+//      pantalla.
+//   4. Monogramas (iniciales) en gris claro con texto oscuro, visibles sobre blanco.
+//   5. Contraste AA en lo pequeño: etiquetas de sección, puesto del usuario, contadores rojos.
+//   6. Teléfono: barra inferior de vidrio claro (como iOS), con la pestaña activa en azul.
+//   7. Movimiento: respeta «reducir movimiento».
+
+$S: 'html[data-entity] .shell.shell--side.shell--side:not(.x)';
+$paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-editor, .sheet-ribbon, .sheet-toolbar, .fsign, .docedit, .pdfedit';
+
+/* ═══ 1 · Acento del sistema ═════════════════════════════════════════════════ */
+
+:is(html, .shell)[data-entity='ARTA'] {
+  --mac-accent: #007aff;
+  --mac-accent-hover: #0a6fe6;
+  --mac-accent-text: #0062cc;
+  --mac-accent-soft: rgba(0, 122, 255, 0.1);
+  --mac-focus: 0 0 0 3px rgba(0, 122, 255, 0.35);
+  --mac-mono-bg: #e5e5ea;
+  --mac-mono-fg: #3a3a3c;
+  --mac-badge: #d70015;
+  --mac-select: rgba(0, 0, 0, 0.075);
+  --focus-ring: #007aff;
+  --mac-glow: 0 0 0 3.5px rgba(0, 122, 255, 0.3);
+}
+
+:is(html, .shell)[data-entity='EXPLANADA'] {
+  --mac-accent: #0a84ff;
+  --mac-accent-hover: #3395ff;
+  --mac-accent-text: #4da3ff;
+  --mac-accent-soft: rgba(10, 132, 255, 0.18);
+  --mac-focus: 0 0 0 3px rgba(10, 132, 255, 0.45);
+  --mac-mono-bg: #3a3a3c;
+  --mac-mono-fg: #f2f2f7;
+  --mac-badge: #d70015;
+  --mac-select: rgba(255, 255, 255, 0.1);
+  --focus-ring: #4da3ff;
+  --mac-glow: 0 0 0 3.5px rgba(10, 132, 255, 0.4);
+}
+
+/* Botón por omisión: azul del sistema con el mismo brillo y sombra corta de _mac. En la tinta sigue blanco. */
+html[data-entity] .btn:not(.ghost):not(.danger):not(:disabled):not([aria-disabled='true']):not(:is(#{$paper} *)):not(
+    :is(.mz-hero, .next-steps, .ev-lead, .tile--ink, .fstrip__item--ink, .tk-ink, .eq-ink, .ad-ink) *
+  ) {
+  background-color: var(--mac-accent);
+  color: #ffffff;
+}
+
+html[data-entity] .btn:not(.ghost):not(.danger):hover:not(:disabled):not([aria-disabled='true']):not(:is(#{$paper} *)):not(
+    :is(.mz-hero, .next-steps, .ev-lead, .tile--ink, .fstrip__item--ink, .tk-ink, .eq-ink, .ad-ink) *
+  ) {
+  background-color: var(--mac-accent-hover);
+}
+
+/* Foco de teclado: anillo azul de macOS en todo lo que se puede tocar (fuera del papel). */
+html[data-entity] :is(a, button, input, select, textarea, [role='button'], [role='tab'], [tabindex]):focus-visible:not(
+    :is(#{$paper} *)
+  ) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ═══ 2 · Barra lateral tipo Finder ══════════════════════════════════════════ */
+
+#{$S} > .sidebar .nav a.active,
+#{$S} > .sidebar .nav a[aria-current='page'] {
+  background: var(--mac-select);
+  color: var(--sb-text);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+/* El icono conserva el color de su módulo, como en Ajustes del Sistema. */
+#{$S} > .sidebar .nav a.active svg {
+  color: inherit;
+}
+
+#{$S} > .sidebar .nav a.active .nav-badge {
+  box-shadow: none;
+}
+
+/* Etiquetas de sección y «Más herramientas»: gris del sistema con 4.5:1 sobre el vidrio. */
+:is(html, .shell)[data-entity='ARTA'] {
+  --sb-faint: rgba(29, 29, 31, 0.66);
+}
+
+:is(html, .shell)[data-entity='EXPLANADA'] {
+  --sb-faint: rgba(245, 245, 247, 0.62);
+}
+
+#{$S} > .sidebar :is(.nav-group-label, .nav-more, .nav-more__text, .user-chip__meta span) {
+  color: var(--sb-faint);
+}
+
+#{$S} > .sidebar .nav-more {
+  font-size: var(--fs-14);
+}
+
+/* ═══ 3 · Barra de arriba ════════════════════════════════════════════════════ */
+
+/* «Crear» como botón de barra de herramientas: blanco con filo de medio punto, el «+» en azul. */
+html[data-entity] .shell.shell .qc__btn {
+  background: var(--card-bg);
+  color: var(--text);
+  box-shadow:
+    0 0 0 0.5px var(--line-strong),
+    0 1px 1.5px rgba(0, 0, 0, 0.06);
+}
+
+html[data-entity] .shell.shell .qc__btn svg {
+  color: var(--mac-accent);
+}
+
+html[data-entity] .shell.shell .qc__btn:hover {
+  background: var(--hover-strong);
+  filter: none;
+}
+
+/* ═══ 4 · Monogramas ═════════════════════════════════════════════════════════ */
+
+html[data-entity] .shell :is(.av-stack__face, .user-chip__avatar, .chat-avatar):not(:has(img)) {
+  background: var(--mac-mono-bg);
+  box-shadow: none;
+  color: var(--mac-mono-fg);
+}
+
+#{$S} > .sidebar .user-chip__avatar {
+  background: var(--mac-mono-bg);
+  color: var(--mac-mono-fg);
+}
+
+/* ═══ 5 · Contadores ═════════════════════════════════════════════════════════ */
+
+html[data-entity] :is(.nav-badge, .notif-badge) {
+  background: var(--mac-badge);
+  color: #ffffff;
+}
+
+/* ═══ 6 · Teléfono ═══════════════════════════════════════════════════════════ */
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .bnav {
+    border: 0;
+    background: var(--layer-bg);
+    box-shadow: var(--layer-shadow);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+  }
+
+  /* Como la barra de iOS 26 y las apps: las pestañas en el color del texto; la activa en azul. */
+  html[data-entity] .shell.shell .bnav .bnav__tab {
+    color: var(--text);
+  }
+
+  html[data-entity] .shell.shell .bnav .bnav__tab.is-on {
+    background: var(--mac-accent-soft);
+    color: var(--mac-accent-text);
+  }
+
+  html[data-entity] .shell.shell .bnav__dot {
+    background: var(--mac-badge);
+    box-shadow: 0 0 0 2px var(--card-bg);
+  }
+
+  /* «+», buscador y campana: los tres círculos iguales; el «+» lleva el azul en el icono, no de fondo. */
+  html[data-entity] .shell.shell :is(.qc__btn, .notif-btn, .topbar-search-btn) {
+    background: var(--card-bg);
+    color: var(--text);
+  }
+}
+
+/* ═══ 7 · Movimiento ═════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-entity] *,
+  html[data-entity] *::before,
+  html[data-entity] *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ═══ 8 · Pestañas del evento: segmentado de macOS ═══════════════════════════
+   Riel gris con pastilla blanca (NSSegmentedControl), como el resto de segmentados. La tinta negra era el
+   elemento más pesado de la pantalla y competía con «Lo siguiente». */
+
+html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop.event-tabs__desktop {
+  padding: 2px;
+  gap: 0;
+  border-radius: 8px;
+  background: var(--seg-bg);
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop .tab-bar__btn {
+  min-height: 32px;
+  border-radius: 6px;
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar__btn.is-active.is-active {
+  background: var(--seg-on-bg);
+  box-shadow: var(--cz-shadow-control);
+  color: var(--text);
+  --focus-ring: var(--mac-accent);
+}
+
+html[data-entity] .ev-detail .event-tabs .tab-bar__btn.is-active.is-active .tab-bar__count {
+  background: var(--fill-soft);
+  color: var(--text);
+}
+
+/* ═══ 9 · Resumen del evento: una sola tinta ═════════════════════════════════
+   Con «Lo siguiente» en tinta, la primera cifra ya no va en tinta. _color la volvía a pintar oscura y dejaba
+   su texto oscuro encima: «Formatos 68 %» no se leía (1.02:1). */
+
+html[data-entity] .next-steps:not(.next-steps--ok) ~ * .tiles > .tile.tile:first-child:not(.mz-skel),
+html[data-entity] .next-steps:not(.next-steps--ok) ~ .tiles > .tile.tile:first-child:not(.mz-skel) {
+  background: var(--card-bg);
+  box-shadow: var(--cz-shadow-card);
+  color: var(--text);
+}
+
+/* ═══ 10 · Pesos: tres y nada más (400 · 500 · 600) ══════════════════════════ */
+
+html[data-entity] :is(strong, b, th, h1, h2, h3, h4, h5, h6):not(:is(#{$paper} *)) {
+  font-weight: 600;
+}
+
+/* ═══ 11 · Cuatro sombras ════════════════════════════════════════════════════
+   control (botones y pastillas) · tarjeta · capa (menús, ventanas) · cuadro de icono. Nada más. */
+
+:is(html, .shell)[data-entity='ARTA'] {
+  --cz-shadow-control: 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 1px 1.5px rgba(0, 0, 0, 0.06);
+  --cz-shadow-card: 0 0 0 0.5px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 14px rgba(0, 0, 0, 0.035);
+  --cz-shadow-icon: inset 0 0.5px 0 rgba(255, 255, 255, 0.3);
+  --mac-card: var(--cz-shadow-card);
+  --mac-card-hover: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.05), 0 12px 28px rgba(0, 0, 0, 0.07);
+}
+
+:is(html, .shell)[data-entity='EXPLANADA'] {
+  --cz-shadow-control: 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 1px 1.5px rgba(0, 0, 0, 0.3);
+  --cz-shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.25);
+  --cz-shadow-icon: inset 0 0.5px 0 rgba(255, 255, 255, 0.2);
+  --mac-card: var(--cz-shadow-card);
+}
+
+/* Barra lateral: el filo ya es un borde; la sombra interior sobraba. */
+#{$S} > .sidebar {
+  box-shadow: none;
+}
+
+/* Pastillas y botones de barra: la sombra de control. */
+#{$S} > .sidebar .entity-switch button.active,
+html[data-entity] .shell.shell .qc__btn,
+html[data-entity] .btn.ghost:not(:disabled),
+html[data-entity] .seg__btn.is-on,
+html[data-entity] .seg :is(button, a).is-on {
+  box-shadow: var(--cz-shadow-control);
+}
+
+/* Cuadros de color de los módulos (barra lateral y barra de arriba): un solo brillo interior. */
+#{$S} > .sidebar .nav a svg,
+#{$S} > .sidebar .nav a.active svg,
+html[data-entity] .shell .topbar-mod {
+  box-shadow: var(--cz-shadow-icon);
+}
+
+/* Mosaicos de tinta y tarjetas: la sombra de tarjeta. */
+html[data-entity] :is(.mz-hero, .tiles > .tile, .fstrip .fstrip__item, .next-steps, .ev-lead, .tk-ink, .eq-ink, .ad-ink, .mz-tile):not(.mz-skel) {
+  box-shadow: var(--cz-shadow-card);
+}
+
+/* Contador sobre la campana: el anillo es borde, no sombra. */
+html[data-entity] .shell .notif-badge {
+  box-shadow: none;
+  outline: 2px solid var(--bg);
+}
+
+/* Botón por omisión: brillo y sombra de control (antes cuatro variantes). */
+html[data-entity] .btn:not(.ghost):not(.danger):not(:disabled):not([aria-disabled='true']):not(:is(#{$paper} *)) {
+  box-shadow: var(--cz-shadow-control);
+}
+
+html[data-entity] .btn:not(.ghost):not(.danger):hover:not(:disabled):not([aria-disabled='true']) {
+  box-shadow: var(--cz-shadow-control);
+}
+
+/* ═══ 12 · Contraste en la barra lateral (sin depender de variables que otra capa redefine) ═══ */
+
+html[data-entity='ARTA'] .shell .sidebar :is(.nav-group-label, .nav-group-label span, .nav-more, .nav-more__text, .user-chip__meta span) {
+  color: rgba(29, 29, 31, 0.66);
+}
+
+html[data-entity='EXPLANADA'] .shell .sidebar :is(.nav-group-label, .nav-group-label span, .nav-more, .nav-more__text, .user-chip__meta span) {
+  color: rgba(245, 245, 247, 0.62);
+}
+
+/* ═══ 13 · Azul con contraste AA ═════════════════════════════════════════════
+   #007AFF con letra blanca de 13 px da 4.0:1. El azul de los botones de apple.com (#0071E3) da 4.7:1: ese.
+   Plano, sin el brillo de arriba, como en apple.com. */
+
+:is(html, .shell)[data-entity='ARTA'] {
+  --mac-accent: #0071e3;
+  --mac-accent-hover: #0064c8;
+}
+
+:is(html, .shell)[data-entity='EXPLANADA'] {
+  --mac-accent: #0071e3;
+  --mac-accent-hover: #0a7cf0;
+}
+
+html[data-entity] .btn:not(.ghost):not(.danger):not(:disabled):not([aria-disabled='true']):not(:is(#{$paper} *)):not(
+    :is(.mz-hero, .next-steps, .ev-lead, .tile--ink, .fstrip__item--ink, .tk-ink, .eq-ink, .ad-ink) *
+  ) {
+  background-image: none;
+}
+
+/* ═══ 14 · Barra lateral: contraste y contador, con la fuerza de la barra ═══ */
+
+#{$S} > .sidebar :is(.nav-group-label, .nav-group-label span, .nav-more, .nav-more__text, .user-chip__meta span, .sidebar-brand__word small) {
+  color: var(--cz-sb-faint);
+}
+
+:is(html, .shell)[data-entity='ARTA'] {
+  --cz-sb-faint: rgba(29, 29, 31, 0.66);
+}
+
+:is(html, .shell)[data-entity='EXPLANADA'] {
+  --cz-sb-faint: rgba(245, 245, 247, 0.66);
+}
+
+#{$S} > .sidebar .nav-badge,
+#{$S} .notif-badge {
+  background: var(--mac-badge);
+  color: #ffffff;
+}
+
+/* Atajo «Ctrl K» del buscador y etiquetas de la barra inferior: gris con 4.5:1. */
+html[data-entity] .shell .topbar-search .topbar-search__kbd {
+  color: var(--muted);
+}
+
+/* ═══ 15 · Objetivos de toque ════════════════════════════════════════════════
+   Escritorio: nada que se pueda apretar mide menos de 24 px de alto (WCAG 2.2, 2.5.8).
+   Teléfono: 44 (HIG de iOS). */
+
+@media (min-width: 769px) {
+  html[data-entity] .shell :is(.topbar-crumb, .eq-row__name, .oc-paydays__edit, .st-order button) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+
+  /* Enlaces de texto en tablas: renglón de 24 sin perder su «…» (inline-flex rompía el corte y el texto se
+     metía en la columna de al lado). Los nombres de grupo, campaña y proveedor van en la sección 16. */
+  html[data-entity] .shell .fin-event {
+    line-height: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-entity] .shell :is(
+      .topbar-brand,
+      .eq-row__name,
+      .fin-event,
+      .fin-who__name,
+      .grp-row__name,
+      .cmps-row__link,
+      .cal-ink__name,
+      .st-order button,
+      .st-block__main,
+      .chat-nav__item,
+      .oc-vendor,
+      .oc-paydays__edit
+    ) {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html[data-entity] .shell.shell :is(.seg__btn, .seg :is(button, a)) {
+    min-height: 44px;
+  }
+
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop .tab-bar__btn {
+    min-height: 44px;
+  }
+
+  html[data-entity] .shell.shell :is(input.field, input.oc-search, input.tk-compose__title, .oc-search, select.field) {
+    min-height: 44px;
+  }
+
+  /* Con miga, el título de la ventana se va de la vista pero se queda para el lector de pantalla. */
+  html[data-entity] .shell .topbar-crumb ~ .topbar-title {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* ═══ 16 · Títulos completos ═════════════════════════════════════════════════
+   Un nombre de evento cortado a la mitad no dice cuál es. Los títulos de renglón se envuelven en las líneas que
+   necesiten; las líneas de detalle se cortan con «…» y enseñan el texto completo al pasar (title), como Finder. */
+
+html[data-entity] .shell :is(
+    .mz-row__title,
+    .ev-row__name,
+    .tk-row__title,
+    .cal-day__name,
+    .ev-head__title,
+    .grp-row__name,
+    .cmps-row__link,
+    .fin-who__name,
+    .cal-ink__name
+  ) {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  -webkit-box-orient: initial;
+}
+
+/* Enlaces: se envuelven completos y cada renglón mide 24, para que el toque llegue a 24 en escritorio. */
+html[data-entity] .shell :is(.grp-row__name, .cmps-row__link, .fin-who__name, .cal-ink__name) {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 24px;
+}
+
+/* ═══ 17 · Iconos: un trazo y cuatro tamaños ═════════════════════════════════
+   Los iconos dibujados a mano venían con trazos de 1.3 a 2.6. Como en Linear y SF Symbols, un solo grosor visible
+   (1.25 px en pantalla). Tamaños: 12 (en línea con texto chico), 16 (normal), 20 (barra), 22 (cuadro de módulo). */
+
+$icon: ':is([width="11"], [width="12"], [width="13"], [width="14"], [width="15"], [width="16"], [width="17"], [width="18"], [width="20"], [width="22"], [width="24"])';
+
+/* Trazo que no escala: mismo grosor en pantalla (1.25 px) sea cual sea la rejilla del dibujo (16, 20 o 24). Solo
+   iconos (por su tamaño declarado); los anillos y gráficas llevan su propio grosor. */
+html[data-entity] .shell svg#{$icon}:not(:is(#{$paper} *)) :is(path, line, circle, rect, polyline, polygon, ellipse) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25px;
+}
+
+html[data-entity] .shell :is(.sidebar-rail-btn, .icon-btn, .qc__btn, .sidebar-close) > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* El chip de evento del mes solo es control en escritorio; en teléfono es un punto y se toca el día. */
+@media (min-width: 769px) {
+  html[data-entity] .shell .mcal__chip.mcal__chip {
+    min-height: 24px;
+  }
+}
+
+/* ═══ 18 · Afinación de la vuelta 4 ══════════════════════════════════════════ */
+
+/* Auditorio: etiquetas de la barra inferior y pastilla roja con 4.5:1 sobre carbón. */
+@media (max-width: 768px) {
+  html[data-entity='EXPLANADA'] .shell.shell .bnav .bnav__tab {
+    color: #f5f5f7;
+  }
+
+  html[data-entity='EXPLANADA'] .shell.shell .bnav .bnav__tab.is-on {
+    color: #8cc4ff;
+  }
+
+  html[data-entity] .shell .topbar-crumb {
+    min-height: 44px;
+  }
+
+  html[data-entity] .shell .fin-event {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+html[data-entity='EXPLANADA'] :is(.pill--review, .pill--danger, .pill--error, .pill--stop, .badge.danger):not(:is(#{$paper} *)) {
+  color: #ff8a80;
+}
+
+html[data-entity='EXPLANADA'] .shell.shell .topbar-search .topbar-search__kbd {
+  color: #b4b4bb;
+}
+
+/* Cuadro de módulo de la barra de arriba y mosaicos de tinta: las sombras del sistema. */
+#{$S} .topbar-mod.topbar-mod {
+  box-shadow: var(--cz-shadow-icon);
+}
+
+html[data-entity] :is(.mz-hero, .tiles > .tile:first-child, .fstrip .fstrip__item:first-child, .fstrip .fstrip__item.is-on, .next-steps:not(.next-steps--ok), .ev-lead, .tk-ink, .eq-ink, .ad-ink):not(.mz-skel):not(.x) {
+  box-shadow: var(--cz-shadow-card);
+}
+
+/* Títulos de grupo en Órdenes: completos. */
+html[data-entity] .shell .grp-row__in .grp-row__name.grp-row__name {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+/* Iconos chicos del chat: 12. */
+html[data-entity] .shell :is(.chat-msg__flag, .chat-row__muted) svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Studio: separación en la rejilla y enlaces de 24. */
+html[data-entity] .st-page {
+  --st-gap: 16px;
+}
+
+html[data-entity] .shell :is(.st-pagelink, .st-preview__open) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+html[data-entity] .st-home__row.is-off .st-home__open strong {
+  opacity: 0.72;
+}
+
+/* Atajo del buscador en el Auditorio, con la fuerza de _mac. */
+#{$S} .topbar-search .topbar-search__kbd {
+  color: var(--muted);
+}
+
+html[data-entity='EXPLANADA'] .shell.shell--side.shell--side:not(.x) .topbar-search .topbar-search__kbd {
+  color: #b4b4bb;
+}
+
+/* Hoy en la tira de días: el rojo va en el número, sin halo (una sombra de color era la quinta sombra). */
+html[data-entity] .mz-day.is-today.is-today {
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .bnav__dot {
+    box-shadow: none;
+    outline: 2px solid var(--card-bg);
+  }
+}
+
+/* Iconos del chat y de Tareas en la escala: 12 · 16 · 20. */
+html[data-entity] .shell :is(.chat-section__add, .chat-reaction--add, .chat-nav__item, .chat-avatar--general) svg {
+  width: 16px;
+  height: 16px;
+}
+
+html[data-entity] .shell .chat-tool svg {
+  width: 20px;
+  height: 20px;
+}
+
+html[data-entity] .shell .tk-check__dot svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Calendario en teléfono: el nombre y la hora del siguiente evento son dos toques de 44, uno bajo otro (antes la
+   hora se metía 10 px debajo del nombre con margen negativo). */
+@media (max-width: 768px) {
+  html[data-entity] .shell .cal-ink .cal-ink__when {
+    margin: 0;
+  }
+}
+
+html[data-entity] .shell .chat-send svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ═══ 19 · Barra inferior como la de iOS ═════════════════════════════════════
+   Icono de 22 sobre la etiqueta de 11, sin pastilla de fondo: la pestaña activa se pinta en azul. */
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .bnav {
+    padding: 4px 8px;
+    border-radius: 999px;
+  }
+
+  html[data-entity] .shell.shell .bnav .bnav__tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 4px 0;
+    border-radius: 999px;
+  }
+
+  html[data-entity] .shell.shell .bnav .bnav__tab.is-on {
+    background: var(--mac-accent-soft);
+    font-weight: 600;
+  }
+
+  html[data-entity] .shell .bnav .bnav__ico {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+  }
+
+  html[data-entity] .shell .bnav .bnav__ico svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  html[data-entity] .shell.shell .bnav .bnav__label {
+    font-size: 11px;
+    line-height: 13px;
+  }
+
+  html[data-entity] .shell.shell .bnav__dot {
+    top: 4px;
+    right: calc(50% - 16px);
+  }
+}
+
+@media (min-width: 769px) {
+  html[data-entity] .shell .bnav__ico {
+    display: none;
+  }
+}
+
+/* El monograma de la cuenta vive en su cara (.account__face), no en el botón. */
+html[data-entity] .shell.shell--side.shell--side:not(.x) .account__face.account__face {
+  background: var(--mac-mono-bg);
+  box-shadow: none;
+  color: var(--mac-mono-fg);
+}
+
+/* ═══ 20 · Chat como Mensajes ════════════════════════════════════════════════
+   La conversación abierta se marca con la selección gris de macOS (como la barra lateral), no con un bloque
+   negro. Los no leídos van en azul, como en Mensajes y Mail. */
+
+html[data-entity] .chat .chat-row.is-active.is-active,
+html[data-entity] .chat .chat-row.is-active.is-active:hover {
+  background: var(--mac-select);
+  color: var(--text);
+}
+
+html[data-entity] .chat .chat-row.is-active.is-active .chat-row__name {
+  color: var(--text);
+}
+
+html[data-entity] .chat .chat-row.is-active.is-active :is(.chat-row__preview, .chat-row__time, .chat-row__muted) {
+  color: var(--muted);
+}
+
+html[data-entity] .chat .chat-row.is-active.is-active :is(.chat-avatar, .chat-stack .chat-avatar) {
+  background: var(--mac-mono-bg);
+  color: var(--mac-mono-fg);
+}
+
+html[data-entity] .chat .chat-nav__item.is-active.is-active {
+  border-color: transparent;
+  background: var(--mac-select);
+  color: var(--text);
+}
+
+html[data-entity] .chat .chat-nav__item.is-active.is-active svg {
+  color: currentColor;
+}
+
+html[data-entity] .chat :is(.chat-row__badge, .chat-nav__badge) {
+  background: var(--mac-accent);
+  color: #ffffff;
+}
+
+/* ═══ 21 · Campos de texto: foco azul ═════════════════════════════════════════
+   El filo se queda como está: con 3:1 contra el fondo (WCAG 1.4.11); uno gris claro como el de macOS no lo cumple.
+   Al enfocar, anillo azul. */
+
+html[data-entity] :is(.field, input.field, select.field, textarea.field):focus:not(:is(#{$paper} *)) {
+  border-color: var(--mac-accent);
+  box-shadow: var(--mac-glow);
+}
+
+/* ═══ 22 · El acento es azul en todo el sistema ══════════════════════════════
+   Interruptores encendidos, filtros elegidos, casillas, resultado activo del buscador: en macOS todo lo que está
+   «encendido» lleva el color de acento. Se cambia el token y lo siguen todas las capas. La tinta (grafito) se
+   queda solo en los mosaicos de cifra. */
+
+:is(html, .shell)[data-entity] {
+  --accent-fill: var(--mac-accent);
+  --accent-hover: var(--mac-accent-hover);
+  --on-accent: #ffffff;
+}
+
+/* Studio: la página elegida en la lista es selección de lista de fuente (gris), no un botón. */
+html[data-entity] .st-block.is-selected.is-selected {
+  background: var(--mac-select);
+  color: var(--text);
+}
+
+html[data-entity] .st-block.is-selected.is-selected :is(.st-block__main span, .st-block__fixed, .st-order button) {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* §23 · Campos en teléfono a 16 px: con menos, Safari de iPhone acerca la página al tocarlos.
+   La escala del panel bajó el cuerpo a 15; los campos se quedan en 16 (como en iOS, donde el teclado
+   no hace zoom porque el campo ya mide 17). El papel conserva su propia letra. */
+@media (max-width: 768px) {
+  html
+    :is(
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='hidden'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']),
+      select,
+      textarea,
+      [contenteditable='true'],
+      [contenteditable='']
+    ):not(:is(#{$paper} *)) {
+    font-size: 16px !important;
+  }
+}
+
+/* ═══ §24 · Segunda vuelta del capataz: pestañas internas, entrada, avisos y capas abiertas ═══════════════════ */
+
+/* Menús y buscador: material opaco. Con vidrio (82 % y aun 97 %) el texto blanco de la portada se transparentaba
+   como fantasma bajo los renglones; un menú de macOS se lee limpio. */
+html[data-entity] .shell.shell :is(.qc__menu, .account__menu, .notif-panel, .topbar-search__results) {
+  background: #fafafc;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-entity='EXPLANADA'] .shell.shell :is(.qc__menu, .account__menu, .notif-panel, .topbar-search__results) {
+  background: #2a2a2e;
+}
+/* Renglón activo del buscador y de los menús: el azul del sistema, con el detalle en blanco pleno (AA). */
+html[data-entity] .shell.shell :is(.topbar-search__item.is-active, .topbar-search__item:hover, .qc__item:is(:hover, :focus-visible), .account__item:is(:hover, :focus-visible)) {
+  background: var(--mac-accent);
+  color: #fff;
+}
+html[data-entity] .shell.shell :is(.topbar-search__item.is-active, .topbar-search__item:hover) :is(small, .topbar-search__copy small, svg) {
+  color: #fff;
+  opacity: 1;
+}
+
+/* Botones de contorno sobre tinta (Boletera, Campaña): texto claro sobre tinta, nunca blanco sobre blanco. */
+html[data-entity] .shell.shell .ink-sum .ink-sum__actions .btn.ghost.ghost {
+  border: 1px solid color-mix(in srgb, var(--tile-ink-fg, #fff) 32%, transparent);
+  background: transparent;
+  box-shadow: none;
+  color: var(--tile-ink-fg, #fff);
+}
+html[data-entity] .shell.shell .ink-sum .ink-sum__actions .btn.ghost.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tile-ink-fg, #fff) 12%, transparent);
+}
+
+/* Avisos: iconos de 16. */
+html[data-entity] .nt-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Letra fuera de escala que quedaba: nombres de archivo y el guion de «sin responsable». */
+html[data-entity] .shell.shell :is(.file-row__name, .tk-row__nobody) {
+  font-size: 15px;
+}
+
+/* Celdas editables de Campaña y Convenios: objetivo de 24 px en escritorio. */
+@media (min-width: 769px) {
+  html[data-entity] .shell.shell :is(.campaign-table, .convenios-table, .dtable) input.cell {
+    min-height: 24px;
+  }
+  html[data-entity] .shell.shell .bol-sheet__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+}
+
+/* «⋯» de renglón en teléfono: 44 × 44. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .tk-menu__btn.icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Auditorio (oscuro): grises secundarios con AA sobre los cuadros elevados. */
+html[data-entity='EXPLANADA'] .shell.shell :is(.tile__sub, .ev-pins__sub) {
+  color: #a8a8b0;
+}
+html[data-entity='EXPLANADA'] .shell.shell .ev-row__month {
+  color: #c2c2c8;
+}
+
+/* Entrada: el lema en el mayor tamaño de la escala; los enlaces del pie con objetivo de 24 px. */
+html .lg-brand__tagline.lg-brand__tagline {
+  font-size: 34px;
+  letter-spacing: -0.6px;
+  line-height: 40px;
+}
+html .lg-brand__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Cajón del menú en teléfono (iOS): iconos de 22, cerrar y Arta/Auditorio con toque de 44. */
+@media (max-width: 768px) {
+  #{$S} > .sidebar .nav a > svg,
+  #{$S} > .sidebar .nav a :is(.nav-ico, .nav__ico) svg {
+    width: 22px;
+    height: 22px;
+  }
+  #{$S} > .sidebar :is(.sidebar-close, .entity-switch button, .nav-group-label, .icon-btn) {
+    min-height: 44px;
+  }
+  #{$S} > .sidebar .sidebar-close {
+    min-width: 44px;
+  }
+}
+
+/* Sombras: el control segmentado, la perilla del interruptor y los días marcados usan la sombra de control. */
+html[data-entity] .shell.shell :is(.seg__btn.is-on, .eq-switch__knob) {
+  box-shadow: var(--cz-shadow-control);
+}
+html[data-entity] .shell.shell .eq-day.is-on {
+  box-shadow: none;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
+/* Pie de las cifras (Dinero del evento): dos datos cortos; se leen completos. */
+html[data-entity] .shell.shell .fstrip__sub {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+
+@media (max-width: 768px) {
+  /* Proveedor de la OC: nombre arriba y rubro abajo, como un renglón de iOS (el toque de 44 lo había puesto en fila). */
+  html[data-entity] .shell.shell .oc-vendor {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100%;
+    text-align: left;
+  }
+  html[data-entity] .shell.shell .oc-vendor > * {
+    max-width: 100%;
+  }
+
+  /* Pestañas del evento: el segmentado llena el ancho, sin cola gris. */
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop.event-tabs__desktop {
+    display: flex;
+    width: 100%;
+  }
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop .tab-bar__btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+/* Interruptores: encendido en el azul del sistema con perilla blanca (NSSwitch). El negro se leía como apagado. */
+html[data-entity] .shell.shell :is(.eq-switch-row.is-on, .eq-mini-switch.is-on) .eq-switch {
+  background: var(--mac-accent);
+  border-color: var(--mac-accent);
+}
+html[data-entity] .shell.shell :is(.eq-switch-row.is-on, .eq-mini-switch.is-on) .eq-switch__knob {
+  background: #fff;
+}
+
+/* Buscador en teléfono: la lista ocupa el alto de la pantalla, pero los renglones van arriba, juntos. */
+html[data-entity] .shell.shell .topbar-search__results {
+  align-content: start;
+}
+
+/* El campo del buscador va dentro de su píldora, que ya enseña el foco: sin segundo marco cuadrado adentro. */
+html[data-entity] .shell.shell .topbar-search__input:focus-visible {
+  outline: none;
+}
+
+/* ═══ §25 · Teléfono como iOS ══════════════════════════════════════════════════════════════════════════════
+   Adam (02-12): en el teléfono las tarjetas estaban enormes y no se parecían a una app. iOS agrupa en tarjetas a
+   16 px de la orilla, con relleno de 16, planas (sin degradados) y cifras de 28 como mucho (Large Title es 34 y es
+   solo el título de la pantalla). El capataz lo mide en cada pantalla del teléfono. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .content {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  /* Tarjetas de tinta y de cifras: planas y compactas. */
+  html[data-entity] .shell.shell.shell.shell.shell :is(
+      .tile,
+      .fstrip__item,
+      .tk-ink,
+      .eq-ink,
+      .mz-hero,
+      .ev-lead,
+      .next-steps,
+      .ink-sum,
+      .nt-ink,
+      .cal-ink,
+      .wt-ink,
+      .eq-tile,
+      .mz-fig
+    ) {
+    background-image: none;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  html[data-entity] .shell.shell :is(.tile, .fstrip__item, .tk-ink, .eq-ink, .ink-sum, .nt-ink, .cal-ink, .wt-ink, .next-steps) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  html[data-entity] .shell.shell :is(.mz-hero, .ev-lead) {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  html[data-entity] .shell.shell :is(.mz-hero, .ev-lead)::before,
+  html[data-entity] .shell.shell :is(.mz-hero, .ev-lead)::after {
+    display: none;
+  }
+
+  /* Cifras: 28 como máximo. */
+  html[data-entity] .shell.shell :is(
+      .cal-ink__value,
+      .eq-ink__value,
+      .ink-sum__value,
+      .nt-ink__value,
+      .fstrip__value,
+      .tile__value,
+      .tk-ink__value,
+      .next-steps__num
+    ) {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.4px;
+  }
+
+  /* Foto del testigo: apaisada, para que la tarjeta no ocupe media pantalla. */
+  html[data-entity] .shell.shell .wt-card__media {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 768px) {
+  /* La tinta en teléfono es un color liso (grafito), no un fondo de pantalla. */
+  html[data-entity] .shell.shell.shell.shell.shell :is(
+      .mz-hero,
+      .tiles > .tile:first-child,
+      .fstrip .fstrip__item:first-child,
+      .oc-figs .fstrip .fstrip__item.is-on,
+      .next-steps:not(.next-steps--ok),
+      .ev-lead,
+      .tk-ink,
+      .eq-ink,
+      .ad-ink
+    ):not(.mz-skel) {
+    background: var(--tile-ink, #1d1d1f);
+  }
+  html[data-entity='EXPLANADA'] .shell.shell.shell.shell.shell :is(
+      .mz-hero,
+      .tiles > .tile:first-child,
+      .fstrip .fstrip__item:first-child,
+      .oc-figs .fstrip .fstrip__item.is-on,
+      .next-steps:not(.next-steps--ok),
+      .ev-lead,
+      .tk-ink,
+      .eq-ink,
+      .ad-ink
+    ):not(.mz-skel) {
+    background: #2c2c2e;
+  }
+}
+
+/* Entrada en teléfono: misma orilla de 16 que el panel. */
+@media (max-width: 640px) {
+  html .lg-main.lg-main {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Tira de cifras en teléfono: la principal a todo lo ancho y las demás de dos en dos, como los widgets de iOS.
+     Tres columnas con cifras de 28 no caben en 390 (scroll lateral en Órdenes y Anticipos). */
+  html[data-entity] .shell.shell.shell .fstrip {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  html[data-entity] .shell.shell.shell .fstrip > .fstrip__item:first-child {
+    grid-column: 1 / -1;
+  }
+  html[data-entity] .shell.shell.shell.shell .fstrip > .fstrip__item:not(:first-child) .fstrip__value {
+    font-size: 20px;
+    line-height: 26px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Con «Lo siguiente» en tinta, la primera cifra del resumen sigue blanca (§9) también en teléfono. */
+  html[data-entity] .shell.shell.shell.shell.shell.shell .next-steps:not(.next-steps--ok) ~ * .tiles > .tile.tile:first-child:not(.mz-skel),
+  html[data-entity] .shell.shell.shell.shell.shell.shell .next-steps:not(.next-steps--ok) ~ .tiles > .tile.tile:first-child:not(.mz-skel) {
+    background: var(--card-bg);
+    color: var(--text);
+  }
+
+  /* Usuarios en teléfono: el puesto y el vencimiento se leen completos, en dos renglones si hace falta. */
+  html[data-entity] .shell.shell .eq-row__mail.eq-only-phone {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell.shell .ink-sum {
+    gap: 8px;
+  }
+  html[data-entity] .shell.shell.shell .ink-sum :is(.ink-sum__top, .ink-sum__figs, .ink-sum__foot) {
+    gap: 8px;
+  }
+
+  /* Tres cifras chicas no caben en tres columnas (el «Ahorro (cliente – interno)» quedaba en tres renglones):
+     de dos en dos, con la primera a todo lo ancho. */
+  html[data-entity] .shell.shell.shell .tiles:has(> .tile:nth-child(3):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-entity] .shell.shell.shell .tiles:has(> .tile:nth-child(3):last-child) > .tile:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell.shell.shell .ink-sum .ink-sum__value {
+    line-height: 32px;
+  }
+}
+
+/* ═══ §26 · Menú «Más» del teléfono como Ajustes de iOS ════════════════════════════════════════════════════
+   Fondo gris agrupado; cada grupo es una tarjeta blanca con renglones de 44, filete interior desde el texto y
+   chevrón a la derecha. La selección es el gris de iOS, no un bloque. */
+@media (max-width: 768px) {
+  #{$S} > .sidebar {
+    background: #f2f2f7;
+  }
+  html[data-entity='EXPLANADA'] .shell.shell--side.shell--side:not(.x) > .sidebar {
+    background: #1c1c1e;
+  }
+  #{$S} > .sidebar .nav-group {
+    margin: 0 0 8px;
+  }
+  #{$S} > .sidebar .nav-group-label {
+    padding-left: 16px;
+    color: var(--text-3);
+    font-size: var(--fs-14);
+    font-weight: 400;
+  }
+  #{$S} > .sidebar .nav-group__items {
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--card-bg);
+  }
+  #{$S} > .sidebar .nav-group__items > a {
+    position: relative;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 32px 0 12px;
+    border-radius: 0;
+    background: transparent;
+    font-weight: 400;
+  }
+  #{$S} > .sidebar .nav-group__items > a + a::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 52px;
+    height: 0.5px;
+    background: var(--line-strong);
+  }
+  #{$S} > .sidebar .nav-group__items > a::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    width: 7px;
+    height: 7px;
+    border-top: 1.5px solid var(--text-3);
+    border-right: 1.5px solid var(--text-3);
+    opacity: 0.6;
+    transform: translateY(-50%) rotate(45deg);
+  }
+  #{$S} > .sidebar .nav-group__items > a.active {
+    background: var(--mac-select);
+    font-weight: 400;
+  }
+  #{$S} > .sidebar .nav-group__items > a .nav-badge {
+    margin-right: 4px;
+  }
+  #{$S} > .sidebar .sidebar-foot {
+    border-radius: 10px;
+    background: var(--card-bg);
+  }
+}
+
+/* §27 · Teléfono: el título que aparece en la barra al bajar va en el lugar de la marca, a la
+   derecha del botón de menú (antes empezaba en el borde y se encimaba con él). */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ .topbar-title {
+    left: 48px;
+    max-width: calc(100% - 48px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ═══ §28 · Capataz de C:\dev, ronda 1 (02-12) ═══════════════════════════════════════════════════════════════
+   El capataz general de Adam audita el panel con datos reales y es más estricto en interacción y teléfono. */
+
+/* Todo botón responde al presionarlo (en el teléfono no hay hover que avise). */
+html[data-entity] :is(main, header) :is(button, [role='button'], a.btn, summary):active:not(:disabled) {
+  filter: brightness(0.93);
+}
+/* …y al pasar el mouse, también los que ya están puestos. */
+@media (hover: hover) {
+  html[data-entity] .account__btn:hover {
+    background: var(--hover-strong, rgba(0, 0, 0, 0.06));
+  }
+  html[data-entity] .seg .seg__btn.is-on:hover {
+    box-shadow:
+      var(--cz-shadow-control, 0 1px 2px rgba(0, 0, 0, 0.12)),
+      0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  }
+}
+
+/* «Más herramientas (9)» ocupa su renglón (tenía 12 px de ancho y el texto se salía). */
+#{$S} > .sidebar .nav-more .nav-more__text {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Entre objetivos que se tocan, 8 px como mínimo. */
+html[data-entity] .shell :is(.event-subtabs, .mcal__head .sx-actions, .chat-side-head, .nt-row, .nt-row__side) {
+  gap: 8px;
+}
+html[data-entity] .shell .cal-ink__next .cal-ink__when {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 768px) {
+  /* Barra de arriba como iOS: el título grande vive en la pantalla (h1) y la barra lo muestra
+     en chico al desplazarse (la marca ya va en el menú). */
+  html[data-entity] .shell.shell.shell .topbar-brand {
+    display: none;
+  }
+  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ .topbar-title {
+    position: static;
+    max-width: none;
+    opacity: 0;
+    transform: translateY(4px);
+    font-size: 17px;
+  }
+  html[data-entity] .shell.shell.shell.shell--bar-title .topbar-left > .nav-toggle ~ .topbar-title {
+    opacity: 1;
+    transform: none;
+  }
+  html[data-entity] .shell .topbar-actions {
+    gap: 8px;
+  }
+  html[data-entity] .shell .mz-days__row {
+    gap: 8px;
+  }
+  /* Renglones que se tocan: 44 px. */
+  html[data-entity] .shell :is(.mz-bars a, main summary) {
+    min-height: 44px;
+  }
+  html[data-entity] .shell .mz-bars a {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  html[data-entity] .shell main summary {
+    display: flex;
+    align-items: center;
+  }
+
+  /* La lista de conversaciones es la pantalla, no una tarjeta. */
+  html[data-entity] .shell.shell .chat--list > .chat__side {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Menú del teléfono: hoja a todo lo ancho y alto (como Ajustes de iOS), renglones de 52 con letra de 17 y el
+   fondo quieto mientras está abierto. */
+@media (max-width: 480px) {
+  #{$S}.shell--nav-open > .sidebar {
+    width: 100vw;
+    max-width: none;
+  }
+  #{$S} > .sidebar .nav-group__items > a {
+    min-height: 52px;
+    font-size: 17px;
+  }
+}
+@media (max-width: 768px) {
+  html:has(.shell--nav-open) {
+    overflow: hidden;
+  }
+  html:has(.shell--nav-open) body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+/* ═══ §29 · Capataz ronda 3: tipografía del teléfono a la escala de iOS ═══════════════════════════════════════
+   En el escritorio el panel lee a 13 (como las apps del Mac); en el teléfono el texto secundario sube a 15
+   (subtítulo de iOS) y las notas a 13, para que el cuerpo quede en 15–16 como en las apps nativas. */
+@media (max-width: 768px) {
+  html[data-entity] {
+    --fs-12: 13px;
+    --fs-14: 15px;
+    --fs-16: 16px;
+    --lh-14: 20px;
+  }
+}
+/* En el escritorio, el texto de lectura del chat y del evento a 13 como Mensajes y Notas del Mac. */
+@media (min-width: 769px) {
+  html[data-entity] .shell :is(.chat-md-p, .chat-msg__author, .next-steps__detail, .ev-notes, .ev-description, main dd) {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+}
+/* Barra del chat en el escritorio: herramientas y buscador de 32, como la barra de Mensajes del Mac. */
+@media (min-width: 769px) and (pointer: fine) {
+  html[data-entity] .shell .chat :is(.chat-tool, .chat-search input.chat-search__input) {
+    height: var(--control-h-sm, 32px);
+  }
+  html[data-entity] .shell .chat .chat-tool {
+    width: var(--control-h-sm, 32px);
+  }
+}
+/* Filas de órdenes de compra a 44 como las tablas del Mac (dos renglones pegados en la celda del proveedor). */
+@media (min-width: 769px) {
+  #{$S} .oc-table .oc-row > td {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  #{$S} .oc-table .oc-row .oc-vendor {
+    min-height: 36px;
+    gap: 0;
+  }
+  /* El menú «más» de la fila mide lo mismo que sus botones (32), como en la barra de una tabla del Mac. */
+  @media (pointer: fine) {
+    #{$S} .oc-table .oc-actions :is(.tk-menu, .tk-menu__btn) {
+      width: 32px;
+      height: 32px;
+      min-height: 32px;
+    }
+  }
+  #{$S} .oc-table .grp-row > td {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+/* Mosaicos de tinta y pestaña puesta: también avisan al pasar el mouse. */
+@media (hover: hover) {
+  html[data-entity] .shell.shell .fstrip .fstrip__item.is-action:is(:first-child, .is-on, .fstrip__item--ink):hover {
+    background: color-mix(in srgb, var(--tile-ink) 88%, #ffffff);
+  }
+  html[data-entity] .shell.shell :is(.tab-bar__btn, .event-subtabs__btn).is-active:hover {
+    background: var(--hover-strong, rgba(0, 0, 0, 0.06));
+  }
+}
+
+/* Teléfono: el título de cada pantalla es un título grande de iOS (26), igual en todas. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell :is(.ph__title, .ev-head__title, .chat-side-title) {
+    font-size: 26px;
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+}
+@media (max-width: 480px) {
+  #{$S} > .sidebar .sidebar-brand {
+    height: 52px;
+    min-height: 52px;
+  }
+}
+/* Escritorio: títulos de pantalla a 28, el título grande de las apps del Mac (Notas, Recordatorios). */
+@media (min-width: 769px) {
+  html[data-entity] .shell.shell .ph .ph__title {
+    font-size: 28px;
+    line-height: 32px;
+  }
+}
+/* Teléfono: rótulos de los mosaicos de cifras y fechas de las filas a 15, como el resto del texto. */
+@media (max-width: 768px) {
+  html[data-entity] .shell :is(.fstrip__label, .fstrip__sub, .adv-row__event, .oc-vendor__age) {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+}
+/* El texto para lector de pantalla dentro de una tira que se desliza se queda en su celda (sin ensanchar la página). */
+html[data-entity] .shell :is(.mz-day, .mcal__day, .chat-reaction) {
+  position: relative;
+}
+/* Hoy en rojo del sistema accesible (#d70015, el rojo de alto contraste de Apple): texto blanco legible a 4.5:1. */
+#{$S} .mz-day.is-today,
+#{$S} .mcal__day.is-today .mcal__num {
+  background: #d70015;
+  color: #fff;
+}
+#{$S} .mz-day.is-today .mz-day__w {
+  color: #fff;
+}
+/* Los mosaicos que abren algo responden al dedo, como un botón del sistema. */
+html[data-entity] .shell a.mz-tile {
+  transition: transform 0.12s ease;
+}
+html[data-entity] .shell a.mz-tile:active {
+  transform: scale(0.98);
+}
+/* Teléfono: el bloque «Sigue» del mosaico de tinta respira 20 después de su línea (no cae a 2 px de la columna del calendario). */
+@media (max-width: 768px) {
+  #{$S} .cal-ink .cal-ink__next {
+    padding-left: 24px;
+  }
+}
+
+/* ═══ Ronda 8 · matriz completa (teléfonos chicos, tablet táctil y monitores) ═══════════════ */
+
+/* Tareas: el renglón no se pega al encabezado de su grupo (8 px entre objetivos de dedo). */
+#{$S} .tk-group__head + .tk-list {
+  margin-top: 4px;
+}
+@media (max-width: 768px) {
+  /* Cuerpo de 14 en el teléfono (canon erp móvil): «vence hoy · evento · estado» deja los 12/13. */
+  #{$S} .tk-row__meta {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+  #{$S} .tk-row__state {
+    font-size: var(--fs-14);
+  }
+  /* Calendario: la cuadrícula llega a la orilla de la tarjeta y cada día mide 44 o más en 360. */
+  #{$S} .mcal--pick .mcal__grid {
+    padding-inline: 0;
+  }
+}
+/* Datos del evento en teléfono chico: etiqueta arriba y dato a todo lo ancho (no en columna de 145). */
+@media (max-width: 400px) {
+  #{$S} .ev-detail .ev-ov .ev-facts__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Barra lateral angosta (tablet vertical o plegada): el grupo se marca con una raya, no con un botón de 1 px. */
+@media (min-width: 769px) and (max-width: 1099px) {
+  #{$S} > .sidebar .nav-group-label {
+    display: none;
+  }
+  #{$S} > .sidebar .nav-group + .nav-group {
+    padding-top: 8px;
+    border-top: 1px solid var(--sb-line);
+  }
+}
+@media (min-width: 769px) {
+  #{$S}.shell--rail > .sidebar .nav-group-label {
+    display: none;
+  }
+  #{$S}.shell--rail > .sidebar .nav-group + .nav-group {
+    padding-top: 8px;
+    border-top: 1px solid var(--sb-line);
+  }
+}
+
+/* Tablet táctil (iPad): todo lo que se toca mide 44, como en el teléfono (Apple HIG). */
+@media (pointer: coarse) and (min-width: 769px) {
+  #{$S} :is(button, .btn, a.btn, [role='button'], [role='tab'], select, input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden'])):not(.sr-only):not(.x) {
+    min-height: 44px;
+  }
+  #{$S} :is(button, [role='button'], [role='tab']):not(.sr-only):not(.x) {
+    min-width: 44px;
+  }
+  #{$S} > .sidebar .nav a,
+  #{$S} > .sidebar .nav-more {
+    min-height: 44px;
+  }
+  #{$S} > .sidebar .nav-group-label {
+    min-height: 44px;
+  }
+  #{$S}.shell--rail > .sidebar .nav a,
+  #{$S}.shell--rail > .sidebar .nav-more {
+    width: 44px;
+  }
+  #{$S} .topbar .topbar-actions :is(button, a) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #{$S} .mz-bars a {
+    min-height: 44px;
+  }
+  /* Los días de Inicio: tira que se desliza con días de 44 (no 39 apretados en 820). */
+  #{$S} .mz-days__row {
+    grid-template-columns: repeat(14, minmax(44px, 1fr));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (min-width: 769px) and (max-width: 1099px) {
+  @media (pointer: coarse) {
+    #{$S} > .sidebar .nav a,
+    #{$S} > .sidebar .nav-more {
+      width: 44px;
+    }
+  }
+}
+@media (pointer: coarse) and (min-width: 769px) {
+  /* Entre botones de dedo, 8 px: no se toca el de al lado. */
+  #{$S} :is(.chat-head__actions, .chat-composer__inner, .chat-composer__tools) {
+    gap: 8px;
+  }
+}
+/* El mosaico de hoy de Tareas avisa al pasar el mouse que se puede tocar. */
+#{$S} button.tk-ink {
+  transition: background-color 0.15s ease;
+}
+#{$S} button.tk-ink:hover {
+  background-color: #2c2c2e;
+}
+/* OC del evento en tablet vertical: las dos columnas secundarias se esconden como en el teléfono; la tabla cabe sin mover la página de lado. */
+@media (min-width: 769px) and (max-width: 1099px) {
+  #{$S} .oc-table--event :is(th, td).oc-hide-sm {
+    display: none;
+  }
+}
+/* Ronda 9: lo que faltaba en tablet táctil y la letra de las etiquetas ocultas del calendario. */
+html[data-entity] .shell .mcal__day .sr-only {
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  html[data-entity] .shell .mcal__day .sr-only {
+    font-size: 15px;
+  }
+}
+@media (pointer: coarse) and (min-width: 769px) {
+  #{$S} :is(.topbar-crumb, details > summary, .cal-ink__name, .grp-row__name, .btn-quiet, a.nt-page__prefs) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  #{$S} details > summary {
+    display: flex;
+  }
+  #{$S} .chat-head__tools {
+    gap: 8px;
+  }
+  #{$S} .nt-ink__rows,
+  #{$S} .nt-page__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #{$S} > .sidebar .nav-group-label {
+    margin-bottom: 8px;
+  }
+  /* Chat angosto (820): el campo de mensaje ocupa su propio renglón y los botones van debajo. */
+  #{$S} .chat-composer__inner--bar {
+    flex-wrap: wrap;
+  }
+  #{$S} .chat-composer__inner--bar .chat-composer__field {
+    flex: 1 1 100%;
+  }
+}
+/* Entrada (login) en tablet táctil: «Mostrar» y las ligas de la marca miden 44 (sitio.scss no se carga aquí). */
+@media (pointer: coarse) {
+  html[data-entity] :is(.lg, .acc) .pass-toggle,
+  html[data-entity] .lg .lg-brand__links a,
+  .lg .pass-toggle,
+  .lg .lg-brand__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    height: auto;
+  }
+}
+
+/* Ronda 10: tablas en tablet táctil a 44 (el blanco de 44 ya da la altura; sin relleno extra que la suba a 52). */
+@media (pointer: coarse) and (min-width: 769px) {
+  #{$S} table tbody tr {
+    height: 44px;
+  }
+  #{$S} table tbody :is(td, th),
+  #{$S} .oc-table :is(.oc-row, .grp-row) > td {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+/* Ficha del evento: el punto medio nunca queda suelto al empezar un renglón. El punto va fuera de la caja
+   de cada dato (en el hueco de 20 px entre datos) y el renglón recorta lo que se sale por la izquierda:
+   el punto del primer dato de cada renglón no se ve. Las cajas de los datos no se mueven. */
+html[data-entity] .ev-detail .ev-head__meta {
+  column-gap: 20px;
+  overflow: hidden;
+}
+html[data-entity] .ev-detail :is(.ev-head__when, .ev-head__fact) + .ev-head__fact::before {
+  content: none;
+}
+html[data-entity] .ev-detail .ev-head__meta > :is(.ev-head__when, .ev-head__fact) {
+  position: relative;
+}
+html[data-entity] .ev-detail .ev-head__meta > :is(.ev-head__when, .ev-head__fact)::before {
+  content: '·';
+  position: absolute;
+  left: -14px;
+  width: 8px;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-weight: var(--fw-400);
+}

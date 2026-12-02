@@ -1155,8 +1155,10 @@ export function EventPurchaseOrdersPanel({
                 toggle(po.id);
               }}
             >
-              <span className="oc-vendor__name">{po.vendorName || 'Sin proveedor'}</span>
-              <span className="oc-vendor__sub">
+              <span className="oc-vendor__name" title={po.vendorName || undefined}>
+                {po.vendorName || 'Sin proveedor'}
+              </span>
+              <span className="oc-vendor__sub" title={`${rubroText(po.rubro)} · ${poDateShort(po.createdAt)}`}>
                 {rubroText(po.rubro)}
                 <span className="oc-vendor__when"> · {poDateShort(po.createdAt)}</span>
               </span>

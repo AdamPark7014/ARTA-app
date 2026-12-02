@@ -68,7 +68,7 @@ final class ReviewVideoUITests: XCTestCase {
         let titulo: String
 
         static let inicio = Pestana(id: "tab-inicio", etiqueta: "Inicio", titulo: "Inicio")
-        static let chats = Pestana(id: "tab-chats", etiqueta: "Chats", titulo: "Chats")
+        static let chats = Pestana(id: "tab-chats", etiqueta: "Chat", titulo: "Chat")
         static let tareas = Pestana(id: "tab-tareas", etiqueta: "Tareas", titulo: "Tareas")
         static let mas = Pestana(id: "tab-mas", etiqueta: "Más", titulo: "Más")
     }
@@ -330,7 +330,7 @@ final class ReviewVideoUITests: XCTestCase {
         esperarSinCarga(10)
         _ = buscar([
             porId("inicio-new-task"),
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch
         ], timeout: 15)
         anotar("Inicio")
         pausa(2.5)

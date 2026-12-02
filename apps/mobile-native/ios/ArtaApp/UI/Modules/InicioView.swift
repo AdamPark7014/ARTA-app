@@ -7,6 +7,8 @@ import SwiftUI
 /// muestra y, a los híbridos, la cambia). Solo usa lo que ya se cargaba: sin rutas nuevas.
 struct InicioView: View {
     let user: UserDto
+    /// Globo de la campana (lo cuenta `HomeView`): en Inicio la campana va en el encabezado, junto al chip.
+    var noticeUnread: Int = 0
 
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var activeEntity: ActiveEntity
@@ -20,6 +22,8 @@ struct InicioView: View {
     @State private var approvalAdvances: [AdvanceRow] = []
     /// Hoy es día de cobro (`GET purchase-orders/window`): las autorizadas dicen «Pagar»; si no, «Por pagar».
     @State private var canPayNow = false
+    /// El resumen del Inicio web (`analytics/overview`): héroe, «Te toca a ti» y lo comprometido.
+    @State private var overview: HomeOverview?
     @State private var loading = true
     @State private var loaded = false
     @State private var error: String?
@@ -109,8 +113,9 @@ struct InicioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: ArtaSpace.m) {
                 header
-                    .padding(.bottom, ArtaSpace.s)
-                greeting
+                    .padding(.bottom, ArtaSpace.xs)
+                // Como el Inicio del panel en el teléfono: tinta con el show que sigue, «Te toca a ti» y lo comprometido.
+                hero
                 if let problem = location.problem {
                     LocationNoticeRow(problem: problem)
                 }
@@ -119,13 +124,12 @@ struct InicioView: View {
                         Task { await load() }
                     }
                 }
-                kpiRow
-                    .padding(.top, ArtaSpace.s)
+                HomeTurnsCard(turns: turns)
+                if let overview, seesPurchaseOrders {
+                    HomeCommittedCard(overview: overview) { router.open(AppRoute.approvals()) }
+                }
                 if !timeline.isEmpty { todayCard }
-                if showsApprovals { approvalsCard }
                 tasksCard
-                shortcuts
-                    .padding(.top, ArtaSpace.xs)
                 eventsCard
                 if EntityContext.entity == .arta {
                     CarteleraStrip()
@@ -142,6 +146,40 @@ struct InicioView: View {
         .artaTabBarScrim()
     }
 
+    // MARK: Mosaico de arriba (igual que la web)
+
+    private var heroShow: HomeOverview.OverviewEvent? {
+        guard profile?.activeEventEntity != nil, let overview else { return nil }
+        let cutoff = Date().addingTimeInterval(-4 * 3600)
+        return ((overview.upcoming ?? []) + (overview.eventHealth ?? []))
+            .first { parseDate($0.startsAt).map { $0 >= cutoff } ?? false }
+    }
+
+    private var hero: some View {
+        let none = (overview?.upcoming ?? []).isEmpty && (overview?.eventHealth ?? []).isEmpty
+        return HomeHero(
+            firstName: firstName,
+            show: heroShow,
+            emptyTitle: none ? "Aún no hay eventos" : "Sin eventos cerca",
+            emptyText: none ? "Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos." : "No hay eventos en los próximos 14 días.",
+            emptyAction: profile?.activeEventEntity != nil ? (label: "Ver eventos", run: { router.open(AppRoute.events()) }) : nil,
+            onOpen: { router.open(AppRoute.event($0)) }
+        )
+    }
+
+    private var turns: [HomeTurn] {
+        let entity = profile?.activeEventEntity
+        return HomeTurns.build(
+            overview: overview,
+            advances: approvalAdvances,
+            deliveries: approvalTasks.count,
+            canAuthorize: entity.map { profile?.authorizesPO(entity: $0) == true } ?? false,
+            canPay: profile?.canMarkPaid == true,
+            approvesMoney: profile?.canAuthorizePO == true || profile?.canMarkPaid == true,
+            router: router
+        )
+    }
+
     // MARK: Encabezado y saludo
 
     private var header: some View {
@@ -149,6 +187,8 @@ struct InicioView: View {
             brandMark
             Spacer(minLength: 12)
             EntityChip()
+            NoticesBellButton(unread: noticeUnread)
+                .padding(.trailing, -10)
         }
     }
 
@@ -165,9 +205,9 @@ struct InicioView: View {
                 .accessibilityLabel("Arta Producciones")
         } else {
             Text("EXPLANADA")
-                .font(.system(size: 19, weight: .heavy))
-                .tracking(1.4)
-                .foregroundStyle(ArtaColor.silver)
+                .font(.system(size: 20, weight: .bold))
+                .tracking(1.2)
+                .foregroundStyle(ArtaColor.text)
                 .accessibilityLabel("Auditorio Explanada")
         }
     }
@@ -787,6 +827,12 @@ struct InicioView: View {
             }
             myTasks = tasks
             activeEvents = events
+            if let entity = me.activeEventEntity {
+                // Si falla, el mosaico queda con lo último que se cargó (sin tumbar la pantalla).
+                if let fresh = try? await ApiClient.shared.homeOverview(entity: entity) { overview = fresh }
+            } else {
+                overview = nil
+            }
             await loadApprovals(me)
             loaded = true
             lastLoadedAt = Date()
@@ -849,16 +895,14 @@ struct InicioView: View {
 }
 
 /// Punto de la línea de tiempo: relleno = hecho o en curso; contorno = pendiente.
-/// En Auditorio, el relleno plata lleva un brillo.
+/// Relleno y contorno en el azul del sistema.
 struct TimelineDot: View {
     let active: Bool
 
     var body: some View {
-        let light = ArtaTheme.isLight
         Circle()
             .fill(active ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.bg))
             .overlay(Circle().strokeBorder(ArtaColor.accent, lineWidth: 2))
             .frame(width: 9, height: 9)
-            .shadow(color: active && !light ? Color(hex: 0xC7CCD4, opacity: 0.5) : .clear, radius: 5)
     }
 }

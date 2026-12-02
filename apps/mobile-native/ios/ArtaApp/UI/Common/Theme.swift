@@ -26,9 +26,9 @@ extension UIColor {
 
 // MARK: - Tema por entidad
 
-/// Sistema visual aprobado (docs/diseno/SISTEMA-VISUAL.md): monocromo y opuesto.
-/// ARTA = claro, papel y tinta, esquinas redondeadas y botones píldora.
-/// Auditorio = oscuro, negro con brillo de reflector, plata y esquinas rectas.
+/// Sistema visual del panel web (capataz de diseño, 12-2026): grises de Apple con acabado de macOS e iOS.
+/// ARTA = claro (#f5f5f7 y tarjetas blancas); Auditorio = oscuro (#1c1c1e y tarjetas #2a2a2d).
+/// Las dos con las mismas esquinas, la misma letra y el azul del sistema solo para acción y estado.
 ///
 /// Todo se lee de la entidad activa (`EntityContext`) al pintar: al cambiar de
 /// entidad la app entera se rehace (`SignedInView`) y la raíz fija el esquema de
@@ -46,35 +46,35 @@ enum ArtaColor {
     private static var light: Bool { ArtaTheme.isLight }
 
     /// Fondo de pantalla. En Auditorio lleva además el brillo de `ArtaScreenBackground`.
-    static var bg: Color { light ? Color(hex: 0xF7F6F3) : Color(hex: 0x08080A) }
+    static var bg: Color { light ? Color(hex: 0xF5F5F7) : Color(hex: 0x1C1C1E) }
     /// Superficie de tarjetas, filas de lista y barras.
-    static var bgElev: Color { light ? Color(hex: 0xFFFFFF) : Color(hex: 0x111114) }
+    static var bgElev: Color { light ? Color(hex: 0xFFFFFF) : Color(hex: 0x2A2A2D) }
     static var surface: Color { bgElev }
     /// Superficie suave: campos, menús y la barra para escribir.
-    static var surfaceSoft: Color { light ? Color(hex: 0xFCFBF9) : Color(hex: 0x131316) }
+    static var surfaceSoft: Color { light ? Color(hex: 0xFAFAFC) : Color(hex: 0x2C2C30) }
     /// Relleno neutro: segmentado, chips apagados, esqueletos, botones redondos secundarios.
-    static var surface2: Color { light ? Color(hex: 0xEFEDE8) : Color(hex: 0x18181C) }
+    static var surface2: Color { light ? Color(hex: 0xE8E8ED) : Color(hex: 0x3A3A3C) }
     /// Bloques dentro de una tarjeta o burbuja (código, citas, archivos).
-    static var inset: Color { light ? Color(hex: 0x0C0C0D, opacity: 0.05) : Color(hex: 0x000000, opacity: 0.32) }
+    static var inset: Color { light ? Color(hex: 0x000000, opacity: 0.05) : Color(hex: 0xFFFFFF, opacity: 0.06) }
 
-    static var text: Color { light ? Color(hex: 0x0C0C0D) : Color(hex: 0xF2F2F4) }
+    static var text: Color { light ? Color(hex: 0x1D1D1F) : Color(hex: 0xF5F5F7) }
     /// Texto secundario.
-    static var muted: Color { light ? Color(hex: 0x55555C) : Color(hex: 0xA1A1AA) }
+    static var muted: Color { light ? Color(hex: 0x515154) : Color(hex: 0xC2C2C8) }
     static var secondary: Color { muted }
     /// Texto terciario: etiquetas, horas, detalle de tarjetas. Los mismos que la web tras la
     /// revisión de contraste AA (`#8b8b92` daba 3.4:1 sobre blanco; `#85858e`, 4.4:1 bajo el reflector).
-    static var tertiary: Color { light ? Color(hex: 0x6B6B73) : Color(hex: 0x8A8A93) }
+    static var tertiary: Color { light ? Color(hex: 0x6E6E73) : Color(hex: 0xA8A8B0) }
 
-    static var line: Color { light ? Color(hex: 0x0C0C0D, opacity: 0.07) : Color(hex: 0xFFFFFF, opacity: 0.07) }
-    static var lineStrong: Color { light ? Color(hex: 0x0C0C0D, opacity: 0.12) : Color(hex: 0xFFFFFF, opacity: 0.12) }
+    static var line: Color { light ? Color(hex: 0x000000, opacity: 0.08) : Color(hex: 0xFFFFFF, opacity: 0.08) }
+    static var lineStrong: Color { light ? Color(hex: 0x000000, opacity: 0.14) : Color(hex: 0xFFFFFF, opacity: 0.14) }
 
     /// Acento (acción principal) en color sólido: tinta en ARTA, plata en Auditorio.
     /// Para rellenos de botones y estados se usa `accentFill` (en Auditorio, el degradado plata).
     static var accent: Color { EntityContext.entity.accent }
     /// Fondo tenue del acento (menciones, reacciones propias, avisos).
-    static var accentSoft: Color { light ? Color(hex: 0x0C0C0D, opacity: 0.06) : Color(hex: 0xC7CCD4, opacity: 0.12) }
+    static var accentSoft: Color { light ? Color(hex: 0x0071E3, opacity: 0.10) : Color(hex: 0x0A84FF, opacity: 0.18) }
     /// Texto e íconos sobre el acento.
-    static var onAccent: Color { light ? Color(hex: 0xFFFFFF) : Color(hex: 0x0A0A0B) }
+    static var onAccent: Color { Color(hex: 0xFFFFFF) }
     /// Tono profundo del acento (bordes).
     static var accentDeep: Color { EntityContext.entity.accentDeep }
 
@@ -92,48 +92,48 @@ enum ArtaColor {
     }
 
     /// Relleno de la acción principal y de los estados «lleno»: tinta o plata.
-    static var accentFill: AnyShapeStyle { light ? AnyShapeStyle(accent) : AnyShapeStyle(silver) }
+    static var accentFill: AnyShapeStyle { AnyShapeStyle(accent) }
 
     /// Cifras y marca en Auditorio: plata; en ARTA, el texto.
-    static var figureStyle: AnyShapeStyle { light ? AnyShapeStyle(text) : AnyShapeStyle(silver) }
+    static var figureStyle: AnyShapeStyle { AnyShapeStyle(text) }
 
     // Semánticos: solo para errores y alertas reales, nunca de decoración.
-    static var danger: Color { light ? Color(hex: 0xB42318) : Color(hex: 0xF97066) }
-    static var ok: Color { light ? Color(hex: 0x067647) : Color(hex: 0x47CD89) }
-    static var warn: Color { light ? Color(hex: 0xB54708) : Color(hex: 0xFDB022) }
+    static var danger: Color { light ? Color(hex: 0xD70015) : Color(hex: 0xFF6961) }
+    static var ok: Color { light ? Color(hex: 0x248A3D) : Color(hex: 0x30D158) }
+    static var warn: Color { light ? Color(hex: 0xC93400) : Color(hex: 0xFF9F0A) }
 
     /// Enlaces, palomitas de leído e información: monocromo (tinta o plata clara).
-    static var read: Color { light ? Color(hex: 0x0C0C0D) : Color(hex: 0xE4E7EC) }
+    static var read: Color { accent }
 
     /// Burbuja de mis mensajes.
     static var mine: Color { EntityContext.entity.mineBubble }
 
     /// Sombra de tarjetas en ARTA (en Auditorio no hay sombra, hay línea).
-    static var shadow: Color { light ? Color(hex: 0x0C0C0D, opacity: 0.05) : .clear }
+    static var shadow: Color { light ? Color(hex: 0x000000, opacity: 0.05) : .clear }
 }
 
-/// Radios: ARTA redondo (tarjetas 16, controles píldora), Auditorio recto (6 y 4).
+/// Radios: los del panel web en las dos entidades (tarjetas 14, bloques 10, renglones 8, controles píldora).
 enum ArtaRadius {
     private static var light: Bool { ArtaTheme.isLight }
 
     /// Tarjetas y paneles.
-    static var card: CGFloat { light ? 16 : 6 }
+    static var card: CGFloat { 14 }
     /// Bloques dentro de tarjetas, campos y botones anchos.
-    static var inner: CGFloat { light ? 12 : 4 }
+    static var inner: CGFloat { 10 }
     /// Ítems de menú, celdas del calendario, archivos.
-    static var item: CGFloat { light ? 10 : 4 }
+    static var item: CGFloat { 8 }
     /// Detalles chicos (miniaturas, código).
-    static var small: CGFloat { light ? 8 : 3 }
+    static var small: CGFloat { 6 }
     /// Controles: botones, chips, estados (píldora en ARTA; `RoundedRectangle` la recorta a la mitad del alto).
-    static var control: CGFloat { light ? 999 : 4 }
+    static var control: CGFloat { 999 }
     /// Etiquetas de estado y contadores.
-    static var pill: CGFloat { light ? 999 : 3 }
+    static var pill: CGFloat { 999 }
     /// Burbujas del chat.
-    static var bubble: CGFloat { light ? 18 : 6 }
+    static var bubble: CGFloat { 18 }
     /// Campo para escribir del chat (crece con el texto: no puede ser píldora).
-    static var composer: CGFloat { light ? 20 : 4 }
+    static var composer: CGFloat { 20 }
 
-    static var buttonShape: ButtonBorderShape { light ? .capsule : .roundedRectangle(radius: 4) }
+    static var buttonShape: ButtonBorderShape { .capsule }
 }
 
 /// Forma de los controles: píldora en ARTA, rectángulo de 4 px (3 en estados y
@@ -144,8 +144,8 @@ struct ArtaControlShape: InsettableShape {
 
     func path(in rect: CGRect) -> Path {
         let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
-        if ArtaTheme.isLight { return Capsule(style: .continuous).path(in: r) }
-        return RoundedRectangle(cornerRadius: squareRadius, style: .continuous).path(in: r)
+        // Píldora en las dos entidades, como los controles del panel web.
+        return Capsule(style: .continuous).path(in: r)
     }
 
     func inset(by amount: CGFloat) -> ArtaControlShape {
@@ -159,9 +159,9 @@ struct ArtaControlShape: InsettableShape {
 
 enum ArtaFont {
     /// Etiqueta: se lee como frase, sin mayúsculas forzadas.
-    static let cap = Font.system(size: 12.5, weight: .medium)
+    static let cap = Font.system(size: 13, weight: .regular)
     /// Estado («Revisar», «En curso»): chico, pero en frase, como en la web y en Android.
-    static let status = Font.system(size: 11.5, weight: .medium)
+    static let status = Font.system(size: 12, weight: .medium)
     /// Título de panel (600).
     static let panelTitle = Font.system(size: 15, weight: .semibold)
     /// Título de pantalla y saludo.
@@ -227,7 +227,7 @@ struct QuietCount: View {
 
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
-            .font(.system(size: 10.5, weight: .semibold))
+            .font(.system(size: 11, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(ArtaColor.muted)
             .padding(.horizontal, 6)
@@ -238,29 +238,17 @@ struct QuietCount: View {
 
 // MARK: - Fondos y tarjetas
 
-/// Fondo de pantalla: papel en ARTA; en Auditorio, negro con el brillo plata del reflector arriba.
+/// Fondo de pantalla: el gris agrupado del panel web (#f5f5f7 claro, #1c1c1e oscuro), liso.
 struct ArtaScreenBackground: View {
+    /// Se conserva por compatibilidad: ya no hay reflector en ninguna entidad.
     var glow = true
 
     var body: some View {
-        ArtaColor.bg
-            .overlay(alignment: .top) {
-                if glow && !ArtaTheme.isLight {
-                    RadialGradient(
-                        colors: [Color(hex: 0xC7CCD4, opacity: 0.15), Color(hex: 0xC7CCD4, opacity: 0)],
-                        center: UnitPoint(x: 0.6, y: 0),
-                        startRadius: 0,
-                        endRadius: 320
-                    )
-                    .frame(height: 360)
-                    .allowsHitTesting(false)
-                }
-            }
-            .ignoresSafeArea()
+        ArtaColor.bg.ignoresSafeArea()
     }
 }
 
-/// Tarjeta: blanca con sombra suave en ARTA; en Auditorio superficie oscura con línea fina y brillo arriba.
+/// Tarjeta: la del panel web. Blanca con filo de 0.5 y sombra corta en claro; #2a2a2d con filo claro en oscuro.
 struct ArtaCardBackground: View {
     var radius: CGFloat?
 
@@ -269,27 +257,13 @@ struct ArtaCardBackground: View {
         if ArtaTheme.isLight {
             shape
                 .fill(ArtaColor.surface)
-                .overlay(shape.strokeBorder(Color(hex: 0x0C0C0D, opacity: 0.06), lineWidth: 1))
-                .shadow(color: Color(hex: 0x0C0C0D, opacity: 0.04), radius: 1, x: 0, y: 1)
-                .shadow(color: Color(hex: 0x0C0C0D, opacity: 0.05), radius: 13, x: 0, y: 10)
+                .overlay(shape.strokeBorder(Color.black.opacity(0.07), lineWidth: 0.5))
+                .shadow(color: Color.black.opacity(0.04), radius: 1, x: 0, y: 1)
+                .shadow(color: Color.black.opacity(0.035), radius: 7, x: 0, y: 4)
         } else {
             shape
                 .fill(ArtaColor.surface)
-                .overlay(
-                    shape.fill(LinearGradient(
-                        colors: [Color.white.opacity(0.03), Color.white.opacity(0.005)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
-                )
-                .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
-                .overlay(alignment: .top) {
-                    // `inset 0 1px 0 rgba(255,255,255,.05)`: filo de luz arriba.
-                    Rectangle()
-                        .fill(Color.white.opacity(0.05))
-                        .frame(height: 1)
-                        .padding(.horizontal, radius ?? ArtaRadius.card)
-                }
+                .overlay(shape.strokeBorder(Color.white.opacity(0.07), lineWidth: 0.5))
         }
     }
 }
@@ -363,10 +337,6 @@ private struct ArtaButtonBody: View {
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background(shape.fill(fill))
             .overlay(shape.strokeBorder(border, lineWidth: 1))
-            .shadow(
-                color: kind == .primary && isEnabled && !compact && ArtaTheme.isLight ? Color(hex: 0x0C0C0D, opacity: 0.18) : .clear,
-                radius: 8, x: 0, y: 5
-            )
             // Los compactos miden ~34 pt: el dedo alcanza 44 sin agrandar lo que se dibuja.
             .contentShape(compact ? AnyShape(ArtaHitArea(dy: 5)) : AnyShape(shape))
             .opacity(configuration.isPressed ? 0.82 : 1)

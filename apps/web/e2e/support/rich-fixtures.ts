@@ -3473,7 +3473,7 @@ export const RICH_ROUTES: Array<{ name: string; path: string; note?: string }> =
   {
     name: 'notifications',
     path: '/dashboard',
-    note: 'Abrir la campana: botón con aria-label «Avisos (4 sin leer)». 6 avisos, 4 sin leer.',
+    note: 'Abrir la campana: botón con aria-label «Avisos, 4 sin leer». 6 avisos, 4 sin leer.',
   },
   { name: 'avisos', path: '/notifications', note: 'Pantalla de Avisos: historial con filtros y grupos por día.' },
   { name: 'events', path: '/events', note: 'Eventos actuales: 6 tarjetas Arta/Auditorio, nombres largos, avance y «Urgente».' },

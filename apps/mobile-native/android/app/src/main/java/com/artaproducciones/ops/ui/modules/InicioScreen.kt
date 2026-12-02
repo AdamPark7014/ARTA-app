@@ -44,6 +44,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -58,8 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -78,6 +81,7 @@ import com.artaproducciones.ops.data.BizEntity
 import com.artaproducciones.ops.data.api.AdvanceDto
 import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.ModulesClient
+import com.artaproducciones.ops.data.api.OverviewDto
 import com.artaproducciones.ops.data.api.ModulesSession
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.data.api.UserDto
@@ -109,6 +113,8 @@ internal class InicioData(
     val approvals: ApprovalsData?,
     val events: List<EventSummaryDto>?,
     val firstError: String?,
+    /** El resumen del Inicio web (`analytics/overview`); null sin operación de eventos o si falló. */
+    val overview: OverviewDto? = null,
 )
 
 /**
@@ -117,7 +123,7 @@ internal class InicioData(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen(user: UserDto, nav: ModuleNav) {
+fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotices: () -> Unit = {}) {
     // Lo último cargado se ve de inmediato al volver y se actualiza por detrás, sin esqueleto.
     var perms by remember { mutableStateOf(ModulesStore.perms) }
     var data by remember { mutableStateOf(ModulesStore.inicio) }
@@ -148,22 +154,25 @@ fun InicioScreen(user: UserDto, nav: ModuleNav) {
                         if (ops == null) emptyList() else ModulesClient.api.events(entity = ops, scope = "active")
                     }
                 }
+                val overview = async { runCatching { if (ops == null) null else ModulesClient.api.overview(ops) } }
                 val t = tasks.await()
                 val a = approvals.await()
                 val e = events.await()
+                val o = overview.await()
                 t.getOrNull()?.let { ModulesStore.taskLists["mine"] = it }
                 InicioData(
                     myTasks = t.getOrNull() ?: data?.myTasks,
                     approvals = a.getOrNull() ?: data?.approvals,
                     events = e.getOrNull() ?: data?.events,
                     firstError = listOf(t, a, e).firstNotNullOfOrNull { it.exceptionOrNull() }?.userMessage(),
+                    overview = o.getOrNull() ?: data?.overview,
                 )
             }
             ModulesStore.inicio = data
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            data = InicioData(data?.myTasks, data?.approvals, data?.events, e.userMessage())
+            data = InicioData(data?.myTasks, data?.approvals, data?.events, e.userMessage(), data?.overview)
         } finally {
             refreshing = false
         }
@@ -187,15 +196,41 @@ fun InicioScreen(user: UserDto, nav: ModuleNav) {
             state = listState,
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item(key = "header") { Header(user, today, entity) }
+            item(key = "header") { Header(user, today, entity, noticeUnread, openNotices) }
             item(key = "location") { LocationNotice() }
             when {
                 !hasContent && d?.firstError != null -> item(key = "error") { ErrorState(d.firstError, onRetry = { tick++ }, modifier = Modifier.animateItem()) }
                 !hasContent || p == null || d == null -> item(key = "skeleton") { Box(Modifier.animateItem()) { InicioSkeleton() } }
                 else -> {
                     d.firstError?.let { msg -> item(key = "inline-error") { InlineError(msg) { tick++ } } }
-                    item(key = "kpi") { Box(Modifier.animateItem()) { KpiRow(p, d, today, entity, nav) } }
-                    item(key = "quick") { Box(Modifier.animateItem()) { QuickActions(p, d.approvals, onNewTask = { creating = true }, nav = nav) } }
+                    // Como el Inicio del panel en el teléfono: tinta con el show que sigue, «Te toca a ti» y lo comprometido.
+                    val now = ZonedDateTime.now()
+                    val o = d.overview
+                    val nextShow = o?.let { ov ->
+                        (ov.upcoming + ov.eventHealth).filter { it.startsAt != null }
+                            .firstOrNull { ev -> parseIso(ev.startsAt)?.let { !it.isBefore(now.toInstant().minusSeconds(4 * 3600)) } == true }
+                    }
+                    item(key = "hero") {
+                        Box(Modifier.animateItem()) {
+                            InicioHero(
+                                firstName = firstName(user.fullName),
+                                now = now,
+                                show = if (p.opsEntity != null) nextShow else null,
+                                emptyTitle = if (o != null && o.upcoming.isEmpty() && o.eventHealth.isEmpty()) "Aún no hay eventos" else "Sin eventos cerca",
+                                emptyText = if (o != null && o.upcoming.isEmpty() && o.eventHealth.isEmpty()) "Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos." else "No hay eventos en los próximos 14 días.",
+                                emptyAction = if (p.opsEntity != null) "Ver eventos" to { nav.openWeb("/events", "Eventos") } else null,
+                                onOpen = { nav.openEvent(it) },
+                            )
+                        }
+                    }
+                    item(key = "turns") {
+                        Box(Modifier.animateItem().padding(top = 12.dp)) { TurnsCard(turnsOf(o, d.approvals, p, nav)) }
+                    }
+                    if (o != null && p.canPo) {
+                        item(key = "committed") {
+                            Box(Modifier.animateItem().padding(top = 12.dp, bottom = 4.dp)) { CommittedCard(o) { nav.openApprovals() } }
+                        }
+                    }
                     val ops = p.opsEntity != null
                     val todayEvents = if (ops) eventsOn(d.events, today) else emptyList()
                     if (todayEvents.isNotEmpty()) {
@@ -206,10 +241,6 @@ fun InicioScreen(user: UserDto, nav: ModuleNav) {
                                 TodayPanel(todayEvents, timedTasks, today, onOpenEvent = { nav.openEvent(it) }, onOpenTask = { nav.openTask(it) })
                             }
                         }
-                    }
-                    val approvals = d.approvals
-                    if (approvals != null && (p.approvesMoney || approvals.tasksToReview.isNotEmpty() || approvals.actionableAdvances.isNotEmpty())) {
-                        item(key = "approvals") { Box(Modifier.animateItem()) { ApprovalsPanel(approvals, p, nav) } }
                     }
                     todayTasks(d.myTasks, today, nav)
                     if (ops) upcomingEvents(d.events, today, nav)
@@ -236,26 +267,31 @@ fun InicioScreen(user: UserDto, nav: ModuleNav) {
 // ─── Encabezado ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun Header(user: UserDto, today: LocalDate, entity: BizEntity) {
-    Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
+private fun Header(user: UserDto, today: LocalDate, entity: BizEntity, noticeUnread: Int, openNotices: () -> Unit) {
+    Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BrandMark(entity)
             Spacer(Modifier.weight(1f))
             EntityChip()
+            NoticesBell(noticeUnread, openNotices)
         }
-        // El chip de un híbrido ya trae su margen de toque.
-        Spacer(Modifier.height(if (ActiveEntity.isHybrid) 12.dp else 22.dp))
-        Text(TODAY_LONG.format(today).replaceFirstChar { it.uppercase(ES_MX) }, style = ArtaType.Cap, color = ArtaColors.Tertiary)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            buildAnnotatedString {
-                append("Hola, ")
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(firstName(user.fullName)) }
+    }
+}
+
+/** La campana de avisos, como en la barra de arriba del panel: abre la bandeja; atrás regresa a Inicio. */
+@Composable
+private fun NoticesBell(unread: Int, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = if (unread > 0) "Avisos, $unread sin leer" else "Avisos" },
+    ) {
+        BadgedBox(
+            badge = {
+                if (unread > 0) {
+                    Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) { Text(if (unread > 99) "99+" else "$unread") }
+                }
             },
-            style = ArtaType.Greeting,
-            color = ArtaColors.Text,
-            modifier = Modifier.semantics { heading() },
-        )
+        ) { Icon(Icons.Outlined.Notifications, contentDescription = null, tint = ArtaColors.Text) }
     }
 }
 
@@ -389,7 +425,7 @@ private fun KpiCard(k: Kpi, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(k.label, style = ArtaType.Cap, color = ArtaColors.Tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val valueStyle = if (k.silver) ArtaType.Kpi.copy(brush = t.accentBrush) else ArtaType.Kpi.copy(color = ArtaColors.Text)
+        val valueStyle = ArtaType.Kpi.copy(color = ArtaColors.Text)
         Text(k.value, style = valueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         k.detail?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = if (k.alert) ArtaColors.Danger else ArtaColors.Tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -587,20 +623,13 @@ private fun TimelineRow(m: Moment, onClick: () -> Unit) {
     }
 }
 
-/** Punto de la línea de tiempo: relleno = hecho o en curso; contorno = pendiente. En Auditorio, con brillo. */
+/** Punto de la línea de tiempo: relleno = hecho o en curso; contorno = pendiente. */
 @Composable
 private fun TimelineDot(done: Boolean) {
     val t = LocalArtaTokens.current
     val accent = t.accent
-    val glow = if (done && t.isDark) {
-        Modifier.drawBehind {
-            drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent)), radius = size.minDimension * 1.2f)
-        }
-    } else {
-        Modifier
-    }
     Box(
-        glow
+        Modifier
             .size(10.dp)
             .clip(CircleShape)
             .background(if (done) accent else t.bg)

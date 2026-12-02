@@ -269,7 +269,7 @@ final class NotificationsModel: ObservableObject {
     private func flushSeen() {
         seenFlush = nil
         let router = AppRouter.shared
-        guard screenVisible, router.tab == .avisos, router.avisosPath.isEmpty, !DemoMode.isActive else { return }
+        guard screenVisible, router.showsNotices, !DemoMode.isActive else { return }
         let pending = visible.filter { row in
             rowsInView.contains(row.id) && row.seenAt == nil && row.readAt == nil && !seenSent.contains(row.id)
         }
@@ -393,36 +393,17 @@ struct NotificationsView: View {
 
     private static let minuteTicker = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
-    /// La bandeja se está viendo: su pestaña, sin nada encima y con la app en primer plano.
+    /// La bandeja se está viendo: arriba de la pila de la pestaña actual, sin nada encima y con la app en primer plano.
     private var isOnScreen: Bool {
-        scenePhase == .active && router.tab == .avisos && router.avisosPath.isEmpty
+        scenePhase == .active && router.showsNotices
     }
 
     var body: some View {
         content
             .artaScreenBackground(glow: false)
-            .safeAreaInset(edge: .top, spacing: 0) { filterBar }
             .navigationTitle("Avisos")
-            // Con el filtro fijo arriba el título grande no se muestra (igual que Tareas).
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if model.unreadTotal > 0 && model.filter != .sent {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Leer todo") { model.readAll() }
-                            .accessibilityIdentifier("notice-read-all")
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Haptics.tap()
-                        router.open(AppRoute.notificationPreferences)
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                    }
-                    .accessibilityLabel("Preferencias de avisos")
-                    .accessibilityIdentifier("notice-prefs")
-                }
-            }
+            // Como la web: título, la línea de qué es, «Marcar todo leído», preferencias y el segmentado, todo en la página.
+            .navigationBarTitleDisplayMode(.large)
             .task {
                 now = Date()
                 await model.load()
@@ -447,7 +428,10 @@ struct NotificationsView: View {
     @ViewBuilder
     private var content: some View {
         if model.filter == .sent {
-            SentNoticesView(model: sent, now: now) { row in openSent(row) }
+            VStack(spacing: 0) {
+                pageHeader.padding(.horizontal, ArtaLayout.gutter)
+                SentNoticesView(model: sent, now: now) { row in openSent(row) }
+            }
         } else if model.loading && model.items.isEmpty {
             NotificationsSkeleton()
         } else if let error = model.loadError, model.items.isEmpty {
@@ -457,24 +441,96 @@ struct NotificationsView: View {
         }
     }
 
+    /// En «Todos» lo que espera tu decisión va arriba, en tinta; el historial no lo repite (`.nt-ink`).
+    private var inkAll: [NotificationDto] {
+        guard model.filter == .all else { return [] }
+        return model.visible.filter { !$0.isRead && NoticeKinds.needsAction($0.type) }
+    }
+
+    private var historySections: [NoticeSection] {
+        let ink = Set(inkAll.prefix(NoticeWeb.inkMax).map(\.id))
+        let rows = model.visible.filter { !ink.contains($0.id) }
+        let byGroup = Dictionary(grouping: rows) { NoticeKinds.group($0.createdAt) }
+        return NoticeGroup.allCases.compactMap { group in
+            guard let items = byGroup[group], !items.isEmpty else { return nil }
+            return NoticeSection(group: group, items: items)
+        }
+    }
+
+    /// «Lo que pasó en tus eventos…», «Marcar todo leído» y «Preferencias de avisos».
+    private var pageHeader: some View {
+        VStack(alignment: .leading, spacing: ArtaSpace.s) {
+            Text(model.filter == .sent ? "Lo que mandaste y quién ya lo vio." : "Lo que pasó en tus eventos y lo que espera tu decisión.")
+                .font(.system(size: 17))
+                .foregroundStyle(ArtaColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 4) {
+                if model.unreadTotal > 0 && model.filter != .sent {
+                    Button { model.readAll() } label: {
+                        Text("Marcar todo leído")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(ArtaColor.text)
+                            .padding(.horizontal, 20)
+                            .frame(minHeight: 44)
+                            .background(ArtaColor.bgElev, in: Capsule())
+                            .overlay(Capsule().stroke(ArtaColor.line, lineWidth: 1))
+                    }
+                    .buttonStyle(ArtaPressStyle(scale: 0.98))
+                    .accessibilityIdentifier("notice-read-all")
+                }
+                Button {
+                    Haptics.tap()
+                    router.open(AppRoute.notificationPreferences)
+                } label: {
+                    Text("Preferencias de avisos")
+                        .font(.system(size: 16))
+                        .foregroundStyle(ArtaColor.muted)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("notice-prefs")
+            }
+            filterBar.padding(.horizontal, -ArtaLayout.gutter).padding(.top, ArtaSpace.s)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var list: some View {
         List {
-            ForEach(model.sections) { section in
-                Section {
-                    ForEach(section.items) { item in row(item) }
-                } header: {
-                    ArtaSectionHeader(section.group.rawValue)
-                        .padding(.horizontal, ArtaLayout.gutter)
-                        .padding(.vertical, ArtaSpace.s)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // Al quedar fijo arriba tapa lo que sube, sin la barra gris del sistema.
-                        .background(ArtaColor.bg)
-                        .listRowInsets(EdgeInsets())
+            pageHeader
+                .listRowInsets(EdgeInsets(top: 0, leading: ArtaLayout.gutter, bottom: ArtaSpace.s, trailing: ArtaLayout.gutter))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            if model.filter == .all && !model.visible.isEmpty {
+                let ink = inkAll
+                NoticesInkTile(rows: Array(ink.prefix(NoticeWeb.inkMax)), total: ink.count, now: now,
+                               onOpen: { open($0) }, onMarkRead: { model.markRead($0) },
+                               onSeeAll: { model.select(.action) })
+                    .listRowInsets(EdgeInsets(top: 6, leading: ArtaLayout.gutter, bottom: 6, trailing: ArtaLayout.gutter))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            let sections = historySections
+            ForEach(Array(sections.enumerated()), id: \.element.id) { si, section in
+                Text(section.group.rawValue)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(EventsInk.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .listRowInsets(EdgeInsets(top: si == 0 ? 16 : 12, leading: ArtaLayout.gutter * 2, bottom: 4, trailing: ArtaLayout.gutter * 2))
+                    .listRowBackground(NoticeWeb.slice(first: si == 0, last: false))
+                    .listRowSeparator(.hidden)
+                ForEach(section.items) { item in
+                    row(item, last: si == sections.count - 1 && item.id == section.items.last?.id)
                 }
             }
             if model.canLoadMore { footer }
         }
         .listStyle(.plain)
+        .listRowSpacing(0)
+        .environment(\.defaultMinListRowHeight, 1)
         .scrollContentBackground(.hidden)
         .overlay { emptyOverlay }
         .refreshable { await model.refresh() }
@@ -482,15 +538,12 @@ struct NotificationsView: View {
         .flashToast(model.flash)
     }
 
-    private func row(_ item: NotificationDto) -> some View {
-        Button {
-            open(item)
-        } label: {
-            NotificationRow(item: item, now: now)
-        }
-        .listRowBackground(Color.clear)
+    private func row(_ item: NotificationDto, last: Bool) -> some View {
+        NoticeWebRow(item: item, now: now, onInk: false, onOpen: { open(item) }, onMarkRead: { model.markRead(item) })
+        .listRowBackground(NoticeWeb.slice(first: false, last: last))
         .listRowSeparatorTint(ArtaColor.line)
-        .listRowInsets(EdgeInsets(top: ArtaSpace.m, leading: ArtaLayout.gutter, bottom: ArtaSpace.m, trailing: ArtaLayout.gutter))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 40 }
+        .listRowInsets(EdgeInsets(top: 0, leading: ArtaLayout.gutter * 2, bottom: last ? 4 : 0, trailing: ArtaLayout.gutter * 2))
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if !item.isRead {
                 Button {
@@ -589,12 +642,17 @@ struct NotificationsView: View {
         }
         .artaHorizontalEdgeFade(ArtaLayout.gutter)
         .padding(.vertical, ArtaSpace.xxs)
-        .background(ArtaColor.bg)
     }
 
     private func chipTitle(_ item: NotificationsModel.Filter) -> String {
-        guard item == .unread, model.unreadTotal > 0 else { return item.title }
-        return "\(item.title) · \(model.unreadTotal > 99 ? "99+" : String(model.unreadTotal))"
+        let count: Int
+        switch item {
+        case .unread: count = model.unreadTotal
+        case .action: count = model.items.filter { !$0.isRead && NoticeKinds.needsAction($0.type) }.count
+        default: count = 0
+        }
+        guard count > 0 else { return item.title }
+        return "\(item.title) \(count > 99 ? "99+" : String(count))"
     }
 
     private func open(_ item: NotificationDto) {

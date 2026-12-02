@@ -84,14 +84,32 @@ struct HomeView: View {
     var body: some View {
         TabView(selection: tabSelection) {
             NavigationStack(path: $router.inicioPath) {
-                InicioView(user: user)
+                InicioView(user: user, noticeUnread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
             // Identificadores en la etiqueta de cada pestaña para la prueba de
             // interfaz de las capturas. Solo en la etiqueta: puestos sobre la
             // pila de navegación pisarían los de todas las pantallas de dentro.
-            .tabItem { Label("Inicio", systemImage: "house").accessibilityIdentifier("tab-inicio") }
+            .tabItem { Label("Inicio", systemImage: "house").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-inicio") }
             .tag(AppRouter.Tab.inicio)
+
+            // Mismas pestañas y en el mismo orden que la barra del panel en teléfono (`BottomNav.tsx`),
+            // con los iconos de contorno de la web (sin la variante rellena que pone iOS).
+            NavigationStack(path: $router.eventosPath) {
+                EventsView()
+                    .noticesBell(unread: noticeUnread)
+                    .navigationDestination(for: AppRoute.self) { destination($0) }
+            }
+            .tabItem { Label("Eventos", systemImage: "star").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-eventos") }
+            .tag(AppRouter.Tab.eventos)
+
+            NavigationStack(path: $router.tareasPath) {
+                TasksView()
+                    .noticesBell(unread: noticeUnread)
+                    .navigationDestination(for: AppRoute.self) { destination($0) }
+            }
+            .tabItem { Label("Tareas", systemImage: "checkmark.square").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-tareas") }
+            .tag(AppRouter.Tab.tareas)
 
             NavigationStack(path: $router.chatPath) {
                 ChatListView()
@@ -108,30 +126,16 @@ struct HomeView: View {
                         }
                     }
             }
-            .tabItem { Label("Chats", systemImage: "bubble.left.and.bubble.right").accessibilityIdentifier("tab-chats") }
+            .tabItem { Label("Chat", systemImage: "bubble.left").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-chats") }
             .badge(chatUnread)
             .tag(AppRouter.Tab.chats)
 
-            NavigationStack(path: $router.tareasPath) {
-                TasksView()
-                    .navigationDestination(for: AppRoute.self) { destination($0) }
-            }
-            .tabItem { Label("Tareas", systemImage: "checklist").accessibilityIdentifier("tab-tareas") }
-            .tag(AppRouter.Tab.tareas)
-
-            NavigationStack(path: $router.avisosPath) {
-                NotificationsView(onUnreadChange: { noticeUnread = $0 })
-                    .navigationDestination(for: AppRoute.self) { destination($0) }
-            }
-            .tabItem { Label("Avisos", systemImage: "bell").accessibilityIdentifier("tab-avisos") }
-            .badge(noticeUnread)
-            .tag(AppRouter.Tab.avisos)
-
             NavigationStack(path: $router.masPath) {
                 MoreView(user: user)
+                    .noticesBell(unread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
-            .tabItem { Label("Más", systemImage: "square.grid.2x2").accessibilityIdentifier("tab-mas") }
+            .tabItem { Label("Más", systemImage: "ellipsis").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-mas") }
             .tag(AppRouter.Tab.mas)
         }
         .task {
@@ -172,7 +176,7 @@ struct HomeView: View {
         }
     }
 
-    /// Mismas pantallas en cualquier pestaña que no sea Chats (su pila es de `ChatRoute`).
+    /// Mismas pantallas en cualquier pestaña que no sea Chat (su pila es de `ChatRoute`).
     @ViewBuilder
     private func destination(_ route: AppRoute) -> some View {
         switch route {
@@ -201,6 +205,60 @@ struct HomeView: View {
             ShowDetailView(show: show)
         case let .events(scope, calendar):
             EventsView(scope: scope, calendar: calendar)
+        case .notifications:
+            NotificationsView(onUnreadChange: { noticeUnread = $0 })
         }
     }
+}
+
+/// La campana de avisos, como en la barra superior del panel: abre la bandeja encima de la
+/// pestaña actual y lleva el número de sin leer (el rojo del panel). En Inicio va en el encabezado.
+struct NoticesBellButton: View {
+    let unread: Int
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            router.openNotices()
+        } label: {
+            Image(systemName: "bell")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(ArtaColor.text)
+                .frame(width: 44, height: 44)
+                .overlay(alignment: .topTrailing) {
+                    if unread > 0 {
+                        Text(unread > 99 ? "99+" : "\(unread)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(Capsule().fill(Color(hex: 0xD70015)))
+                            .offset(x: -2, y: 4)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tab-avisos")
+        .accessibilityLabel(unread > 0 ? "Avisos, \(unread) sin leer" : "Avisos")
+    }
+}
+
+/// La misma campana en la barra de las demás pestañas.
+private struct NoticesBell: ViewModifier {
+    let unread: Int
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NoticesBellButton(unread: unread)
+            }
+        }
+    }
+}
+
+extension View {
+    func noticesBell(unread: Int) -> some View { modifier(NoticesBell(unread: unread)) }
 }

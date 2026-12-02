@@ -36,6 +36,8 @@ export default defineConfig({
     // Chromium resuelve *.localhost a loopback por sí solo, pero lo forzamos
     // para no depender del resolver del SO (Windows no siempre colabora).
     launchOptions: {
+      // Para máquinas con un Chromium ya instalado que no es el de esta versión de Playwright.
+      ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
       args: ['--host-resolver-rules=MAP *.localhost 127.0.0.1'],
     },
   },

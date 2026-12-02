@@ -60,10 +60,11 @@ object DemoLaunch {
             "home", "inicio" -> DeepLink.Section(Tab.Inicio)
             "chats", "chat" -> DeepLink.Section(Tab.Chats)
             "tasks", "tareas" -> DeepLink.Section(Tab.Tareas)
-            "notifications", "avisos" -> DeepLink.Section(Tab.Avisos)
+            "notifications", "avisos" -> DeepLink.Notices
             "more", "mas", "más" -> DeepLink.Section(Tab.Mas)
             "approvals", "aprobaciones" -> DeepLink.Approvals
-            "events", "eventos", "calendar" -> DeepLink.Events
+            "events", "eventos" -> DeepLink.Section(Tab.Eventos)
+            "calendar" -> DeepLink.Events
             else -> null.also { Log.w(TAG, "arta_demo_tab desconocida: ${intent.getStringExtra(EXTRA_TAB)}") }
         }
     }

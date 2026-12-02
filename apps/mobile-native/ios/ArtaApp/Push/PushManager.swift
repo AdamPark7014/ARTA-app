@@ -381,7 +381,7 @@ final class PushManager: NSObject, UNUserNotificationCenterDelegate {
                 if let target {
                     AppRouter.shared.follow(target, fromLink: true)
                 } else {
-                    AppRouter.shared.select(.avisos)
+                    AppRouter.shared.openFromLink(.notifications)
                 }
                 // Abre Inicio en su raíz y mide.
                 if isLocationReminder {

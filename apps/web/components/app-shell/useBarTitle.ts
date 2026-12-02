@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-const HEADING = '.ph__title, .ph h1, .chat-panel__title';
+const HEADING = '.ph__title, .ev-head__title, .mz-hero__hello, .chat-side-title, .chat-panel__title';
 const BAR = 64;
 
 /**

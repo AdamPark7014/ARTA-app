@@ -1,9 +1,11 @@
 import Foundation
 
-/// Pestañas de la app (mismo orden que Android). Fuera de `AppRouter` para que
-/// `PanelLink`, que no corre en el hilo principal, pueda nombrarlas.
+/// Pestañas de la app: las mismas de la barra inferior del panel en teléfono (`BottomNav.tsx`):
+/// Inicio, Eventos, Tareas, Chat y Más, en ese orden y en Android igual. Avisos no es pestaña:
+/// como en la web, es la campana de arriba, que abre la bandeja encima de la pestaña actual.
+/// Fuera de `AppRouter` para que `PanelLink`, que no corre en el hilo principal, pueda nombrarlas.
 enum AppTab: Hashable {
-    case inicio, chats, tareas, avisos, mas
+    case inicio, eventos, tareas, chats, mas
 }
 
 /// A dónde lleva una ruta interna del panel: una pantalla nativa, solo una pestaña o «Enviados»,
@@ -85,8 +87,11 @@ enum PanelLink {
             default: return .tab(.tareas)
             }
         case "events":
-            // `/events` y `/events?scope=active|past`: la lista nativa.
-            if parts.count == 1 { return .screen(.events(scope: value("scope"))) }
+            // `/events`: la pestaña Eventos; `?scope=active|past`, la lista con ese periodo.
+            if parts.count == 1 {
+                guard let scope = value("scope") else { return .tab(.eventos) }
+                return .screen(.events(scope: scope))
+            }
             guard parts.count == 2, parts[1] != "new" else { return nil }
             if let task = value("task") { return .screen(.task(task)) }
             let tab = value("tab")
@@ -96,7 +101,7 @@ enum PanelLink {
             return parts.count == 1 ? .tab(.inicio) : nil
         case "notifications":
             guard parts.count == 1 else { return nil }
-            return value("tab") == "enviados" ? .sentNotices : .tab(.avisos)
+            return value("tab") == "enviados" ? .sentNotices : .screen(.notifications)
         default:
             return nil
         }
@@ -113,7 +118,7 @@ enum PanelLink {
                 return nil
             case "avisos", "notifications":
                 let tab = comps?.queryItems?.first(where: { $0.name == "tab" })?.value
-                return tab == "enviados" ? .sentNotices : .tab(.avisos)
+                return tab == "enviados" ? .sentNotices : .screen(.notifications)
             case "web":
                 let path = comps?.queryItems?.first(where: { $0.name == "path" })?.value ?? "/dashboard"
                 return target(path: path)
@@ -185,8 +190,8 @@ final class AppRouter: ObservableObject {
     @Published var chatPath: [ChatRoute] = []
     @Published var chatJump: ChatJump?
     @Published var inicioPath: [AppRoute] = []
+    @Published var eventosPath: [AppRoute] = []
     @Published var tareasPath: [AppRoute] = []
-    @Published var avisosPath: [AppRoute] = []
     @Published var masPath: [AppRoute] = []
     /// Pidieron abrir «Enviados». Lo recoge Avisos, que puede no existir todavía si llegó un push.
     @Published var wantsSentNotices = false
@@ -226,9 +231,8 @@ final class AppRouter: ObservableObject {
         case .tab(let tab):
             select(tab)
         case .sentNotices:
-            avisosPath = []
-            tab = .avisos
             wantsSentNotices = true
+            if fromLink { openFromLink(.notifications) } else { open(.notifications) }
         case .tasks(let filter):
             openTasks(filter: filter)
         }
@@ -279,15 +283,16 @@ final class AppRouter: ObservableObject {
         chatPath = []
         chatJump = nil
         inicioPath = []
+        eventosPath = []
         tareasPath = []
-        avisosPath = []
         masPath = []
     }
 
     static func home(for route: AppRoute) -> Tab {
         switch route {
         case .task: return .tareas
-        case .event, .approvals, .events: return .inicio
+        case .event, .events: return .eventos
+        case .approvals, .notifications: return .inicio
         case .web, .blockedUsers, .notificationPreferences, .cartelera, .show: return .mas
         case .chat: return .chats
         }
@@ -300,11 +305,17 @@ final class AppRouter: ObservableObject {
         setPath(stack, on: tab)
     }
 
+    /// La bandeja de avisos está arriba de la pila de la pestaña actual (acuse de visto).
+    var showsNotices: Bool { currentPath(on: tab).last == .notifications }
+
+    /// La campana: abre Avisos encima de lo que se esté viendo; «atrás» regresa ahí.
+    func openNotices() { open(.notifications) }
+
     private func currentPath(on tab: Tab) -> [AppRoute] {
         switch tab {
         case .inicio: return inicioPath
+        case .eventos: return eventosPath
         case .tareas: return tareasPath
-        case .avisos: return avisosPath
         case .mas: return masPath
         case .chats: return []
         }
@@ -313,8 +324,8 @@ final class AppRouter: ObservableObject {
     private func setPath(_ path: [AppRoute], on tab: Tab) {
         switch tab {
         case .inicio: inicioPath = path
+        case .eventos: eventosPath = path
         case .tareas: tareasPath = path
-        case .avisos: avisosPath = path
         case .mas: masPath = path
         case .chats: break
         }

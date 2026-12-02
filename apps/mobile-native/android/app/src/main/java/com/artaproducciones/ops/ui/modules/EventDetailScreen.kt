@@ -83,6 +83,7 @@ import com.artaproducciones.ops.data.Rbac
 import com.artaproducciones.ops.data.Session
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.DirectBody
+import com.artaproducciones.ops.data.api.EventChecklistRef
 import com.artaproducciones.ops.data.api.EventDetailDto
 import com.artaproducciones.ops.data.api.EventPoRef
 import com.artaproducciones.ops.data.api.ModulesClient
@@ -119,7 +120,29 @@ internal enum class NativeTab {
 }
 
 /** Un módulo del evento: se pinta aquí mismo ([tab]) o vive en la web ([webKey] = `?tab=`). */
-private data class EventModuleTab(val label: String, val tab: NativeTab? = null, val webKey: String? = null)
+private data class EventModuleTab(val label: String, val tab: NativeTab? = null, val webKey: String? = null) {
+    /** La clave de la web (`?tab=`) con la que se agrupa en la barra. */
+    val key: String get() = webKey ?: when (tab) {
+        NativeTab.TASKS -> "tasks"
+        NativeTab.ADENDUM -> "adendum"
+        NativeTab.TESTIGOS -> "testigos"
+        NativeTab.TEAM -> "team"
+        else -> "overview"
+    }
+}
+
+/** `TAB_GROUPS` de la web (EventTabBar); «Equipo» solo existe en la app y va con Producción. */
+private val TAB_GROUPS = listOf(
+    Triple("produccion", "Producción", listOf("checklists", "tasks", "files", "testigos", "team")),
+    Triple("dinero", "Dinero", listOf("finance", "ocs", "sponsors", "adendum")),
+    Triple("venta", "Venta", listOf("campaign", "ticketing")),
+)
+
+private fun groupOf(tab: NativeTab): String = when (tab) {
+    NativeTab.SUMMARY -> "resumen"
+    NativeTab.TASKS, NativeTab.TESTIGOS, NativeTab.TEAM -> "produccion"
+    NativeTab.ADENDUM -> "dinero"
+}
 
 /**
  * Mismo orden y mismas condiciones que `modules` en la página del evento de la web (01-11-2026), más
@@ -154,6 +177,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableStateOf(NativeTab.fromKey(initialTab)) }
+    var group by rememberSaveable { mutableStateOf(groupOf(NativeTab.fromKey(initialTab))) }
     var creatingTask by remember { mutableStateOf(false) }
     var openingChat by remember { mutableStateOf(false) }
     // Persona del equipo a la que se le está abriendo un directo (una a la vez).
@@ -262,44 +286,54 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                     ListPhase.Ready -> if (ev != null && p != null) LazyColumn(Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset())) {
                         // Siempre el mismo número de renglones antes del encabezado (el título de la barra los cuenta).
                         item { error?.let { msg -> InlineError(msg) { tick++ } } }
-                        item { EventHeader(ev) }
+                        item { EventWebHeader(ev, closed) }
+                        // Barra de la web: Resumen | Producción | Dinero | Venta y, debajo, los módulos del grupo.
+                        // Lo nativo se pinta aquí; lo demás abre la vista web.
                         item {
-                            QuickFacts(
-                                ev,
-                                p,
-                                entity,
-                                onTasks = { tab = NativeTab.TASKS },
-                                onWeb = { key, label -> nav.openWeb("/events/$eventId?tab=$key", label) },
-                            )
-                        }
-                        // Los módulos van en chips que pasan de renglón, en el orden del cliente: nada se va por
-                        // el borde de la pantalla. Lo nativo se pinta aquí; lo de la web lleva ↗.
-                        item {
-                            ModuleChips(
-                                modules,
-                                selected = current,
-                                onSelect = { tab = it },
-                                onOpenWeb = { key, label -> nav.openWeb("/events/$eventId?tab=$key", label) },
-                            )
-                        }
-                        when (current) {
-                            NativeTab.SUMMARY -> {
-                                // La venta en línea se abre en el navegador: algunas boleteras no se dejan embeber.
-                                ev.boleteraUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                                    item(key = "boletera") {
-                                        OutlinedButton(
-                                            onClick = { openInBrowser(context, url) },
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                                        ) {
-                                            Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Abrir boletera en línea")
+                            val groups = TAB_GROUPS.mapNotNull { (key, label, keys) ->
+                                val mods = keys.mapNotNull { k -> modules.firstOrNull { it.key == k } }
+                                if (mods.isEmpty()) null else Triple(key, label, mods)
+                            }
+                            val shown = if (group == "resumen" || groups.any { it.first == group }) group else "resumen"
+                            Column {
+                                EventGroupBar(listOf("resumen" to "Resumen") + groups.map { it.first to it.second }, shown) { key ->
+                                    haptics.tick()
+                                    if (key == "resumen") {
+                                        group = key
+                                        tab = NativeTab.SUMMARY
+                                    } else {
+                                        val g = groups.firstOrNull { it.first == key } ?: return@EventGroupBar
+                                        val native = g.third.firstOrNull { it.tab != null }
+                                        if (native?.tab != null) {
+                                            group = key
+                                            tab = native.tab
+                                        } else {
+                                            g.third.firstOrNull()?.webKey?.let { nav.openWeb("/events/$eventId?tab=$it", g.third.first().label) }
                                         }
                                     }
                                 }
-                                summaryItems(ev, onOpenChecklist = { id ->
-                                    nav.openWeb("/events/$eventId?tab=checklists&checklist=$id", "Formatos")
-                                })
+                                val mods = groups.firstOrNull { it.first == shown }?.third.orEmpty()
+                                if (mods.isNotEmpty()) {
+                                    EventSubTabs(mods.map { Triple(it.label, 0, it.tab != null && it.tab == current) }) { i ->
+                                        val m = mods[i]
+                                        m.tab?.let { tab = it }
+                                        m.webKey?.let { nav.openWeb("/events/$eventId?tab=$it", m.label) }
+                                    }
+                                }
+                            }
+                        }
+                        when (current) {
+                            NativeTab.SUMMARY -> {
+                                eventSummaryItems(
+                                    ev = ev,
+                                    closed = closed,
+                                    p = p,
+                                    entity = entity,
+                                    openWeb = { key, label -> nav.openWeb("/events/$eventId?tab=$key", label) },
+                                    openPath = { path, label -> nav.openWeb(path, label) },
+                                    openTasks = { group = "produccion"; tab = NativeTab.TASKS },
+                                    openUrl = { openInBrowser(context, it) },
+                                )
                                 item(key = "mencionado") { RefBacklinksSection("event", eventId, onOpen = { nav.openWeb(it) }) }
                             }
                             NativeTab.TASKS -> {
@@ -441,185 +475,12 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     }
 }
 
-@Composable
-private fun EventHeader(ev: EventDetailDto) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(ev.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            val label = eventStatusLabel(ev.status) ?: "Activo"
-            // «Activo» es informativo (contorno neutro); solo «Cancelado» lleva el rojo.
-            Pill(label, if (ev.status == "CANCELLED") ArtaColors.Danger else ArtaColors.Muted)
-        }
-        ev.artist?.takeIf { it.isNotBlank() && it != ev.name }?.let { Text(it, color = ArtaColors.Muted) }
-        val until = daysUntilLabel(ev.startsAt)
-        FactLine(Icons.Default.Event, eventWhenLabel(ev.startsAt, ev.endsAt) + if (until.isNotBlank() && ev.status !in CLOSED_EVENT) " · $until" else "")
-        val place = listOfNotNull(ev.venue?.takeIf { it.isNotBlank() }, ev.city?.takeIf { it.isNotBlank() }).joinToString(", ")
-        if (place.isNotBlank()) FactLine(Icons.Default.Place, place)
-        val schedule = listOfNotNull(
-            ev.schedule?.takeIf { it.isNotBlank() },
-            ev.functions?.takeIf { it > 0 }?.let { if (it == 1) "1 función" else "$it funciones" },
-        ).joinToString(" · ")
-        if (schedule.isNotBlank()) FactLine(Icons.Default.Schedule, schedule)
-        ev.promoter?.takeIf { it.isNotBlank() }?.let { Text("Promotor: $it", style = MaterialTheme.typography.bodySmall, color = ArtaColors.Muted) }
-    }
-}
-
-@Composable
-private fun FactLine(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.Top) {
-        Icon(icon, contentDescription = null, tint = ArtaColors.Gold, modifier = Modifier.padding(top = 1.dp).size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR))
-    }
-}
-
-/** Una tarjeta de cifra del resumen del evento. */
-private data class FactItem(
-    val label: String,
-    val value: String,
-    val sub: String?,
-    val alert: Boolean = false,
-    /** Sin dato: la palabra va en secundario, no con el peso de una cifra. */
-    val quiet: Boolean = false,
-    val progress: Float? = null,
-    val onClick: () -> Unit,
-)
-
-/**
- * Cifras del evento en renglones de dos tarjetas del mismo alto, como en iOS: etiqueta en
- * MAYÚSCULAS, cifra ligera y detalle. Sin formatos va la palabra, nunca una raya suelta.
- */
-@Composable
-private fun QuickFacts(ev: EventDetailDto, p: ModulesPerms, entity: String, onTasks: () -> Unit, onWeb: (String, String) -> Unit) {
-    val openTasks = ev.tasks.count { it.status != "DONE" }
-    val overdue = ev.tasks.count { it.isOverdue() }
-    val progress = ev.checklists.mapNotNull { it.progressPct }.takeIf { it.isNotEmpty() }?.average()?.toInt()
-    // Solo lo pedido de verdad (como iOS): un borrador todavía no espera a nadie.
-    val pendingPo = ev.purchaseOrders.filter { it.status == "PENDING_AUTH" }
-    val items = buildList {
-        if (p.canSeeModule(entity, EventModule.TASKS)) {
-            add(
-                FactItem(
-                    "Tareas", "$openTasks",
-                    if (overdue > 0) (if (overdue == 1) "1 vencida" else "$overdue vencidas") else if (openTasks == 1) "abierta" else "abiertas",
-                    alert = overdue > 0,
-                    onClick = onTasks,
-                ),
-            )
-        }
-        if (ev.checklists.isEmpty()) {
-            val hint = if (Rbac.canCreateFormats(p.access, entity)) "Se crean en la web" else "Todavía no hay"
-            add(FactItem("Formatos", "Sin formatos", hint, quiet = true, onClick = { onWeb("checklists", "Formatos") }))
-        } else {
-            val pct = progress ?: 0
-            add(
-                FactItem(
-                    "Formatos", "$pct %",
-                    if (ev.checklists.size == 1) "1 formato" else "${ev.checklists.size} formatos",
-                    progress = pct / 100f,
-                    onClick = { onWeb("checklists", "Formatos") },
-                ),
-            )
-        }
-        if (p.canSeeModule(entity, EventModule.PO)) {
-            add(
-                FactItem(
-                    "Por autorizar", "${pendingPo.size}",
-                    money(pendingPo.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }),
-                    onClick = { onWeb("ocs", "Órdenes de compra") },
-                ),
-            )
-        }
-        if (p.canSeeModule(entity, EventModule.DOCUMENTS)) {
-            add(FactItem("Documentos", "${ev.files.size}", if (ev.files.size == 1) "archivo" else "archivos", onClick = { onWeb("files", "Documentos") }))
-        }
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { Fact(it, Modifier.weight(1f).fillMaxHeight()) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Fact(item: FactItem, modifier: Modifier = Modifier) {
-    ArtaCard(
-        modifier = modifier,
-        onClick = item.onClick,
-        onClickLabel = "Abrir ${item.label.lowercase()}",
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(item.label, style = ArtaType.Cap, color = ArtaColors.Tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            item.value,
-            style = ArtaType.Kpi.copy(fontSize = if (item.quiet) 22.sp else 26.sp, lineHeight = 30.sp),
-            color = when {
-                item.alert -> ArtaColors.Danger
-                item.quiet -> ArtaColors.Muted
-                else -> ArtaColors.Text
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        item.progress?.let { ProgressLine(it) }
-        Spacer(Modifier.weight(1f))
-        item.sub?.let {
-            Text(it, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR), color = if (item.alert) ArtaColors.Danger else ArtaColors.Tertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
 /** Barra de avance de 3 dp del sistema: acento sobre la línea (sin verde al llegar al 100 %). */
 @Composable
 internal fun ProgressLine(value: Float, modifier: Modifier = Modifier) {
     val t = LocalArtaTokens.current
     Box(modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(t.line)) {
         Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(t.accentBrush))
-    }
-}
-
-/** Módulos del evento: chips que pasan de renglón si no caben. Lo que vive en la web lleva ↗. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ModuleChips(
-    modules: List<EventModuleTab>,
-    selected: NativeTab,
-    onSelect: (NativeTab) -> Unit,
-    onOpenWeb: (key: String, label: String) -> Unit,
-) {
-    val t = LocalArtaTokens.current
-    // Cada chip reserva 48 dp de toque; ese margen ya es la separación entre renglones.
-    FlowRow(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        modules.forEach { m ->
-            val active = m.tab == selected
-            val paint = if (active) Modifier.background(t.accentBrush) else Modifier.border(1.dp, t.lineStrong, t.controlShape)
-            Row(
-                Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(t.controlShape)
-                    .then(paint)
-                    .clickable(role = Role.Button, onClickLabel = if (m.webKey != null) "Abrir ${m.label} en la web" else "Ver ${m.label}") {
-                        m.tab?.let(onSelect)
-                        m.webKey?.let { onOpenWeb(it, m.label) }
-                    }
-                    .heightIn(min = 36.dp)
-                    .padding(start = 12.dp, end = if (m.webKey != null) 10.dp else 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(m.label, style = MaterialTheme.typography.labelLarge, color = if (active) t.onAccent else t.text, maxLines = 1)
-                if (m.webKey != null) {
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = t.tertiary, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
     }
 }
 
@@ -739,48 +600,116 @@ private fun WitnessCard(w: WitnessDto, modifier: Modifier = Modifier) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.summaryItems(ev: EventDetailDto, onOpenChecklist: (String) -> Unit) {
-    val description = ev.description?.takeIf { it.isNotBlank() }
-    val notes = ev.notes?.takeIf { it.isNotBlank() }
-    if (description != null) {
-        item { SectionTitle("Descripción") }
-        item { Text(description, modifier = Modifier.padding(horizontal = 20.dp)) }
-    }
-    if (notes != null) {
-        item { SectionTitle("Notas") }
-        item { Text(notes, modifier = Modifier.padding(horizontal = 20.dp)) }
-    }
-    ev.createdBy?.takeIf { it.fullName.isNotBlank() }?.let { who ->
-        item {
-            Text(
-                "Creó el evento: ${who.fullName}",
-                style = MaterialTheme.typography.bodySmall,
-                color = ArtaColors.Muted,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
+/** Resumen como la web: «Lo siguiente», cifras, formatos más atrasados, notas, datos del evento y venta en línea. */
+private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
+    ev: EventDetailDto,
+    closed: Boolean,
+    p: ModulesPerms,
+    entity: String,
+    openWeb: (key: String, label: String) -> Unit,
+    openPath: (path: String, label: String) -> Unit,
+    openTasks: () -> Unit,
+    openUrl: (String) -> Unit,
+) {
+    val checklists = ev.checklists
+    val avg = checklists.mapNotNull { it.progressPct }.takeIf { it.isNotEmpty() }?.average()?.toInt() ?: 0
+    val todo = checklists.count { it.bucket(closed) == ChecklistBucket.TODO }
+    val review = checklists.count { it.bucket(closed) == ChecklistBucket.REVIEW }
+    val behind = checklists.filter { it.bucket(closed) != ChecklistBucket.READY }.sortedBy { it.progressPct ?: 0.0 }
+    val fmtList = (behind.ifEmpty { checklists }).take(4)
+    val orders = ev.purchaseOrders
+    val pending = orders.count { it.status == "PENDING_AUTH" }
+    val toPay = orders.filter { it.status == "AUTHORIZED" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
+    val seesPo = p.canSeeModule(entity, EventModule.PO)
+    val seesFormats = p.canSeeModule(entity, EventModule.FORMATS)
+    val openChecklist: (EventChecklistRef) -> Unit = { c -> openPath("/events/${ev.id}?tab=checklists&checklist=${c.id}", c.title ?: "Formato") }
+    val next = eventNextSteps(
+        ev,
+        closed = closed,
+        canAddFormats = Rbac.canCreateFormats(p.access, entity),
+        seesFormats = seesFormats,
+        seesTasks = p.canSeeModule(entity, EventModule.TASKS),
+        canAuthorizePo = p.canAuthorizePoFor(entity),
+        openFormats = { ver -> openPath("/events/${ev.id}?tab=checklists" + (ver?.let { "&ver=$it" } ?: ""), "Formatos") },
+        openChecklist = openChecklist,
+        openOrders = { openWeb("ocs", "Órdenes de compra") },
+        openTasks = openTasks,
+    )
+    if (next != null) item(key = "next") { EventNextInk(next, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+    if (checklists.isNotEmpty() || (seesPo && orders.isNotEmpty())) {
+        item(key = "tiles") {
+            EventTilesRow { m ->
+                if (checklists.isNotEmpty()) {
+                    EventWebTile(
+                        "Formatos", "$avg %",
+                        if (todo > 0) "$todo por terminar" else if (review > 0) "$review por autorizar" else "Todos terminados",
+                        warn = false, onClick = { openWeb("checklists", "Formatos") }, modifier = m,
+                    )
+                }
+                if (seesPo) {
+                    EventWebTile(
+                        "Órdenes por autorizar", if (orders.isEmpty()) null else "$pending",
+                        when {
+                            orders.isEmpty() -> "Sin órdenes todavía"
+                            toPay > 0 -> "${money(toPay)} autorizado por pagar"
+                            else -> "de ${orders.size} en el evento"
+                        },
+                        warn = pending > 0, onClick = { openWeb("ocs", "Órdenes de compra") }, modifier = m,
+                    )
+                }
+            }
         }
     }
-    item { SectionTitle("Formatos", count = ev.checklists.size.takeIf { it > 0 }) }
-    if (ev.checklists.isEmpty()) {
-        item { Text("Sin formatos.", color = ArtaColors.Muted, modifier = Modifier.padding(horizontal = 20.dp)) }
-    }
-    items(ev.checklists, key = { "c-${it.id}" }) { c ->
-        val pct = (c.progressPct ?: 0.0).coerceIn(0.0, 100.0)
-        ModuleCard(Modifier.animateItem().padding(horizontal = 16.dp, vertical = 4.dp), onClick = { onOpenChecklist(c.id) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.title ?: c.template?.name ?: "Formato", modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${pct.toInt()} %", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
+    if (checklists.isNotEmpty()) {
+        item(key = "fmts") {
+            EventWebSurface(
+                if (behind.isEmpty()) "Formatos" else "Formatos más atrasados",
+                trailing = if (seesFormats) ({ EventQuietButton("Ver los ${checklists.size}", outlined = false) { openWeb("checklists", "Formatos") } }) else null,
+            ) {
+                fmtList.forEachIndexed { i, c ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(ArtaColors.Line))
+                    val pct = (c.progressPct ?: 0.0).coerceIn(0.0, 100.0)
+                    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { openChecklist(c) }.padding(vertical = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(shortTitleWeb(c.title ?: c.template?.name, 64), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${pct.toInt()} %", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
+                        }
+                        Text(c.assignmentLine(), fontSize = 13.sp, color = ArtaColors.Muted, modifier = Modifier.padding(top = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(8.dp))
+                        ProgressLine((pct / 100.0).toFloat())
+                    }
+                }
             }
-            Text(
-                c.assignmentLine(),
-                style = MaterialTheme.typography.bodySmall,
-                color = ArtaColors.Muted,
-                modifier = Modifier.padding(top = 4.dp),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(8.dp))
-            ProgressLine((pct / 100.0).toFloat())
+        }
+    }
+    item(key = "notes") {
+        EventWebSurface("Notas") {
+            val notes = ev.notes?.trim().orEmpty()
+            if (notes.isNotEmpty()) Text(notes, fontSize = 17.sp, lineHeight = 22.sp, color = ArtaColors.Text)
+            else Text("Sin notas del equipo.", fontSize = 15.sp, color = ArtaColors.Muted)
+        }
+    }
+    item(key = "facts") {
+        val facts = buildList {
+            ev.artist?.takeIf { it.isNotBlank() && it != ev.name }?.let { add("Artista" to it) }
+            add("Fecha del evento" to (eventDateWeb(ev.startsAt) ?: "—"))
+            add("Horario" to (ev.schedule?.trim()?.takeIf { it.isNotEmpty() } ?: "—"))
+            add("Funciones" to (ev.functions?.toString() ?: "—"))
+            add("Recinto" to (listOfNotNull(ev.venue?.takeIf { it.isNotBlank() }, ev.city?.takeIf { it.isNotBlank() }).joinToString(", ").ifEmpty { "—" }))
+            add("Promotor" to (ev.promoter?.trim()?.takeIf { it.isNotEmpty() } ?: "—"))
+        }
+        EventWebSurface("Datos del evento") {
+            EventFactsList(facts)
+            ev.description?.trim()?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 17.sp, lineHeight = 22.sp, color = ArtaColors.Text, modifier = Modifier.padding(top = 8.dp)) }
+        }
+    }
+    // La venta en línea se abre aparte: algunas boleteras no se dejan embeber (igual que la web).
+    ev.boleteraUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
+        item(key = "boletera") {
+            EventWebSurface("Venta en línea", trailing = { EventQuietButton("Abrir aparte", outlined = true) { openUrl(url) } }) {
+                val host = runCatching { Uri.parse(url).host?.removePrefix("www.") }.getOrNull() ?: url
+                Text(host, fontSize = 15.sp, color = ArtaColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

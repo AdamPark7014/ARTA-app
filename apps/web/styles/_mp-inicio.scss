@@ -101,9 +101,11 @@
 .home .mz-hero__hello {
   margin: 0;
   color: var(--tile-ink-fg);
-  font-size: var(--fs-16);
-  font-weight: var(--fw-500);
-  line-height: var(--lh-16);
+  font-family: var(--font-display);
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-20);
+  letter-spacing: -0.01em;
 }
 
 .home .mz-hero__date {
@@ -449,7 +451,7 @@ a.mz-row:focus-visible {
 }
 
 .home .mz-tl .tl__dot {
-  margin-top: 6px;
+  margin-top: 8px;
   border-color: var(--text);
   background: var(--card-bg);
 }
@@ -573,7 +575,7 @@ a.mz-row:focus-visible {
     min-height: 60px;
   }
 
-  .home .mz-tile__head h3 {
+  .home .mz-tile__head :is(h2, h3) {
     font-size: var(--fs-20);
   }
 }

@@ -224,6 +224,7 @@ test.describe('Sitio público · Inicio', () => {
     await expect(place.getByRole('link', { name: '+52 222 111 2233' })).toHaveAttribute('href', 'tel:+522221112233');
     await expect(place.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', /arta_producciones/);
     await expect(place.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute('href', /Tlaxco/);
+    await place.getByRole('button', { name: /Ver el mapa/ }).click();
     const filter = await place.locator('.sa-map iframe').evaluate((el) => getComputedStyle(el).filter);
     expect(filter).toBe('none');
   });

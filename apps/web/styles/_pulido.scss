@@ -126,13 +126,13 @@ html [data-fade-x='both'] {
 
 .sidebar {
   gap: 16px;
-  padding: 22px 12px 12px;
+  padding: 24px 12px 12px;
 }
 
 .nav {
-  gap: 14px;
+  gap: 16px;
   margin: 0 -12px;
-  padding: 2px 12px 10px;
+  padding: 2px 12px 12px;
   scroll-padding-block: 28px;
   /* El desvanecido fijo se va: ahora lo pone `data-fade-y` solo si hay más abajo o arriba. */
   -webkit-mask-image: none;
@@ -145,12 +145,12 @@ html [data-fade-x='both'] {
 }
 
 .nav-group-label {
-  padding: 0 12px 5px;
+  padding: 0 12px 8px;
 }
 
 .nav a {
   min-height: 34px;
-  padding: 7px 12px;
+  padding: 8px 12px;
 }
 
 .nav a:active:not(.active) {
@@ -169,7 +169,7 @@ html [data-fade-x='both'] {
 }
 
 .sidebar-foot--lite .user-chip {
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -211,24 +211,24 @@ html [data-fade-x='both'] {
   }
 
   .brand-wordmark__mark {
-    font-size: 21px;
+    font-size: 20px;
   }
 
   .entity-switch button {
-    padding: 6px 0;
+    padding: 8px 0;
   }
 
   .nav {
-    gap: 10px;
+    gap: 8px;
   }
 
   .nav a {
     min-height: 32px;
-    padding: 6px 12px;
+    padding: 8px 12px;
   }
 
   .nav-group-label {
-    padding-bottom: 3px;
+    padding-bottom: 4px;
   }
 }
 
@@ -379,7 +379,7 @@ html[data-entity][data-scrolled] .topbar {
   }
 
   .tile {
-    padding: 14px 14px 12px;
+    padding: 16px 16px 12px;
   }
 }
 
@@ -391,7 +391,7 @@ html[data-entity][data-scrolled] .topbar {
 .grid-cards > .kpi {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .grid-cards > .kpi > :nth-child(2) {
@@ -445,7 +445,7 @@ a.tl__row:active {
 .ev-pins__sub {
   margin: 0;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: var(--fs-12);
 }
 
 /* Vacío en un renglón: ícono, una frase y la acción. */
@@ -465,7 +465,7 @@ a.tl__row:active {
   border-radius: 50%;
   background: var(--fill-soft);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-14);
 }
 
 [data-entity='EXPLANADA'] .empty-row__icon {
@@ -476,7 +476,7 @@ a.tl__row:active {
   flex: 1 1 auto;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* ── Lista de eventos: nombre en dos renglones, estado abajo ───────────── */
@@ -497,8 +497,8 @@ a.tl__row:active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin-top: 6px;
+  gap: 8px 8px;
+  margin-top: 8px;
 }
 
 .ev-card__foot .ev-card__progress {
@@ -531,7 +531,7 @@ a.tl__row:active {
 }
 
 .adv-card {
-  gap: 6px;
+  gap: 8px;
   background: var(--card-bg);
   box-shadow: var(--shadow-card);
 }
@@ -561,20 +561,20 @@ a.tl__row:active {
 
 @media (max-width: 640px) {
   .mcal__dow {
-    padding: 0.45rem 0;
-    font-size: 0.6rem;
+    padding: 8px 0;
+    font-size: 11px;
     letter-spacing: 0.04em;
     text-align: center;
   }
 
   .mcal__day {
     min-height: 3.9rem;
-    padding: 0.3rem 0.22rem;
+    padding: 4px 4px;
     gap: 2px;
   }
 
   .mcal__num {
-    font-size: 0.72rem;
+    font-size: var(--fs-12);
   }
 
   /* En el teléfono los shows y las notas son barras: el detalle vive en «Ver lista». */
@@ -585,7 +585,7 @@ a.tl__row:active {
     height: 5px;
     padding: 0;
     border: 0;
-    border-radius: 3px;
+    border-radius: 4px;
     font-size: 0;
     line-height: 0;
   }
@@ -603,7 +603,7 @@ a.tl__row:active {
   }
 
   .mcal__more {
-    font-size: 0.58rem;
+    font-size: 11px;
   }
 }
 

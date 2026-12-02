@@ -332,7 +332,8 @@ export function NotificationBell() {
         className={`notif-btn ${count ? 'notif-btn--unread' : ''} ${ringing ? 'is-ringing' : ''}`}
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={count ? `Avisos (${count} sin leer)` : 'Avisos'}
+        // El nombre incluye lo que se ve (el número), como pide WCAG 2.5.3: «Avisos, 3 sin leer» (sin paréntesis: axe descarta lo que va entre paréntesis).
+        aria-label={count ? `Avisos, ${count > 9 ? '9+' : count} sin leer` : 'Avisos'}
         onClick={toggle}
       >
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden focusable="false">
@@ -345,7 +346,11 @@ export function NotificationBell() {
           />
           <path d="M10 18a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
-        {count ? <span className="notif-badge">{count > 9 ? '9+' : count}</span> : null}
+        {count ? (
+          <span className="notif-badge" aria-hidden>
+            {count > 9 ? '9+' : count}
+          </span>
+        ) : null}
       </button>
 
       {open ? (

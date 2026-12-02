@@ -26,15 +26,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -49,6 +49,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +70,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -136,6 +138,7 @@ private fun webRoute(path: String, title: String?): String = "web?path=${Uri.enc
 
 /** Preferencias de avisos (Más y barra de Avisos). */
 private const val NOTIFICATION_PREFS_ROUTE = "notification-prefs"
+private const val NOTIFICATIONS_ROUTE = "notifications"
 
 /** Al abrir una pantalla entra poco desde la derecha; sin el fundido lento de 700 ms por omisión. */
 private const val NAV_ENTER_MS = 240
@@ -153,7 +156,11 @@ private const val HOME_DOUBLE_TAP_MS = 400L
 private const val BADGE_REFRESH_DELAY_MS = 300L
 
 /** Pestañas del cascarón, en el orden del contrato de paridad. */
-enum class Tab { Inicio, Chats, Tareas, Avisos, Mas }
+/**
+ * Pestañas de abajo: las mismas de la barra del panel en teléfono (`BottomNav.tsx`) y en el mismo
+ * orden que iOS. Avisos no es pestaña: como en la web, es la campana de Inicio ([DeepLink.Notices]).
+ */
+enum class Tab { Inicio, Eventos, Tareas, Chats, Mas }
 
 /**
  * A dónde lleva un enlace interno del panel (`url` de avisos push y campana, enlaces
@@ -179,6 +186,9 @@ sealed interface DeepLink {
     data class Po(val poId: String) : DeepLink
     data object Events : DeepLink
     data class Section(val tab: Tab) : DeepLink
+
+    /** La bandeja de avisos (`/notifications`): se apila encima de lo que se esté viendo; atrás regresa. */
+    data object Notices : DeepLink
 
     /** Avisos › Enviados (`/notifications?tab=enviados`): el acuse de varios avisos lleva aquí. */
     data object SentNotices : DeepLink
@@ -240,7 +250,7 @@ sealed interface DeepLink {
 
             return when (segments.firstOrNull()) {
                 null, "dashboard" -> Section(Tab.Inicio)
-                "notifications" -> if (q("tab") == "enviados") SentNotices else Section(Tab.Avisos)
+                "notifications" -> if (q("tab") == "enviados") SentNotices else Notices
                 "chat" -> q("channel")?.let { Chat(it, q("msg"), q("thread")) } ?: Section(Tab.Chats)
                 "tasks" -> when (val id = segments.getOrNull(1)) {
                     // `/tasks/new` es el alta, no una tarea con id «new».
@@ -255,7 +265,7 @@ sealed interface DeepLink {
                     val id = segments.getOrNull(1)
                     val tab = (q("tab") ?: "").lowercase()
                     when {
-                        id == null -> if (q("scope") == "past") Web(clean) else Events
+                        id == null -> if (q("scope") == "past") Web(clean) else Section(Tab.Eventos)
                         id == "new" -> Web(clean)
                         q("task") != null -> Task(q("task")!!)
                         segments.size > 2 -> Web(clean)
@@ -362,6 +372,8 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
     var tab by rememberSaveable { mutableStateOf(Tab.Inicio) }
     // Una liga pidió Avisos › Enviados; la pantalla lo apaga en cuanto la abre.
     var showSentNotices by remember { mutableStateOf(false) }
+    // El globo de la campana: lo cuenta Inicio y lo baja la bandeja al leer.
+    val noticeUnreadState = remember { mutableIntStateOf(0) }
     val link by pendingLink.collectAsState()
 
     fun go(target: DeepLink) {
@@ -398,10 +410,10 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 nav.popBackStack("home", inclusive = false)
                 tab = target.tab
             }
+            DeepLink.Notices -> nav.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true }
             DeepLink.SentNotices -> {
-                nav.popBackStack("home", inclusive = false)
-                tab = Tab.Avisos
                 showSentNotices = true
+                nav.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true }
             }
             is DeepLink.Web -> nav.navigate(webRoute(target.path, target.title))
         }
@@ -485,9 +497,18 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 onTab = { tab = it },
                 openChat = { id -> nav.navigate("chat/$id") },
                 moduleNav = moduleNav,
+                noticeUnreadState = noticeUnreadState,
+                openNotices = { go(DeepLink.Notices) },
+            )
+        }
+        composable(NOTIFICATIONS_ROUTE) {
+            NotificationsScreen(
                 openLink = ::go,
-                showSentNotices = showSentNotices,
-                onSentNoticesShown = { showSentNotices = false },
+                onUnreadChange = { noticeUnreadState.intValue = it },
+                openPrefs = moduleNav::openNotificationPrefs,
+                showSent = showSentNotices,
+                onSentShown = { showSentNotices = false },
+                onBack = { nav.popBackStack() },
             )
         }
         composable(
@@ -628,12 +649,11 @@ private fun HomeScreen(
     onTab: (Tab) -> Unit,
     openChat: (String) -> Unit,
     moduleNav: ModuleNav,
-    openLink: (DeepLink) -> Unit,
-    showSentNotices: Boolean,
-    onSentNoticesShown: () -> Unit,
+    noticeUnreadState: MutableIntState,
+    openNotices: () -> Unit,
 ) {
     var chatUnread by remember { mutableIntStateOf(0) }
-    var noticeUnread by remember { mutableIntStateOf(0) }
+    var noticeUnread by noticeUnreadState
     // Hora (del evento, no del clic) en que se soltaron los dos últimos toques sobre Inicio: el
     // clic puede procesarse tarde si la pantalla está ocupada recomponiendo, el evento no.
     val homeUps = remember { LongArray(2) }
@@ -699,19 +719,19 @@ private fun HomeScreen(
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            // Barra de pestañas con línea fina arriba, sin indicador: la pestaña activa va en el
-            // color del texto y en SemiBold; las demás en terciario (SISTEMA-VISUAL.md › Apps).
+            // Barra de pestañas como la del panel en el teléfono y la de iOS: iconos de contorno en el
+            // color del texto; la activa en azul del sistema sobre su pastilla azul tenue.
             NavigationBar(
                 containerColor = if (tokens.isDark) Color(0x05FFFFFF) else Color(0xE6FFFFFF),
                 tonalElevation = 0.dp,
                 modifier = Modifier.drawBehind { drawLine(barLine, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
             ) {
                 val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = ArtaColors.Text,
-                    selectedTextColor = ArtaColors.Text,
-                    indicatorColor = Color.Transparent,
-                    unselectedIconColor = ArtaColors.Tertiary,
-                    unselectedTextColor = ArtaColors.Tertiary,
+                    selectedIconColor = TabBlue,
+                    selectedTextColor = TabBlue,
+                    indicatorColor = TabBlue.copy(alpha = 0.12f),
+                    unselectedIconColor = ArtaColors.Text,
+                    unselectedTextColor = ArtaColors.Text,
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Inicio,
@@ -742,30 +762,30 @@ private fun HomeScreen(
                         ),
                 )
                 NavigationBarItem(
-                    selected = tab == Tab.Chats,
-                    onClick = { onTab(Tab.Chats) },
-                    icon = { Counted(chatUnread) { TabIcon(tab == Tab.Chats, Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline) } },
-                    label = { TabLabel("Chats", tab == Tab.Chats) },
+                    selected = tab == Tab.Eventos,
+                    onClick = { onTab(Tab.Eventos) },
+                    icon = { TabIcon(tab == Tab.Eventos, Icons.Filled.Star, Icons.Outlined.StarOutline) },
+                    label = { TabLabel("Eventos", tab == Tab.Eventos) },
                     colors = colors,
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Tareas,
                     onClick = { onTab(Tab.Tareas) },
-                    icon = { TabIcon(tab == Tab.Tareas, Icons.AutoMirrored.Outlined.FormatListBulleted, Icons.AutoMirrored.Outlined.FormatListBulleted) },
+                    icon = { TabIcon(tab == Tab.Tareas, Icons.Filled.CheckBox, Icons.Outlined.CheckBox) },
                     label = { TabLabel("Tareas", tab == Tab.Tareas) },
                     colors = colors,
                 )
                 NavigationBarItem(
-                    selected = tab == Tab.Avisos,
-                    onClick = { onTab(Tab.Avisos) },
-                    icon = { Counted(noticeUnread) { TabIcon(tab == Tab.Avisos, Icons.Filled.Notifications, Icons.Outlined.Notifications) } },
-                    label = { TabLabel("Avisos", tab == Tab.Avisos) },
+                    selected = tab == Tab.Chats,
+                    onClick = { onTab(Tab.Chats) },
+                    icon = { Counted(chatUnread) { TabIcon(tab == Tab.Chats, Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline) } },
+                    label = { TabLabel("Chat", tab == Tab.Chats) },
                     colors = colors,
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Mas,
                     onClick = { onTab(Tab.Mas) },
-                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.GridView, Icons.Outlined.GridView) },
+                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.MoreHoriz, Icons.Filled.MoreHoriz) },
                     label = { TabLabel("Más", tab == Tab.Mas) },
                     colors = colors,
                 )
@@ -781,16 +801,10 @@ private fun HomeScreen(
             ) { current ->
                 tabStates.SaveableStateProvider(current.name) {
                     when (current) {
-                        Tab.Inicio -> InicioScreen(user = user, nav = moduleNav)
-                        Tab.Chats -> ChatListScreen(openChat = openChat)
+                        Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices)
+                        Tab.Eventos -> EventsScreen(nav = moduleNav, showBack = false)
                         Tab.Tareas -> TasksScreen(nav = moduleNav)
-                        Tab.Avisos -> NotificationsScreen(
-                            openLink = openLink,
-                            onUnreadChange = { noticeUnread = it },
-                            openPrefs = moduleNav::openNotificationPrefs,
-                            showSent = showSentNotices,
-                            onSentShown = onSentNoticesShown,
-                        )
+                        Tab.Chats -> ChatListScreen(openChat = openChat)
                         Tab.Mas -> MoreScreen(user = user, nav = moduleNav)
                     }
                 }
@@ -804,13 +818,17 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun TabIcon(selected: Boolean, filled: ImageVector, outlined: ImageVector) {
-    Icon(if (selected) filled else outlined, contentDescription = null)
+private fun TabIcon(@Suppress("UNUSED_PARAMETER") selected: Boolean, @Suppress("UNUSED_PARAMETER") filled: ImageVector, outlined: ImageVector) {
+    // Siempre de contorno, como los iconos de la barra del panel web: el color marca la activa.
+    Icon(outlined, contentDescription = null)
 }
+
+/** Azul del sistema del panel web (#0071E3). */
+private val TabBlue = Color(0xFF0071E3)
 
 @Composable
 private fun TabLabel(text: String, selected: Boolean) {
-    Text(text, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+    Text(text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
 }
 
 @Composable
@@ -820,7 +838,7 @@ private fun Counted(count: Int, icon: @Composable () -> Unit) {
     } else {
         BadgedBox(
             badge = {
-                Badge(containerColor = ArtaColors.Gold, contentColor = ArtaColors.OnAccent) {
+                Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) {
                     Text(if (count > 99) "99+" else "$count", style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
                 }
             },

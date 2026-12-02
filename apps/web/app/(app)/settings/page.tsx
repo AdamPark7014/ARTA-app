@@ -121,7 +121,7 @@ export default function SettingsPage() {
         <div className="eq-grid">
           <div className="eq-grid__side">
             {/* El dato que manda: si hoy se puede pagar. Un solo mosaico de tinta. */}
-            <section className="eq-ink" aria-labelledby="cobro-hoy">
+            <div className="eq-ink">
               <p className="eq-ink__label" id="cobro-hoy">
                 Días de cobro
               </p>
@@ -134,7 +134,7 @@ export default function SettingsPage() {
                   </a>
                 </div>
               ) : null}
-            </section>
+            </div>
             <WebPushCard />
             {/* `#dias-de-cobro`: destino de los avisos de OC fuera de día de cobro; el margen deja la tarjeta bajo la barra. */}
             <section id="dias-de-cobro" className="anchor-top eq-card" aria-labelledby="dias-title">
@@ -154,44 +154,67 @@ export default function SettingsPage() {
                 <ErrorState compact title="No pudimos leer los días de cobro" detail={loadError || undefined} onRetry={load} />
               ) : null}
 
-              {form ? (
+              {form && !canEdit ? (
+                /* Quien no edita lee la regla, no ve controles apagados. */
+                <dl className="eq-readonly">
+                  <div>
+                    <dt>Limitar pagos</dt>
+                    <dd>{form.enabled ? 'Sí, solo en los días marcados' : 'No, cualquier día'}</dd>
+                  </div>
+                  {form.enabled ? (
+                    <div>
+                      <dt>Días</dt>
+                      <dd>{daysValue}</dd>
+                    </div>
+                  ) : null}
+                  {form.note ? (
+                    <div>
+                      <dt>Nota para el equipo</dt>
+                      <dd>{form.note}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : null}
+
+              {form && canEdit ? (
                 <div className="eq-paydays">
                   <div className="eq-switches">
                     <SwitchRow
                       title="Limitar pagos a estos días"
                       hint={form.enabled ? 'Fuera de estos días no se puede marcar una orden como pagada.' : 'Hoy los pagos se registran cualquier día.'}
                       on={form.enabled}
-                      disabled={!canEdit}
                       onChange={(enabled) => edit({ ...form, enabled })}
                     />
                   </div>
 
-                  <fieldset className="eq-form__set" disabled={!canEdit || !form.enabled}>
-                    <legend>Días</legend>
-                    <div className="eq-days" role="group" aria-label="Días de cobro">
-                      {WEEK.map((day) => {
-                        const on = form.days.includes(day);
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            aria-pressed={on}
-                            aria-label={DAY_NAMES[day]}
-                            className={`eq-day ${on ? 'is-on' : ''}`}
-                            onClick={() => toggleDay(day)}
-                          >
-                            {DAY_NAMES[day].slice(0, 3)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
+                  {/* Como en Ajustes del Mac: los días aparecen al encender la regla. */}
+                  {form.enabled ? (
+                    <fieldset className="eq-form__set">
+                      <legend>Días</legend>
+                      <div className="eq-days" role="group" aria-label="Días de cobro">
+                        {WEEK.map((day) => {
+                          const on = form.days.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              aria-pressed={on}
+                              aria-label={DAY_NAMES[day]}
+                              className={`eq-day ${on ? 'is-on' : ''}`}
+                              onClick={() => toggleDay(day)}
+                            >
+                              {DAY_NAMES[day].slice(0, 3)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ) : null}
 
                   <Field label="Nota para el equipo" optional hint="Se añade al aviso cuando hoy no es día de cobro.">
                     <input
                       className="field"
                       value={form.note || ''}
-                      disabled={!canEdit}
                       maxLength={300}
                       onChange={(e) => edit({ ...form, note: e.target.value })}
                       placeholder="Ej. Los pagos urgentes, con Chacho"

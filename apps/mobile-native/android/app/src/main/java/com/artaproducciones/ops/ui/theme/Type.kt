@@ -66,21 +66,21 @@ val ArtaTypography = Typography(
 /** Estilos propios del sistema visual (SISTEMA-VISUAL.md › Tipografía). */
 object ArtaType {
     /** Etiqueta: se lee como frase, sin mayúsculas forzadas. */
-    val Cap = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = 16.sp)
+    val Cap = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp)
 
     /** Saludo y título de pantalla. */
     val Greeting = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.7).sp)
 
     /** Título grande de pestaña («Tareas», «Avisos»). */
-    val ScreenTitle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp)
+    val ScreenTitle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp)
 
     /** Cifra de tarjeta: con peso y tabular. */
     val Kpi = TextStyle(
         fontFamily = InterTight,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp,
+        fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-1).sp,
+        letterSpacing = (-0.6).sp,
         fontFeatureSettings = TABULAR,
     )
 
@@ -88,7 +88,7 @@ object ArtaType {
     val PanelTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.2).sp)
 
     /** Estado (píldora): chico, pero en frase. */
-    val Status = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 14.sp)
+    val Status = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp)
 
     /** Horas y montos. */
     val Time = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = TABULAR)

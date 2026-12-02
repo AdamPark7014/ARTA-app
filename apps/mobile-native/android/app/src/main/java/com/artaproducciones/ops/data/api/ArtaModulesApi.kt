@@ -238,6 +238,36 @@ data class PoRowDto(
 
 data class PoAnalyticsDto(val orders: List<PoRowDto> = emptyList())
 
+/**
+ * `GET /analytics/overview`: lo mismo que lee el Inicio del panel web (héroe, «Te toca a ti» y
+ * «Comprometido sin pagar»). Solo los campos que usa la app; quien no ve OC recibe `poStates` vacío.
+ */
+data class OverviewDto(
+    val kpis: OverviewKpis = OverviewKpis(),
+    val poStates: List<PoStateDto> = emptyList(),
+    val upcoming: List<OverviewEventDto> = emptyList(),
+    val eventHealth: List<OverviewEventDto> = emptyList(),
+)
+
+data class OverviewKpis(
+    val pendingAuthorized: Int = 0,
+    val openTasks: Int = 0,
+    val overdueTasks: Int = 0,
+    val poPipelineAmount: Double = 0.0,
+)
+
+/** Un grupo de OC por lo que le falta: unauthorized, no_proof, unpaid, off_pay_day, paid_no_proof. */
+data class PoStateDto(val key: String, val count: Int = 0, val amount: Double = 0.0, val over7: Int = 0)
+
+data class OverviewEventDto(
+    val id: String,
+    val name: String = "",
+    val artist: String? = null,
+    val startsAt: String? = null,
+    val avgProgress: Double = 0.0,
+    val reviewChecklists: Int = 0,
+)
+
 data class NameRef(val fullName: String = "")
 
 /** Los Decimal de Prisma llegan como texto; Moshi también acepta números en un String. */
@@ -384,6 +414,10 @@ interface ArtaModulesApi {
         @Query("from") from: String? = null,
         @Query("to") to: String? = null,
     ): List<CalendarNoteDto>
+
+    /** Inicio: el mismo resumen que el panel web (`analytics.controller.ts` › overview). */
+    @GET("analytics/overview")
+    suspend fun overview(@Query("entity") entity: String): OverviewDto
 
     // Órdenes de compra
     @GET("analytics/purchase-orders")

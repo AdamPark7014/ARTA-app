@@ -205,9 +205,9 @@ export function EventOverviewPanel({
           {checklists.length ? (
             <section className="surface ev-ov__fmts" aria-labelledby="ev-ov-fmts">
               <div className="surface__head">
-                <h3 className="surface__title" id="ev-ov-fmts">
+                <h2 className="surface__title" id="ev-ov-fmts">
                   {behindList.length ? 'Formatos más atrasados' : 'Formatos'}
-                </h3>
+                </h2>
                 {visibleTabs.has('checklists') ? (
                   <button className="btn-quiet" type="button" onClick={() => onGoModule('checklists')}>
                     Ver los {checklists.length}
@@ -251,9 +251,9 @@ export function EventOverviewPanel({
 
           <section className="surface ev-ov__facts" aria-labelledby="ev-ov-facts">
             <div className="surface__head">
-              <h3 className="surface__title" id="ev-ov-facts">
+              <h2 className="surface__title" id="ev-ov-facts">
                 Datos del evento
-              </h3>
+              </h2>
             </div>
             <div className="surface__body">
               <dl className="ev-facts">
@@ -278,9 +278,9 @@ export function EventOverviewPanel({
         <div className="ev-ov__col">
           <section className="surface ev-ov__notes" aria-labelledby="ev-ov-notes">
             <div className="surface__head">
-              <h3 className="surface__title" id="ev-ov-notes">
+              <h2 className="surface__title" id="ev-ov-notes">
                 <label htmlFor="ev-notes">Notas</label>
-              </h3>
+              </h2>
               <span className="ev-notes__state" role="status" aria-live="polite">
                 {notesState === 'saving' ? 'Guardando…' : notesState === 'saved' && notes === savedNotes.current ? 'Guardado' : ''}
               </span>
@@ -315,9 +315,9 @@ export function EventOverviewPanel({
             <section className="surface ev-ov__sale" aria-labelledby="ev-ov-sale">
               <div className="ev-sale">
                 <span className="ev-sale__copy">
-                  <h3 className="surface__title" id="ev-ov-sale">
+                  <h2 className="surface__title" id="ev-ov-sale">
                     Venta en línea
-                  </h3>
+                  </h2>
                   <span className="ev-sale__sub">{safeHost(event.boleteraUrl)}</span>
                 </span>
                 <span className="ev-sale__actions">
@@ -340,7 +340,7 @@ export function EventOverviewPanel({
             <section className="surface ev-pins ev-ov__pins">
               <div className="surface__head">
                 <div className="ev-pins__copy">
-                  <h3 className="surface__title">Acceso de proveedores</h3>
+                  <h2 className="surface__title">Acceso de proveedores</h2>
                   <p className="ev-pins__sub">Enlace con PIN para que un proveedor vea solo lo suyo.</p>
                 </div>
                 <button

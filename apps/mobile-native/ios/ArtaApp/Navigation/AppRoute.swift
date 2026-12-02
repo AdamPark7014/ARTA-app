@@ -22,4 +22,6 @@ enum AppRoute: Hashable {
     case show(PublicShow)
     /// Eventos nativos: la lista (`scope`: active | past, como `/events?scope=`) o el calendario del mes.
     case events(scope: String? = nil, calendar: Bool = false)
+    /// La bandeja de avisos (la campana de arriba, como en la web): se apila en la pestaña actual.
+    case notifications
 }

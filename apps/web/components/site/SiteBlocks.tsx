@@ -131,7 +131,7 @@ export function ShowsEmpty({ content }: { content: PublicSiteContent }) {
   return (
     <div className="sa-empty" data-reveal>
       <span className="sa-empty__motif" aria-hidden="true" />
-      <h3>{content.emptyTitle}</h3>
+      <h2>{content.emptyTitle}</h2>
       <p>{content.emptyText}</p>
       <Link className="sa-btn" href={pageHref('contacto')}>
         Escríbenos
@@ -457,7 +457,9 @@ function Trayectoria({ block, content, photos, gallery }: { block: LayoutBlock; 
       {names.length ? (
         <ul className="sa-track__names" data-reveal>
           {names.map((name) => (
-            <li key={name}>{name}</li>
+            <li key={name}>
+              <span>{name}</span>
+            </li>
           ))}
         </ul>
       ) : null}

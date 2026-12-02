@@ -66,8 +66,8 @@ import com.artaproducciones.ops.ui.theme.artaFilterChipColors
 import java.time.LocalDate
 
 internal enum class TaskView(val label: String, val key: String) {
-    MINE("Mis tareas", "mine"),
-    REQUESTED("Pedidas por mí", "requested"),
+    MINE("Mías", "mine"),
+    REQUESTED("Las que pedí", "requested"),
     TEAM("Todas", "team"),
     ;
 
@@ -223,41 +223,6 @@ fun TasksScreen(nav: ModuleNav) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ScreenTitle("Tareas")
-            if (views.size > 1) {
-                SegmentedControl(
-                    options = views.map { it.label },
-                    selected = views.indexOf(view).coerceAtLeast(0),
-                    onSelect = { view = views[it] },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            SearchField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = "Buscar tarea, persona o evento",
-                compactPlaceholder = "Buscar tareas",
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
-            )
-            // Los seis filtros caben en dos renglones: nada se corta en el borde de la pantalla.
-            FlowRow(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusFilter.entries.forEach { f ->
-                    val count = when (f) {
-                        StatusFilter.OVERDUE -> overdueCount
-                        StatusFilter.REVIEW -> reviewCount
-                        else -> 0
-                    }
-                    FilterChip(
-                        selected = filter == f,
-                        onClick = { filter = f },
-                        label = { Text(if (count > 0) "${f.label} · $count" else f.label) },
-                        colors = artaFilterChipColors(),
-                        border = artaFilterChipBorder(filter == f),
-                    )
-                }
-            }
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -276,6 +241,26 @@ fun TasksScreen(nav: ModuleNav) {
                             contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
                         ) {
                             error?.let { msg -> item(key = "error") { InlineError(msg) { tick++ } } }
+                            // «Nueva tarea: escribe qué hay que hacer» y el mosaico de tinta, como arriba de la web.
+                            if (perms?.canCreateTasks != false) {
+                                item(key = "quick") { TaskQuickAdd { creating = true } }
+                            }
+                            if (!rows.isNullOrEmpty()) {
+                                item(key = "ink") { TasksInk(rows.orEmpty(), view == TaskView.REQUESTED, today) }
+                            }
+                            // El mosaico blanco de controles de la web: segmentado, búsqueda y filtros con su cuenta.
+                            item(key = "controls") {
+                                TaskControlsCard(
+                                    views = views.map { it.label },
+                                    selectedView = views.indexOf(view).coerceAtLeast(0),
+                                    onView = { view = views[it] },
+                                    query = query,
+                                    onQuery = { query = it },
+                                    filters = StatusFilter.entries.map { f -> Triple(f.label, rows.orEmpty().count { f.matches(it, today) }, f == StatusFilter.OVERDUE) },
+                                    selectedFilter = filter.ordinal,
+                                    onFilter = { filter = StatusFilter.entries[it] },
+                                )
+                            }
                             if (groups.isEmpty()) {
                                 item(key = "empty") {
                                     val filtered = query.isNotBlank() || filter != StatusFilter.OPEN
@@ -296,18 +281,10 @@ fun TasksScreen(nav: ModuleNav) {
                                     }
                                 }
                             }
+                            // Cada grupo en su mosaico blanco con renglones, como `.tk-group` de la web.
                             groups.forEach { (bucket, tasks) ->
-                                item(key = "h-${bucket.name}") {
-                                    SectionTitle(bucket.label, Modifier.animateItem(), count = tasks.size, alert = bucket == DueBucket.OVERDUE)
-                                }
-                                items(tasks, key = { "${bucket.name}-${it.id}" }) { t ->
-                                    TaskRow(
-                                        task = t,
-                                        showAssignees = view != TaskView.MINE,
-                                        today = today,
-                                        onClick = { nav.openTask(t.id) },
-                                        modifier = Modifier.animateItem(),
-                                    )
+                                item(key = "g-${bucket.name}") {
+                                    TaskGroupCard(bucket, tasks, today, Modifier.animateItem()) { nav.openTask(it.id) }
                                 }
                             }
                         }
@@ -316,18 +293,6 @@ fun TasksScreen(nav: ModuleNav) {
             }
         }
 
-        if (perms?.canCreateTasks != false) {
-            ExtendedFloatingActionButton(
-                onClick = { creating = true },
-                expanded = atTop,
-                icon = { Icon(Icons.Default.Add, contentDescription = "Nueva tarea") },
-                text = { Text("Nueva tarea") },
-                containerColor = ArtaColors.Gold,
-                contentColor = ArtaColors.OnAccent,
-                shape = LocalArtaTokens.current.controlShape,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            )
-        }
     }
 
     if (creating) {

@@ -10,15 +10,16 @@ struct TasksView: View {
 
         var title: String {
             switch self {
-            case .mine: return "Mis tareas"
-            case .requested: return "Pedidas por mí"
+            case .mine: return "Mías"
+            case .requested: return "Las que pedí"
             case .team: return "Todas"
             }
         }
     }
 
     enum Filter: String, CaseIterable, Identifiable {
-        case open, overdue, blocked, approval, done, all
+        // Mismo orden que los filtros de la web.
+        case open, overdue, approval, blocked, done, all
 
         var id: String { rawValue }
 
@@ -57,11 +58,9 @@ struct TasksView: View {
     var body: some View {
         content
             .artaScreenBackground(glow: false)
-            .safeAreaInset(edge: .top, spacing: 0) { header }
             .navigationTitle("Tareas")
-            // Con el encabezado fijo (segmentado y filtros) el título grande no se muestra.
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Buscar tarea, persona, evento…")
+            // Como la web: título grande, «Nueva tarea», el mosaico de hoy y debajo el mosaico de controles.
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     // El API responde 403 a quien no crea tareas (carpetas, practicante, contenido y catering).
@@ -115,12 +114,19 @@ struct TasksView: View {
             // Tarjetas propias en vez de la lista agrupada del sistema: esquinas de la entidad
             // (16 en ARTA, 6 en Auditorio) y encabezados «cap» con su contador, como el resto.
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: ArtaSpace.xl) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     if let refreshError {
                         InlineErrorRow(message: refreshError) {
                             Task { await load() }
                         }
                     }
+                    if profile?.canCreateTasks != false {
+                        quickAdd
+                    }
+                    if !tasks.isEmpty {
+                        inkTile
+                    }
+                    header
                     ForEach(groups, id: \.bucket) { group in
                         CardSection(title: group.bucket.title, count: group.tasks.count, alert: group.bucket == .overdue,
                                     items: group.tasks, dividerInset: 36, rowPadding: ArtaSpace.s) { task in
@@ -149,39 +155,148 @@ struct TasksView: View {
         }
     }
 
+    /// El mosaico blanco de controles de la web (`.tk-bar`): segmentado, búsqueda y filtros con su cuenta.
     private var header: some View {
-        VStack(spacing: ArtaSpace.s) {
-            Picker("Vista", selection: $scope) {
-                ForEach(scopes) { s in
-                    Text(s.title).tag(s)
+        VStack(spacing: 8) {
+            if scopes.count > 1 {
+                Picker("Vista", selection: $scope) {
+                    ForEach(scopes) { s in
+                        Text(s.title).tag(s)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(ArtaColor.tertiary)
+                TextField("Buscar tarea o persona", text: $query)
+                    .font(.system(size: 17))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(ArtaColor.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Borrar búsqueda")
                 }
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, ArtaLayout.gutter)
-
-            // Los chips corren de borde a borde: arrancan en el margen, se desvanecen en las
-            // orillas y al final dejan el mismo margen (ninguna etiqueta queda partida).
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ArtaColor.lineStrong, lineWidth: 1))
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: ArtaSpace.s) {
+                HStack(spacing: 8) {
                     ForEach(Filter.allCases) { f in
                         chip(f)
                     }
                 }
-                .padding(.horizontal, ArtaLayout.gutter)
             }
-            .artaHorizontalEdgeFade(ArtaLayout.gutter)
         }
-        // Los chips ya traen su aire vertical (44 pt de toque): abajo sobra poco.
-        .padding(.top, ArtaSpace.s)
-        .padding(.bottom, ArtaSpace.xs)
-        .background(ArtaColor.bg)
+        .padding(8)
+        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
+    /// «Nueva tarea: escribe qué hay que hacer», el campo de arriba de la web; abre el formulario.
+    private var quickAdd: some View {
+        Button {
+            Haptics.tap()
+            showCreate = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(ArtaColor.tertiary)
+                Text("Nueva tarea: escribe qué hay que hacer")
+                    .font(.system(size: 16))
+                    .foregroundStyle(ArtaColor.tertiary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
+        .accessibilityLabel("Nueva tarea")
+    }
+
+    private func count(_ f: Filter) -> Int {
+        switch f {
+        case .open: return tasks.filter { !$0.isDone }.count
+        case .overdue: return tasks.filter { DueBucket.of($0) == .overdue }.count
+        case .approval: return tasks.filter { $0.isPendingApproval }.count
+        case .blocked: return tasks.filter { $0.status == "BLOCKED" }.count
+        case .done: return tasks.filter { $0.isDone }.count
+        case .all: return tasks.count
+        }
+    }
+
+    /// El dato que manda (mosaico de tinta de la web): lo que vence hoy o ya venció; en «Las que pedí»,
+    /// las entregas que esperan tu visto bueno.
+    private var inkTile: some View {
+        let overdue = tasks.filter { DueBucket.of($0) == .overdue }.count
+        let today = tasks.filter { DueBucket.of($0) == .today }.count
+        let open = tasks.filter { !$0.isDone }.count
+        let review = tasks.filter { $0.isPendingApproval }.count
+        let requested = scope == .requested
+        let value = requested ? review : overdue + today
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(requested ? "Por aprobar" : "Para hoy")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                Group {
+                    if requested {
+                        Text(review == 0 ? "Ninguna entrega espera tu visto bueno" : review == 1 ? "Una entrega espera tu visto bueno" : "\(review) entregas esperan tu visto bueno")
+                    } else if overdue > 0 || today > 0 {
+                        (overdue > 0 ? Text(overdue == 1 ? "1 vencida" : "\(overdue) vencidas").foregroundColor(Color(hex: 0xFF6961)) : Text(""))
+                            + Text(overdue > 0 && today > 0 ? " y " : "")
+                            + Text(today > 0 ? "\(today) de hoy" : "")
+                    } else {
+                        Text(open > 0 ? "Nada vence hoy. \(open) \(open == 1 ? "pendiente" : "pendientes") en total" : "Nada vence hoy")
+                    }
+                }
+                .font(.system(size: 15))
+                .foregroundStyle(EventsInk.muted)
+            }
+            Spacer(minLength: 8)
+            Text("\(value)")
+                .font(.system(size: 28, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EventsInk.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Píldora de filtro de la web: blanca con filete; la elegida con filete oscuro. La cuenta de vencidas en rojo.
     private func chip(_ f: Filter) -> some View {
-        FilterChip(title: f.title, isOn: f == filter) {
+        let n = count(f)
+        let on = f == filter
+        return Button {
             withAnimation(.snappy(duration: 0.22)) { filter = f }
             Haptics.selection()
+        } label: {
+            HStack(spacing: 8) {
+                Text(f.title)
+                    .font(.system(size: 16, weight: on ? .semibold : .regular))
+                    .foregroundStyle(ArtaColor.text)
+                if n > 0 {
+                    Text("\(n)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(f == .overdue ? Color(hex: 0xC4170C) : ArtaColor.muted)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(on ? ArtaColor.surface2.opacity(0.5) : ArtaColor.bgElev, in: Capsule())
+            .overlay(Capsule().stroke(on ? EventsInk.ink : ArtaColor.line, lineWidth: on ? 1.5 : 1))
         }
+        .buttonStyle(ArtaPressStyle(scale: 0.97))
+        .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("tasks-filter-\(f.rawValue)")
     }
 
@@ -328,52 +443,65 @@ struct TaskRow: View {
         if showEvent, let name = task.event?.name?.moduleTrimmed, !name.isEmpty {
             parts.append(Text(name).foregroundColor(ArtaColor.tertiary))
         }
+        // Lo normal (en curso, sin abrir, vista) va en gris dentro del renglón, como la web.
+        if let state = TaskInfo.webState(task), state.plain {
+            parts.append(Text(state.label).foregroundColor(ArtaColor.tertiary))
+        }
         guard let first = parts.first else { return nil }
         return parts.dropFirst().reduce(first) { $0 + Text(" · ").foregroundColor(ArtaColor.tertiary) + $1 }
     }
 
-    /// El título usa todo el ancho; el estado va abajo a la derecha, junto a las personas,
-    /// para no robarle espacio al título.
+    private var initials: String? {
+        guard let name = task.people.first?.name else { return nil }
+        let s = name.split(separator: " ").prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+        return s.isEmpty ? nil : s
+    }
+
+    /// El renglón de la web (`TaskRow.tsx`): círculo (lleno si ya se entregó o se hizo), título de 16,
+    /// «vence hoy · evento · estado» en 13, la píldora si pide atención y la cara gris de quien la tiene.
     var body: some View {
-        HStack(alignment: .top, spacing: ArtaSpace.m) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(iconColor)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: ArtaSpace.xs) {
+        let closed = task.isDone || task.isPendingApproval
+        HStack(alignment: .center, spacing: 16) {
+            Circle()
+                .fill(closed ? ArtaColor.muted : Color.clear)
+                .overlay(Circle().stroke(closed ? Color.clear : ArtaColor.tertiary, lineWidth: 1.5))
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
                     .strikethrough(task.isDone, color: ArtaColor.tertiary)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(task.isDone ? ArtaColor.muted : ArtaColor.text)
-                    .lineLimit(3)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let meta {
                     meta
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .monospacedDigit()
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 }
                 if !task.isDone, let note = task.rejectionNote, !note.isEmpty {
                     Text("Corrección: \(note)")
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .foregroundStyle(ArtaColor.danger)
                         .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(alignment: .center, spacing: ArtaSpace.s) {
-                    PeopleLine(names: task.people.map(\.name))
-                    Spacer(minLength: ArtaSpace.s)
-                    if let engagement = TaskInfo.engagement(task) {
-                        StatusPill(text: engagement.0, tone: engagement.1)
-                    }
-                }
-                .padding(.top, ArtaSpace.xxs)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let state = TaskInfo.webState(task), !state.plain {
+                StatusPill(text: state.label, tone: state.tone)
+            }
+            if let initials {
+                Text(initials)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(ArtaColor.text)
+                    .frame(width: 28, height: 28)
+                    .background(ArtaColor.surface2, in: Circle())
+                    .accessibilityLabel(task.people.map(\.name).joined(separator: ", "))
             }
         }
-        .padding(.vertical, ArtaSpace.xs)
+        .frame(minHeight: 44)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
 }

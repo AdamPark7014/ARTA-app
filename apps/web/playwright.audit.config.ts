@@ -20,6 +20,8 @@ export default defineConfig({
   outputDir: './e2e/.output/audit',
   use: {
     launchOptions: {
+      // Para máquinas con un Chromium ya instalado que no es el de esta versión de Playwright.
+      ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}),
       args: ['--host-resolver-rules=MAP *.localhost 127.0.0.1'],
       // Con el idioma del sistema en español, los campos nativos de fecha salen día/mes/año, como los ve el equipo.
       env: { ...SYSTEM_ENV, LANGUAGE: 'es_MX', LC_ALL: 'es_MX.UTF-8', LANG: 'es_MX.UTF-8' },

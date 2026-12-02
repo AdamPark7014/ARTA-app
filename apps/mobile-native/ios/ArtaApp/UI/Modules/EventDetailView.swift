@@ -17,6 +17,8 @@ struct EventDetailView: View {
     @State private var profile: ModulesProfile?
     @State private var tasks: [ArtaTask] = []
     @State private var pane: Pane = .summary
+    /// Grupo puesto en la barra de la web: resumen, produccion, dinero o venta.
+    @State private var group: String = "resumen"
     @State private var loading = true
     @State private var error: String?
     @State private var refreshError: String?
@@ -39,8 +41,25 @@ struct EventDetailView: View {
     /// la misma `?tab=` de la web que llega en un aviso o una liga.
     init(eventId: String, tab: String? = nil) {
         self.eventId = eventId
-        _pane = State(initialValue: Self.initialPane(for: tab))
+        let first = Self.initialPane(for: tab)
+        _pane = State(initialValue: first)
+        _group = State(initialValue: Self.groupOf(first))
     }
+
+    private static func groupOf(_ pane: Pane) -> String {
+        switch pane {
+        case .summary: return "resumen"
+        case .tasks, .testigos: return "produccion"
+        case .adendum: return "dinero"
+        }
+    }
+
+    /// `TAB_GROUPS` de la web (EventTabBar).
+    private static let tabGroups: [(key: String, label: String, tabs: [String])] = [
+        ("produccion", "Producción", ["checklists", "tasks", "files", "testigos"]),
+        ("dinero", "Dinero", ["finance", "ocs", "sponsors", "adendum"]),
+        ("venta", "Venta", ["campaign", "ticketing"]),
+    ]
 
     private static func initialPane(for tab: String?) -> Pane {
         switch tab ?? "" {
@@ -80,15 +99,8 @@ struct EventDetailView: View {
         .navigationTitle(event?.name ?? "Evento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Nombres largos: se achican un poco antes de cortarse (el nombre completo va en la tarjeta).
-            ToolbarItem(placement: .principal) {
-                Text(event?.name ?? "Evento")
-                    .font(.headline)
-                    .foregroundStyle(ArtaColor.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            // El nombre va grande en la página (como la web); arriba solo queda volver y el chat.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
             ToolbarItem(placement: .topBarTrailing) {
                 // Contabilidad y practicantes no entran por su cuenta: el API responde 403.
                 if Rbac.canJoinEventChannels(profile?.role) {
@@ -124,7 +136,7 @@ struct EventDetailView: View {
         let current = tabs.contains(where: { $0.pane == pane }) ? pane : Pane.summary
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header(event)
+                EventWebHeader(event: event)
                 if let chatError {
                     InlineErrorRow(message: chatError) {
                         Task { await openChat() }
@@ -134,7 +146,7 @@ struct EventDetailView: View {
                         Task { await load() }
                     }
                 }
-                moduleBar(event, tabs: tabs, selected: current)
+                groupBar(event, tabs: tabs, selected: current)
                 switch current {
                 case .summary:
                     summary(event)
@@ -188,55 +200,6 @@ struct EventDetailView: View {
         .accessibilityIdentifier("event-open-web")
     }
 
-    private func header(_ event: ArtaEventDetail) -> some View {
-        ModuleCard {
-            VStack(alignment: .leading, spacing: ArtaSpace.s) {
-                HStack(spacing: ArtaSpace.s) {
-                    StatusPill(text: EventInfo.statusLabel(event.status), tone: EventInfo.statusTone(event.status))
-                    if let entity = event.entity {
-                        StatusPill(text: EntityInfo.label(entity), tone: .accent)
-                    }
-                    Spacer(minLength: ArtaSpace.xs)
-                    if !event.isClosed, let countdown = MDate.countdown(event.startsAt) {
-                        Text(countdown)
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(ArtaColor.text)
-                    }
-                }
-                VStack(alignment: .leading, spacing: ArtaSpace.xxs) {
-                    Text(event.name)
-                        .font(ArtaFont.display(24, weight: .semibold))
-                        .tracking(-0.4)
-                        .foregroundStyle(ArtaColor.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                    if let artist = event.artist, !artist.isEmpty, artist != event.name {
-                        Text(artist)
-                            .font(.subheadline)
-                            .foregroundStyle(ArtaColor.muted)
-                    }
-                }
-                .padding(.bottom, ArtaSpace.xs)
-                // Ícono en columna fija: fecha, lugar, horario y funciones arrancan en la misma orilla.
-                InfoLine(icon: "calendar", text: MDate.eventWhen(event.startsAt, event.endsAt))
-                let place = [event.venue, event.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                if !place.isEmpty {
-                    InfoLine(icon: "mappin.and.ellipse", text: place)
-                }
-                if let schedule = event.schedule, !schedule.isEmpty {
-                    InfoLine(icon: "clock", text: schedule)
-                }
-                if let functions = event.functions, functions > 0 {
-                    InfoLine(icon: "ticket", text: functions == 1 ? "1 función" : "\(functions) funciones")
-                }
-                if event.isClosed {
-                    InfoLine(icon: "lock", text: "Evento cerrado: solo lectura.", color: ArtaColor.muted)
-                }
-            }
-        }
-    }
-
     // MARK: Resumen
 
     private func summary(_ event: ArtaEventDetail) -> some View {
@@ -244,137 +207,102 @@ struct EventDetailView: View {
         let progress = checklists.compactMap(\.progressPct)
         let avg = progress.isEmpty ? 0 : Int((progress.reduce(0, +) / Double(progress.count)).rounded())
         let orders = event.purchaseOrders ?? []
-        let pendingOrders = orders.filter { $0.status == "PENDING_AUTH" }
-        let overdue = openTasks.filter { DueBucket.of($0) == .overdue }.count
+        let pendingOrders = orders.filter { $0.status == "PENDING_AUTH" }.count
+        let toPay = orders.filter { $0.status == "AUTHORIZED" }.reduce(0) { $0 + ($1.amount?.value ?? 0) }
+        let todo = checklists.filter { ChecklistBucket.of($0, eventDone: event.isClosed) == .todo }.count
+        let review = checklists.filter { ChecklistBucket.of($0, eventDone: event.isClosed) == .review }.count
+        let behind = checklists
+            .filter { ChecklistBucket.of($0, eventDone: event.isClosed) != .ready }
+            .sorted { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) }
+        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(4))
         let createsFormats = profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false
-        var tiles: [SummaryTile] = [
-            // Sin formatos, la palabra va en el lugar de la cifra (nunca una raya suelta).
-            SummaryTile(id: "checklists", title: "Formatos", value: checklists.isEmpty ? "Sin formatos" : "\(avg)%",
-                        detail: checklists.isEmpty ? (createsFormats ? "Se crean en la web" : "Todavía no hay") : pluralized(checklists.count, "formato", "formatos"),
-                        icon: "list.clipboard", progress: checklists.isEmpty ? nil : Double(avg) / 100,
-                        quiet: checklists.isEmpty) {
-                openWeb(event, tab: "checklists", label: "Formatos")
+        let next = EventNextSteps.build(
+            event: event,
+            openTasks: openTasks,
+            canAddFormats: createsFormats,
+            seesFormats: sees(.formats, event),
+            seesTasks: sees(.tasks, event),
+            canAuthorizePo: profile?.authorizesPO(entity: entityOf(event)) == true,
+            openFormats: { ver in
+                router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists" + (ver.map { "&ver=\($0)" } ?? ""), title: "Formatos"))
             },
+            openChecklist: { c in
+                router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(c.id)", title: c.title ?? "Formato"))
+            },
+            openOrders: { openWeb(event, tab: "ocs", label: "Órdenes de compra") },
+            openTasksPane: { withAnimation(.snappy(duration: 0.25)) { pane = .tasks; group = "produccion" } }
+        )
+        let showPo = sees(.po, event)
+        let anyFigure = !checklists.isEmpty || (showPo && !orders.isEmpty)
+        var facts: [(String, String)] = [
+            ("Fecha del evento", EventSheetText.dateLabel(event.startsAt) ?? "—"),
+            ("Horario", event.schedule?.moduleTrimmed.nilIfEmpty ?? "—"),
+            ("Funciones", event.functions.map(String.init) ?? "—"),
+            ("Recinto", [event.venue, event.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty ?? "—"),
+            ("Promotor", event.promoter?.moduleTrimmed.nilIfEmpty ?? "—"),
         ]
-        if sees(.tasks, event) {
-            tiles.append(SummaryTile(id: "tasks", title: "Tareas", value: "\(openTasks.count)",
-                                     detail: overdue > 0 ? pluralized(overdue, "vencida", "vencidas") : (openTasks.count == 1 ? "abierta" : "abiertas"),
-                                     icon: "checklist", alert: overdue > 0) {
-                withAnimation(.snappy(duration: 0.25)) { pane = .tasks }
-            })
-        }
-        if sees(.po, event) {
-            tiles.append(SummaryTile(id: "ocs", title: "Por autorizar", value: "\(pendingOrders.count)",
-                                     detail: Money.mxn(pendingOrders.reduce(0) { $0 + ($1.amount?.value ?? 0) }), icon: "doc.text") {
-                openWeb(event, tab: "ocs", label: "Órdenes de compra")
-            })
-        }
-        if sees(.documents, event) {
-            let files = (event.files ?? []).count
-            tiles.append(SummaryTile(id: "files", title: "Documentos", value: "\(files)",
-                                     detail: files == 1 ? "archivo" : "archivos", icon: "folder") {
-                openWeb(event, tab: "files", label: "Documentos")
-            })
-        }
-        let rows = stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) }
-        return VStack(alignment: .leading, spacing: ArtaSpace.l) {
-            // Renglones de dos tarjetas del mismo alto (con o sin barra de avance).
-            VStack(spacing: ArtaSpace.m) {
-                ForEach(rows, id: \.first?.id) { row in
-                    HStack(spacing: ArtaSpace.m) {
-                        ForEach(row) { item in
-                            Button(action: item.action) {
-                                tile(item.title, value: item.value, detail: item.detail, icon: item.icon,
-                                     alert: item.alert, progress: item.progress, quiet: item.quiet)
-                            }
-                            .buttonStyle(ArtaPressStyle())
-                        }
-                        if row.count == 1 {
-                            Color.clear.frame(maxWidth: .infinity)
+        if let artist = event.artist, !artist.isEmpty, artist != event.name { facts.insert(("Artista", artist), at: 0) }
+        return VStack(alignment: .leading, spacing: 12) {
+            if let next {
+                EventNextInk(steps: next)
+            }
+
+            if anyFigure {
+                HStack(spacing: 12) {
+                    if !checklists.isEmpty {
+                        EventWebTile(label: "Formatos", value: "\(avg) %",
+                                     sub: todo > 0 ? "\(todo) por terminar" : review > 0 ? "\(review) por autorizar" : "Todos terminados") {
+                            openWeb(event, tab: "checklists", label: "Formatos")
                         }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            // La venta en línea se abre en el navegador: algunas boleteras no se dejan embeber.
-            if let boletera = event.boleteraUrl?.moduleTrimmed, !boletera.isEmpty {
-                Button {
-                    openExternal(boletera)
-                } label: {
-                    Label("Abrir boletera en línea", systemImage: "ticket")
-                }
-                .buttonStyle(ArtaSecondaryButtonStyle())
-                .accessibilityIdentifier("event-open-boletera")
-            }
-
-            ModuleCard(title: "Ficha") {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let promoter = event.promoter, !promoter.isEmpty {
-                        FactRow(label: "Promotor", value: promoter)
-                    }
-                    if let artist = event.artist, !artist.isEmpty {
-                        FactRow(label: "Artista", value: artist)
-                    }
-                    if let venue = event.venue, !venue.isEmpty {
-                        FactRow(label: "Lugar", value: venue)
-                    }
-                    if let city = event.city, !city.isEmpty {
-                        FactRow(label: "Ciudad", value: city)
-                    }
-                    if let starts = event.startsAt {
-                        FactRow(label: "Inicio", value: MDate.stampText(starts))
-                    }
-                    if let ends = event.endsAt {
-                        FactRow(label: "Fin", value: MDate.stampText(ends))
-                    }
-                    if let by = event.createdBy {
-                        FactRow(label: "Creó", value: by.name)
+                    if showPo {
+                        EventWebTile(label: "Órdenes por autorizar", value: orders.isEmpty ? nil : "\(pendingOrders)",
+                                     sub: orders.isEmpty ? "Sin órdenes todavía" : toPay > 0 ? "\(Money.mxn(toPay)) autorizado por pagar" : "de \(orders.count) en el evento",
+                                     warn: pendingOrders > 0) {
+                            openWeb(event, tab: "ocs", label: "Órdenes de compra")
+                        }
                     }
                 }
-            }
-
-            if let description = event.description, !description.isEmpty {
-                ModuleCard(title: "Descripción") {
-                    Text(description).font(.body).foregroundStyle(ArtaColor.text).textSelection(.enabled)
-                }
-            }
-
-            if let notes = event.notes, !notes.isEmpty {
-                ModuleCard(title: "Notas") {
-                    Text(notes).font(.body).foregroundStyle(ArtaColor.text).textSelection(.enabled)
-                }
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             if !checklists.isEmpty {
-                ModuleCard(title: "Formatos") {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(checklists) { checklist in
+                EventWebSurface(title: behind.isEmpty ? "Formatos" : "Formatos más atrasados") {
+                    if sees(.formats, event) {
+                        Button("Ver los \(checklists.count)") { openWeb(event, tab: "checklists", label: "Formatos") }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(ArtaColor.text)
+                            .frame(minHeight: 44)
+                    }
+                } content: {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(fmtList.enumerated()), id: \.element.id) { i, checklist in
+                            if i > 0 { Rectangle().fill(ArtaColor.line).frame(height: 0.5) }
                             Button {
                                 router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(checklist.id)",
                                                          title: checklist.title ?? "Formato"))
                             } label: {
-                                VStack(alignment: .leading, spacing: ArtaSpace.s) {
+                                VStack(alignment: .leading, spacing: 6) {
                                     HStack(alignment: .firstTextBaseline) {
-                                        Text(checklist.title ?? "Formato")
-                                            .font(.subheadline)
+                                        Text(EventSheetText.shortTitle(checklist.title, max: 64))
+                                            .font(.system(size: 16, weight: .semibold))
                                             .foregroundStyle(ArtaColor.text)
                                             .lineLimit(2)
                                             .multilineTextAlignment(.leading)
-                                        Spacer(minLength: ArtaSpace.s)
-                                        Text("\(Int(checklist.progressPct ?? 0))%")
-                                            .font(.caption.weight(.semibold))
+                                        Spacer(minLength: 8)
+                                        Text("\(Int(checklist.progressPct ?? 0)) %")
+                                            .font(.system(size: 13, weight: .semibold))
                                             .monospacedDigit()
                                             .foregroundStyle(ArtaColor.muted)
                                     }
                                     Text(checklist.assignmentLine())
-                                        .font(.caption)
+                                        .font(.system(size: 13))
                                         .foregroundStyle(ArtaColor.muted)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
-                                    // La misma barra de 3 pt de las tarjetas de cifra.
                                     ProgressBar(value: (checklist.progressPct ?? 0) / 100)
                                 }
+                                .padding(.vertical, 10)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(ArtaPressStyle(scale: 0.99))
@@ -383,41 +311,49 @@ struct EventDetailView: View {
                 }
             }
 
+            EventWebSurface(title: "Notas") {
+                if let notes = event.notes?.moduleTrimmed, !notes.isEmpty {
+                    Text(notes).font(.system(size: 17)).foregroundStyle(ArtaColor.text).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Sin notas del equipo.").font(.system(size: 15)).foregroundStyle(ArtaColor.muted)
+                }
+            }
+
+            EventWebSurface(title: "Datos del evento") {
+                EventFactsList(facts: facts)
+                if let description = event.description?.moduleTrimmed, !description.isEmpty {
+                    Text(description)
+                        .font(.system(size: 17))
+                        .foregroundStyle(ArtaColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .padding(.top, 8)
+                }
+            }
+
+            // La venta en línea se abre aparte: algunas boleteras no se dejan embeber (igual que la web).
+            if let boletera = event.boleteraUrl?.moduleTrimmed, !boletera.isEmpty {
+                EventWebSurface(title: "Venta en línea") {
+                    Button("Abrir aparte") { openExternal(boletera) }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(ArtaColor.text)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .overlay(Capsule().stroke(ArtaColor.lineStrong, lineWidth: 1))
+                        .accessibilityIdentifier("event-open-boletera")
+                } content: {
+                    Text(URL(string: boletera)?.host?.replacingOccurrences(of: "www.", with: "") ?? boletera)
+                        .font(.system(size: 15))
+                        .foregroundStyle(ArtaColor.muted)
+                        .lineLimit(1)
+                }
+            }
+
             if !backlinks.isEmpty {
                 ChatBacklinksCard(links: backlinks)
             }
         }
-    }
-
-    /// Tarjeta de cifra (sistema visual): etiqueta, cifra ligera tabular, detalle y, si aplica,
-    /// barra de avance de 3 px.
-    /// Igual que las de Inicio: sin ícono junto a la etiqueta (los íconos de distinto alto
-    /// desalineaban las etiquetas de un renglón).
-    private func tile(_ title: String, value: String, detail: String, icon: String, alert: Bool = false, progress: Double? = nil, quiet: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            CapLabel(title)
-            Text(value)
-                .font(ArtaFont.figure(26))
-                .tracking(-0.6)
-                // Color solo en alertas, y nunca en la cifra: lo avisa el detalle de abajo.
-                .foregroundStyle(quiet ? ArtaColor.muted : ArtaColor.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            if let progress {
-                ProgressBar(value: progress)
-                    .padding(.vertical, 2)
-            }
-            Spacer(minLength: 0)
-            Text(detail)
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(alert ? ArtaColor.danger : ArtaColor.tertiary)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .artaCard(padding: ArtaSpace.l)
-        .contentShape(Rectangle())
     }
 
     // MARK: Tareas del evento
@@ -729,26 +665,51 @@ struct EventDetailView: View {
         return tabs
     }
 
-    /// Una sola fila en el orden del cliente: lo nativo se pinta aquí; lo de la web lleva ↗ y abre la vista web.
-    private func moduleBar(_ event: ArtaEventDetail, tabs: [EventModuleTab], selected: Pane) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: ArtaSpace.s) {
-                ForEach(tabs) { tab in
-                    EventModuleChip(tab: tab, isOn: tab.pane == selected) {
-                        if let target = tab.pane {
-                            Haptics.selection()
-                            withAnimation(.snappy(duration: 0.22)) { pane = target }
-                        } else {
-                            openWeb(event, tab: tab.key, label: tab.label)
-                        }
-                    }
-                    .accessibilityIdentifier("event-module-\(tab.key)")
+    /// Barra de la web: Resumen | Producción | Dinero | Venta y, debajo, los módulos del grupo puesto.
+    /// Lo nativo se pinta aquí; lo demás se abre en la vista web.
+    private func groupBar(_ event: ArtaEventDetail, tabs: [EventModuleTab], selected: Pane) -> some View {
+        let groups = Self.tabGroups.compactMap { g -> (key: String, label: String, tabs: [EventModuleTab])? in
+            let mods = g.tabs.compactMap { key in tabs.first { $0.key == key } }
+            return mods.isEmpty ? nil : (key: g.key, label: g.label, tabs: mods)
+        }
+        let current = group == "resumen" || groups.contains(where: { $0.key == group }) ? group : "resumen"
+        let mods = groups.first { $0.key == current }?.tabs ?? []
+        let bar: [(key: String, label: String)] = [(key: "resumen", label: "Resumen")] + groups.map { (key: $0.key, label: $0.label) }
+        return VStack(alignment: .leading, spacing: 8) {
+            EventGroupBar(groups: bar, selected: current) { key in
+                Haptics.selection()
+                if key == "resumen" {
+                    withAnimation(.snappy(duration: 0.22)) { group = key; pane = .summary }
+                    return
+                }
+                guard let g = groups.first(where: { $0.key == key }) else { return }
+                if let native = g.tabs.first(where: { $0.pane != nil }), let target = native.pane {
+                    withAnimation(.snappy(duration: 0.22)) { group = key; pane = target }
+                } else if let first = g.tabs.first {
+                    openWeb(event, tab: first.key, label: first.label)
                 }
             }
-            .padding(.horizontal, ArtaLayout.gutter)
+            if !mods.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(mods) { tab in
+                            EventSubTab(label: tab.label, count: tab.count, isOn: tab.pane != nil && tab.pane == selected, opensWeb: tab.pane == nil) {
+                                if let target = tab.pane {
+                                    Haptics.selection()
+                                    withAnimation(.snappy(duration: 0.22)) { pane = target }
+                                } else {
+                                    openWeb(event, tab: tab.key, label: tab.label)
+                                }
+                            }
+                            .accessibilityIdentifier("event-module-\(tab.key)")
+                        }
+                    }
+                    .padding(.horizontal, ArtaLayout.gutter)
+                }
+                .artaHorizontalEdgeFade(ArtaLayout.gutter)
+                .padding(.horizontal, -ArtaLayout.gutter)
+            }
         }
-        .artaHorizontalEdgeFade(ArtaLayout.gutter)
-        .padding(.horizontal, -ArtaLayout.gutter)
     }
 
     private func openWeb(_ event: ArtaEventDetail, tab: String, label: String) {
@@ -833,20 +794,6 @@ struct EventDetailView: View {
     }
 }
 
-/// Tarjeta de cifra del resumen del evento.
-private struct SummaryTile: Identifiable {
-    let id: String
-    let title: String
-    let value: String
-    let detail: String
-    let icon: String
-    var alert = false
-    var progress: Double?
-    /// Sin dato: la palabra va en secundario, no con el peso de una cifra.
-    var quiet = false
-    let action: () -> Void
-}
-
 /// Un módulo del evento. `key` es la pestaña de la web (`?tab=`); con `pane` se pinta aquí mismo.
 private struct EventModuleTab: Identifiable {
     let key: String
@@ -854,42 +801,4 @@ private struct EventModuleTab: Identifiable {
     let count: Int
     var pane: EventDetailView.Pane?
     var id: String { key }
-}
-
-/// Chip de un módulo: mismas formas que `FilterChip`, con su contador y ↗ si abre la vista web.
-private struct EventModuleChip: View {
-    let tab: EventModuleTab
-    let isOn: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: ArtaSpace.xs) {
-                Text(tab.label)
-                    .lineLimit(1)
-                    .fixedSize()
-                if tab.count > 0 {
-                    Text("\(tab.count)")
-                        .monospacedDigit()
-                        .opacity(0.7)
-                }
-                if tab.pane == nil {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(ArtaColor.tertiary)
-                }
-            }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(isOn ? ArtaColor.onAccent : ArtaColor.muted)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(ArtaControlShape().fill(isOn ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface)))
-            .overlay(ArtaControlShape().strokeBorder(isOn ? Color.clear : ArtaColor.lineStrong, lineWidth: 1))
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(ArtaPressStyle(scale: 0.95))
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityHint(tab.pane == nil ? "Se abre en la vista web" : "")
-    }
 }

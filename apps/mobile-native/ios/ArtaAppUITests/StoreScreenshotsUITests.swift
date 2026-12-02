@@ -20,10 +20,11 @@ import XCTest
 /// (relanzando sin modo demo).
 ///
 /// Identificadores que pone la app:
-///   tab-inicio  tab-chats  tab-tareas  tab-avisos  tab-mas          (HomeView)
+///   tab-inicio  tab-eventos  tab-tareas  tab-chats  tab-mas         (HomeView, pestañas)
+///   tab-avisos                                                      (HomeView, campana de arriba)
 ///   chat-event-<id> / chat-row-<id>                                 (ChatListView)
 ///   inicio-approvals  inicio-approvals-card  inicio-event-<id>      (InicioView)
-///   inicio-new-task                                                 (InicioView)
+///   inicio-greeting                                                 (InicioMosaico)
 ///   task-row-<id>  tasks-filter-<filtro>                            (TasksView)
 ///   approval-order-<id>                                             (ApprovalsView)
 ///   inicio-entity-chip  entity-notice                               (ActiveEntity)
@@ -74,8 +75,10 @@ final class StoreScreenshotsUITests: XCTestCase {
         let etiqueta: String
 
         static let inicio = Pestana(id: "tab-inicio", etiqueta: "Inicio")
-        static let chats = Pestana(id: "tab-chats", etiqueta: "Chats")
+        static let eventos = Pestana(id: "tab-eventos", etiqueta: "Eventos")
+        static let chats = Pestana(id: "tab-chats", etiqueta: "Chat")
         static let tareas = Pestana(id: "tab-tareas", etiqueta: "Tareas")
+        /// No es pestaña: la campana de arriba (como en la web), en la raíz de Inicio.
         static let avisos = Pestana(id: "tab-avisos", etiqueta: "Avisos")
     }
 
@@ -125,8 +128,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             return
         }
 
-        // 1. Inicio: saludo, accesos, lo que vence hoy, aprobaciones y eventos de la semana.
-        _ = buscar([porId("inicio-new-task"), app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch], timeout: 20)
+        // 1. Inicio: el mosaico de tinta con el show que sigue, «Te toca a ti» y lo comprometido (como la web).
+        _ = buscar([porId("inicio-greeting"), porId("inicio-approvals-card"), app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(1.5)
         capturar(1, "inicio")
         adjuntarJerarquia("dbg-inicio")
@@ -374,7 +377,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("letra grande: la app no llegó a las pestañas")
             return
         }
-        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch], timeout: 20)
+        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(1.5)
         revisar("xxl-01-inicio")
         deslizarArriba(3)
@@ -560,7 +563,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             adjuntarJerarquia("dbg-sin-cambio")
             return
         }
-        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Hola")).firstMatch], timeout: 20)
+        _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(2.0)
         esperarSinCarga()
         adjuntarCapturaDebug("auditorio-01-inicio")
@@ -735,7 +738,18 @@ final class StoreScreenshotsUITests: XCTestCase {
     // MARK: - Navegación
 
     private func irAPestana(_ pestana: Pestana) -> Bool {
-        tocarSiExiste(elementosDePestana(pestana), timeout: 8)
+        guard pestana.id == Pestana.avisos.id else {
+            return tocarSiExiste(elementosDePestana(pestana), timeout: 8)
+        }
+        // La campana vive en la raíz de las pestañas: primero Inicio (un toque la devuelve a su
+        // raíz; el segundo, pasado medio segundo, no cuenta como doble toque de cambio de entidad).
+        if porId(pestana.id).exists { return tocarSiExiste([porId(pestana.id)], timeout: 2) }
+        for _ in 0..<2 {
+            _ = tocarSiExiste(elementosDePestana(.inicio), timeout: 6)
+            pausa(0.8)
+            if porId(pestana.id).waitForExistence(timeout: 2) { break }
+        }
+        return tocarSiExiste([porId(pestana.id)], timeout: 4)
     }
 
     /// Si la pila de la pestaña quedó con algo encima, tocar la pestaña activa vuelve a su raíz.

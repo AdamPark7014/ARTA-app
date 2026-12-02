@@ -1,0 +1,442 @@
+import SwiftUI
+
+// Resumen del evento homologado con la web (`events/[id]/page.tsx`, `EventOverviewPanel`, `next-steps.ts`,
+// `EventTabBar`): título grande con «En 6 días · mar, 8 de dic de 2026 · 18:00 a 23:30», la barra
+// Resumen | Producción | Dinero con sus módulos debajo, el mosaico de tinta «Lo siguiente» y
+// «Datos del evento» con la etiqueta arriba del dato.
+
+enum EventSheetText {
+    private static let mexico = TimeZone(identifier: "America/Mexico_City") ?? .current
+
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_MX")
+        f.timeZone = mexico
+        f.dateFormat = "EEE, d 'de' MMM 'de' yyyy"
+        return f
+    }()
+
+    /// «mar, 8 de dic de 2026» (`eventDateLabel` de la web, sin puntos de abreviatura).
+    static func dateLabel(_ iso: String?) -> String? {
+        guard let date = parseDate(iso) else { return nil }
+        return dayFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
+    }
+
+    /// Días de calendario hasta el evento (negativo si ya pasó).
+    static func daysTo(_ iso: String?) -> Int? {
+        guard let date = parseDate(iso) else { return nil }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = mexico
+        return cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: date)).day
+    }
+
+    static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
+
+    /// `shortTitle` de la web: corta en « — », «(» o «:» y, si sigue largo, en un espacio antes de 48.
+    static func shortTitle(_ title: String?, max: Int = 48) -> String {
+        let raw = (title ?? "Formato").trimmingCharacters(in: .whitespacesAndNewlines)
+        var t = raw
+        for sep in [" — ", " – ", " - ", " (", ": "] {
+            if let r = t.range(of: sep) { t = String(t[..<r.lowerBound]) }
+        }
+        if t.isEmpty { t = raw }
+        if t.count > max {
+            let cut = String(t.prefix(max))
+            if let sp = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: sp) > 24 {
+                t = String(cut[..<sp])
+            } else {
+                t = cut
+            }
+            t = t.trimmingCharacters(in: CharacterSet(charactersIn: " ,.;")) + "…"
+        }
+        return t
+    }
+}
+
+/// `checklistBucket` de la web.
+enum ChecklistBucket {
+    case todo, review, ready
+
+    static func of(_ c: EventChecklistRef, eventDone: Bool) -> ChecklistBucket {
+        let s = (c.status ?? "").uppercased()
+        if s == "SEALED" || s == "APPROVED" { return .ready }
+        if s == "REVIEW" { return .review }
+        return eventDone ? .ready : .todo
+    }
+}
+
+/// Un atajo del mosaico de tinta: «1 orden espera tu autorización · Revisar».
+struct EventNextExtra: Identifiable {
+    let id: String
+    let label: String
+    let cta: String
+    let action: () -> Void
+}
+
+/// Lo que dice el mosaico «Lo siguiente» (`eventNextSteps` de la web).
+struct EventNextSteps {
+    let headline: String
+    let detail: String?
+    let actionLabel: String?
+    let action: (() -> Void)?
+    let extras: [EventNextExtra]
+
+    @MainActor
+    static func build(
+        event: ArtaEventDetail,
+        openTasks: [ArtaTask],
+        canAddFormats: Bool,
+        seesFormats: Bool,
+        seesTasks: Bool,
+        canAuthorizePo: Bool,
+        openFormats: @escaping (String?) -> Void,
+        openChecklist: @escaping (EventChecklistRef) -> Void,
+        openOrders: @escaping () -> Void,
+        openTasksPane: @escaping () -> Void
+    ) -> EventNextSteps? {
+        if event.isClosed { return nil }
+        let days = EventSheetText.daysTo(event.startsAt)
+        if let days, days < 0 { return nil }
+        let checklists = event.checklists ?? []
+        let todo = checklists.filter { ChecklistBucket.of($0, eventDone: false) == .todo }
+        let review = checklists.filter { ChecklistBucket.of($0, eventDone: false) == .review }
+        let when: String? = {
+            guard let days else { return nil }
+            switch days {
+            case 0: return "El evento es hoy"
+            case 1: return "El evento es mañana"
+            default: return "Faltan \(days) días para el evento"
+            }
+        }()
+
+        var headline: String
+        var detail: String?
+        var label: String?
+        var action: (() -> Void)?
+        if checklists.isEmpty {
+            headline = "Este evento aún no tiene formatos"
+            detail = "Los formatos son las hojas que llena cada área: producción, seguridad, hospitalidad. Elige de las plantillas los que lleva el evento."
+            if canAddFormats { label = "Agregar formatos"; action = { openFormats("agregar") } }
+        } else if !todo.isEmpty {
+            let worst = todo.min { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) } ?? todo[0]
+            let pct = Int((worst.progressPct ?? 0).rounded())
+            headline = todo.count == 1 ? "Falta un formato: \(EventSheetText.shortTitle(worst.title))" : "Faltan \(todo.count) formatos"
+            let who: String = {
+                if let name = worst.owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return "Lo debe \(name)" }
+                return "Sin responsable"
+            }()
+            detail = [
+                "\(todo.count == 1 ? "Es" : "El más atrasado:") \(EventSheetText.shortTitle(worst.title)) (\(pct) %)",
+                who,
+                MDate.dueText(worst.dueAt),
+                when,
+            ].compactMap { $0 }.joined(separator: ". ")
+            label = "Abrir formato"
+            action = { openChecklist(worst) }
+        } else if !review.isEmpty {
+            headline = "\(EventSheetText.plural(review.count, "formato espera", "formatos esperan")) autorización"
+            detail = when
+            label = "Ver cuáles"
+            action = { openFormats("revision") }
+        } else {
+            headline = "Formatos al día"
+            detail = [EventSheetText.plural(checklists.count, "formato terminado", "formatos terminados"), when].compactMap { $0 }.joined(separator: ". ")
+        }
+        if !seesFormats { label = nil; action = nil }
+
+        var extras: [EventNextExtra] = []
+        if !todo.isEmpty && !review.isEmpty && seesFormats {
+            extras.append(EventNextExtra(id: "review", label: EventSheetText.plural(review.count, "formato espera autorización", "formatos esperan autorización"), cta: "Ver") { openFormats("revision") })
+        }
+        let poPending = (event.purchaseOrders ?? []).filter { $0.status == "PENDING_AUTH" }.count
+        if poPending > 0 && canAuthorizePo {
+            extras.append(EventNextExtra(id: "po", label: EventSheetText.plural(poPending, "orden espera tu autorización", "órdenes esperan tu autorización"), cta: "Revisar", action: openOrders))
+        }
+        let overdue = openTasks.filter { DueBucket.of($0) == .overdue }.count
+        if overdue > 0 && seesTasks {
+            extras.append(EventNextExtra(id: "tasks", label: EventSheetText.plural(overdue, "tarea vencida", "tareas vencidas"), cta: "Ver", action: openTasksPane))
+        }
+        return EventNextSteps(headline: headline, detail: detail, actionLabel: label, action: action, extras: Array(extras.prefix(3)))
+    }
+}
+
+/// Encabezado de la web: el nombre a 28 y debajo cuándo, qué día y el horario.
+struct EventWebHeader: View {
+    let event: ArtaEventDetail
+
+    private var meta: Text {
+        var parts: [String] = []
+        if let day = EventSheetText.dateLabel(event.startsAt) { parts.append(day) }
+        if let schedule = event.schedule?.trimmingCharacters(in: .whitespacesAndNewlines), !schedule.isEmpty { parts.append(schedule) }
+        // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
+        let tail = parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: "\u{00A0}· ")
+        let countdown = event.isClosed ? nil : MDate.countdown(event.startsAt)
+        var text = Text("")
+        if let countdown {
+            text = Text(countdown).fontWeight(.medium).foregroundColor(ArtaColor.text)
+            if !tail.isEmpty { text = text + Text("\u{00A0}· ").foregroundColor(ArtaColor.muted) }
+        }
+        return text + Text(tail).foregroundColor(ArtaColor.muted)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(event.name)
+                .font(.system(size: 28, weight: .semibold))
+                .tracking(-0.4)
+                .foregroundStyle(ArtaColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityAddTraits(.isHeader)
+            meta
+                .font(.system(size: 15))
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+            if event.isClosed {
+                Text("Evento cerrado: solo lectura.")
+                    .font(.system(size: 15))
+                    .foregroundStyle(ArtaColor.muted)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Barra de grupos de la web: un riel gris con el grupo puesto en blanco (Resumen | Producción | Dinero | Venta).
+struct EventGroupBar: View {
+    let groups: [(key: String, label: String)]
+    let selected: String
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(groups, id: \.key) { g in
+                let on = g.key == selected
+                Button {
+                    onSelect(g.key)
+                } label: {
+                    Text(g.label)
+                        .font(.system(size: 16, weight: on ? .semibold : .medium))
+                        .foregroundStyle(on ? ArtaColor.text : ArtaColor.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(ArtaColor.bgElev)
+                                    .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier(g.key == "resumen" ? "event-module-overview" : "event-group-\(g.key)")
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(ArtaColor.surface2))
+    }
+}
+
+/// Módulos del grupo puesto: texto gris y el puesto en una cápsula blanca, con su número (como la web).
+struct EventSubTab: View {
+    let label: String
+    let count: Int
+    let isOn: Bool
+    let opensWeb: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(label).lineLimit(1).fixedSize()
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(ArtaColor.muted)
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 20)
+                        .background(Capsule().fill(ArtaColor.surface2))
+                }
+            }
+            .font(.system(size: 16, weight: isOn ? .semibold : .regular))
+            .foregroundStyle(isOn ? ArtaColor.text : ArtaColor.muted)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background {
+                if isOn { Capsule().fill(ArtaColor.bgElev) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.96))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(opensWeb ? "Se abre en la vista web" : "")
+    }
+}
+
+/// El mosaico de tinta «Lo siguiente» (`NextStepsStrip`).
+struct EventNextInk: View {
+    let steps: EventNextSteps
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Lo siguiente")
+                .font(.system(size: 15))
+                .foregroundStyle(EventsInk.muted)
+            Text(steps.headline)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+                .accessibilityAddTraits(.isHeader)
+            if let detail = steps.detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: 15))
+                    .foregroundStyle(EventsInk.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+            }
+            if let label = steps.actionLabel, let action = steps.action {
+                Button(action: action) {
+                    Text(label)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(EventsInk.ink)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Capsule().fill(Color.white))
+                }
+                .buttonStyle(ArtaPressStyle(scale: 0.98))
+                .padding(.top, 16)
+                .accessibilityIdentifier("event-next-action")
+            }
+            if !steps.extras.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(steps.extras) { x in
+                        Rectangle().fill(EventsInk.track).frame(height: 0.5)
+                        HStack(spacing: 12) {
+                            Text(x.label)
+                                .font(.system(size: 15))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button(action: x.action) {
+                                Text(x.cta)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .underline()
+                                    .foregroundStyle(.white)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.top, 16)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EventsInk.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// Mosaico blanco de cifra de la web (`Tile`): punto de aviso, etiqueta, cifra a 28 y el detalle.
+struct EventWebTile: View {
+    let label: String
+    let value: String?
+    let sub: String
+    var warn = false
+    let action: (() -> Void)?
+
+    var body: some View {
+        Button {
+            action?()
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    if warn { Circle().fill(ArtaColor.warn).frame(width: 7, height: 7) }
+                    Text(label).font(.system(size: 15)).foregroundStyle(ArtaColor.muted).lineLimit(1)
+                }
+                Text(value ?? "—")
+                    .font(.system(size: 28, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(value == nil ? ArtaColor.muted : ArtaColor.text)
+                Text(sub)
+                    .font(.system(size: 15))
+                    .monospacedDigit()
+                    .foregroundStyle(ArtaColor.muted)
+                    .lineLimit(2)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.98))
+        .disabled(action == nil)
+    }
+}
+
+/// Tarjeta blanca con su título a 20 (`surface` de la web).
+struct EventWebSurface<Content: View, Trailing: View>: View {
+    let title: String
+    @ViewBuilder let trailing: () -> Trailing
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(ArtaColor.text)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                trailing()
+            }
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+extension EventWebSurface where Trailing == EmptyView {
+    init(title: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.trailing = { EmptyView() }
+        self.content = content
+    }
+}
+
+/// «Datos del evento»: la etiqueta arriba y el dato debajo, con una línea entre renglones.
+struct EventFactsList: View {
+    let facts: [(String, String)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
+                if i > 0 { Rectangle().fill(ArtaColor.line).frame(height: 0.5) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(f.0).font(.system(size: 15)).foregroundStyle(ArtaColor.muted)
+                    Text(f.1)
+                        .font(.system(size: 16))
+                        .monospacedDigit()
+                        .foregroundStyle(ArtaColor.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+extension String {
+    /// `nil` si queda vacío (para «—» en los datos del evento).
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

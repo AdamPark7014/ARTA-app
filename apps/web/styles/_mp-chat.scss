@@ -63,7 +63,7 @@
 .chat .chat-search input.chat-search__input {
   width: 100%;
   height: var(--control-h, 40px);
-  padding: 0 14px 0 38px;
+  padding: 0 16px 0 40px;
   border: 1px solid transparent;
   border-radius: var(--radius-pill, 999px);
   background: var(--tile-soft) !important;
@@ -168,7 +168,7 @@
   min-width: 20px;
   height: 20px;
   margin-left: 0;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: var(--radius-pill, 999px);
   background: var(--tile-ink);
   color: var(--tile-ink-fg);
@@ -272,7 +272,7 @@
 .chat .chat-row__badge {
   min-width: 20px;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 8px;
   background: var(--tile-ink);
   color: var(--tile-ink-fg);
   font-size: var(--fs-12);
@@ -308,7 +308,7 @@
 }
 
 .chat-avatar.chat-avatar--general {
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .chat-avatar.chat-avatar--general.chat-avatar--sm {
@@ -461,7 +461,7 @@
   }
 
   span {
-    padding: 2px 10px;
+    padding: 2px 12px;
     border-radius: var(--radius-pill, 999px);
     background: var(--tile-soft);
   }
@@ -473,7 +473,7 @@
 
 .chat .chat-older {
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 16px;
   font-size: var(--fs-12);
 }
 
@@ -631,7 +631,7 @@
 
 .chat .ref-card__do {
   min-height: 32px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill, 999px);
   background: var(--card-bg);
@@ -786,7 +786,7 @@
 
 html[data-entity] .chat textarea.chat-composer__input {
   min-height: 40px;
-  padding: 10px 8px;
+  padding: 12px 8px;
   border: 0 !important;
   border-radius: 0;
   background: transparent !important;
@@ -802,7 +802,7 @@ html[data-entity] .chat textarea.chat-composer__input {
 
 .chat .chat-replybar {
   border-left: 2px solid var(--text);
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 10px 10px 0;
   background: var(--tile-soft);
 }
 
@@ -889,7 +889,7 @@ html[data-entity] .chat textarea.chat-composer__input {
 
 .chat-menu {
   width: 256px;
-  padding: 6px;
+  padding: 8px;
 }
 
 /* Bloquear, eliminar: gris en reposo y rojo solo encima o con foco, como el resto del sistema. */
@@ -986,7 +986,7 @@ html[data-entity] .chat textarea.chat-composer__input {
 
   .chat .chat-search input.chat-search__input {
     height: var(--tap, 44px);
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .chat .chat-nav {
@@ -1031,7 +1031,7 @@ html[data-entity] .chat textarea.chat-composer__input {
   }
 
   .chat .chat-composer {
-    padding: 8px 10px max(10px, env(safe-area-inset-bottom));
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
   }
 
   .chat .chat-msg {
@@ -1083,7 +1083,7 @@ html[data-entity] .chat textarea.chat-composer__input {
 
   .chat.chat--thread .chat-head {
     min-height: 56px;
-    padding: 6px 4px 6px 4px;
+    padding: 8px 4px 8px 4px;
   }
 
   .chat .chat-back {
@@ -1137,7 +1137,7 @@ html[data-entity] .chat textarea.chat-composer__input {
   }
 
   [data-shell='app'] .chat .chat-composer {
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
 
@@ -1154,4 +1154,22 @@ html[data-entity] .chat textarea.chat-composer__input {
 
 [data-entity='EXPLANADA'] .chat .chat-row.is-active .chat-avatar {
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* Título de la pantalla, como «Mensajes» en el Mac y el iPhone: arriba de la lista de conversaciones. */
+.chat .chat-side-title {
+  margin: 0;
+  padding: var(--sp-12) var(--sp-16) var(--sp-4);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text);
+}
+@media (max-width: 768px) {
+  .chat .chat-side-title {
+    padding: var(--sp-8) var(--sp-16) var(--sp-4);
+    font-size: 26px;
+  }
 }

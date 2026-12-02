@@ -195,9 +195,9 @@ function HeroTile({
   return (
     <section className="mz-tile mz-hero" aria-labelledby="home-hello">
       <div className="mz-hero__top">
-        <p className="mz-hero__hello" id="home-hello" role="heading" aria-level={2}>
+        <h1 className="mz-hero__hello" id="home-hello">
           {hello}
-        </p>
+        </h1>
         <p className="mz-hero__date">{date}</p>
       </div>
       {show ? (
@@ -269,7 +269,7 @@ function TurnRow({ title, count, sub, verb, href }: Omit<Turn, 'key'>) {
       )}
       <span className="mz-turn__main">
         <span className="mz-turn__title">{title}</span>
-        {sub ? <small className="mz-turn__sub">{sub}</small> : null}
+        {sub ? <small className="mz-turn__sub" title={sub}>{sub}</small> : null}
       </span>
       <span className="mz-turn__act">
         <span className="mz-turn__verb">{verb}</span>
@@ -311,7 +311,7 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
   return (
     <section className="mz-tile mz-days" aria-labelledby="home-days">
       <div className="mz-tile__head">
-        <h3 id="home-days">Próximos 14 días</h3>
+        <h2 id="home-days">Próximos 14 días</h2>
         <span className="mz-tile__meta">{total === 0 ? 'Sin eventos' : plural(total, 'evento', 'eventos')}</span>
       </div>
       <ol className="mz-days__row">
@@ -325,16 +325,13 @@ function FortnightStrip({ events, now }: { events: DayEvent[]; now: Date }) {
               <Link
                 className={`mz-day ${i === 0 ? 'is-today' : ''} ${shows.length ? 'has-shows' : ''}`}
                 href={href}
-                aria-label={label}
                 aria-current={i === 0 ? 'date' : undefined}
                 title={shows.map((e) => e.name).join('\n') || undefined}
               >
-                <span className="mz-day__w" aria-hidden>
-                  {DAY_LETTER[d.getDay()]}
-                </span>
-                <span className="mz-day__n t-num" aria-hidden>
-                  {d.getDate()}
-                </span>
+                {/* El nombre empieza con lo que se ve («M 2») y sigue con la fecha completa para el lector. */}
+                <span className="mz-day__w">{DAY_LETTER[d.getDay()]}</span>
+                <span className="mz-day__n t-num">{d.getDate()}</span>
+                <span className="sr-only">, {label}</span>
                 <span className="mz-day__dots" aria-hidden>
                   {shows.slice(0, 3).map((e) => (
                     <i key={e.id} />
@@ -376,7 +373,7 @@ function AttentionRow({ title, sub, state, tone, href }: { title: string; sub?: 
 function TileHead({ id, title, link }: { id: string; title: string; link?: { href: string; label: string } }) {
   return (
     <div className="mz-tile__head">
-      <h3 id={id}>{title}</h3>
+      <h2 id={id}>{title}</h2>
       {link ? (
         <Link className="mz-tile__link" href={link.href}>
           {link.label}
@@ -717,7 +714,7 @@ export default function DashboardPage() {
 
           <section className="mz-tile mz-turns" aria-labelledby="home-approvals">
             <div className="mz-tile__head">
-              <h3 id="home-approvals">Te toca a ti</h3>
+              <h2 id="home-approvals">Te toca a ti</h2>
               <span className="mz-tile__meta">
                 {waiting ? plural(waiting, 'pendiente', 'pendientes') : approvals.length ? '' : 'Al día'}
               </span>

@@ -11,7 +11,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem 1.1rem;
+  gap: 4px 16px;
 }
 
 .oc-dot {
@@ -64,7 +64,7 @@
 
 .oc-vendor__sub {
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: var(--fs-12);
 }
 
 .oc-event {
@@ -80,7 +80,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.3rem;
+  gap: 4px;
 }
 
 .oc-actions .btn-quiet:disabled,
@@ -90,9 +90,9 @@
 }
 
 .oc-wait {
-  padding: 0 0.35rem;
+  padding: 0 8px;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-12);
   white-space: nowrap;
 }
 
@@ -107,9 +107,9 @@
 }
 
 .dtable td.oc-empty-row {
-  padding: 1.6rem 0.75rem;
+  padding: 24px 0.75rem;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-14);
   text-align: center;
 }
 
@@ -123,23 +123,23 @@
 
 .oc-detail {
   display: grid;
-  gap: 0.8rem;
-  padding-top: 0.55rem;
+  gap: 12px;
+  padding-top: 8px;
 }
 
 .oc-mini {
   width: 100%;
   max-width: 46rem;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: var(--fs-14);
 }
 
 .oc-mini th {
-  padding: 0.35rem 0.5rem;
+  padding: 8px 0.5rem;
   border-bottom: 1px solid var(--line);
   background: none;
   color: var(--muted);
-  font-size: 0.63rem;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-align: left;
@@ -147,7 +147,7 @@
 }
 
 .oc-mini td {
-  padding: 0.4rem 0.5rem;
+  padding: 8px 0.5rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -166,7 +166,7 @@
 }
 
 .oc-mini tfoot td {
-  padding: 0.28rem 0.5rem;
+  padding: 4px 0.5rem;
   border-top: 0;
   border-bottom: 0;
   color: var(--muted);
@@ -175,16 +175,16 @@
 }
 
 .oc-mini tfoot tr.is-total td {
-  padding-top: 0.4rem;
+  padding-top: 8px;
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .oc-notes {
   max-width: 46rem;
   margin: 0;
   color: color-mix(in srgb, var(--text) 88%, var(--muted));
-  font-size: 0.86rem;
+  font-size: var(--fs-14);
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -193,7 +193,7 @@
   display: block;
   margin-bottom: 0.15rem;
   color: var(--muted);
-  font-size: 0.63rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -203,7 +203,7 @@
   flex-wrap: wrap;
   margin: 0;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: var(--fs-12);
 }
 
 .oc-trail > span + span::before {
@@ -216,7 +216,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 8px;
   margin-left: -0.55rem;
 }
 
@@ -230,14 +230,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.5rem;
-  font-size: 0.8rem;
+  gap: 8px 0.5rem;
+  font-size: var(--fs-14);
 }
 
 .oc-proofs__label {
   margin-right: 0.2rem;
   color: var(--muted);
-  font-size: 0.63rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -245,14 +245,14 @@
 .oc-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 8px;
   max-width: 18rem;
   overflow: hidden;
-  padding: 0.24rem 0.65rem;
+  padding: 4px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   color: var(--text);
-  font-size: 0.76rem;
+  font-size: var(--fs-12);
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: border-color 0.12s ease, color 0.12s ease;
@@ -269,7 +269,7 @@
 
 .oc-proofs__empty {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-12);
 }
 
 .oc-proofs.is-missing .oc-proofs__empty {
@@ -287,17 +287,17 @@
 
 .oc-proofs__err {
   color: var(--danger);
-  font-size: 0.76rem;
+  font-size: var(--fs-12);
 }
 
 /* ── Formulario (machote) ───────────────────────────────────────────────── */
 
 .oc-create .surface__head {
-  padding-block: 0.7rem;
+  padding-block: 12px;
 }
 
 .oc-form {
-  gap: 1.2rem;
+  gap: 20px;
 }
 
 .dtable__detail .oc-form {
@@ -313,14 +313,14 @@
 
 .oc-facts dt {
   color: var(--muted);
-  font-size: 0.63rem;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .oc-facts dd {
   margin: 0.15rem 0 0;
-  font-size: 0.9rem;
+  font-size: 15px;
 }
 
 .fx-grid.oc-form__head {
@@ -336,7 +336,7 @@
 
 .oc-rubro {
   display: flex;
-  gap: 0.4rem;
+  gap: 8px;
 }
 
 .oc-rubro > * {
@@ -347,7 +347,7 @@
 .oc-lines {
   display: grid;
   justify-items: start;
-  gap: 0.35rem;
+  gap: 8px;
 }
 
 .oc-lines .dtable-wrap {
@@ -355,7 +355,7 @@
 }
 
 .oc-lines .dtable td {
-  padding: 0.3rem 0.45rem;
+  padding: 4px 8px;
 }
 
 .oc-lines .oc-col-qty {
@@ -375,7 +375,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 0.9rem 1.5rem;
+  gap: 16px 1.5rem;
 }
 
 .oc-form textarea {
@@ -389,7 +389,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
-  padding-top: 0.95rem;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -404,26 +404,26 @@
 }
 
 .oc-totals .totals__value {
-  font-size: 1.15rem;
+  font-size: 17px;
 }
 
 .oc-reason {
   margin-right: 0.35rem;
   color: var(--warn);
-  font-size: 0.78rem;
+  font-size: var(--fs-12);
 }
 
 /* Interruptor (IVA, días de cobro activos). */
 .oc-switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.35rem 0;
+  gap: 8px;
+  padding: 8px 0;
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 0.84rem;
-  font-weight: 560;
+  font-size: var(--fs-14);
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -487,14 +487,14 @@
 
 .shell .oc-toolbar .oc-search {
   width: min(100%, 20rem);
-  padding: 0.5rem 0.9rem;
+  padding: 0.5rem 16px;
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: var(--fs-14);
 }
 
 .oc-flash {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--fs-14);
 }
 
 .oc-flash.is-ok {
@@ -544,12 +544,12 @@
   display: inline-block;
   min-width: 1.15rem;
   margin-left: 0.4rem;
-  padding: 0 0.3rem;
+  padding: 0 4px;
   border-radius: var(--radius-ctl);
   background: var(--fill-soft);
   color: var(--text);
   font-size: 11px;
-  font-weight: 650;
+  font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -564,16 +564,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 0.6rem;
+  gap: 0.25rem 8px;
   margin: 0 0 0.75rem;
   color: var(--muted);
-  font-size: 0.84rem;
+  font-size: var(--fs-14);
   line-height: 1.45;
 }
 
 .oc-next__label {
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .oc-next.is-missing .oc-next__label::before {

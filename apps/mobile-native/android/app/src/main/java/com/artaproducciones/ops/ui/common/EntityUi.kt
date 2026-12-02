@@ -1,7 +1,6 @@
 package com.artaproducciones.ops.ui.common
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.ActiveEntity
 import com.artaproducciones.ops.data.BizEntity
 import com.artaproducciones.ops.ui.modules.Dot
@@ -60,15 +60,13 @@ fun EntityChip(modifier: Modifier = Modifier) {
     val hybrid = ActiveEntity.isHybrid
     val haptics = rememberHaptics()
     val shape = t.controlShape
-    val fg = if (t.isDark) t.accent else t.onAccent
+    // Igual que la píldora de iOS (`EntityChip`): relleno gris neutro, punto azul y texto del sistema.
+    val fg = t.text
     // Para un híbrido es un botón: el recuadro de toque llega a 48 dp, el dibujo sigue siendo la píldora.
     val base = modifier
         .then(if (hybrid) Modifier.minimumInteractiveComponentSize() else Modifier)
         .clip(shape)
-        .then(
-            if (t.isDark) Modifier.background(Color(0x0AFFFFFF)).border(1.dp, Color(0x1AFFFFFF), shape)
-            else Modifier.background(t.accent),
-        )
+        .background(t.fill)
     val clickable = if (hybrid) {
         base.clickable(onClickLabel = "Cambiar a ${entity.other.short}", role = Role.Button) {
             if (toggleEntity() != null) haptics.confirm()
@@ -77,22 +75,22 @@ fun EntityChip(modifier: Modifier = Modifier) {
         base
     }
     Row(
-        clickable.padding(start = 11.dp, end = if (hybrid) 9.dp else 12.dp, top = 6.dp, bottom = 6.dp),
+        clickable.padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Dot(fg, 6)
-        Spacer(Modifier.width(7.dp))
+        Dot(SystemBlueChip, 6)
+        Spacer(Modifier.width(6.dp))
         Text(
             entity.short,
             color = fg,
-            style = MaterialTheme.typography.labelMedium,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (hybrid) {
-            Spacer(Modifier.width(5.dp))
-            Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = fg.copy(alpha = 0.75f), modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(13.dp))
         }
     }
 }
@@ -110,3 +108,6 @@ fun EntitySelector(modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
+
+/** Azul del sistema del panel web (#0071E3), el mismo punto de la píldora en iOS. */
+private val SystemBlueChip = Color(0xFF0071E3)

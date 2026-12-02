@@ -416,7 +416,7 @@ export function TopbarSearch({ items }: Props) {
                   ) : (
                     <NavIcon href={result.icon} size={16} />
                   )}
-                  <span className="topbar-search__copy">
+                  <span className="topbar-search__copy" title={result.detail ? `${result.title}\n${result.detail}` : result.title}>
                     <span className="topbar-search__title">{result.title}</span>
                     {result.detail ? <small>{result.detail}</small> : null}
                   </span>

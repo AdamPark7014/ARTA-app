@@ -549,3 +549,37 @@ struct AdvanceRow: Codable, Equatable, Identifiable {
 struct AdvanceRejectBody: Encodable {
     let reason: String
 }
+
+// MARK: - Inicio (`GET analytics/overview`)
+
+/// Lo mismo que lee el Inicio del panel web: el héroe, «Te toca a ti» y «Comprometido sin pagar».
+/// Quien no ve OC recibe `poStates` vacío.
+struct HomeOverview: Decodable {
+    var kpis: Kpis?
+    var poStates: [PoState]?
+    var upcoming: [OverviewEvent]?
+    var eventHealth: [OverviewEvent]?
+
+    struct Kpis: Decodable {
+        var pendingAuthorized: Int?
+        var openTasks: Int?
+        var overdueTasks: Int?
+    }
+
+    /// Un grupo de OC por lo que le falta: unauthorized, no_proof, unpaid, off_pay_day, paid_no_proof.
+    struct PoState: Decodable {
+        let key: String
+        var count: Int?
+        var amount: FlexDouble?
+        var over7: Int?
+    }
+
+    struct OverviewEvent: Decodable, Identifiable {
+        let id: String
+        var name: String?
+        var artist: String?
+        var startsAt: String?
+        var avgProgress: FlexDouble?
+        var reviewChecklists: Int?
+    }
+}

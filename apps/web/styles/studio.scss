@@ -23,7 +23,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 12px;
+  padding: 16px 12px;
   border-radius: var(--radius-lg);
   background: var(--card-bg);
   box-shadow: var(--shadow-card);
@@ -31,8 +31,8 @@
 
 .st-outline__cap {
   margin: 0 4px 2px;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 1.4px;
   text-transform: uppercase;
   color: var(--text-3);
@@ -65,7 +65,7 @@
   display: grid;
   width: 100%;
   gap: 1px;
-  padding: 7px 8px 3px;
+  padding: 8px 8px 4px;
   border: 0;
   background: none;
   color: inherit;
@@ -76,13 +76,13 @@
 }
 
 .st-block__main strong {
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.25;
 }
 
 .st-block__main span {
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.3;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
@@ -121,8 +121,8 @@
   min-height: 22px;
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -173,19 +173,19 @@
 
 .st-outline__add strong {
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .st-outline__add span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--muted);
 }
 
 /* Secciones de Inicio, dentro del editor */
 .st-subtitle {
   margin: 8px 0 0;
-  font-size: 14.5px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .st-home {
@@ -193,7 +193,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -211,7 +211,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 2px 12px;
-  padding: 7px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -239,8 +239,8 @@
 }
 
 .st-home__open strong {
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .st-home__open:hover strong {
@@ -249,7 +249,7 @@
 }
 
 .st-home__open span {
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--text-3);
 }
 
@@ -259,7 +259,7 @@
 
 .st-back {
   margin-bottom: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .st-editor__title {
@@ -271,8 +271,8 @@
 }
 
 .st-pagelink {
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
   white-space: nowrap;
@@ -294,9 +294,9 @@
 .st-editor {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
-  padding: 18px;
+  padding: 20px;
   border-radius: var(--radius-lg);
   background: var(--card-bg);
   box-shadow: var(--shadow-card);
@@ -305,7 +305,7 @@
 .st-editor__head h2 {
   margin: 0;
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -318,7 +318,7 @@
 .st-banner,
 .st-editor__head .st-banner {
   margin: 10px 0 0;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: var(--radius-item);
   background: var(--bg-soft);
   color: var(--text);
@@ -337,11 +337,11 @@
 
 .st-empty {
   margin: 0;
-  padding: 22px 16px;
+  padding: 24px 16px;
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-item);
   text-align: center;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -359,7 +359,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-item);
   background: var(--bg-soft);
@@ -375,7 +375,7 @@
 .st-sheet__head h3 {
   margin: 0;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .st-sheet__actions {
@@ -399,7 +399,7 @@
 .st-field {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -408,8 +408,8 @@
 }
 
 .st-field__label {
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -419,14 +419,14 @@
 .st-media__url {
   width: 100%;
   min-height: 40px;
-  padding: 8px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--line-field);
   border-radius: 10px;
   background: var(--card-bg);
   color: var(--text);
   font: inherit;
   /* 16 px en el teléfono: Safari no acerca la pantalla al enfocar. */
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .st-field textarea {
@@ -444,7 +444,7 @@
 }
 
 .st-field small {
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.35;
   color: var(--text-3);
 }
@@ -469,7 +469,7 @@
 .st-texts summary {
   cursor: pointer;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -487,7 +487,7 @@
   gap: 12px;
   padding: 10px;
   border: 1.5px dashed var(--line-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--card-bg);
   transition:
     border-color 120ms ease,
@@ -527,7 +527,7 @@
 
 .st-media__empty strong {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .st-media__empty span {
@@ -589,8 +589,8 @@
 .st-list legend {
   padding: 0;
   margin-bottom: 6px;
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .st-list__row {
@@ -606,8 +606,8 @@
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.8px;
   text-transform: uppercase;
   color: var(--text-3);
@@ -667,13 +667,13 @@
 .st-row__main {
   display: grid;
   justify-items: start;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
 .st-row__main strong {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -682,7 +682,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -729,7 +729,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 16px;
-  padding: 10px 14px;
+  padding: 10px 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
   background: var(--card-bg);
@@ -742,12 +742,12 @@
 }
 
 .st-pending strong {
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .st-pending span {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -795,12 +795,12 @@
 .st-seg button {
   border: 0;
   background: none;
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -814,7 +814,7 @@
 .st-preview__open {
   margin-left: auto;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -904,7 +904,7 @@
   }
 
   .st-editor {
-    padding: 14px;
+    padding: 16px;
   }
 
   .st-form {
@@ -915,7 +915,7 @@
   .st-field textarea,
   .st-field select,
   .st-media__url {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .st-media {
