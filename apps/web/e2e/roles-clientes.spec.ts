@@ -414,7 +414,7 @@ test.describe('Finanzas', () => {
     await seedSession(page, baseURL!);
     await mockApi(page, { '/auth/me': { user: PAULA }, '/finanzas/resumen': SUMMARY } as never);
     await page.goto('/finanzas');
-    await expect(page.getByRole('link', { name: 'Audio Puebla' })).toHaveAttribute('href', '/purchase-orders?po=po-1');
+    await expect(page.getByRole('link', { name: 'Audio Puebla' })).toHaveAttribute('href', '/purchase-orders/po-1');
     await expect(page.getByText('Falta', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Exportar pagos' })).toHaveAttribute('href', /\/api\/finanzas\/pagos\.csv/);
   });
