@@ -252,13 +252,13 @@ struct MoreView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(
+                .background {
                     ZStack {
                         tile
                         LinearGradient(colors: [Color.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom)
-                    },
-                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                )
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
         }
         .frame(minHeight: 36)
     }
