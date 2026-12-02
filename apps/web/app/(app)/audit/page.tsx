@@ -62,11 +62,14 @@ function resourceHref(
   if (!resourceId || action.includes('delete')) return null;
   const id = encodeURIComponent(resourceId);
   if (resource === 'Event') return `/events/${id}`;
-  if (resource === 'PurchaseOrder') return `/purchase-orders?po=${id}`;
+  if (resource === 'PurchaseOrder') return `/purchase-orders/${id}`;
   if (resource === 'TaskAssignment' || resource === 'Task') return `/tasks?task=${id}`;
-  if (resource === 'ChecklistInstance') {
-    return eventId ? `/events/${encodeURIComponent(eventId)}?tab=checklists&checklist=${id}` : null;
-  }
+  if (resource === 'User') return `/users?user=${id}`;
+  const ev = eventId ? `/events/${encodeURIComponent(eventId)}` : null;
+  if (resource === 'ChecklistInstance') return ev ? `${ev}?tab=checklists&checklist=${id}` : null;
+  if (resource === 'EventFile') return ev ? `${ev}?tab=files&file=${id}` : null;
+  if (resource === 'Campaign') return ev ? `${ev}?tab=campaign` : null;
+  if (resource === 'FinanceRun') return ev ? `${ev}?tab=finance` : null;
   return null;
 }
 
@@ -318,7 +321,7 @@ export default function AuditPage() {
                         auditResourceLabel(r.resource)
                       );
                       return (
-                        <tr key={r.id} className="eq-row">
+                        <tr key={r.id} className={`eq-row ${href ? 'is-link' : ''}`.trim()} data-href={href || undefined}>
                           <td className="eq-row__who">
                             <span className="eq-row__copy">
                               {isNotableAction(r.action) ? (

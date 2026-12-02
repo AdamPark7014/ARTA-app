@@ -171,9 +171,9 @@ test.describe('Órdenes de compra · torre', () => {
     await page.goto('/purchase-orders?estado=no_proof');
 
     await expect(page.getByRole('button', { name: /Por pagar sin comprobante\s*1/, pressed: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Audio Puebla/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Luces Centro/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Catering Sol/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /^Audio Puebla/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Luces Centro/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /^Catering Sol/ })).toHaveCount(0);
   });
   // Megapasada 22: los mosaicos son el filtro, la acción de fila es la que el botón nombra
   // y la falla nunca se pinta como lista vacía.

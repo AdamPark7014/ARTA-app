@@ -3,7 +3,7 @@
 import { askConfirm } from '@/components/ui/AskDialog';
 import { FileViewer, PdfEditor, SheetEditor } from '@/components/files/lazy';
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { FileGroup, FileItem, FileTile, fileDay, fileKindOf } from '@/components/files/FileList';
 import { Menu as TaskMenu } from '@/components/ui/Menu';
@@ -131,12 +131,16 @@ function FoldersPageInner() {
     setActive(null);
   }, [load]);
 
-  // El aviso de una carpeta (`?folder=`) la abre directo.
+  // La carpeta abierta vive en la URL (`?folder=`): el aviso la abre directo, «atrás» regresa a la
+  // lista y la liga se puede compartir.
+  const router = useRouter();
   const focusFolder = useSearchParams()?.get('folder') ?? null;
   useEffect(() => {
     if (focusFolder) openFolder(focusFolder).catch(() => undefined);
+    else setActive(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusFolder, entity]);
+  const goFolder = (id: string | null) => router.push(id ? `/folders?folder=${encodeURIComponent(id)}` : '/folders');
 
   const filtered = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -290,6 +294,7 @@ function FoldersPageInner() {
     try {
       await api(`/folders/${folder.id}`, { method: 'DELETE' });
       setActive(null);
+      router.replace('/folders');
       setMsg({ text: `Carpeta «${folder.name}» eliminada`, variant: 'success' });
       await load();
     } catch (e) {
@@ -404,7 +409,7 @@ function FoldersPageInner() {
     return (
       <AppShell title={active.name}>
         <div className="sx-stack page-workspace fd-page">
-          <button className="btn-quiet fd-crumb back-link" type="button" onClick={() => setActive(null)}>
+          <button className="btn-quiet fd-crumb back-link" type="button" onClick={() => goFolder(null)}>
             Carpetas
           </button>
           <PageHeader
@@ -605,7 +610,7 @@ function FoldersPageInner() {
                   const n = f._count?.files ?? 0;
                   return (
                     <li key={f.id}>
-                      <button type="button" className="fd-row" onClick={() => openFolder(f.id)}>
+                      <button type="button" className="fd-row" onClick={() => goFolder(f.id)}>
                         <span className="fd-row__main">
                           <span className="fd-row__name">{f.name}</span>
                           {f.description ? <span className="fd-row__desc">{f.description}</span> : null}

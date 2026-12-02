@@ -1,0 +1,407 @@
+// Enlaces profundos (02-12-2026). Pedido de Adam: «le pico a una orden de compra y no se ve esa orden…
+// debería haber más interacción dinámica entre páginas y botones, como los sistemas súper profesionales».
+// Va después de _capataz.scss.
+//
+//   1. Filas que se abren con un toque en cualquier parte (`data-href`, ver components/ui/useRowLinks.ts).
+//   2. Página propia de una orden de compra (`/purchase-orders/<id>`).
+
+/* ═══ 1 · Filas que llevan a su elemento ═════════════════════════════════════ */
+
+html[data-entity] .shell [data-href] {
+  cursor: pointer;
+}
+
+html[data-entity] .shell tr[data-href] > td {
+  transition: background-color var(--motion, 0.16s ease);
+}
+
+@media (hover: hover) {
+  html[data-entity] .shell tr[data-href]:hover > td {
+    background-color: var(--hover);
+  }
+}
+
+html[data-entity] .shell tr[data-href]:active > td {
+  background-color: var(--hover-strong, var(--hover));
+}
+
+/* La liga principal de la fila se lee como texto; el subrayado sale al pasar el puntero, como en Finder/Linear. */
+html[data-entity] .shell a.oc-vendor {
+  color: inherit;
+  text-decoration: none;
+}
+
+html[data-entity] .shell tr[data-href]:hover a.oc-vendor .oc-vendor__name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ═══ 2 · Página de una orden de compra ══════════════════════════════════════ */
+
+.ocd {
+  gap: 20px;
+}
+
+.ocd-head {
+  display: grid;
+  gap: 12px;
+}
+
+.ocd-crumbs {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-14);
+}
+
+.ocd-crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ocd-facts dd a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.ocd-crumbs a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ocd-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ocd-head__copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ocd-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-40);
+  font-weight: var(--fw-600, 600);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.ocd-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.ocd-amount {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.ocd-amount__label {
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-12);
+}
+
+.ocd-amount strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-28);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-600, 600);
+  letter-spacing: -0.01em;
+}
+
+.ocd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ocd-wait {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.ocd-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.ocd-step__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-item, 8px);
+  color: var(--text);
+  font-size: var(--fs-20);
+  line-height: 1;
+  text-decoration: none;
+}
+
+.ocd-step__btn:hover {
+  background: var(--hover);
+}
+
+.ocd-step__btn.is-off {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.ocd-grid {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .ocd-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  }
+}
+
+.ocd-side {
+  display: grid;
+  gap: 16px;
+}
+
+.ocd-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.ocd-card__title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600, 600);
+}
+
+/* El detalle compartido con la torre y el evento, sin su línea de arriba (aquí ya va en su tarjeta). */
+.ocd .ocd-main .oc-detail {
+  display: grid;
+  gap: 16px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.ocd .ocd-main .oc-mini {
+  width: 100%;
+}
+
+.ocd-facts {
+  display: grid;
+  margin: 0;
+}
+
+.ocd-facts > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.8fr) minmax(0, 1.4fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ocd-facts > div:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ocd-facts dt {
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-14);
+}
+
+.ocd-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500, 500);
+}
+
+.ocd-facts__when {
+  color: var(--text-3, var(--muted));
+  font-weight: var(--fw-400, 400);
+}
+
+.ocd-log {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocd-log li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 0 0 12px 20px;
+}
+
+.ocd-log li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mac-accent, var(--accent));
+}
+
+.ocd-log li + li::before {
+  background: var(--line-strong, var(--line));
+}
+
+.ocd-log li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 2px;
+  left: 6.5px;
+  width: 1px;
+  background: var(--line);
+}
+
+.ocd-log__what {
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500, 500);
+}
+
+.ocd-log__who {
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-12);
+}
+
+.ocd-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.ocd-others {
+  display: grid;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ocd-others li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 8px;
+  border-radius: var(--radius-row, 8px);
+}
+
+@media (hover: hover) {
+  .ocd-others li:hover {
+    background: var(--hover);
+  }
+}
+
+.ocd-others__name {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: var(--fw-500, 500);
+  text-decoration: none;
+}
+
+.ocd-others__meta {
+  grid-column: 1;
+  color: var(--text-3, var(--muted));
+  font-size: var(--fs-12);
+}
+
+.ocd-others__amt {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
+
+.ocd-others li .pill {
+  grid-column: 2;
+  justify-self: end;
+}
+
+@media (max-width: 768px) {
+  .ocd-title {
+    font-size: var(--fs-28);
+  }
+
+  .ocd-head__row {
+    align-items: flex-start;
+  }
+
+  .ocd-amount {
+    justify-items: start;
+  }
+
+  .ocd-crumbs a,
+  .ocd-facts dd a,
+  .ocd-others__name {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ocd-step__btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ocd-step {
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
+  }
+
+  .ocd-card {
+    padding: 16px;
+  }
+
+  /* Campos y botones a 44 px de alto en el teléfono (dedo). */
+  .ocd-actions .btn,
+  .ocd-actions .upbtn .btn {
+    min-height: 44px;
+  }
+}

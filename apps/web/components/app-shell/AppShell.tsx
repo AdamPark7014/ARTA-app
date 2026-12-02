@@ -24,6 +24,7 @@ import { useShellPolish } from './useShellPolish';
 import { useBarTitle } from './useBarTitle';
 import { UserChip } from '@/components/ui/UserChip';
 import { NavIcon } from './NavIcon';
+import { useRowLinks } from '@/components/ui/useRowLinks';
 
 /** Nombre corto de cada entidad: el mismo en el conmutador, la pestaña y los textos (textos-13). */
 const ENTITY_NAME: Record<EntityKey, string> = { ARTA: 'ARTA', EXPLANADA: 'Auditorio' };
@@ -65,6 +66,8 @@ export function AppShell({
   useEntityTheme(ready ? entity : null);
   // Desvanecidos de borde, línea de la barra al bajar y textos cortados con su `title`.
   useShellPolish(ready);
+  // Filas con `data-href`: un toque en cualquier parte abre su elemento (orden, evento, persona…).
+  useRowLinks();
   // Teléfono: la barra enseña la marca mientras el título de la pantalla está a la vista (critica-3-41).
   const barTitle = useBarTitle(ready, pathname || '');
 

@@ -503,6 +503,43 @@ export class PurchaseOrdersController {
     return orders.map((o) => withPoState(o, win, event.status));
   }
 
+  /**
+   * Historial de una orden para su página propia: cada paso (pedida, editada, autorizada,
+   * comprobante, pagada…) con quién y cuándo. Lo ve quien puede ver la orden; el registro
+   * de auditoría completo sigue siendo solo de dirección.
+   */
+  @Get(':id/history')
+  async history(@Req() req: { user: { entities: string[]; roleKey: string } }, @Param('id') id: string) {
+    const order = await this.prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, eventId: true } });
+    if (!order) throw new NotFoundException('OC no encontrada');
+    await this.assertPoView(req.user, order.eventId);
+    const rows = await this.prisma.auditLog.findMany({
+      where: { resource: 'PurchaseOrder', resourceId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: { user: { select: { id: true, fullName: true } } },
+    });
+    return rows.map((r) => {
+      const meta = (r.metaJson ?? {}) as Record<string, unknown>;
+      // Solo lo que la página enseña: nada de rutas de archivos ni datos de cuenta.
+      const pick = (k: string) => (meta[k] === undefined ? undefined : meta[k]);
+      return {
+        id: r.id,
+        action: r.action,
+        at: r.createdAt,
+        user: r.user ? { id: r.user.id, fullName: r.user.fullName } : null,
+        meta: {
+          from: pick('from'),
+          to: pick('to'),
+          amount: pick('amount'),
+          amountBefore: pick('amountBefore'),
+          amountAfter: pick('amountAfter'),
+          paymentMethod: pick('paymentMethod'),
+        },
+      };
+    });
+  }
+
   @Get(':id')
   async one(@Req() req: { user: { entities: string[]; roleKey: string } }, @Param('id') id: string) {
     const order = await this.prisma.purchaseOrder.findUnique({
