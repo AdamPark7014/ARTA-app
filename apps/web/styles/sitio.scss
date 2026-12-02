@@ -3987,7 +3987,7 @@ html:has(.sa-menu:not([hidden])) body {
 }
 
 /* Tablet horizontal: el bento en dos columnas (cuatro tarjetas de 270 apretaban el texto contra la foto). */
-@media (max-width: 1279px) {
+@media (min-width: 821px) and (max-width: 1279px) {
   .sa-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -4000,7 +4000,7 @@ html:has(.sa-menu:not([hidden])) body {
 
 /* Tablet y teléfono táctiles: todo lo que se toca mide 44 (Apple HIG). */
 @media (pointer: coarse) {
-  .sa :is(.sa-nav a, .sa-arrow, .sa-link, .sa-btn, .sa-cta a) {
+  .sa :is(.sa-nav a, .sa-arrow, .sa-link, .sa-btn, .sa-cta a, .sa-contact__copy a) {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -4009,7 +4009,7 @@ html:has(.sa-menu:not([hidden])) body {
     min-width: 44px;
     min-height: 44px;
   }
-  .lg :is(.lg-brand__links a, .pass-toggle) {
+  .lg :is(.lg-brand__links a, .pass-toggle, .lg-form .pass-toggle, .lg-form button) {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

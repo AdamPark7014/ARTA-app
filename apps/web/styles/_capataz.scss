@@ -1345,7 +1345,7 @@ html[data-entity] .shell a.mz-tile:active {
 /* Teléfono: el bloque «Sigue» del mosaico de tinta respira 20 después de su línea (no cae a 2 px de la columna del calendario). */
 @media (max-width: 768px) {
   #{$S} .cal-ink .cal-ink__next {
-    padding-left: 20px;
+    padding-left: 24px;
   }
 }
 
@@ -1455,5 +1455,48 @@ html[data-entity] .shell a.mz-tile:active {
 @media (min-width: 769px) and (max-width: 1099px) {
   #{$S} .oc-table--event :is(th, td).oc-hide-sm {
     display: none;
+  }
+}
+/* Ronda 9: lo que faltaba en tablet táctil y la letra de las etiquetas ocultas del calendario. */
+html[data-entity] .shell .mcal__day .sr-only {
+  font-size: 13px;
+}
+@media (pointer: coarse) and (min-width: 769px) {
+  #{$S} :is(.topbar-crumb, details > summary, .cal-ink__name, .grp-row__name, .btn-quiet, a.nt-page__prefs) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  #{$S} details > summary {
+    display: flex;
+  }
+  #{$S} .chat-head__tools {
+    gap: 8px;
+  }
+  #{$S} .nt-ink__rows,
+  #{$S} .nt-page__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #{$S} > .sidebar .nav-group-label {
+    margin-bottom: 8px;
+  }
+  /* Chat angosto (820): el campo de mensaje ocupa su propio renglón y los botones van debajo. */
+  #{$S} .chat-composer__inner--bar {
+    flex-wrap: wrap;
+  }
+  #{$S} .chat-composer__inner--bar .chat-composer__field {
+    flex: 1 1 100%;
+  }
+}
+/* Entrada (login) en tablet táctil: «Mostrar» y las ligas de la marca miden 44 (sitio.scss no se carga aquí). */
+@media (pointer: coarse) {
+  .lg .pass-toggle,
+  .lg .lg-brand__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    height: auto;
   }
 }
