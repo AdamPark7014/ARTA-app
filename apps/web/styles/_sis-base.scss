@@ -344,7 +344,7 @@ select.field {
 :where(.shell, .panel, .tpl-editor, .form) :is(.fx, .form, .oc-form, .set-sec, .askd, .modal) textarea:not(.cell) {
   height: auto;
   min-height: 96px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-radius: var(--radius-field);
   font-size: var(--fs-14);
   line-height: var(--lh-14);
@@ -409,9 +409,9 @@ select.field {
 .ev-when {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 24px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-12);
   font-weight: var(--fw-500);
@@ -454,7 +454,7 @@ select.field {
   justify-content: center;
   min-width: 18px;
   height: 18px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: var(--radius-pill);
   background: var(--fill-soft);
   color: var(--muted);
@@ -657,7 +657,7 @@ html[data-entity] .notif-panel__seg .seg__btn.is-on {
 }
 
 .tpl-card__actions .btn-quiet {
-  padding: 0 10px;
+  padding: 0 12px;
 }
 
 /* Relleno de mosaico: 24 (16 en teléfono). */

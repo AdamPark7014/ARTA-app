@@ -27,23 +27,26 @@ export function SwitchRow({
 }) {
   return (
     <div className={`eq-switch-row ${on ? 'is-on' : ''}`}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        disabled={disabled}
-        className="eq-switch-row__btn"
-        onClick={() => onChange(!on)}
-      >
+      {/* La fila entera es la etiqueta (se toca en cualquier parte, como en Ajustes); el control es el interruptor. */}
+      <label className="eq-switch-row__btn">
         <span className="eq-switch-row__copy">
           <span className="eq-switch-row__title">{title}</span>
           {hint ? <span className="eq-switch-row__hint">{hint}</span> : null}
         </span>
-        <span className="eq-switch" aria-hidden>
-          <span className="eq-switch__knob" />
+        <span className="eq-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            className="eq-switch__input"
+            checked={on}
+            aria-checked={on}
+            aria-label={label}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.checked)}
+          />
+          <span className="eq-switch__knob" aria-hidden />
         </span>
-      </button>
+      </label>
       {children ? <div className="eq-switch-row__more">{children}</div> : null}
     </div>
   );

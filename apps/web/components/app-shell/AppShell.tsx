@@ -22,6 +22,7 @@ import { useChatUnread } from './useChatUnread';
 import { useEntityTheme } from './useEntityTheme';
 import { useShellPolish } from './useShellPolish';
 import { useBarTitle } from './useBarTitle';
+import { useScrollLock } from '@/lib/useScrollLock';
 import { UserChip } from '@/components/ui/UserChip';
 import { NavIcon } from './NavIcon';
 
@@ -131,6 +132,9 @@ export function AppShell({
       if (menu?.contains(document.activeElement)) opener?.focus({ preventScroll: true });
     };
   }, [navOpen]);
+
+  // Con el menú abierto en el teléfono la página de atrás queda quieta.
+  useScrollLock(navOpen);
 
   useEffect(() => {
     if (!navOpen) return;
@@ -326,7 +330,10 @@ export function AppShell({
                 {crumb.label}
               </Link>
             ) : null}
-            <h1>{title || 'Panel'}</h1>
+            {/* El título de la pantalla (h1) vive en su encabezado; la barra solo lo repite al desplazarse. */}
+            <p className="topbar-title" aria-hidden>
+              {title || 'Panel'}
+            </p>
           </div>
           <TopbarSearch items={nav} />
           <div className="topbar-actions">

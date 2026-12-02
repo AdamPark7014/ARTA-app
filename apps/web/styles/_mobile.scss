@@ -68,7 +68,7 @@ body[data-shell='app'] {
 @media (max-width: 900px) {
   .topbar {
     padding: 0 16px;
-    gap: 10px;
+    gap: 8px;
   }
 
   .topbar-left {
@@ -87,7 +87,7 @@ body[data-shell='app'] {
     min-width: 0;
   }
 
-  .topbar h1 {
+  .topbar .topbar-title {
     font-size: 15px;
     white-space: nowrap;
     overflow: hidden;
@@ -95,7 +95,7 @@ body[data-shell='app'] {
   }
 
   .topbar-actions {
-    gap: 6px;
+    gap: 8px;
   }
 
   /* Buscador: una lupa de 40 px que se abre a todo el ancho al tocarla. */

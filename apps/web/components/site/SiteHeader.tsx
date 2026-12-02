@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { PageKey } from '@/lib/site-blocks';
 import type { SiteLink } from '@/lib/site-model';
+import { useScrollLock } from '@/lib/useScrollLock';
 
 type SiteHeaderProps = {
   /** Todas las páginas que se ven, en el orden del menú. */
@@ -20,6 +21,7 @@ export function SiteLogo({ className = '' }: { className?: string }) {
 export function SiteHeader({ links, active }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useScrollLock(menuOpen, '(max-width: 1100px)');
 
   useEffect(() => {
     if (!menuOpen) return;

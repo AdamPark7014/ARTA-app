@@ -13,6 +13,10 @@
   max-width: 720px;
   margin: 0 auto;
   padding: 48px 24px 96px;
+  /* Hoja blanca de orilla a orilla, aunque el cuerpo de la app sea oscuro. */
+  background: #ffffff;
+  box-shadow: 0 0 0 100vmax #ffffff;
+  clip-path: inset(0 -100vmax);
   color: var(--legal-ink);
   font-family: var(--font-body, "Inter", system-ui, sans-serif);
   -webkit-font-smoothing: antialiased;

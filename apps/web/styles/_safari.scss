@@ -66,10 +66,10 @@ summary::-webkit-details-marker {
 
 .pdfpages {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   max-height: min(78vh, 1000px);
   min-height: 240px;
-  padding: 10px;
+  padding: 12px;
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

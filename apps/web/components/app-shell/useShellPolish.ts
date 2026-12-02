@@ -43,7 +43,7 @@ const SINGLE_LINE_SELECTOR = [
   '.folder-card__desc',
   '.sidebar-foot--lite .user-chip__meta span',
   '.user-chip__meta strong',
-  '.topbar h1',
+  '.topbar .topbar-title',
   '.chat-row__name',
   '.chat-row__preview',
   '.chat-head__title',

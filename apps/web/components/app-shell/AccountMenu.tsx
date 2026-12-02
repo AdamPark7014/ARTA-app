@@ -35,13 +35,12 @@ export function AccountMenu({ name, title, onLogout }: Props) {
         className="account__btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Cuenta de ${name}`}
         title={name}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="account__face" aria-hidden>
-          {initials(name)}
-        </span>
+        <span className="sr-only">Cuenta de {name} (</span>
+        <span className="account__face">{initials(name)}</span>
+        <span className="sr-only">)</span>
       </button>
 
       {open ? (

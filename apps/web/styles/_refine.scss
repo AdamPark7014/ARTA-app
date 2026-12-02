@@ -28,7 +28,7 @@
 .sx-head__sub {
   margin: 0.3rem 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.45;
 }
 
@@ -76,7 +76,7 @@
 
 .surface__title {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
@@ -103,12 +103,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 16px;
+  padding: 8px 16px;
   border: 0;
   border-radius: var(--radius-ctl);
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
@@ -137,7 +137,7 @@
 
 .seg__count {
   min-width: 1.25rem;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: var(--radius-ctl);
   background: var(--fill-soft);
   font-size: 11px;
@@ -161,7 +161,7 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 4px 8px;
   border: 1px solid var(--pill-line, var(--line-strong));
   border-radius: var(--radius-ctl);
@@ -217,18 +217,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .flow-lite__step {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .flow-lite__dot {
@@ -296,13 +296,13 @@
 .btn-quiet {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 8px;
+  padding: 8px 8px;
   border: 0;
   border-radius: var(--radius-item);
   background: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   cursor: pointer;
 }
@@ -327,7 +327,7 @@
 .tile {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   padding: 16px 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
@@ -379,7 +379,7 @@ button.tile:hover {
 
 .tile__sub {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 /* ── Tabla limpia (y editable como hoja) ────────────────────────────────── */
@@ -467,7 +467,7 @@ button.tile:hover {
 .dtable textarea.cell {
   width: 100%;
   min-width: 0;
-  padding: 6px 0.5rem;
+  padding: 8px 0.5rem;
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent !important;
@@ -583,7 +583,7 @@ button.tile:hover {
 .empty-lite p {
   max-width: 34rem;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.5;
 }
 
@@ -637,13 +637,13 @@ button.tile:hover {
 .file-row__meta {
   margin-top: 0.1rem;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .file-row__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 /* ── Formulario limpio ──────────────────────────────────────────────────── */
@@ -662,9 +662,9 @@ button.tile:hover {
 .fx label,
 .fx .fx-field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -675,14 +675,14 @@ button.tile:hover {
 
 .fx .fx-hint {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 400;
 }
 
 .fx-legend {
   margin: 0 0 0.1rem;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -706,7 +706,7 @@ button.tile:hover {
 .choice {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .choice__opt {
@@ -715,7 +715,7 @@ button.tile:hover {
   border-radius: var(--radius-ctl);
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   cursor: pointer;
 }
@@ -738,7 +738,7 @@ button.tile:hover {
   gap: 0.5rem;
   padding: 8px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
   list-style: none;
   cursor: pointer;
@@ -786,7 +786,7 @@ button.tile:hover {
 }
 
 .timeline__corner {
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-right: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
@@ -804,7 +804,7 @@ button.tile:hover {
   top: 0;
   bottom: 0;
   overflow: hidden;
-  padding: 10px 8px;
+  padding: 12px 8px;
   border-left: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
@@ -826,7 +826,7 @@ button.tile:hover {
   overflow: hidden;
   padding: 8px 16px;
   border-right: 1px solid var(--line);
-  font-size: 13px;
+  font-size: var(--fs-14);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -834,7 +834,7 @@ button.tile:hover {
 .timeline__label small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .timeline__track {
@@ -863,7 +863,7 @@ button.tile:hover {
 .timeline__bar span {
   display: block;
   overflow: hidden;
-  padding: 0 10px;
+  padding: 0 12px;
   color: var(--on-accent);
   font-size: 11px;
   font-weight: 600;
@@ -905,7 +905,7 @@ button.tile:hover {
 .timeline__flag {
   position: absolute;
   top: 0.55rem;
-  margin-left: 6px;
+  margin-left: 8px;
   color: var(--text);
   font-size: 11px;
   font-weight: 600;
@@ -960,7 +960,7 @@ button.tile:hover {
 }
 
 .mcal__dow {
-  padding: 0.5rem 10px;
+  padding: 0.5rem 12px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
@@ -973,7 +973,7 @@ button.tile:hover {
   align-content: start;
   gap: 4px;
   min-height: 6.5rem;
-  padding: 6px;
+  padding: 8px;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -992,7 +992,7 @@ button.tile:hover {
 
 .mcal__num {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1010,7 +1010,7 @@ button.tile:hover {
 .mcal__chip {
   display: block;
   overflow: hidden;
-  padding: 0.12rem 6px;
+  padding: 0.12rem 8px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--text);
@@ -1047,7 +1047,7 @@ button.tile:hover {
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
@@ -1076,7 +1076,7 @@ button.tile:hover {
 }
 
 .mcal__add-note {
-  padding: 0.1rem 6px;
+  padding: 0.1rem 8px;
   border: 1px dashed var(--line);
   border-radius: 4px;
   color: var(--muted);
@@ -1101,9 +1101,9 @@ button.tile:hover {
 .mcal__note-form textarea {
   width: 100%;
   min-height: 2.6rem;
-  padding: 4px 6px;
+  padding: 4px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--fs-12);
   resize: vertical;
 }
 
@@ -1148,7 +1148,7 @@ button.tile:hover {
   gap: 8px;
   margin: 0 0 0.45rem;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1165,7 +1165,7 @@ button.tile:hover {
 .ev-hero__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 8px 16px;
   margin: 0.65rem 0 0;
   padding: 0;
   list-style: none;
@@ -1176,7 +1176,7 @@ button.tile:hover {
 .ev-hero__meta li {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .ev-hero__meta svg {
@@ -1201,7 +1201,7 @@ button.tile:hover {
 
 .ev-hero__days-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1232,7 +1232,7 @@ button.tile:hover {
   left: 0;
   display: grid;
   min-width: 12rem;
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--bg-elev);
@@ -1245,7 +1245,7 @@ button.tile:hover {
   border-radius: var(--radius-item);
   background: none;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-14);
   text-align: left;
   cursor: pointer;
 }
@@ -1295,7 +1295,7 @@ button.tile:hover {
 
 .event-tabs .tab-bar__btn {
   padding: 12px 1rem;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .event-tabs .tab-bar__count:empty {
@@ -1309,7 +1309,7 @@ button.tile:hover {
 }
 
 .t-small {
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .t-money {
@@ -1326,7 +1326,7 @@ button.tile:hover {
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .inline-note strong {
@@ -1366,7 +1366,7 @@ button.tile:hover {
 .new-event__eyebrow {
   margin: 0 0 0.35rem;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1406,7 +1406,7 @@ button.tile:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 1rem;
+  gap: 8px 1rem;
 }
 
 .finance-viewer {
@@ -1423,13 +1423,13 @@ button.tile:hover {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 1rem;
+  gap: 8px 1rem;
   padding: 12px 16px 12px 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-ctl);
   background: var(--bg-elev);
   box-shadow: var(--shadow-md);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .savebar__text {

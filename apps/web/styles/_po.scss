@@ -64,7 +64,7 @@
 
 .oc-vendor__sub {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .oc-event {
@@ -90,9 +90,9 @@
 }
 
 .oc-wait {
-  padding: 0 6px;
+  padding: 0 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   white-space: nowrap;
 }
 
@@ -109,7 +109,7 @@
 .dtable td.oc-empty-row {
   padding: 24px 0.75rem;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   text-align: center;
 }
 
@@ -131,11 +131,11 @@
   width: 100%;
   max-width: 46rem;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .oc-mini th {
-  padding: 6px 0.5rem;
+  padding: 8px 0.5rem;
   border-bottom: 1px solid var(--line);
   background: none;
   color: var(--muted);
@@ -147,7 +147,7 @@
 }
 
 .oc-mini td {
-  padding: 6px 0.5rem;
+  padding: 8px 0.5rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -175,7 +175,7 @@
 }
 
 .oc-mini tfoot tr.is-total td {
-  padding-top: 6px;
+  padding-top: 8px;
   color: var(--text);
   font-weight: 600;
 }
@@ -184,7 +184,7 @@
   max-width: 46rem;
   margin: 0;
   color: color-mix(in srgb, var(--text) 88%, var(--muted));
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -203,7 +203,7 @@
   flex-wrap: wrap;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .oc-trail > span + span::before {
@@ -216,7 +216,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: -0.55rem;
 }
 
@@ -230,8 +230,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 0.5rem;
-  font-size: 13px;
+  gap: 8px 0.5rem;
+  font-size: var(--fs-14);
 }
 
 .oc-proofs__label {
@@ -245,14 +245,14 @@
 .oc-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 18rem;
   overflow: hidden;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: border-color 0.12s ease, color 0.12s ease;
@@ -269,7 +269,7 @@
 
 .oc-proofs__empty {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .oc-proofs.is-missing .oc-proofs__empty {
@@ -287,7 +287,7 @@
 
 .oc-proofs__err {
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 /* ── Formulario (machote) ───────────────────────────────────────────────── */
@@ -336,7 +336,7 @@
 
 .oc-rubro {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
 .oc-rubro > * {
@@ -347,7 +347,7 @@
 .oc-lines {
   display: grid;
   justify-items: start;
-  gap: 6px;
+  gap: 8px;
 }
 
 .oc-lines .dtable-wrap {
@@ -410,19 +410,19 @@
 .oc-reason {
   margin-right: 0.35rem;
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 /* Interruptor (IVA, días de cobro activos). */
 .oc-switch {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 0;
+  gap: 8px;
+  padding: 8px 0;
   border: 0;
   background: none;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
   cursor: pointer;
 }
@@ -489,12 +489,12 @@
   width: min(100%, 20rem);
   padding: 0.5rem 16px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .oc-flash {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .oc-flash.is-ok {
@@ -564,10 +564,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.25rem 10px;
+  gap: 0.25rem 8px;
   margin: 0 0 0.75rem;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.45;
 }
 

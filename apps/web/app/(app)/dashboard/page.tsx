@@ -195,9 +195,9 @@ function HeroTile({
   return (
     <section className="mz-tile mz-hero" aria-labelledby="home-hello">
       <div className="mz-hero__top">
-        <p className="mz-hero__hello" id="home-hello" role="heading" aria-level={2}>
+        <h1 className="mz-hero__hello" id="home-hello">
           {hello}
-        </p>
+        </h1>
         <p className="mz-hero__date">{date}</p>
       </div>
       {show ? (

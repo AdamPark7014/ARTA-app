@@ -66,7 +66,7 @@ html[data-entity] .shell .topbar-actions {
   html[data-entity] .shell .topbar-search__kbd {
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: var(--fs-12);
     font-weight: 500;
   }
 }
@@ -89,7 +89,7 @@ html[data-entity] .shell .qc__text {
 
 @media (min-width: 1024px) {
   html[data-entity] .shell .qc__btn {
-    gap: 6px;
+    gap: 8px;
     width: auto;
     height: 40px;
     padding: 0 16px 0 12px;
@@ -97,7 +97,7 @@ html[data-entity] .shell .qc__text {
 
   html[data-entity] .shell .qc__text {
     display: inline;
-    font-size: 13px;
+    font-size: var(--fs-14);
     font-weight: 600;
     line-height: 20px;
   }
@@ -134,12 +134,12 @@ html[data-entity] .shell .notif-badge {
   right: 0;
   min-width: 18px;
   height: 18px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--accent-fill);
   color: var(--on-accent);
   box-shadow: 0 0 0 2px var(--bg);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   line-height: 18px;
 }
@@ -161,7 +161,7 @@ html[data-entity] .shell .account__face {
   border-radius: 999px;
   background: var(--text);
   color: var(--bg);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -185,11 +185,11 @@ html[data-entity] .shell .account__face {
     right: -10px;
     z-index: 1;
     min-width: 18px;
-    padding: 0 6px;
+    padding: 0 8px;
     background: var(--accent-fill);
     color: var(--on-accent);
     box-shadow: 0 0 0 2px var(--card-bg);
-    font-size: 12px;
+    font-size: var(--fs-12);
     font-weight: 600;
     line-height: 18px;
   }
@@ -236,7 +236,7 @@ html[data-entity] .shell .qc__menu {
 html[data-entity] .shell .qc__item {
   justify-content: center;
   min-height: 56px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-radius: 10px;
 }
 
@@ -262,11 +262,11 @@ html[data-entity] .shell .account__who {
 }
 
 html[data-entity] .shell .account__who strong {
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 html[data-entity] .shell .account__who span {
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 html[data-entity] .shell .account__item {
@@ -275,7 +275,7 @@ html[data-entity] .shell .account__item {
   min-height: 44px;
   padding: 0 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
 }
 
@@ -333,7 +333,7 @@ html[data-entity] .shell > .sidebar .entity-switch button {
   min-height: 36px;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
 }
 
@@ -357,7 +357,7 @@ html[data-entity] .shell > .sidebar .nav a.active {
 
 html[data-entity] .shell > .sidebar .nav-group-label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
 }
 
@@ -373,7 +373,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
   html[data-entity] .shell > .sidebar .nav a {
     min-height: 36px;
-    font-size: 13px;
+    font-size: var(--fs-14);
   }
 }
 
@@ -507,7 +507,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
   html[data-entity] .shell > .sidebar .nav-more {
     min-height: 48px;
-    font-size: 13px;
+    font-size: var(--fs-14);
   }
 }
 
@@ -545,7 +545,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     transition: opacity 0.2s ease;
   }
 
-  html[data-entity] .shell .topbar h1 {
+  html[data-entity] .shell .topbar .topbar-title {
     position: absolute;
     inset: 50% auto auto 0;
     max-width: 100%;
@@ -565,13 +565,13 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     pointer-events: none;
   }
 
-  html[data-entity] .shell.shell--bar-title .topbar h1 {
+  html[data-entity] .shell.shell--bar-title .topbar .topbar-title {
     opacity: 1;
     transform: translateY(-50%);
   }
 
   /* Dentro de un evento la miga lleva de regreso; con ella a la vista, el título sobra. */
-  html[data-entity] .shell .topbar-crumb ~ h1 {
+  html[data-entity] .shell .topbar-crumb ~ .topbar-title {
     display: none;
   }
 
@@ -586,7 +586,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     gap: 4px;
     min-height: 44px;
     margin-left: -8px;
-    padding: 0 12px 0 6px;
+    padding: 0 12px 0 8px;
     border-radius: 999px;
     color: var(--text);
     font-size: 15px;
@@ -602,7 +602,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
     content: '';
     width: 10px;
     height: 10px;
-    margin: 0 4px 0 6px;
+    margin: 0 4px 0 8px;
     border-bottom: 2px solid currentColor;
     border-left: 2px solid currentColor;
     transform: rotate(45deg);
@@ -725,7 +725,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
   }
 
   html[data-entity] .shell .bnav .bnav__label {
-    font-size: 12px;
+    font-size: var(--fs-12);
   }
 }
 
@@ -807,7 +807,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 
   .skel-shell__grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
 
   .skel-shell--tile {
@@ -882,13 +882,13 @@ html[data-entity] .shell > .sidebar .nav-group-label {
 }
 
 .shortcuts__toggle strong {
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
 .shortcuts__toggle small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .shortcuts__list.is-off > div:not(:first-child) {
@@ -899,7 +899,7 @@ html[data-entity] .shell > .sidebar .nav-group-label {
   html[data-entity] .shell > .sidebar,
   html[data-entity] .shell .bnav,
   html[data-entity] .shell .topbar-brand,
-  html[data-entity] .shell .topbar h1 {
+  html[data-entity] .shell .topbar .topbar-title {
     transition: none;
   }
 }

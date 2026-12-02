@@ -109,7 +109,7 @@
   }
 
   /* El título vive en el encabezado de cada pantalla; aquí queda para lectores. */
-  .shell .topbar h1 {
+  .shell .topbar .topbar-title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -134,16 +134,16 @@
     display: flex;
     flex-shrink: 0;
     gap: 4px;
-    padding: 6px;
+    padding: 8px;
     border-radius: 999px;
     background: var(--card-bg);
-    font-size: 13px;
+    font-size: var(--fs-14);
   }
 
   .pnav__pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     padding: 8px 16px;
     border: 0;
     border-radius: 999px;
@@ -177,7 +177,7 @@
 
   .pnav__badge {
     min-width: 18px;
-    padding: 1px 6px;
+    padding: 1px 8px;
     border-radius: 999px;
     background: var(--danger);
     color: var(--on-danger, #fff);
@@ -248,7 +248,7 @@
 
 .fstrip .fstrip__item {
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   min-height: 132px;
   padding: 20px 24px;
   border: 0;
@@ -323,7 +323,7 @@
 
 @media (max-width: 760px) {
   .fstrip {
-    gap: 10px;
+    gap: 8px;
   }
 
   .fstrip .fstrip__item {
@@ -336,7 +336,7 @@
 .fstrip__foot {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -407,7 +407,7 @@ a.mz-tile:focus-visible {
 
 .mz-tile__meta {
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* Mosaico de tinta */
@@ -454,7 +454,7 @@ a.mz-tile:focus-visible {
   margin: 0;
   padding-top: 8px;
   color: var(--tile-ink-muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.4;
 }
 
@@ -520,7 +520,7 @@ a.mz-tile:focus-visible {
   flex: 1;
   min-width: 0;
   color: var(--tile-ink-muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .mz-hero__progress-head {
@@ -545,7 +545,7 @@ a.mz-tile:focus-visible {
 }
 
 .mz-hero__note {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -557,7 +557,7 @@ a.mz-tile:focus-visible {
   border-radius: 999px;
   background: var(--tile-ink-fg);
   color: var(--tile-ink);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   text-decoration: none;
   transition: transform 0.15s ease;
@@ -622,7 +622,7 @@ a.mz-turn:focus-visible {
 }
 
 .mz-turn__title {
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -631,7 +631,7 @@ a.mz-turn:focus-visible {
   margin-top: 1px;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -642,7 +642,7 @@ a.mz-turn:focus-visible {
   border-radius: 999px;
   background: var(--tile-ink);
   color: var(--tile-ink-fg);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
@@ -685,7 +685,7 @@ a.mz-turn.is-lead:focus-visible {
 
 .mz-fig__label {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .mz-fig__value {
@@ -699,12 +699,12 @@ a.mz-turn.is-lead:focus-visible {
 .mz-fig__line {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
 }
 
 .mz-fig__flag {
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
@@ -712,13 +712,13 @@ a.mz-turn.is-lead:focus-visible {
 .mz-fig__sub {
   margin: 0;
   color: var(--text-3);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .mz-bars {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: auto 0 0;
   padding: 16px 0 0;
   list-style: none;
@@ -734,19 +734,19 @@ a.mz-turn.is-lead:focus-visible {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .mz-bars__top small {
   margin-left: 4px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .mz-bars__bar {
   display: block;
   height: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
   border-radius: 8px;
   background: var(--fill-soft);
   overflow: hidden;
@@ -787,16 +787,16 @@ a.mz-turn.is-lead:focus-visible {
 .mz-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-top: 10px;
+  gap: 8px 16px;
+  margin-top: 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .mz-legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mz-legend i {
@@ -847,7 +847,7 @@ a.mz-turn.is-lead:focus-visible {
   flex-direction: column;
   gap: 2px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.5;
 }
 
@@ -958,7 +958,7 @@ a.mz-turn.is-lead:focus-visible {
 @media (max-width: 760px) {
   .home,
   .mz {
-    gap: 10px;
+    gap: 8px;
   }
 
   .mz-tile {
@@ -977,17 +977,17 @@ a.mz-turn.is-lead:focus-visible {
   }
 
   .mz-hero__actions {
-    margin-top: 10px;
+    margin-top: 12px;
   }
 
   .mz-hero .mz-hero__actions .btn {
     min-height: 36px;
-    padding: 6px 16px;
-    font-size: 13px;
+    padding: 8px 16px;
+    font-size: var(--fs-14);
   }
 
   .mz-hero__headline {
-    margin: 10px 0 22px;
+    margin: 12px 0 22px;
     font-size: 28px;
   }
 
@@ -1003,7 +1003,7 @@ a.mz-turn.is-lead:focus-visible {
 
   .mz-fig {
     min-height: 0;
-    gap: 6px;
+    gap: 8px;
   }
 
   .mz-seg,
@@ -1024,11 +1024,11 @@ a.mz-turn.is-lead:focus-visible {
 
   .mz-days__row {
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
+    gap: 8px;
   }
 
   .mz-tile__meta {
-    font-size: 12px;
+    font-size: var(--fs-12);
   }
 }
 
@@ -1040,7 +1040,7 @@ a.mz-turn.is-lead:focus-visible {
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     width: auto;
-    padding: 6px;
+    padding: 8px;
     border: 0;
     border-radius: 999px;
     background: var(--tile-ink);
@@ -1125,7 +1125,7 @@ a.mz-turn.is-lead:focus-visible {
 
 @media (max-width: 760px) {
   .tiles {
-    gap: 10px;
+    gap: 8px;
   }
 
   .tiles > .tile {
@@ -1316,7 +1316,7 @@ a.mz-turn.is-lead:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-radius: 14px;
   color: var(--text);
   text-decoration: none;
@@ -1329,13 +1329,13 @@ a.mz-turn.is-lead:focus-visible {
 }
 
 .qc__label {
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
 .qc__item small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 /* En el teléfono el «+» conserva sus 44 px de toque (telefono-01; _sis-shell). */
@@ -1447,11 +1447,11 @@ a.mz-turn.is-lead:focus-visible {
   top: 10px;
   left: 10px;
   z-index: 100;
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-radius: 999px;
   background: var(--tile-ink, var(--text));
   color: var(--tile-ink-fg, var(--bg));
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   text-decoration: none;
   transform: translateY(-200%);
@@ -1476,7 +1476,7 @@ a.mz-turn.is-lead:focus-visible {
 
 .qc__label kbd {
   min-width: 20px;
-  padding: 1px 6px;
+  padding: 1px 8px;
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   color: var(--muted);

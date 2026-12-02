@@ -1833,7 +1833,7 @@ function ChatInner() {
         : 'Comparte avisos, archivos y decisiones con el equipo.');
   const intro = (empty: boolean) => (
     <div className={`chat-intro${empty ? ' is-empty' : ''}`}>
-      <h3 className="chat-intro__title">
+      <h2 className="chat-intro__title">
         {isDirect
           ? `Tu conversación con ${title}`
           : isGroup
@@ -1841,7 +1841,7 @@ function ChatInner() {
             : eventChannel
               ? 'Canal del evento'
               : `Este es el inicio de #${title}`}
-      </h3>
+      </h2>
       {eventChannel && title ? <p className="chat-intro__name">{label.context ? `${label.context} · ${title}` : title}</p> : null}
       <p className="chat-intro__text">{introBody}</p>
       {empty && canPost && !peerBlocked ? (
@@ -1867,6 +1867,7 @@ function ChatInner() {
         <aside className="chat__side" aria-label="Conversaciones">
           {/* Una sola fila: la barra de arriba ya dice «Chat» (critica-3-21, telefono-50). El buscador hace lo
               que hacía «Ir a…»; Guardados y Reportes van como píldoras abajo. */}
+          <h1 className="chat-side-title">Chat</h1>
           <h2 className="sr-only">Conversaciones</h2>
           <div className="chat-side-head">
             <div className="chat-search">
@@ -2136,7 +2137,7 @@ function ChatInner() {
                 </div>
               </header>
 
-              {narrow ? <h1 className="sr-only">{title || 'Conversación'}</h1> : null}
+              {narrow ? <h2 className="sr-only">{title || 'Conversación'}</h2> : null}
               {canPost ? (
                 <button type="button" className="chat-skip" onClick={() => inputRef.current?.focus()}>
                   Ir a escribir

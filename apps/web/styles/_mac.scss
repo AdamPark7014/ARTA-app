@@ -137,7 +137,7 @@ html[data-entity] body {
   min-height: 28px;
   border-radius: 6px;
   color: var(--sb-muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
   transition:
     background var(--motion),
@@ -180,7 +180,7 @@ html[data-entity] body {
   width: 100%;
   min-height: 24px;
   margin: 0 0 2px;
-  padding: 0 8px 0 10px;
+  padding: 0 8px 0 12px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -214,12 +214,12 @@ html[data-entity] body {
 }
 
 #{$S} > .sidebar .nav a {
-  gap: 10px;
+  gap: 8px;
   min-height: 30px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 6px;
   color: var(--sb-muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
   letter-spacing: -0.003em;
 }
@@ -261,7 +261,7 @@ html[data-entity] body {
 
 #{$S} > .sidebar .nav-badge {
   min-width: 18px;
-  padding: 0 6px;
+  padding: 0 8px;
   font-size: 11px;
   line-height: 18px;
 }
@@ -273,14 +273,14 @@ html[data-entity] body {
 #{$S} > .sidebar .nav-more {
   min-height: 28px;
   margin-top: -4px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 #{$S} > .sidebar .sidebar-foot {
   margin: 0 -12px -12px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-top: 0.5px solid var(--sb-line);
 }
 
@@ -294,7 +294,7 @@ html[data-entity] body {
 }
 
 #{$S} > .sidebar .user-chip__meta strong {
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
@@ -316,7 +316,7 @@ html[data-entity] body {
 
   #{$S}.shell--rail > .sidebar {
     width: 68px;
-    padding-inline: 10px;
+    padding-inline: 12px;
   }
 
   #{$S}.shell--rail > .sidebar .nav a,
@@ -340,7 +340,7 @@ html[data-entity] body {
 @media (min-width: 769px) and (max-width: 1099px) {
   #{$S} > .sidebar {
     width: 68px;
-    padding-inline: 10px;
+    padding-inline: 12px;
   }
 
   #{$S} > .sidebar .nav a,
@@ -375,7 +375,7 @@ html[data-entity] body {
 
   #{$S} > .sidebar .nav-group-label {
     min-height: 32px;
-    font-size: 13px;
+    font-size: var(--fs-14);
   }
 
   #{$S} > .sidebar .entity-switch button {
@@ -389,7 +389,7 @@ html[data-entity] body {
 @media (min-width: 769px) {
   #{$S} .topbar {
     min-height: 56px;
-    padding: 10px 28px;
+    padding: 12px 28px;
     border-bottom: 0.5px solid transparent;
     background: var(--topbar-bg);
     -webkit-backdrop-filter: saturate(180%) blur(24px);
@@ -397,7 +397,7 @@ html[data-entity] body {
     transition: border-color 0.2s ease;
   }
 
-  #{$S} .topbar h1 {
+  #{$S} .topbar .topbar-title {
     font-family: var(--font-display);
     font-size: 15px;
     font-weight: 600;
@@ -423,7 +423,7 @@ html[data-entity] body {
   /* Campo de búsqueda de macOS: gris relleno, esquinas de 8 y anillo suave al enfocar. */
   #{$S} .topbar .topbar-search {
     height: 34px;
-    padding: 0 6px 0 12px;
+    padding: 0 8px 0 12px;
     border: 0;
     border-radius: 8px;
     background: var(--seg-bg);
@@ -442,7 +442,7 @@ html[data-entity] body {
 
   #{$S} .topbar-search__kbd {
     height: 22px;
-    padding: 0 6px;
+    padding: 0 8px;
     border: 0;
     border-radius: 4px;
     background: var(--card-bg);

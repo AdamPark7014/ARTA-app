@@ -28,7 +28,7 @@
 
 .hub-count {
   min-width: 1.3rem;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: var(--radius-ctl);
   background: var(--fill-soft);
   color: var(--text);
@@ -47,7 +47,7 @@ input.hub-search {
   padding: 0.5rem 12px;
   border-color: var(--line-field);
   border-radius: var(--radius-ctl);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* ── Lista de formatos ──────────────────────────────────────────────────── */
@@ -66,7 +66,7 @@ input.hub-search {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(7rem, 10rem) auto;
   align-items: center;
-  gap: 10px 1.25rem;
+  gap: 8px 1.25rem;
   width: 100%;
   padding: 12px 16px;
   border: 1px solid var(--line);
@@ -109,7 +109,7 @@ input.hub-search {
 .fmt-row__meta {
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -117,25 +117,25 @@ input.hub-search {
 .fmt-row__progress {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .fmt-row__pct {
   min-width: 2.4rem;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .fmt-picker--compact .fmt-list {
-  gap: 6px;
+  gap: 8px;
 }
 
 .fmt-picker--compact .fmt-row {
   grid-template-columns: minmax(0, 1fr) minmax(5rem, 7rem) auto;
   gap: 0.5rem 16px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-radius: var(--radius);
   background: transparent;
 }
@@ -154,7 +154,7 @@ input.hub-search {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 1rem;
+  gap: 8px 1rem;
 }
 
 .hub-back {
@@ -176,13 +176,13 @@ input.hub-search {
 .hub-doc__meta {
   justify-content: flex-start;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .hub-doc__progress {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -198,7 +198,7 @@ input.hub-search {
 .hub-doc__status .status-reopen {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .btn-quiet[aria-pressed='true'] {
@@ -237,7 +237,7 @@ input.hub-search {
   padding: 8px 12px;
   border-radius: 6px;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-14);
   cursor: pointer;
 }
 
@@ -276,7 +276,7 @@ select.hub-jump {
   max-width: 220px;
   padding: 8px 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* ── Secciones del formato ──────────────────────────────────────────────── */
@@ -306,7 +306,7 @@ select.hub-jump {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   padding: 4px 0;
   border: 0;
@@ -347,7 +347,7 @@ select.hub-jump {
 
 .hub-sec__count {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-variant-numeric: tabular-nums;
 }
 
@@ -357,7 +357,7 @@ select.hub-jump {
 
 .hub-sec__body {
   display: grid;
-  padding: 4px 16px 10px;
+  padding: 4px 16px 12px;
 }
 
 .hub-sec__body > * + * {
@@ -498,7 +498,7 @@ select.hub-jump {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  padding: 0.5rem 10px 0.5rem 16px;
+  padding: 0.5rem 12px 0.5rem 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -507,14 +507,14 @@ select.hub-jump {
   min-width: 0;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .hub-pane__body {
-  padding: 10px;
+  padding: 12px;
 }
 
 .hub-upload {
@@ -527,12 +527,12 @@ select.hub-jump {
 }
 
 .hub-error {
-  padding: 10px 16px;
+  padding: 12px 16px;
   border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--danger) 8%, transparent);
   color: color-mix(in srgb, var(--danger) 75%, var(--text));
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* ── Móvil ──────────────────────────────────────────────────────────────── */

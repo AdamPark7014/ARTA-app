@@ -83,7 +83,7 @@
 
 .ph__copy {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   flex: 1 1 360px;
   min-width: 0;
 }
@@ -117,7 +117,7 @@
   max-width: 62rem;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.5;
 }
 
@@ -140,7 +140,7 @@
 
 .ph__actions > .btn.btn-sm {
   padding: 8px 20px;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .ph__actions > .field--search {
@@ -154,7 +154,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 8px 16px;
   min-width: 0;
 }
 
@@ -173,7 +173,7 @@
   }
 
   .ph__desc {
-    font-size: 13px;
+    font-size: var(--fs-14);
   }
 
   .ph__actions {
@@ -206,7 +206,7 @@
 
 .set-sec__label {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding-top: 4px;
 }
 
@@ -220,12 +220,12 @@
 .set-sec__desc {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.5;
 }
 
 .set-sec__aside {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .set-sec__body {
@@ -256,7 +256,7 @@
   flex: 1 1 260px;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.5;
 }
 
@@ -270,7 +270,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px 16px;
+  gap: 8px 16px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
@@ -278,7 +278,7 @@
 .set-form__dirty {
   margin-right: auto;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 /* Estado de una sección: contorno con punto (lleno solo si está activo). */
@@ -286,11 +286,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border: 1px solid var(--pill-line, var(--line-strong));
   border-radius: var(--radius-ctl);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -330,13 +330,13 @@
 
 .set-switch__label {
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
 .set-switch__hint {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 400;
   line-height: 1.45;
 }
@@ -384,7 +384,7 @@
 }
 
 .session-row__device {
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -395,7 +395,7 @@
   flex-wrap: wrap;
   gap: 2px 12px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-variant-numeric: tabular-nums;
 }
 
@@ -493,24 +493,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  gap: 8px 16px;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .org-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .org-usage {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 28px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .usage {
@@ -527,7 +527,7 @@
 
 .usage__label {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -539,7 +539,7 @@
 
 .usage__max {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 500;
 }
 
@@ -559,7 +559,7 @@
 
 .usage__warn {
   color: var(--warn);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -569,13 +569,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .org-features li {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
 }
 
 .org-features li::before {
@@ -604,7 +604,7 @@
   display: block;
   margin-top: 2px;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -618,7 +618,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 8px 8px;
   padding: 16px 20px;
   border-top: 1px solid var(--line);
   background: var(--bg-soft);
@@ -633,8 +633,8 @@
 
 .org-new__title {
   flex: 0 0 auto;
-  margin-right: 6px;
-  font-size: 13px;
+  margin-right: 8px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
@@ -642,9 +642,9 @@
 .org-risk > p {
   /* Aire bajo la cabecera del panel: antes el texto quedaba pegado a la línea. */
   margin: 0;
-  padding: 12px 20px 10px;
+  padding: 12px 20px 12px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.45;
 }
 
@@ -660,33 +660,33 @@
 .org-risk__row label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: var(--fs-14);
 }
 
 .shell .org-risk__row input {
   width: 72px;
   min-height: 36px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   text-align: right;
 }
 
 .org-risk__level {
   min-width: 96px;
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
 .org-risk__hint {
   flex: 1 1 200px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .org-risk__actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 12px 20px 16px;
   border-top: 1px solid var(--line);
 }
@@ -696,7 +696,7 @@
 }
 
 .panel-head--sub h2 {
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .org-invites {
@@ -710,7 +710,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 20px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -725,14 +725,14 @@
 }
 
 .org-invites__email {
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .org-invites__meta {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 @media (max-width: 980px) {
@@ -798,7 +798,7 @@
 
 .tpl-card__ver {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-variant-numeric: tabular-nums;
 }
 
@@ -822,14 +822,14 @@
   -webkit-line-clamp: 3;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   line-height: 1.45;
 }
 
 .tpl-card__meta {
   margin: 0;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .tpl-card__actions {
@@ -854,8 +854,8 @@
 .state-dot {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
+  gap: 8px;
+  padding: 2px 12px;
   border: 1px solid var(--pill-line, var(--line-strong));
   border-radius: var(--radius-ctl);
   color: var(--muted);
@@ -888,7 +888,7 @@
 .badge.ok,
 .badge.warn,
 .badge.danger {
-  gap: 6px;
+  gap: 8px;
   border-color: var(--pill-line, var(--line-strong));
   color: var(--muted);
 }
@@ -1009,7 +1009,7 @@
   padding: 0;
   list-style: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .dist-legend li {
@@ -1044,9 +1044,9 @@
 }
 
 .dist-head {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -1203,7 +1203,7 @@ html[data-entity] input:is([type='checkbox'], [type='radio']):not(.fsheet *):not
   border-color: var(--line-field);
   border-radius: var(--radius-field);
   background: var(--field-bg);
-  font-size: 13px;
+  font-size: var(--fs-14);
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
@@ -1268,7 +1268,7 @@ html[data-entity] .composer input.composer__title:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px 10px 16px;
+  padding: 8px 12px 12px 16px;
 }
 
 /* Fichas: sin borde, fondo suave; al pasar el cursor, un tono más. */
@@ -1277,12 +1277,12 @@ html[data-entity] .composer input.composer__title:focus-visible {
   min-width: 0;
   max-width: 240px;
   min-height: 32px;
-  padding: 6px 10px 6px 8px;
-  gap: 6px;
+  padding: 8px 12px 8px 8px;
+  gap: 8px;
   border-color: transparent;
   border-radius: var(--radius-ctl);
   background: var(--chip-soft);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -1307,11 +1307,11 @@ html[data-entity] .composer input.composer__due {
   flex: 0 0 auto;
   width: auto;
   min-height: 32px;
-  padding: 6px 8px 6px 12px;
+  padding: 8px 8px 8px 12px;
   border-color: transparent;
   border-radius: var(--radius-ctl);
   background: var(--chip-soft) !important;
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -1327,12 +1327,12 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 .composer__hint {
   margin-left: auto;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
   white-space: nowrap;
 }
 
 .composer__hint kbd {
-  padding: 1px 6px;
+  padding: 1px 8px;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
   font-family: inherit;
@@ -1429,7 +1429,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 }
 
 .shell .org-new input {
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* ═══ 2. Cabecera del evento compacta + pestañas pegadas al bajar ═══════════ */
@@ -1445,7 +1445,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 
 .ev-hero--compact .ev-hero__copy {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   flex: 1 1 420px;
   min-width: 0;
 }
@@ -1475,7 +1475,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
   gap: 4px 20px;
   min-width: 0;
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-14);
   white-space: nowrap;
 }
 
@@ -1511,7 +1511,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 .ev-when {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  padding: 2px 12px;
   border: 1px solid var(--pill-line, var(--line-strong));
   border-radius: var(--radius-ctl);
   color: var(--text);
@@ -1630,7 +1630,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 }
 
 .mcal__dow {
-  padding: 10px 12px 8px;
+  padding: 12px 12px 8px;
   color: var(--text-3);
   font-size: 11px;
   font-weight: 600;
@@ -1640,7 +1640,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 .mcal__day {
   gap: 4px;
   min-height: 7.25rem;
-  padding: 8px 8px 10px;
+  padding: 8px 8px 12px;
 }
 
 /* Sábado y domingo: un tono apenas distinto. */
@@ -1663,7 +1663,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
   padding: 0 4px;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
 }
 
@@ -1692,7 +1692,7 @@ html[data-entity] .composer input.composer__due:hover:not(:disabled) {
 .mcal__chip,
 .mcal__chip--show {
   position: relative;
-  padding: 4px 8px 4px 10px;
+  padding: 4px 8px 4px 12px;
   border-radius: 4px;
   background: var(--chip-soft);
   color: var(--text);
@@ -1728,7 +1728,7 @@ a.mcal__chip:focus-visible {
 
 /* Nota del equipo: sin caja; punto hueco y texto, para no competir con los shows. */
 .mcal__note {
-  gap: 6px;
+  gap: 8px;
   padding: 2px 4px;
   border: 0;
   background: transparent;
@@ -1818,7 +1818,7 @@ a.mcal__chip:focus-visible {
   .mcal__num {
     min-width: 20px;
     height: 20px;
-    font-size: 12px;
+    font-size: var(--fs-12);
   }
 }
 
@@ -1931,7 +1931,7 @@ a.mcal__chip:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .lg-brand__links a {
@@ -1981,7 +1981,7 @@ a.mcal__chip:focus-visible {
 .lg-card__sub {
   margin: 0 0 18px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.5;
 }
 
@@ -1994,7 +1994,7 @@ a.mcal__chip:focus-visible {
   display: grid;
   gap: 8px;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 600;
 }
 
@@ -2045,12 +2045,12 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 .lg .pass-toggle {
   position: static;
   flex: 0 0 auto;
-  margin-right: 6px;
-  padding: 8px 10px;
+  margin-right: 8px;
+  padding: 8px 12px;
   border-radius: var(--radius-item);
   transform: none;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   letter-spacing: 0.4px;
 }
 
@@ -2063,18 +2063,18 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 .lg .btn-login {
   min-height: 46px;
   margin-top: 4px;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .lg .form-error {
   margin: -4px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .lg-card__foot {
   margin: 22px 0 0;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: var(--fs-12);
   text-align: center;
 }
 
@@ -2181,7 +2181,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 
   .dtable--cards tbody {
     display: grid;
-    gap: 10px;
+    gap: 8px;
   }
 
   .dtable--cards tbody tr {
@@ -2237,7 +2237,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
     display: grid;
     gap: 2px;
     justify-self: stretch;
-    font-size: 13px;
+    font-size: var(--fs-14);
     text-align: left;
   }
 
@@ -2258,7 +2258,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 
   .dtable--cards tr.oc-detail-row {
     display: block;
-    margin-top: -10px;
+    margin-top: -12px;
     padding: 0 16px 16px;
     border-top: 0;
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
@@ -2292,7 +2292,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 .event-subtabs {
   display: flex;
   gap: 1.25rem;
-  padding: 8px 1rem 10px;
+  padding: 8px 1rem 12px;
   overflow-x: auto;
   scrollbar-width: none;
   border-bottom: 1px solid var(--line);
@@ -2306,7 +2306,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 36px;
   padding: 0 0.1rem;
   border: 0;
@@ -2314,7 +2314,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-14);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -2332,11 +2332,11 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 
 .event-subtabs__count {
   min-width: 1.3rem;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--fill-soft);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -2389,7 +2389,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 
 .next-steps__eyebrow {
   color: var(--accent-deep, var(--accent));
-  font-size: 12px;
+  font-size: var(--fs-12);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2407,7 +2407,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 
 .next-steps__detail {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .next-steps__cta {
@@ -2433,7 +2433,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   background: var(--bg-elev);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-14);
   text-align: left;
   cursor: pointer;
 
@@ -2463,7 +2463,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   display: -webkit-box;
   overflow: hidden;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-14);
   line-height: 1.4;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -2488,7 +2488,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   align-self: start;
   min-width: 0;
   height: calc(var(--mcal-lane) - 3px);
-  margin-inline: 6px;
+  margin-inline: 8px;
   overflow: hidden;
   text-decoration: none;
   text-overflow: ellipsis;
@@ -2580,12 +2580,12 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 .fmt-owner {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 40px;
-  padding: 4px 10px 4px 16px;
+  padding: 4px 12px 4px 16px;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 .fmt-owner__who {
@@ -2644,7 +2644,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
 .fmt-assign {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 10px 0.75rem;
+  gap: 8px 0.75rem;
   padding: 12px 16px 16px;
   border-top: 1px solid var(--line);
   animation: ds-drop 160ms var(--ease-out) backwards;
@@ -2655,7 +2655,7 @@ html[data-entity] .lg .pass-field input.field:focus-visible {
   gap: 0.25rem;
   min-width: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 .fmt-assign :is(select, input) {

@@ -101,7 +101,7 @@ html[data-entity] :is(a, button, input, select, textarea, [role='button'], [role
 }
 
 #{$S} > .sidebar .nav-more {
-  font-size: 13px;
+  font-size: var(--fs-14);
 }
 
 /* ═══ 3 · Barra de arriba ════════════════════════════════════════════════════ */
@@ -400,7 +400,7 @@ html[data-entity] .shell .topbar-search .topbar-search__kbd {
   }
 
   /* Con miga, el título de la ventana se va de la vista pero se queda para el lector de pantalla. */
-  html[data-entity] .shell .topbar-crumb ~ h1 {
+  html[data-entity] .shell .topbar-crumb ~ .topbar-title {
     display: block;
     position: absolute;
     width: 1px;
@@ -591,7 +591,7 @@ html[data-entity] .shell .chat-send svg {
 
 @media (max-width: 768px) {
   html[data-entity] .shell.shell .bnav {
-    padding: 4px 6px;
+    padding: 4px 8px;
     border-radius: 999px;
   }
 
@@ -1065,7 +1065,7 @@ html[data-entity] .shell.shell .topbar-search__input:focus-visible {
   #{$S} > .sidebar .nav-group-label {
     padding-left: 16px;
     color: var(--text-3);
-    font-size: 13px;
+    font-size: var(--fs-14);
     font-weight: 400;
   }
   #{$S} > .sidebar .nav-group__items {
@@ -1119,7 +1119,7 @@ html[data-entity] .shell.shell .topbar-search__input:focus-visible {
 /* §27 · Teléfono: el título que aparece en la barra al bajar va en el lugar de la marca, a la
    derecha del botón de menú (antes empezaba en el borde y se encimaba con él). */
 @media (max-width: 768px) {
-  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ h1 {
+  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ .topbar-title {
     left: 48px;
     max-width: calc(100% - 48px);
     overflow: hidden;
@@ -1161,20 +1161,26 @@ html[data-entity] .shell :is(.event-subtabs, .mcal__head .sx-actions, .chat-side
   gap: 8px;
 }
 html[data-entity] .shell .cal-ink__next .cal-ink__when {
-  margin-bottom: 6px;
+  margin-top: 8px;
+  margin-bottom: 8px;
 }
 
 @media (max-width: 768px) {
-  /* Barra de arriba como iOS: el título de la pantalla siempre a la vista (la marca ya va en el menú). */
+  /* Barra de arriba como iOS: el título grande vive en la pantalla (h1) y la barra lo muestra
+     en chico al desplazarse (la marca ya va en el menú). */
   html[data-entity] .shell.shell.shell .topbar-brand {
     display: none;
   }
-  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ h1 {
+  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ .topbar-title {
     position: static;
     max-width: none;
+    opacity: 0;
+    transform: translateY(4px);
+    font-size: 17px;
+  }
+  html[data-entity] .shell.shell.shell.shell--bar-title .topbar-left > .nav-toggle ~ .topbar-title {
     opacity: 1;
     transform: none;
-    font-size: 17px;
   }
   html[data-entity] .shell .topbar-actions {
     gap: 8px;
@@ -1224,5 +1230,74 @@ html[data-entity] .shell .cal-ink__next .cal-ink__when {
   html:has(.shell--nav-open) body {
     overflow: hidden;
     overscroll-behavior: none;
+  }
+}
+
+/* ═══ §29 · Capataz ronda 3: tipografía del teléfono a la escala de iOS ═══════════════════════════════════════
+   En el escritorio el panel lee a 13 (como las apps del Mac); en el teléfono el texto secundario sube a 15
+   (subtítulo de iOS) y las notas a 13, para que el cuerpo quede en 15–16 como en las apps nativas. */
+@media (max-width: 768px) {
+  html[data-entity] {
+    --fs-12: 13px;
+    --fs-14: 15px;
+    --fs-16: 16px;
+    --lh-14: 20px;
+  }
+}
+/* En el escritorio, el texto de lectura del chat y del evento a 13 como Mensajes y Notas del Mac. */
+@media (min-width: 769px) {
+  html[data-entity] .shell :is(.chat-md-p, .chat-msg__author, .next-steps__detail, .ev-notes, .ev-description, main dd) {
+    font-size: var(--fs-14);
+    line-height: var(--lh-14);
+  }
+}
+/* Barra del chat en el escritorio: herramientas y buscador de 32, como la barra de Mensajes del Mac. */
+@media (min-width: 769px) and (pointer: fine) {
+  html[data-entity] .shell .chat :is(.chat-tool, .chat-search input.chat-search__input) {
+    height: var(--control-h-sm, 32px);
+  }
+  html[data-entity] .shell .chat .chat-tool {
+    width: var(--control-h-sm, 32px);
+  }
+}
+/* Filas de órdenes de compra a 44–48 como las tablas del Mac (dos renglones en la celda del proveedor). */
+@media (min-width: 769px) {
+  html[data-entity] .shell .oc-table .oc-row > td {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  html[data-entity] .shell .oc-table .grp-row > td {
+    padding-top: 12px;
+    padding-bottom: 8px;
+  }
+}
+/* Mosaicos de tinta y pestaña puesta: también avisan al pasar el mouse. */
+@media (hover: hover) {
+  html[data-entity] .shell.shell .fstrip .fstrip__item.is-action:is(:first-child, .is-on, .fstrip__item--ink):hover {
+    background: color-mix(in srgb, var(--tile-ink) 88%, #ffffff);
+  }
+  html[data-entity] .shell.shell :is(.tab-bar__btn, .event-subtabs__btn).is-active:hover {
+    background: var(--hover-strong, rgba(0, 0, 0, 0.06));
+  }
+}
+
+/* Teléfono: el título de cada pantalla es un título grande de iOS (26), igual en todas. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell :is(.ph__title, .ev-head__title, .chat-side-title) {
+    font-size: 26px;
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+}
+@media (max-width: 480px) {
+  html[data-entity] .shell > .sidebar .sidebar-brand {
+    min-height: 52px;
+  }
+}
+/* Escritorio: títulos de pantalla a 28, el título grande de las apps del Mac (Notas, Recordatorios). */
+@media (min-width: 769px) {
+  html[data-entity] .shell.shell .ph .ph__title {
+    font-size: 28px;
+    line-height: 32px;
   }
 }

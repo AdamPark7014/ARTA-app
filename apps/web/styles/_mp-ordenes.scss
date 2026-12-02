@@ -540,7 +540,7 @@
     justify-content: space-between;
     gap: 12px;
     min-height: 0;
-    padding: 20px 16px 6px;
+    padding: 20px 16px 8px;
     border-top: 0;
   }
 
@@ -900,7 +900,7 @@
       'main act';
     gap: 4px 12px;
     min-height: 64px;
-    padding: 10px 16px;
+    padding: 12px 16px;
   }
 
   .adv-row__main {
@@ -1105,7 +1105,7 @@
   .oc-page .oc-detail .oc-mini tbody td,
   .oc-page .oc-detail .oc-mini tbody tr:hover td {
     display: block;
-    padding: 10px 0;
+    padding: 12px 0;
     border: 0;
     background: transparent;
     font-size: var(--fs-14);

@@ -1011,6 +1011,18 @@ body.sa-lock {
   border-radius: 22px;
   background: var(--ink);
   color: var(--on-ink);
+  transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+
+/* La tarjeta entera responde: sombra al pasar el mouse y se hunde un poco al tocarla. */
+@media (hover: hover) {
+  .sa-bt > a:hover {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  }
+}
+
+.sa-bt > a:active {
+  transform: scale(0.98);
 }
 
 .sa-bt__media {
@@ -1400,7 +1412,7 @@ body.sa-lock {
   max-width: 29em;
   margin: clamp(16px, round(2vw, 4px), 24px) auto clamp(24px, round(3vw, 4px), 36px);
   font-family: var(--display);
-  font-size: var(--sa-t-24);
+  font-size: var(--sa-t-20);
   font-weight: 500;
   line-height: 1.45;
   letter-spacing: -0.008em;
@@ -1759,7 +1771,7 @@ body.sa-lock {
 }
 
 .sa-empty h2,
-.sa-empty h3 {
+.sa-empty h2 {
   position: relative;
   max-width: 18ch;
   font-family: var(--display);
@@ -2847,6 +2859,55 @@ body.sa-lock {
   border: 0;
 }
 
+/* Antes de cargar: la tarjeta del lugar, con el punto y la dirección; se toca para ver el mapa. */
+.sa-map__load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  border: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(0, 0, 0, 0.05), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 47px, rgba(0, 0, 0, 0.05) 47px 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(0, 0, 0, 0.05) 47px 48px),
+    var(--paper-2);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.sa-map__load:hover {
+  background-color: var(--paper-3, #ecebe7);
+}
+.sa-map__load:active {
+  transform: scale(0.99);
+}
+.sa-map__pin {
+  color: #ff3b30;
+}
+.sa-map__addr {
+  max-width: 28ch;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sa-map__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+}
+
 /* ─── Contacto ───────────────────────────────────────────────────────────── */
 
 .sa-contact {
@@ -3895,4 +3956,21 @@ html:has(.sa-menu:not([hidden])) body {
 .sa-services__media img,
 .sa-servicelist__media img {
   aspect-ratio: auto 4 / 3;
+}
+
+/* Capataz 02-12 · Teléfono: tarjetas compactas, que en la primera pantalla quepan dos (servicios con
+   foto 16:9; el aviso de cartelera sin aire de más y con titular a 32). */
+@media (max-width: 600px) {
+  .sa-services__media {
+    aspect-ratio: 16 / 9;
+  }
+  .sa-empty {
+    padding: 24px;
+  }
+  .sa-empty h2 {
+    font-size: var(--sa-t-32);
+  }
+  .sa-empty p {
+    margin: 12px 0 20px;
+  }
 }
