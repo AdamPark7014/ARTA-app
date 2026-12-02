@@ -46,6 +46,7 @@
 - [`docs/store/IOS-APP-STORE.md`](../docs/store/IOS-APP-STORE.md) — App Store Connect — ARTA (`com.artaproducciones.ops`)
 - [`docs/store/PLAY-STORE.md`](../docs/store/PLAY-STORE.md) — Google Play — ARTA (`com.artaproducciones.ops`)
 - [`docs/store/PLAY-API.md`](../docs/store/PLAY-API.md) — Subir apps a Google Play con la API (cualquier app de la cuenta)
+- [`docs/store/PUBLICAR-DESDE-GITHUB.md`](../docs/store/PUBLICAR-DESDE-GITHUB.md) — Publicar apps desde GitHub (regla para todos los proyectos)
 - [`docs/store/README.md`](../docs/store/README.md) — Publicar la app ARTA (App Store y Google Play)
 - [`docs/store/RESPUESTA-APPLE-2.1.md`](../docs/store/RESPUESTA-APPLE-2.1.md) — Respuesta a App Review — Guideline 2.1 (Information Needed), 06-10-2026
 - [`docs/store/RESPUESTA-APPLE-3.2.md`](../docs/store/RESPUESTA-APPLE-3.2.md) — Respuesta a App Review — Guideline 3.2 (Business), 12-10-2026
