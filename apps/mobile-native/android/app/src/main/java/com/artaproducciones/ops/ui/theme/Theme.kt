@@ -215,6 +215,9 @@ object ArtaColors {
     val Mine: Color @Composable @ReadOnlyComposable get() = LocalArtaTokens.current.mine
     val OnMine: Color @Composable @ReadOnlyComposable get() = LocalArtaTokens.current.onMine
     val OnMineSecondary: Color @Composable @ReadOnlyComposable get() = LocalArtaTokens.current.onMineSecondary
+
+    /** Globo de sin leer: el rojo del panel (`--badge`, #D70015) con número blanco, igual en las dos entidades. */
+    val Badge: Color @Composable @ReadOnlyComposable get() = Color(0xFFD70015)
 }
 
 private fun schemeFor(t: ArtaTokens): ColorScheme = if (t.isDark) {

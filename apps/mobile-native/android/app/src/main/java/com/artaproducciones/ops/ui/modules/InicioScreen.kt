@@ -44,6 +44,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -115,7 +120,7 @@ internal class InicioData(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen(user: UserDto, nav: ModuleNav) {
+fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotices: () -> Unit = {}) {
     // Lo último cargado se ve de inmediato al volver y se actualiza por detrás, sin esqueleto.
     var perms by remember { mutableStateOf(ModulesStore.perms) }
     var data by remember { mutableStateOf(ModulesStore.inicio) }
@@ -185,7 +190,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav) {
             state = listState,
             contentPadding = PaddingValues(bottom = 32.dp),
         ) {
-            item(key = "header") { Header(user, today, entity) }
+            item(key = "header") { Header(user, today, entity, noticeUnread, openNotices) }
             item(key = "location") { LocationNotice() }
             when {
                 !hasContent && d?.firstError != null -> item(key = "error") { ErrorState(d.firstError, onRetry = { tick++ }, modifier = Modifier.animateItem()) }
@@ -234,12 +239,13 @@ fun InicioScreen(user: UserDto, nav: ModuleNav) {
 // ─── Encabezado ─────────────────────────────────────────────────────────────
 
 @Composable
-private fun Header(user: UserDto, today: LocalDate, entity: BizEntity) {
-    Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 14.dp)) {
+private fun Header(user: UserDto, today: LocalDate, entity: BizEntity, noticeUnread: Int, openNotices: () -> Unit) {
+    Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BrandMark(entity)
             Spacer(Modifier.weight(1f))
             EntityChip()
+            NoticesBell(noticeUnread, openNotices)
         }
         // El chip de un híbrido ya trae su margen de toque.
         Spacer(Modifier.height(if (ActiveEntity.isHybrid) 12.dp else 22.dp))
@@ -254,6 +260,23 @@ private fun Header(user: UserDto, today: LocalDate, entity: BizEntity) {
             color = ArtaColors.Text,
             modifier = Modifier.semantics { heading() },
         )
+    }
+}
+
+/** La campana de avisos, como en la barra de arriba del panel: abre la bandeja; atrás regresa a Inicio. */
+@Composable
+private fun NoticesBell(unread: Int, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = if (unread > 0) "Avisos, $unread sin leer" else "Avisos" },
+    ) {
+        BadgedBox(
+            badge = {
+                if (unread > 0) {
+                    Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) { Text(if (unread > 99) "99+" else "$unread") }
+                }
+            },
+        ) { Icon(Icons.Outlined.Notifications, contentDescription = null, tint = ArtaColors.Text) }
     }
 }
 

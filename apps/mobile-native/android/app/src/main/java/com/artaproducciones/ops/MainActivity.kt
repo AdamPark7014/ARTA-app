@@ -27,7 +27,6 @@ import com.artaproducciones.ops.demo.DemoMode
 import com.artaproducciones.ops.push.ArtaPushRenderer
 import com.artaproducciones.ops.ui.ArtaApp
 import com.artaproducciones.ops.ui.DeepLink
-import com.artaproducciones.ops.ui.Tab
 import com.artaproducciones.ops.ui.theme.ArtaTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,7 +127,7 @@ class MainActivity : ComponentActivity() {
             parentId = intent.getStringExtra(ArtaPushRenderer.EXTRA_PARENT_ID),
         )
         // Un aviso sin liga (o con una de otro host) no se queda en nada: abre Avisos, como iOS.
-        if (link != null) pendingLink.value = link else if (isFromNotice(intent)) pendingLink.value = DeepLink.Section(Tab.Avisos)
+        if (link != null) pendingLink.value = link else if (isFromNotice(intent)) pendingLink.value = DeepLink.Notices
     }
 
     /** Lo que ponen [ArtaPushRenderer] y sus acciones en el intent; el lanzador y el demo no traen nada de esto. */

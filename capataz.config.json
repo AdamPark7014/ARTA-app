@@ -1,0 +1,48 @@
+{
+  "proyecto": "arta",
+  "url": "http://localhost:3200",
+  "anchos": "todos",
+  "esperar": "main",
+  "excepciones": [],
+  "grupos": [
+    {
+      "nombre": "panel",
+      "tipo": "erp",
+      "rutas": [
+        "/dashboard",
+        "/events",
+        "/events?scope=past",
+        "/events/cbf9b2784b0797342c1629b09",
+        "/events/cbf9b2784b0797342c1629b09?tab=tasks",
+        "/events/cbf9b2784b0797342c1629b09?tab=ocs",
+        "/events/cbf9b2784b0797342c1629b09?tab=files",
+        "/tasks",
+        "/calendar",
+        "/chat",
+        "/purchase-orders",
+        "/advances",
+        "/notifications",
+        "/settings"
+      ]
+    },
+    {
+      "nombre": "sitio",
+      "tipo": "landing",
+      "sesion": "no",
+      "rutas": [
+        "/login",
+        "/p/arta",
+        "/p/arta/cartelera",
+        "/p/arta/servicios",
+        "/p/arta/nosotros",
+        "/p/arta/galeria",
+        "/p/arta/noticias",
+        "/p/arta/historias",
+        "/p/arta/preguntas",
+        "/p/arta/contacto",
+        "/contratar",
+        "/legal/privacidad"
+      ]
+    }
+  ]
+}

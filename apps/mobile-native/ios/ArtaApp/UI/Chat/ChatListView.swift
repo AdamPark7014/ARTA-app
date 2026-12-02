@@ -184,7 +184,7 @@ struct ChatListView: View {
         .overlay { overlay }
         .searchable(text: $model.query, prompt: "Buscar mensajes y conversaciones")
         .refreshable { await model.load() }
-        .navigationTitle("Chats")
+        .navigationTitle("Chat")
         .toolbar { toolbar }
         .sheet(isPresented: $composing) {
             NewConversationSheet { channelId in

@@ -20,7 +20,8 @@ import XCTest
 /// (relanzando sin modo demo).
 ///
 /// Identificadores que pone la app:
-///   tab-inicio  tab-chats  tab-tareas  tab-avisos  tab-mas          (HomeView)
+///   tab-inicio  tab-eventos  tab-tareas  tab-chats  tab-mas         (HomeView, pestañas)
+///   tab-avisos                                                      (HomeView, campana de arriba)
 ///   chat-event-<id> / chat-row-<id>                                 (ChatListView)
 ///   inicio-approvals  inicio-approvals-card  inicio-event-<id>      (InicioView)
 ///   inicio-new-task                                                 (InicioView)
@@ -74,8 +75,10 @@ final class StoreScreenshotsUITests: XCTestCase {
         let etiqueta: String
 
         static let inicio = Pestana(id: "tab-inicio", etiqueta: "Inicio")
-        static let chats = Pestana(id: "tab-chats", etiqueta: "Chats")
+        static let eventos = Pestana(id: "tab-eventos", etiqueta: "Eventos")
+        static let chats = Pestana(id: "tab-chats", etiqueta: "Chat")
         static let tareas = Pestana(id: "tab-tareas", etiqueta: "Tareas")
+        /// No es pestaña: la campana de arriba (como en la web), en la raíz de Inicio.
         static let avisos = Pestana(id: "tab-avisos", etiqueta: "Avisos")
     }
 
@@ -735,7 +738,18 @@ final class StoreScreenshotsUITests: XCTestCase {
     // MARK: - Navegación
 
     private func irAPestana(_ pestana: Pestana) -> Bool {
-        tocarSiExiste(elementosDePestana(pestana), timeout: 8)
+        guard pestana.id == Pestana.avisos.id else {
+            return tocarSiExiste(elementosDePestana(pestana), timeout: 8)
+        }
+        // La campana vive en la raíz de las pestañas: primero Inicio (un toque la devuelve a su
+        // raíz; el segundo, pasado medio segundo, no cuenta como doble toque de cambio de entidad).
+        if porId(pestana.id).exists { return tocarSiExiste([porId(pestana.id)], timeout: 2) }
+        for _ in 0..<2 {
+            _ = tocarSiExiste(elementosDePestana(.inicio), timeout: 6)
+            pausa(0.8)
+            if porId(pestana.id).waitForExistence(timeout: 2) { break }
+        }
+        return tocarSiExiste([porId(pestana.id)], timeout: 4)
     }
 
     /// Si la pila de la pestaña quedó con algo encima, tocar la pestaña activa vuelve a su raíz.

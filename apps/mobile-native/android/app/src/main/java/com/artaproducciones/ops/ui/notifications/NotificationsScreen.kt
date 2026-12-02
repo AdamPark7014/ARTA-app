@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Description
@@ -146,6 +147,8 @@ fun NotificationsScreen(
     openPrefs: () -> Unit,
     showSent: Boolean = false,
     onSentShown: () -> Unit = {},
+    /** Se abre desde la campana de Inicio (como en la web): flecha para regresar a donde estaba. */
+    onBack: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -356,9 +359,12 @@ fun NotificationsScreen(
         Column(Modifier.fillMaxSize()) {
             Row(
                 // El título a la misma altura que en Tareas y Chats, aunque aquí lleve botones al lado.
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
+                }
                 Text("Avisos", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
                 if (unreadTotal > 0 && filter != NoticeFilter.SENT) {
                     IconButton(onClick = ::markAll) { Icon(Icons.Outlined.DoneAll, contentDescription = "Marcar todo leído") }

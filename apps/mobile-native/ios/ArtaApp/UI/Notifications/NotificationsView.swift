@@ -269,7 +269,7 @@ final class NotificationsModel: ObservableObject {
     private func flushSeen() {
         seenFlush = nil
         let router = AppRouter.shared
-        guard screenVisible, router.tab == .avisos, router.avisosPath.isEmpty, !DemoMode.isActive else { return }
+        guard screenVisible, router.showsNotices, !DemoMode.isActive else { return }
         let pending = visible.filter { row in
             rowsInView.contains(row.id) && row.seenAt == nil && row.readAt == nil && !seenSent.contains(row.id)
         }
@@ -393,9 +393,9 @@ struct NotificationsView: View {
 
     private static let minuteTicker = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
-    /// La bandeja se está viendo: su pestaña, sin nada encima y con la app en primer plano.
+    /// La bandeja se está viendo: arriba de la pila de la pestaña actual, sin nada encima y con la app en primer plano.
     private var isOnScreen: Bool {
-        scenePhase == .active && router.tab == .avisos && router.avisosPath.isEmpty
+        scenePhase == .active && router.showsNotices
     }
 
     var body: some View {
