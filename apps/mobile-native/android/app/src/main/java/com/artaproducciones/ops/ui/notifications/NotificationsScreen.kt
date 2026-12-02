@@ -319,7 +319,11 @@ fun NotificationsScreen(
     }
 
     val shown = remember(feed, filter) { feed?.items.orEmpty().filter(filter::matches) }
-    val groups = remember(shown, now) { NoticeKinds.group(shown, { it.createdAt }, now) }
+    val inkAll = remember(feed, filter) { if (filter == NoticeFilter.ALL) shown.filter { it.readAt == null && NoticeKinds.needsAction(it.type) } else emptyList() }
+    val inkRows = inkAll.take(NOTICE_INK_MAX)
+    val inkTotal = inkAll.size
+    val history = remember(shown, inkRows) { if (inkRows.isEmpty()) shown else shown.filter { it !in inkRows } }
+    val historyGroups = remember(history, now) { NoticeKinds.group(history, { it.createdAt }, now) }
     val listState = rememberLazyListState()
 
     // Otro filtro es otra lista: empieza arriba. Al volver a la pestaña, en cambio, sigue donde iba.
@@ -368,23 +372,31 @@ fun NotificationsScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
                 }
                 Text("Avisos", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
-                if (unreadTotal > 0 && filter != NoticeFilter.SENT) {
-                    IconButton(onClick = ::markAll) { Icon(Icons.Outlined.DoneAll, contentDescription = "Marcar todo leído") }
-                }
-                IconButton(onClick = openPrefs) { Icon(Icons.Outlined.Tune, contentDescription = "Preferencias de avisos") }
             }
-            // Con la letra del sistema agrandada el contador ya no cabe sin cortar «Sin leer».
+            NoticesHeaderActions(
+                sent = filter == NoticeFilter.SENT,
+                canMarkAll = unreadTotal > 0 && filter != NoticeFilter.SENT,
+                onMarkAll = ::markAll,
+                onPrefs = openPrefs,
+            )
+            // Los conteos de la web junto a «Sin leer» y «Por atender»; con letra agrandada ya no caben.
             val roomForCount = LocalDensity.current.fontScale <= 1.05f
+            val waitingCount = feeds[false]?.items.orEmpty().count { it.readAt == null && NoticeKinds.needsAction(it.type) }
             val filterLabels = NoticeFilter.entries.map {
-                if (it == NoticeFilter.UNREAD && roomForCount && unreadTotal in 1..99) "${it.label} · $unreadTotal" else it.label
+                when {
+                    !roomForCount -> it.label
+                    it == NoticeFilter.UNREAD && unreadTotal in 1..99 -> "${it.label} $unreadTotal"
+                    it == NoticeFilter.ACTION && waitingCount in 1..99 -> "${it.label} $waitingCount"
+                    else -> it.label
+                }
             }
             SegmentedControl(
                 options = filterLabels,
                 selected = filter.ordinal,
                 onSelect = { filter = NoticeFilter.entries[it] },
-                // «Por atender» no cabe en una cuarta parte de un teléfono de 360 dp.
+                // «Por atender 3» no cabe en una cuarta parte de un teléfono de 360 dp.
                 weights = filterLabels.map { it.length + 4f },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             )
             if (filter == NoticeFilter.SENT) {
                 SentNotices(now = now, openLink = openLink)
@@ -410,16 +422,34 @@ fun NotificationsScreen(
                                 if (shown.isEmpty() && feed?.hasMore != true) {
                                     item(key = "empty") { NoticesEmpty(filter, Modifier.animateItem()) }
                                 }
-                                groups.forEach { group ->
+                                // En «Todos», lo que espera tu decisión va arriba, en tinta; el historial no lo repite.
+                                if (filter == NoticeFilter.ALL && shown.isNotEmpty()) {
+                                    item(key = "ink", contentType = "ink") {
+                                        NoticesInk(
+                                            rows = inkRows,
+                                            total = inkTotal,
+                                            now = now,
+                                            modifier = Modifier.animateItem(),
+                                            onOpen = ::open,
+                                            onMarkRead = { markRead(it, undoOnFailure = true) },
+                                            onSeeAll = { filter = NoticeFilter.ACTION },
+                                        )
+                                    }
+                                }
+                                historyGroups.forEachIndexed { gi, group ->
+                                    val firstGroup = gi == 0
+                                    val lastGroup = gi == historyGroups.lastIndex
                                     item(key = "h-${group.day.name}", contentType = "header") {
-                                        SectionTitle(group.day.label, Modifier.animateItem())
+                                        NoticeGroupLabel(group.day.label, Modifier.animateItem().noticeSlice(first = firstGroup, last = false))
                                     }
                                     items(group.items, key = { it.id }, contentType = { "notice" }) { n ->
-                                        NoticeRow(
+                                        val lastRow = n === group.items.last()
+                                        NoticeWebRow(
                                             n = n,
                                             now = now,
-                                            divider = n !== group.items.last(),
-                                            modifier = Modifier.animateItem(),
+                                            onInk = false,
+                                            divider = !lastRow,
+                                            modifier = Modifier.animateItem().noticeSlice(first = false, last = lastGroup && lastRow),
                                             onOpen = { open(n) },
                                             onMarkRead = { markRead(n, undoOnFailure = true) },
                                         )
