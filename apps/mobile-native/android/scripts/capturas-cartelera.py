@@ -155,4 +155,19 @@ try:
     captura('15-avisos')
 except SystemExit as e:
     print(e, flush=True)
+# Ficha de un evento (Resumen como la web): se entra desde Eventos al primero de la lista de muestra.
+try:
+    shell('input', 'keyevent', 'KEYCODE_BACK', check=False)
+    time.sleep(3)
+    PESTANA = 'Eventos'
+    tocar(pestana, 'pestaña Eventos', intentos=10)
+    time.sleep(10)
+    tocar(por_texto('Noche de Boleros'), 'evento de muestra', intentos=15)
+    time.sleep(14)
+    captura('16-evento')
+    shell('input', 'swipe', '540', '1700', '540', '700', '600', check=False)
+    time.sleep(4)
+    captura('17-evento-baja')
+except SystemExit as e:
+    print(e, flush=True)
 print('listo', SALIDA, flush=True)
