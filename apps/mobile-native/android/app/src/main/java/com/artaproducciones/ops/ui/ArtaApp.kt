@@ -26,14 +26,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -763,14 +763,14 @@ private fun HomeScreen(
                 NavigationBarItem(
                     selected = tab == Tab.Eventos,
                     onClick = { onTab(Tab.Eventos) },
-                    icon = { TabIcon(tab == Tab.Eventos, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth) },
+                    icon = { TabIcon(tab == Tab.Eventos, Icons.Filled.Star, Icons.Outlined.StarOutline) },
                     label = { TabLabel("Eventos", tab == Tab.Eventos) },
                     colors = colors,
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Tareas,
                     onClick = { onTab(Tab.Tareas) },
-                    icon = { TabIcon(tab == Tab.Tareas, Icons.AutoMirrored.Outlined.FormatListBulleted, Icons.AutoMirrored.Outlined.FormatListBulleted) },
+                    icon = { TabIcon(tab == Tab.Tareas, Icons.Filled.CheckBox, Icons.Outlined.CheckBox) },
                     label = { TabLabel("Tareas", tab == Tab.Tareas) },
                     colors = colors,
                 )
@@ -784,7 +784,7 @@ private fun HomeScreen(
                 NavigationBarItem(
                     selected = tab == Tab.Mas,
                     onClick = { onTab(Tab.Mas) },
-                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.GridView, Icons.Outlined.GridView) },
+                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.MoreHoriz, Icons.Filled.MoreHoriz) },
                     label = { TabLabel("Más", tab == Tab.Mas) },
                     colors = colors,
                 )

@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -355,7 +356,8 @@ fun NotificationsScreen(
         }.filter { it }.collect { loadMore() }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Abierta desde la campana es una pantalla aparte (fuera del andamio de pestañas): baja de la barra de estado.
+    Box(Modifier.fillMaxSize().then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)) {
         Column(Modifier.fillMaxSize()) {
             Row(
                 // El título a la misma altura que en Tareas y Chats, aunque aquí lleve botones al lado.

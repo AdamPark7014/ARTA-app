@@ -7,6 +7,8 @@ import SwiftUI
 /// muestra y, a los híbridos, la cambia). Solo usa lo que ya se cargaba: sin rutas nuevas.
 struct InicioView: View {
     let user: UserDto
+    /// Globo de la campana (lo cuenta `HomeView`): en Inicio la campana va en el encabezado, junto al chip.
+    var noticeUnread: Int = 0
 
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var activeEntity: ActiveEntity
@@ -149,6 +151,8 @@ struct InicioView: View {
             brandMark
             Spacer(minLength: 12)
             EntityChip()
+            NoticesBellButton(unread: noticeUnread)
+                .padding(.trailing, -10)
         }
     }
 

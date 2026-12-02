@@ -226,7 +226,7 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 Modifier.fillMaxWidth().padding(start = Space.L + Space.XS, end = Space.XS, top = Space.L, bottom = Space.XS),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Chats", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
+                Text("Chat", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = { openChat(ChatRoutes.SEARCH) }) { Icon(Icons.Outlined.Search, "Buscar mensajes") }
                 IconButton(onClick = { openChat(ChatRoutes.SAVED) }) { Icon(Icons.Outlined.BookmarkBorder, "Guardados") }
                 // Nueva conversación arriba (como en la web): un botón flotante tapaba la fecha y los
