@@ -165,7 +165,9 @@ export function FileItem({
           <span className="fl-row__name" title={display}>
             {display}
           </span>
-          {meta ? <span className="fl-row__meta">{meta}</span> : null}
+          {meta ? <span className="fl-row__meta" title={typeof meta === 'string' ? meta : undefined}>
+              {meta}
+            </span> : null}
         </div>
         {shown.length || actions ? (
           <div className="fl-row__acts">

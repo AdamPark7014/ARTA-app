@@ -705,7 +705,9 @@ export function EventCampaignPanel({
                 const body = (
                   <>
                     <span className="cmp-rows__main">
-                      <span className="cmp-rows__name">{r.concept.trim() || 'Concepto sin nombre'}</span>
+                      <span className="cmp-rows__name" title={r.concept.trim() || undefined}>
+                      {r.concept.trim() || 'Concepto sin nombre'}
+                    </span>
                       <span className="cmp-rows__meta">{meta}</span>
                     </span>
                     <span className="cmp-rows__fig">

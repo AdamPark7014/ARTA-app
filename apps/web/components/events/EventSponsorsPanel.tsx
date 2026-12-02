@@ -587,7 +587,9 @@ export function EventSponsorsPanel({
               const body = (
                 <>
                   <span className="cmp-rows__main">
-                    <span className="cmp-rows__name">{r.concept.trim() || 'Convenio sin nombre'}</span>
+                    <span className="cmp-rows__name" title={r.concept.trim() || undefined}>
+                      {r.concept.trim() || 'Convenio sin nombre'}
+                    </span>
                     <span className="cmp-rows__meta">
                       {where}
                       {qty ? ` · ${qty.toLocaleString('es-MX')} boletos` : ''}

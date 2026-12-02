@@ -299,7 +299,8 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="main">
+      {/* Con el cajón abierto, lo de atrás queda inerte (como una hoja de iOS): ni foco ni toques, y el lector no lo lee. */}
+      <div className="main" inert={navOpen}>
         <header className="topbar">
           <div className="topbar-left">
             <button

@@ -391,7 +391,7 @@ export function EventTasksPanel({
                     <span className="tk-row__title">{t.title}</span>
                     <span className="tk-row__meta">
                       {due ? <span className={`tk-row__due-inline ${late ? 'is-late' : ''}`}>{due.text}</span> : null}
-                      <span className="tk-row__event">
+                      <span className="tk-row__event" title={t.module || names.join(', ') || undefined}>
                         {t.module || (names.length ? (names.length === 1 ? names[0] : plural(names.length, 'persona', 'personas')) : 'Sin responsable')}
                       </span>
                       {state && state.label !== 'Sin responsable' ? (

@@ -728,3 +728,163 @@ html[data-entity] .st-block.is-selected.is-selected :is(.st-block__main span, .s
     font-size: 16px !important;
   }
 }
+
+/* ═══ §24 · Segunda vuelta del capataz: pestañas internas, entrada, avisos y capas abiertas ═══════════════════ */
+
+/* Menús y buscador: material opaco. Con vidrio (82 % y aun 97 %) el texto blanco de la portada se transparentaba
+   como fantasma bajo los renglones; un menú de macOS se lee limpio. */
+html[data-entity] .shell.shell :is(.qc__menu, .account__menu, .notif-panel, .topbar-search__results) {
+  background: #fafafc;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-entity='EXPLANADA'] .shell.shell :is(.qc__menu, .account__menu, .notif-panel, .topbar-search__results) {
+  background: #2a2a2e;
+}
+/* Renglón activo del buscador y de los menús: el azul del sistema, con el detalle en blanco pleno (AA). */
+html[data-entity] .shell.shell :is(.topbar-search__item.is-active, .topbar-search__item:hover, .qc__item:is(:hover, :focus-visible), .account__item:is(:hover, :focus-visible)) {
+  background: var(--mac-accent);
+  color: #fff;
+}
+html[data-entity] .shell.shell :is(.topbar-search__item.is-active, .topbar-search__item:hover) :is(small, .topbar-search__copy small, svg) {
+  color: #fff;
+  opacity: 1;
+}
+
+/* Botones de contorno sobre tinta (Boletera, Campaña): texto claro sobre tinta, nunca blanco sobre blanco. */
+html[data-entity] .shell.shell .ink-sum .ink-sum__actions .btn.ghost.ghost {
+  border: 1px solid color-mix(in srgb, var(--tile-ink-fg, #fff) 32%, transparent);
+  background: transparent;
+  box-shadow: none;
+  color: var(--tile-ink-fg, #fff);
+}
+html[data-entity] .shell.shell .ink-sum .ink-sum__actions .btn.ghost.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tile-ink-fg, #fff) 12%, transparent);
+}
+
+/* Avisos: iconos de 16. */
+html[data-entity] .nt-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Letra fuera de escala que quedaba: nombres de archivo y el guion de «sin responsable». */
+html[data-entity] .shell.shell :is(.file-row__name, .tk-row__nobody) {
+  font-size: 15px;
+}
+
+/* Celdas editables de Campaña y Convenios: objetivo de 24 px en escritorio. */
+@media (min-width: 769px) {
+  html[data-entity] .shell.shell :is(.campaign-table, .convenios-table, .dtable) input.cell {
+    min-height: 24px;
+  }
+  html[data-entity] .shell.shell .bol-sheet__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+  }
+}
+
+/* «⋯» de renglón en teléfono: 44 × 44. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .tk-menu__btn.icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Auditorio (oscuro): grises secundarios con AA sobre los cuadros elevados. */
+html[data-entity='EXPLANADA'] .shell.shell :is(.tile__sub, .ev-pins__sub) {
+  color: #a8a8b0;
+}
+html[data-entity='EXPLANADA'] .shell.shell .ev-row__month {
+  color: #c2c2c8;
+}
+
+/* Entrada: el lema en el mayor tamaño de la escala; los enlaces del pie con objetivo de 24 px. */
+html .lg-brand__tagline.lg-brand__tagline {
+  font-size: 34px;
+  letter-spacing: -0.6px;
+  line-height: 40px;
+}
+html .lg-brand__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Cajón del menú en teléfono (iOS): iconos de 22, cerrar y Arta/Auditorio con toque de 44. */
+@media (max-width: 768px) {
+  #{$S} > .sidebar .nav a > svg,
+  #{$S} > .sidebar .nav a :is(.nav-ico, .nav__ico) svg {
+    width: 22px;
+    height: 22px;
+  }
+  #{$S} > .sidebar :is(.sidebar-close, .entity-switch button, .nav-group-label, .icon-btn) {
+    min-height: 44px;
+  }
+  #{$S} > .sidebar .sidebar-close {
+    min-width: 44px;
+  }
+}
+
+/* Sombras: el control segmentado, la perilla del interruptor y los días marcados usan la sombra de control. */
+html[data-entity] .shell.shell :is(.seg__btn.is-on, .eq-switch__knob) {
+  box-shadow: var(--cz-shadow-control);
+}
+html[data-entity] .shell.shell .eq-day.is-on {
+  box-shadow: none;
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
+/* Pie de las cifras (Dinero del evento): dos datos cortos; se leen completos. */
+html[data-entity] .shell.shell .fstrip__sub {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+
+@media (max-width: 768px) {
+  /* Proveedor de la OC: nombre arriba y rubro abajo, como un renglón de iOS (el toque de 44 lo había puesto en fila). */
+  html[data-entity] .shell.shell .oc-vendor {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    width: 100%;
+    text-align: left;
+  }
+  html[data-entity] .shell.shell .oc-vendor > * {
+    max-width: 100%;
+  }
+
+  /* Pestañas del evento: el segmentado llena el ancho, sin cola gris. */
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop.event-tabs__desktop {
+    display: flex;
+    width: 100%;
+  }
+  html[data-entity] .ev-detail .event-tabs .tab-bar.event-tabs__desktop .tab-bar__btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+/* Interruptores: encendido en el azul del sistema con perilla blanca (NSSwitch). El negro se leía como apagado. */
+html[data-entity] .shell.shell :is(.eq-switch-row.is-on, .eq-mini-switch.is-on) .eq-switch {
+  background: var(--mac-accent);
+  border-color: var(--mac-accent);
+}
+html[data-entity] .shell.shell :is(.eq-switch-row.is-on, .eq-mini-switch.is-on) .eq-switch__knob {
+  background: #fff;
+}
+
+/* Buscador en teléfono: la lista ocupa el alto de la pantalla, pero los renglones van arriba, juntos. */
+html[data-entity] .shell.shell .topbar-search__results {
+  align-content: start;
+}
+
+/* El campo del buscador va dentro de su píldora, que ya enseña el foco: sin segundo marco cuadrado adentro. */
+html[data-entity] .shell.shell .topbar-search__input:focus-visible {
+  outline: none;
+}

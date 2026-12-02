@@ -30,7 +30,8 @@ const FOTO = Buffer.from(
 );
 const SOLO = process.env.CAP_SOLO ? new Set(process.env.CAP_SOLO.split(',')) : null;
 
-export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANADA' }[] = [
+type Estado = (page: import('@playwright/test').Page, phone: boolean) => Promise<void>;
+export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANADA'; sinSesion?: boolean; estado?: Estado }[] = [
   { clave: 'inicio', ruta: '/dashboard' },
   { clave: 'inicio-auditorio', ruta: '/dashboard', entidad: 'EXPLANADA' },
   { clave: 'finanzas', ruta: '/finanzas' },
@@ -46,6 +47,48 @@ export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANA
   { clave: 'boletera', ruta: '/ticketing' },
   { clave: 'studio', ruta: '/studio' },
   { clave: 'usuarios', ruta: '/users' },
+  // Segunda vuelta: lo que no se veía en la primera (pestañas internas, entrada, avisos, estados abiertos).
+  { clave: 'login', ruta: '/login', sinSesion: true },
+  { clave: 'eventos-pasados', ruta: '/events?scope=past' },
+  { clave: 'ev-formatos', ruta: '/events/evt-rich-1?tab=checklists' },
+  { clave: 'ev-tareas', ruta: '/events/evt-rich-1?tab=tasks' },
+  { clave: 'ev-archivos', ruta: '/events/evt-rich-1?tab=files' },
+  { clave: 'ev-testigos', ruta: '/events/evt-rich-1?tab=testigos' },
+  { clave: 'ev-finanzas', ruta: '/events/evt-rich-1?tab=finance' },
+  { clave: 'ev-ordenes', ruta: '/events/evt-rich-1?tab=ocs' },
+  { clave: 'ev-patrocinios', ruta: '/events/evt-rich-1?tab=sponsors' },
+  { clave: 'ev-campana', ruta: '/events/evt-rich-1?tab=campaign' },
+  { clave: 'ev-boletera', ruta: '/events/evt-rich-1?tab=ticketing' },
+  { clave: 'avisos', ruta: '/notifications' },
+  { clave: 'anticipos', ruta: '/advances' },
+  { clave: 'ajustes', ruta: '/settings' },
+  { clave: 'eventos-auditorio', ruta: '/events', entidad: 'EXPLANADA' },
+  { clave: 'evento-auditorio', ruta: '/events/evt-rich-1', entidad: 'EXPLANADA' },
+  {
+    clave: 'menu-crear',
+    ruta: '/dashboard',
+    estado: async (page) => {
+      await page.locator('.qc__btn').first().click();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    clave: 'buscar',
+    ruta: '/dashboard',
+    estado: async (page) => {
+      await page.keyboard.press('Control+k');
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    clave: 'menu-mas',
+    ruta: '/dashboard',
+    estado: async (page, phone) => {
+      if (phone) await page.locator('.bnav a, .bnav button').last().click();
+      else await page.locator('.account, .user-chip').first().click();
+      await page.waitForTimeout(400);
+    },
+  },
 ];
 
 const VIEWPORTS = [
@@ -62,6 +105,8 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
     const r = el.getBoundingClientRect();
     // 1×1 es texto solo para lector de pantalla (sr-only): no se ve, no se califica.
     if (r.width <= 1 || r.height <= 1 || r.bottom < 0 || r.top > vh * 2 || r.right < 0 || r.left > vw) return false;
+    // Lo que vive dentro de un <details> cerrado (menús «…») no se pinta aunque su estilo diga lo contrario.
+    if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ contentVisibilityAuto: true })) return false;
     const cs = getComputedStyle(el);
     return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
   };
@@ -111,14 +156,24 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
       const key = r.endsWith('%') || v >= Math.min(rect.width, rect.height) / 2 - 0.5 ? 'pill' : String(Math.round(v));
       note(radii, key, el);
     }
-    if (cs.boxShadow !== 'none') note(shadows, cs.boxShadow.replace(/rgba?\([^)]*\)/g, 'c'), el);
+    // Sombras son elevación. Un anillo sin desenfoque (filo de 0.5 px, anillo de foco, línea interior) es un borde.
+    if (cs.boxShadow !== 'none') {
+      const key = cs.boxShadow.replace(/rgba?\([^)]*\)/g, 'c');
+      const elevates = key.split(/,\s*(?=c )/).some((l) => {
+        const n = l.replace('inset', '').trim().split(/\s+/).slice(1).map(parseFloat);
+        return (n[2] || 0) > 0;
+      });
+      if (elevates) note(shadows, key, el);
+    }
     const durs = cs.transitionDuration.split(',').map((d) => parseFloat(d) * (d.includes('ms') ? 1 : 1000));
     const max = Math.max(...durs, 0);
     if (max > 0) note(motion, String(max), el);
     if (el.tagName.toLowerCase() === 'svg') {
       const rect = el.getBoundingClientRect();
       if (rect.width <= 32 && rect.height <= 32 && !el.closest('.sidebar-brand, .brand, [class*="logo"]')) {
-        note(iconSizes, String(Math.round(rect.width)), el);
+        // Tamaño de caja (sin la rotación del «+» que gira a «×» al abrir el menú).
+        const w = px(cs.width);
+        note(iconSizes, String(Math.round(Number.isFinite(w) && w > 0 ? w : rect.width)), el);
         // Grosor visible en pantalla, redondeado a 0.25 px: trazo × tamaño pintado ÷ rejilla del dibujo (o tal cual si
         // no escala). Los cuadros de color de los módulos (icono con fondo) son otra familia.
         const stroked = Array.from(el.querySelectorAll('path, line, circle, rect, polyline, polygon, ellipse')).find(
@@ -199,7 +254,7 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
   for (let n = walker.nextNode(); n && lines.length < 1500; n = walker.nextNode()) {
     const el = n.parentElement;
     if (!el || !(n.textContent || '').trim() || el.closest(PAPER) || !visible(el)) continue;
-    if (el.closest('.bnav, .topbar, [role=dialog], [role=menu], .sr-only')) continue;
+    if (el.closest('.bnav, .topbar, [role=dialog], [role=menu], .sr-only, [inert]')) continue;
     const range = document.createRange();
     range.selectNodeContents(n);
     for (const raw of Array.from(range.getClientRects())) {
@@ -306,17 +361,28 @@ for (const mod of MODULOS) {
           /* nada */
         }
       }, entity);
-      await context.addCookies([
+      if (!mod.sinSesion) await context.addCookies([
         { name: 'arta_session', value: '1', domain: host, path: '/' },
         { name: 'arta_csrf', value: 'e2e-csrf-token', domain: host, path: '/' },
       ]);
-      await mockApi(page, { ...RICH_STUBS, '/auth/me': { user: RICH_USER } });
+      await mockApi(page, mod.sinSesion ? {} : { ...RICH_STUBS, '/auth/me': { user: RICH_USER } });
       // Sin la API no hay fotos subidas: una foto oscura de relleno, como la portada real de un evento.
       await page.route('**/uploads/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: FOTO }));
       await page.goto(`http://${host}:${PORT}${mod.ruta}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await settle(page);
       await hideDevBadge(page);
+      if (mod.estado) await mod.estado(page, phone).catch((e) => console.log(`${stem}: estado sin abrir (${String(e).slice(0, 80)})`));
       // Sin animaciones a medias en la captura.
+      // Lo que entra con animación (menús, buscador) se termina antes de medir: si no, se mide a media opacidad.
+      await page.evaluate(() =>
+        document.getAnimations().forEach((a) => {
+          try {
+            if (a.effect?.getTiming().iterations !== Infinity) a.finish();
+          } catch {
+            /* nada */
+          }
+        }),
+      );
       await page.addStyleTag({ content: '*,*::before,*::after{animation-play-state:paused!important}' });
       await page.screenshot({ path: join(OUT, `${stem}.png`) });
       const audit = clean(await page.evaluate(domAudit));

@@ -401,7 +401,7 @@ export function EventWitnessPanel({ eventId, closed, canEdit, flash, lead }: Pro
                     <div className="wt-card__head">
                       {!isImage ? <MediumIcon medium={row.medium} /> : null}
                       <div className="wt-card__copy">
-                        <h4 className="wt-card__title">{row.title}</h4>
+                        <h3 className="wt-card__title">{row.title}</h3>
                         <p className="wt-card__meta">
                           {[filter === 'all' ? MEDIUM_LABEL[row.medium] ?? row.medium : null, dayLabel(row.publishedAt), row.createdBy?.fullName]
                             .filter(Boolean)
