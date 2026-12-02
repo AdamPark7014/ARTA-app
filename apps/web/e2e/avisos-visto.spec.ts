@@ -42,7 +42,7 @@ test.describe('Acuse de visto', () => {
       '/notifications/seen': seen.stub,
     });
     await page.goto('/dashboard');
-    const bell = page.getByRole('button', { name: /Avisos \(2 sin leer\)/ });
+    const bell = page.getByRole('button', { name: /Avisos, 2 sin leer/ });
     await expect(bell).toBeVisible();
     // Solo cargar el panel, con la campana cerrada, no marca nada.
     await page.waitForTimeout(400);
@@ -81,7 +81,7 @@ test.describe('Acuse de visto', () => {
       },
     });
     await page.goto('/dashboard');
-    const bell = page.getByRole('button', { name: /Avisos \(1 sin leer\)/ });
+    const bell = page.getByRole('button', { name: /Avisos, 1 sin leer/ });
     await bell.click();
     await expect.poll(() => calls.length).toBe(1);
     await page.waitForTimeout(100);
