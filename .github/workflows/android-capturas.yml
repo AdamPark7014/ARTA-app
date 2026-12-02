@@ -1,4 +1,4 @@
-name: Android · capturas de la entrada y la cartelera
+name: Android · capturas de la entrada, la cartelera y las pestañas
 
 # Para mirar la app antes de subirla a Play, sin emulador local. Sin cuenta ni secretos: la entrada y
 # la cartelera pública traen datos reales de producción. Se lanza a mano; las capturas quedan como artefacto.
@@ -40,6 +40,21 @@ jobs:
           disable-animations: false
           working-directory: apps/mobile-native/android
           script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas"
+      # La descarga de artefactos no siempre está a la mano: cada captura también va al log (JPEG, base64).
+      - name: Capturas en el log (vista previa)
+        if: always()
+        working-directory: .
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          for f in "$RUNNER_TEMP"/capturas/*.png; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f" .png)
+            convert "$f" -resize 540x -quality 70 "/tmp/$n.jpg"
+            echo "=====CAPTURA-INICIO $n"
+            base64 -w 0 "/tmp/$n.jpg" | fold -w 4000
+            echo
+            echo "=====CAPTURA-FIN $n"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

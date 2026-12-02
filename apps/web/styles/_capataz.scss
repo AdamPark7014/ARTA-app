@@ -1115,3 +1115,15 @@ html[data-entity] .shell.shell .topbar-search__input:focus-visible {
     background: var(--card-bg);
   }
 }
+
+/* §27 · Teléfono: el título que aparece en la barra al bajar va en el lugar de la marca, a la
+   derecha del botón de menú (antes empezaba en el borde y se encimaba con él). */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell.shell .topbar-left > .nav-toggle ~ h1 {
+    left: 48px;
+    max-width: calc(100% - 48px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

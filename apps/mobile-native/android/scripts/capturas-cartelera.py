@@ -117,4 +117,20 @@ if punto:
 else:
     # Sin shows a la venta no hay detalle que capturar; la entrada y la cartelera ya salieron.
     print('sin shows en la cartelera: se omite 04-show', flush=True)
+
+# App por dentro con datos de muestra (modo demo, sin cuenta): cada pestaña de abajo y la campana,
+# para revisarlas junto al panel web en teléfono (capataz §2d).
+DEMO = [
+    ('10-inicio', 'home'),
+    ('11-eventos', 'events'),
+    ('12-tareas', 'tasks'),
+    ('13-chat', 'chats'),
+    ('14-mas', 'more'),
+    ('15-avisos', 'notifications'),
+    ('16-aprobaciones', 'approvals'),
+]
+for nombre, tab in DEMO:
+    shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', 'arta_demo_tab', tab, check=False)
+    time.sleep(9)
+    captura(nombre)
 print('listo', SALIDA, flush=True)
