@@ -36,7 +36,7 @@ enum NoticeWeb {
     }
 
     /// Un trozo del mosaico blanco del historial dentro de la lista: el primero redondea arriba y el último abajo.
-    static func slice(first: Bool, last: Bool) -> some View {
+    @MainActor static func slice(first: Bool, last: Bool) -> some View {
         UnevenRoundedRectangle(
             topLeadingRadius: first ? 14 : 0,
             bottomLeadingRadius: last ? 14 : 0,
