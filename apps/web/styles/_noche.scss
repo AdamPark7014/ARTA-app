@@ -164,13 +164,72 @@
 
 /* ── La entrada: de noche, con un show de verdad detrás ──────────────────── */
 
+/* La foto arriba y el texto abajo sobre negro liso: nada de texto encima de la foto (regla R9). */
 .lg--arta .lg-brand {
-  background:
-    linear-gradient(180deg, rgba(12, 12, 13, 0.62), rgba(12, 12, 13, 0.28) 32%, rgba(12, 12, 13, 0.74) 60%, rgba(12, 12, 13, 0.94)),
-    url('/brand/login-show.jpg') center / cover,
-    #0c0c0d;
+  --lg-orilla: max(56px, 4.5vw);
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  /* sin overflow: hidden, aquí nada se sale (el brillo va apagado) */
+  overflow: visible;
+  background: #0c0c0d;
   color: #f7f6f3;
   border-right: 0;
+}
+
+.lg--arta .lg-brand__photo {
+  flex: 1 1 auto;
+  min-height: 280px;
+  background:
+    linear-gradient(180deg, rgba(12, 12, 13, 0.55), rgba(12, 12, 13, 0) 34%),
+    url('/brand/login-show.jpg') center 38% / cover,
+    #0c0c0d;
+}
+
+.lg--arta .lg-brand__top {
+  position: absolute;
+  top: 44px;
+  left: var(--lg-orilla);
+}
+
+.lg--arta .lg-brand__copy {
+  padding: 40px var(--lg-orilla) 0;
+}
+
+.lg--arta .lg-brand__links {
+  padding: 28px var(--lg-orilla) 36px;
+}
+
+/* Monitores grandes: el texto se acerca al centro para que la pantalla quede pareja y con tope. */
+@media (min-width: 2000px) {
+  .lg--arta .lg-brand {
+    align-items: flex-end;
+  }
+
+  .lg--arta .lg-brand__photo {
+    align-self: stretch;
+  }
+
+  .lg--arta .lg-brand__copy,
+  .lg--arta .lg-brand__links {
+    box-sizing: content-box;
+    width: 34rem;
+  }
+}
+
+@media (max-width: 900px) {
+  .lg--arta .lg-brand__photo {
+    min-height: 168px;
+  }
+
+  .lg--arta .lg-brand__top {
+    top: 24px;
+    left: 20px;
+  }
+
+  .lg--arta .lg-brand__copy {
+    padding: 20px 20px 24px;
+  }
 }
 
 .lg--arta .lg-brand__glow {
