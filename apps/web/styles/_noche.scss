@@ -193,11 +193,11 @@
 }
 
 .lg--arta .lg-brand__copy {
-  padding: 40px var(--lg-orilla) 0;
+  padding: 64px var(--lg-orilla) 0;
 }
 
 .lg--arta .lg-brand__links {
-  padding: 28px var(--lg-orilla) 36px;
+  padding: 64px var(--lg-orilla) 36px;
 }
 
 /* Monitores grandes: el texto se acerca al centro para que la pantalla quede pareja y con tope. */
@@ -229,6 +229,12 @@
 
   .lg--arta .lg-brand__copy {
     padding: 20px 20px 24px;
+  }
+
+  /* aire entre la marca y el formulario (canon de sitio: 64 o más) */
+  .lg--arta + .lg-main,
+  .lg--arta .lg-main {
+    padding-top: 64px;
   }
 }
 
