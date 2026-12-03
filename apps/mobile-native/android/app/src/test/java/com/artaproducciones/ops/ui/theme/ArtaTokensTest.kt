@@ -31,24 +31,25 @@ class ArtaTokensTest {
         assertTrue(ArtaTokens.AUDITORIO.isDark)
     }
 
+    // Paleta macOS (02-12-2026): gris claro de Apple con acento azul; Auditorio en gris grafito.
     @Test
-    fun artaIsPaperAndInkWithPills() {
+    fun artaIsAppleLightWithBlueAccent() {
         val t = ArtaTokens.ARTA
-        assertEquals(Color(0xFFF7F6F3), t.bg)
-        assertEquals(Color(0xFF0C0C0D), t.accent)
+        assertEquals(Color(0xFFF5F5F7), t.bg)
+        assertEquals(Color(0xFF006AD6), t.accent)
         assertEquals(Color.White, t.onAccent)
         assertNull(t.controlRadius)
-        assertEquals(16f, t.cardRadius.value)
+        assertEquals(14f, t.cardRadius.value)
     }
 
     @Test
-    fun auditorioIsDarkSilverAndStraight() {
+    fun auditorioIsGraphiteWithBlueAccent() {
         val t = ArtaTokens.AUDITORIO
-        assertEquals(Color(0xFF08080A), t.bg)
-        assertEquals(Color(0xFFC7CCD4), t.accent)
+        assertEquals(Color(0xFF1C1C1E), t.bg)
+        assertEquals(Color(0xFF0A84FF), t.accent)
         assertEquals(Color(0xFF0A0A0B), t.onAccent)
-        assertEquals(4f, t.controlRadius?.value)
-        assertEquals(6f, t.cardRadius.value)
+        assertNull(t.controlRadius)
+        assertEquals(14f, t.cardRadius.value)
     }
 
     @Test

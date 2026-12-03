@@ -124,6 +124,8 @@ dependencies {
     implementation(composeBom)
 
     implementation("androidx.core:core-ktx:1.17.0")
+    // Orientación de las fotos de cámara: la versión de androidx corrige errores de la de la plataforma.
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("com.google.android.material:material:1.12.0")

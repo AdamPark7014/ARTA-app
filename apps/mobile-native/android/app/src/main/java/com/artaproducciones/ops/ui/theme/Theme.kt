@@ -123,10 +123,11 @@ data class ArtaTokens(
             tertiary = Color(0xFF6E6E73),
             line = Color(0x14000000),
             lineStrong = Color(0x24000000),
-            accent = Color(0xFF0071E3),
-            accentBrush = SolidColor(Color(0xFF0071E3)),
+            // #0071E3 daba 4.3:1 sobre #f5f5f7: un punto más oscuro (mismo azul) para pasar AA, 4.8:1.
+            accent = Color(0xFF006AD6),
+            accentBrush = SolidColor(Color(0xFF006AD6)),
             onAccent = Color(0xFFFFFFFF),
-            accentSoft = Color(0x1A0071E3),
+            accentSoft = Color(0x1A006AD6),
             danger = Color(0xFFD70015),
             ok = Color(0xFF248A3D),
             warn = Color(0xFFC93400),
@@ -157,7 +158,9 @@ data class ArtaTokens(
             lineStrong = Color(0x24FFFFFF),
             accent = Color(0xFF0A84FF),
             accentBrush = SolidColor(Color(0xFF0A84FF)),
-            onAccent = Color(0xFFFFFFFF),
+            // Blanco sobre #0a84ff da 3.7:1 (no pasa AA); ningún azul pasa a la vez sobre el fondo oscuro y con
+            // texto blanco, así que el texto de los botones va casi negro: 5.4:1.
+            onAccent = Color(0xFF0A0A0B),
             accentSoft = Color(0x2E0A84FF),
             danger = Color(0xFFFF6961),
             ok = Color(0xFF30D158),
