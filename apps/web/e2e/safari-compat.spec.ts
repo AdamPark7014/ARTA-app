@@ -192,7 +192,15 @@ test.describe('Safari · visor de PDF', () => {
     );
 
     await page.goto('/events/evt-e2e-1?tab=files');
-    await page.getByRole('button', { name: 'Escribir encima' }).first().click();
+    await expect(page.getByText('contrato.pdf').first()).toBeVisible();
+    // En el teléfono (≤ 640 px) «Escribir encima» del PDF vive en el menú «⋯» del renglón.
+    const direct = page.getByRole('button', { name: 'Escribir encima' }).first();
+    if (await direct.isVisible()) {
+      await direct.click();
+    } else {
+      await page.getByRole('button', { name: 'Más acciones de contrato.pdf' }).click();
+      await page.getByRole('menuitem', { name: 'Escribir encima' }).click();
+    }
 
     await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/withResolvers/)).toHaveCount(0);
