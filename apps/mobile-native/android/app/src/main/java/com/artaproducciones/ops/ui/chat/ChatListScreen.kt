@@ -476,7 +476,7 @@ private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = 
                     Spacer(Modifier.width(Space.S))
                     Box(
                         Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 20.dp).clip(CircleShape)
-                            .background(if (c.muted) ArtaColors.Tertiary else Color(0xFF0071E3)).padding(horizontal = 6.dp),
+                            .background(if (c.muted) ArtaColors.Tertiary else Color(0xFF006AD6)).padding(horizontal = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(if (c.unreadCount > 99) "99+" else "${c.unreadCount}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))

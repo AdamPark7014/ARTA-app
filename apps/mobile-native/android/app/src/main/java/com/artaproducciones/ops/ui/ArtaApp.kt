@@ -823,8 +823,8 @@ private fun TabIcon(@Suppress("UNUSED_PARAMETER") selected: Boolean, @Suppress("
     Icon(outlined, contentDescription = null)
 }
 
-/** Azul del sistema del panel web (#0071E3). */
-private val TabBlue = Color(0xFF0071E3)
+/** Azul del sistema del panel web (#006AD6, el azul con contraste AA). */
+private val TabBlue = Color(0xFF006AD6)
 
 @Composable
 private fun TabLabel(text: String, selected: Boolean) {

@@ -7,7 +7,7 @@ import SwiftUI
 enum NoticeWeb {
     /// Cuántos caben en el mosaico de tinta antes de «Ver los N» (`INK_MAX` de la web).
     static let inkMax = 3
-    static let blue = Color(hex: 0x0071E3)
+    static let blue = Color(hex: 0x006AD6)
     static let inkLine = Color(hex: 0xFFFFFF, opacity: 0.16)
 
     private static let taskToDeliver: Set<String> = [

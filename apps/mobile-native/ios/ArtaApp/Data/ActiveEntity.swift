@@ -23,9 +23,9 @@ enum ArtaEntity: String, CaseIterable, Identifiable {
 
     var other: ArtaEntity { self == .arta ? .explanada : .arta }
 
-    /// Acento: el azul del sistema de Apple, el mismo del panel web (#0071e3 en claro, #0a84ff en
+    /// Acento: el azul del sistema de Apple, el mismo del panel web (#006ad6 en claro, con contraste AA, #0a84ff en
     /// oscuro). Solo para acción y estado. El resto de los tokens vive en `ArtaColor`.
-    var accent: Color { self == .arta ? Color(hex: 0x0071E3) : Color(hex: 0x0A84FF) }
+    var accent: Color { self == .arta ? Color(hex: 0x006AD6) : Color(hex: 0x0A84FF) }
 
     /// Tono profundo del acento (bordes). Mismos valores que Android.
     var accentDeep: Color { self == .arta ? Color(hex: 0x0064C8) : Color(hex: 0x3395FF) }

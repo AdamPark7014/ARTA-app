@@ -109,5 +109,5 @@ fun EntitySelector(modifier: Modifier = Modifier) {
     )
 }
 
-/** Azul del sistema del panel web (#0071E3), el mismo punto de la píldora en iOS. */
-private val SystemBlueChip = Color(0xFF0071E3)
+/** Azul del sistema del panel web (#006AD6, el azul con contraste AA), el mismo punto de la píldora en iOS. */
+private val SystemBlueChip = Color(0xFF006AD6)

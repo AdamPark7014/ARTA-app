@@ -14,7 +14,7 @@ enum ArtaAppearance {
         let tertiary = UIColor(hex: light ? 0x6E6E73 : 0xA8A8B0)
         let line = light ? UIColor(white: 0, alpha: 0.08) : UIColor(white: 1, alpha: 0.08)
         // Azul del sistema, el del panel web: acción, pestaña activa y avisos.
-        let accent = UIColor(hex: light ? 0x0071E3 : 0x0A84FF)
+        let accent = UIColor(hex: light ? 0x006AD6 : 0x0A84FF)
         let onAccent = UIColor.white
         let selectedTab = accent
 

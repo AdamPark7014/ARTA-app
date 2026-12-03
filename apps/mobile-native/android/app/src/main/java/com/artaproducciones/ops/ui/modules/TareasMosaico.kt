@@ -79,7 +79,7 @@ private class TaskState(val label: String, val color: Color, val plain: Boolean)
 @Composable
 private fun webState(t: TaskDto): TaskState? = when {
     t.status == "DONE" -> null
-    t.status == "PENDING_APPROVAL" -> TaskState("Por aprobar", Color(0xFF0071E3), false)
+    t.status == "PENDING_APPROVAL" -> TaskState("Por aprobar", Color(0xFF006AD6), false)
     t.status == "BLOCKED" -> TaskState("Bloqueada", Color(0xFFB25000), false)
     !t.rejectionNote.isNullOrBlank() && t.status == "OPEN" -> TaskState("Pidieron cambios", Color(0xFFB25000), false)
     t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> TaskState("Sin responsable", ArtaColors.Muted, false)
