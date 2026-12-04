@@ -180,7 +180,8 @@ export function ErrorState({
 
 /** Para la línea de abajo: los genéricos de servidor dicen qué hacer, no repiten «no pudimos cargar». */
 function humanLine(error: unknown): string {
-  const text = userMessage(error);
+  // useLoad ya guarda la frase lista (string): traducirla otra vez la volvía «Algo salió mal».
+  const text = typeof error === 'string' && error.trim() ? error : userMessage(error);
   if (/^No pudimos cargar esto|^No se pudo guardar/.test(text)) return 'Intenta de nuevo en un momento.';
   return text;
 }

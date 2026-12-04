@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.location
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -58,6 +59,8 @@ data class LocationUi(
  * El proceso puede nacer de la alarma o de un push, sin pantalla y con `Session` todavía cargando: lo que hace
  * falta entonces se lee de las preferencias, no de la sesión.
  */
+// Solo guarda applicationContext (vive lo que el proceso): no fuga ninguna Activity.
+@SuppressLint("StaticFieldLeak")
 object LocationTracker {
     private var demoApp: Context? = null
 

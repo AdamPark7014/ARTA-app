@@ -47,7 +47,8 @@ class DueDateTest {
     fun bucketsFollowTheLocalDay() {
         val task = TaskDto(id = "t", dueAt = "2026-11-08T01:00:00.000Z")
         assertEquals(DueBucket.TODAY, task.bucket(today, puebla))
-        assertEquals(DueBucket.TOMORROW, task.bucket(today, ZoneOffset.UTC))
+        // En UTC ya es el día siguiente; como en la web, mañana cae en «Esta semana».
+        assertEquals(DueBucket.WEEK, task.bucket(today, ZoneOffset.UTC))
         assertEquals(DueBucket.OVERDUE, task.bucket(LocalDate.of(2026, 11, 8), puebla))
         assertEquals(DueBucket.DONE, task.copy(status = "DONE").bucket(today, puebla))
         assertEquals(DueBucket.NONE, task.copy(dueAt = null).bucket(today, puebla))

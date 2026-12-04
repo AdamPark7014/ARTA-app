@@ -137,9 +137,11 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
     async function uploadXlsx(localName: string) {
       const filePath = path.join(TPL_DIR, localName);
       expect(fs.existsSync(filePath), `Missing template ${localName}`).toBeTruthy();
-      const input = page.locator('label:has-text("Subir archivo") input[type="file"]');
-      await input.setInputFiles(filePath);
-      await expect(page.locator('.hub-list .hub-item', { hasText: localName })).toBeVisible();
+      // «Subir archivo» es un botón que abre el selector (con lista vacía dice «Subir el primer archivo»).
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: /^Subir (archivo|el primer archivo)$/ }).first().click();
+      await (await chooser).setFiles(filePath);
+      await expect(page.locator('.hub-item', { hasText: localName }).first()).toBeVisible();
       return filePath;
     }
 
@@ -190,7 +192,7 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
     const corrRow = page.locator('.hub-item', { hasText: 'CORRIDA_BASE.xlsx' }).first();
     await corrRow.getByRole('button', { name: /Ver|Ver \/ Editar/ }).click();
   // Solo hay un editor montado a la vez; desplazar para que filas 13–35 queden visibles
-  const corridaEditor = page.locator('.surface .sheet-editor').first();
+  const corridaEditor = page.locator('.sheet-editor').first();
   await expect(corridaEditor).toBeVisible();
   await page.getByLabel('Celda D34', { exact: true }).scrollIntoViewIfNeeded();
   await corridaEditor.screenshot({ path: path.join(OUT_DIR, 'corrida.png'), animations: 'disabled' });
@@ -213,8 +215,8 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
     expect(pendRows.flat().some((cell) => String(cell).toUpperCase().includes('PENDONES'))).toBeTruthy();
     const pendRow = page.locator('.hub-item', { hasText: 'DISTRIBUCION_PENDONES.xlsx' }).first();
     await pendRow.getByRole('button', { name: /Ver|Ver \/ Editar/ }).click();
-  await expect(page.locator('.surface .sheet-editor').first()).toBeVisible();
-  await page.locator('.surface .sheet-editor').first().screenshot({ path: path.join(OUT_DIR, 'pendones.png'), animations: 'disabled' });
+  await expect(page.locator('.sheet-editor').first()).toBeVisible();
+  await page.locator('.sheet-editor').first().screenshot({ path: path.join(OUT_DIR, 'pendones.png'), animations: 'disabled' });
   await testInfo.attach('pendones.png', { path: path.join(OUT_DIR, 'pendones.png') });
   await page.getByRole('button', { name: 'Cerrar' }).first().click();
 
@@ -226,8 +228,8 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
     expect(ocRows.flat().some((cell) => String(cell).toUpperCase().includes('ORDEN') || String(cell).toUpperCase().includes('COMPRA'))).toBeTruthy();
     const ocRow = page.locator('.hub-item', { hasText: 'ORDEN_DE_COMPRA.xlsx' }).first();
     await ocRow.getByRole('button', { name: /Ver|Ver \/ Editar/ }).click();
-  await expect(page.locator('.surface .sheet-editor').first()).toBeVisible();
-  await page.locator('.surface .sheet-editor').first().screenshot({ path: path.join(OUT_DIR, 'oc.png'), animations: 'disabled' });
+  await expect(page.locator('.sheet-editor').first()).toBeVisible();
+  await page.locator('.sheet-editor').first().screenshot({ path: path.join(OUT_DIR, 'oc.png'), animations: 'disabled' });
   await testInfo.attach('oc.png', { path: path.join(OUT_DIR, 'oc.png') });
   await page.getByRole('button', { name: 'Cerrar' }).first().click();
 
@@ -240,7 +242,7 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
       await corrRow.getByRole('button', { name: /Ver \/ Editar/ }).click();
     }
   }
-  await expect(page.locator('.surface .sheet-editor').first()).toBeVisible();
+  await expect(page.locator('.sheet-editor').first()).toBeVisible();
   await expect(page.getByLabel('Celda D13', { exact: true })).toHaveValue(/\$?\s*720,600\.00/);
   await expect(page.getByLabel('Celda D16', { exact: true })).toHaveValue(/\$?\s*14,412\.00/);
   await expect(page.getByLabel('Celda D17', { exact: true })).toHaveValue(/\$?\s*57,648\.00/);
@@ -253,7 +255,7 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
   // Excel: edición y recálculo (crear una suma simple propia para validar HF)
   // Reabre Campaña y entra a edición explícita
   await campRow.getByRole('button', { name: /^Editar$/ }).click();
-    const editor = page.locator('.surface .sheet-editor').first();
+    const editor = page.locator('.sheet-editor').first();
     await expect(editor).toBeVisible();
   // Si aparece la guía inicial, ciérrala para no tapar controles
   const coachDismiss = page.locator('.editor-coach__dismiss');
@@ -326,7 +328,7 @@ test.describe('Stack real: Excel + Word con archivos reales', () => {
     // Visor puro del mismo archivo
     await page.getByRole('button', { name: 'Cerrar' }).first().click();
     await campRow.getByRole('button', { name: /Ver|Ver \/ Editar/ }).click();
-    const viewer = page.locator('.surface .sheet-editor').first();
+    const viewer = page.locator('.sheet-editor').first();
     await expect(viewer).toBeVisible();
     await viewer.screenshot({ path: path.join(OUT_DIR, 'visor-excel.png'), animations: 'disabled' });
     await testInfo.attach('visor-excel.png', { path: path.join(OUT_DIR, 'visor-excel.png') });

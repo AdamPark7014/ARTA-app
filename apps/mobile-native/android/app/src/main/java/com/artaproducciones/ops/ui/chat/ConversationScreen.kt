@@ -475,7 +475,10 @@ fun ConversationScreen(
             vm.clearFocus()
         }
     }
-    val nearTop = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= rows.size - 5 } == true
+    // derivedStateOf: el desplazamiento cambia en cada cuadro; solo recompone cuando nearTop cambia de valor.
+    val nearTop by remember(rows) {
+        derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= rows.size - 5 } == true }
+    }
     LaunchedEffect(nearTop, rows.size) { if (nearTop && rows.isNotEmpty()) vm.loadOlder() }
 
     val channel = state.channel
@@ -730,7 +733,8 @@ fun ConversationScreen(
                         }
                     }
                 }
-                val showJump = messages.isNotEmpty() && (listState.firstVisibleItemIndex > 3 || state.hasNewer)
+                val pastThird by remember { derivedStateOf { listState.firstVisibleItemIndex > 3 } }
+                val showJump = messages.isNotEmpty() && (pastThird || state.hasNewer)
                 if (showJump) {
                     Surface(
                         color = ArtaColors.Surface2,

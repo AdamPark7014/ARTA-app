@@ -51,7 +51,7 @@ import java.util.Locale
 private val NoticeInk = Color(0xFF1D1D1F)
 private val NoticeInkMuted = Color(0xFFB7B7BC)
 private val NoticeInkLine = Color(0x29FFFFFF)
-private val NoticeBlue = Color(0xFF0071E3)
+private val NoticeBlue = Color(0xFF006AD6)
 private val NoticeGroup = Color(0xFF515154)
 
 /** Cuántos caben en el mosaico de tinta antes de «Ver los N» (`INK_MAX` de la web). */

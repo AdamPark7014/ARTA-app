@@ -546,12 +546,22 @@ body.sa-lock {
   }
 }
 
+/* La foto como un plano a la derecha, con orillas limpias: el texto queda sobre negro liso. */
 .sa-hero__photos {
   position: absolute;
-  inset: 0 0 0 34%;
+  inset: 0 0 0 calc(48% + var(--gutter) + 24px);
   z-index: -2;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%);
-  mask-image: linear-gradient(90deg, transparent, #000 34%);
+}
+
+/* Orilla de arriba marcada con un filo de luz: la foto no se deslava contra el negro de la barra. */
+.sa-hero__photos::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
 }
 
 .sa-hero__photo {
@@ -575,7 +585,8 @@ body.sa-lock {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(12, 12, 13, 0.5), rgba(12, 12, 13, 0) 16%, rgba(12, 12, 13, 0) 76%, var(--ink));
+  /* La foto ya no queda bajo el texto: sin velos, con orillas limpias. */
+  background: none;
   pointer-events: none;
 }
 
@@ -1452,10 +1463,11 @@ body.sa-lock {
 
 .sa-pagehead__img {
   display: block;
-  width: calc(100% - 2 * var(--gutter));
+  /* Tope de 2560: en un ultrawide la foto no se estira más allá de su resolución en retina. */
+  width: min(calc(100% - 2 * var(--gutter)), 2560px);
   height: auto;
   aspect-ratio: 3 / 1;
-  margin: clamp(28px, round(3.4vw, 4px), 44px) var(--gutter) 0;
+  margin: clamp(28px, round(3.4vw, 4px), 44px) auto 0;
   object-fit: cover;
   border-radius: 22px;
   filter: var(--photo);
@@ -2109,8 +2121,8 @@ body.sa-lock {
   width: min(100%, 520px);
   aspect-ratio: 4 / 5;
   overflow: hidden;
-  /* El arco de las letras de la marca. */
-  border-radius: 999px 999px var(--radius-lg) var(--radius-lg);
+  /* Marco recto con el radio del sitio: con el arco las esquinas de arriba quedaban del color del fondo. */
+  border-radius: var(--radius-lg);
   background: var(--ink);
 }
 
@@ -3766,8 +3778,8 @@ body.sa-lock {
 
   .sa-hero__photos {
     inset: 44% 0 0;
-    -webkit-mask-image: linear-gradient(180deg, transparent, #000 34%);
-    mask-image: linear-gradient(180deg, transparent, #000 34%);
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .sa-hero__copy {

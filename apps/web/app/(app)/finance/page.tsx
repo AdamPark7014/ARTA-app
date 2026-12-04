@@ -64,7 +64,12 @@ const hasRun = (r: FinanceRow) => r.income > 0 || r.expense > 0;
 export default function FinancePage() {
   const { entity, user } = useUser();
   const router = useRouter();
-  const load = useLoad(() => api<FinanceAnalytics>(`/analytics/finance?entity=${entity}`), [entity]);
+  // Sin permiso de corrida no se pide nada: se dice claro en vez de «Algo salió mal».
+  const canView = !!user && userHasPermission(user.roleKey, user.permissions, ['corrida.view', 'everything']);
+  const load = useLoad(
+    () => (canView ? api<FinanceAnalytics>(`/analytics/finance?entity=${entity}`) : Promise.resolve(null)),
+    [entity, canView],
+  );
   const data = load.status === 'ok' ? load.data ?? null : null;
   const [q, setQ] = useState('');
   const [onlyLoss, setOnlyLoss] = useState(false);
@@ -163,11 +168,18 @@ export default function FinancePage() {
           </>
         ) : null}
 
+        {user && !canView ? (
+          <ErrorState
+            title="No tienes acceso a Corridas"
+            detail="Las corridas las ven dirección y administración. Pídele acceso a dirección si lo necesitas."
+          />
+        ) : null}
+
         {load.status === 'error' ? (
           <ErrorState title="No pudimos cargar las corridas" error={load.error} onRetry={load.reload} />
         ) : null}
 
-        {load.status === 'empty' || (data && !all.length) ? (
+        {canView && (load.status === 'empty' || (data && !all.length)) ? (
           <div className="surface fin-empty">
             <EmptyLite icon="≡" title="Aún no hay corridas" text="Se llenan dentro de cada evento, en la pestaña Corrida.">
               <Link className="btn" href="/events?scope=active">

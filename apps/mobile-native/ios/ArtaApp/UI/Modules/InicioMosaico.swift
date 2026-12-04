@@ -9,7 +9,7 @@ enum HomeInk {
     static let ink = Color(hex: 0x1F1F22)
     static let muted = Color(hex: 0xFFFFFF, opacity: 0.7)
     static let track = Color(hex: 0xFFFFFF, opacity: 0.2)
-    static let blue = Color(hex: 0x0071E3)
+    static let blue = Color(hex: 0x006AD6)
 }
 
 enum HomeText {

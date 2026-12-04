@@ -96,7 +96,8 @@ class WebModulesTest {
         assertTrue("/ubicacion" in paths("dir_general"))
         assertTrue("/ubicacion" in paths("super_admin"))
         assertTrue("/ubicacion" in paths("dir_general", "EXPLANADA"))
-        assertEquals("Ubicación del equipo", menu("dir_general").first { it.path == "/ubicacion" }.label)
+        // En Más dice «Ubicación» con «Equipo» debajo (MoreScreen.kt).
+        assertEquals("Ubicación", menu("dir_general").first { it.path == "/ubicacion" }.label)
         assertFalse("/ubicacion" in paths("dir_adjunta"))
         assertFalse("/ubicacion" in paths("compras"))
         // Ni con permisos extra: es dato sensible.

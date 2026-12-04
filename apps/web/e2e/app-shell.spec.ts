@@ -52,22 +52,26 @@ test.describe('App shell', () => {
   test('el buscador del sidebar alcanza las vistas de portafolio ocultas', async ({
     page,
     baseURL,
+    isMobile,
   }) => {
     await seedSession(page, baseURL!);
     await mockAuthenticatedApi(page);
 
     await page.goto('/dashboard');
-    await openMenu(page);
-
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
-    await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
+    // En teléfono el menú es un cajón modal: mientras está abierto la barra de arriba queda inerte
+    // (Safari lo respeta), así que ahí se busca con el cajón cerrado.
+    if (!isMobile) {
+      await openMenu(page);
+      await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
+    }
 
     await page.getByLabel('Buscar en ARTA').fill('corrida');
 
     const results = page.getByRole('listbox', { name: 'Resultados' });
     await expect(results.getByRole('option', { name: /Corridas/ })).toBeVisible();
     // El menú no se mueve mientras se busca.
-    await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
+    if (!isMobile) await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
 
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/finance/);

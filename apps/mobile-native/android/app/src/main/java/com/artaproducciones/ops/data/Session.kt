@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.LoginBody
@@ -21,6 +22,8 @@ import org.json.JSONObject
 import retrofit2.HttpException
 
 /** Sesión de la app: quién entró y el ciclo login → push/socket → logout. */
+// Solo guarda applicationContext (vive lo que el proceso): no fuga ninguna Activity.
+@SuppressLint("StaticFieldLeak")
 object Session {
     sealed interface State {
         data object Loading : State

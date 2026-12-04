@@ -51,7 +51,7 @@ import kotlin.math.roundToInt
 private val HeroInk = Color(0xFF1F1F22)
 private val HeroMuted = Color(0xB3FFFFFF)
 private val HeroTrack = Color(0x33FFFFFF)
-private val SystemBlue = Color(0xFF0071E3)
+private val SystemBlue = Color(0xFF006AD6)
 
 private val DATE_LONG = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES_MX)
 private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", ES_MX)

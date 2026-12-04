@@ -72,9 +72,10 @@ enum ArtaColor {
     /// Para rellenos de botones y estados se usa `accentFill` (en Auditorio, el degradado plata).
     static var accent: Color { EntityContext.entity.accent }
     /// Fondo tenue del acento (menciones, reacciones propias, avisos).
-    static var accentSoft: Color { light ? Color(hex: 0x0071E3, opacity: 0.10) : Color(hex: 0x0A84FF, opacity: 0.18) }
+    static var accentSoft: Color { light ? Color(hex: 0x006AD6, opacity: 0.10) : Color(hex: 0x0A84FF, opacity: 0.18) }
     /// Texto e íconos sobre el acento.
-    static var onAccent: Color { Color(hex: 0xFFFFFF) }
+    // Blanco sobre #0a84ff (Auditorio, oscuro) da 3.7:1: ahí el texto de los botones va casi negro (5.4:1), igual que en Android.
+    static var onAccent: Color { light ? Color(hex: 0xFFFFFF) : Color(hex: 0x0A0A0B) }
     /// Tono profundo del acento (bordes).
     static var accentDeep: Color { EntityContext.entity.accentDeep }
 

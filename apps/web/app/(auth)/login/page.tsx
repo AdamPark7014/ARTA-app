@@ -194,8 +194,9 @@ function LoginForm() {
 
   return (
     <div className={`lg ${isAudi ? 'lg--audi' : 'lg--arta'}`}>
-      <aside className="lg-brand">
+      <div className="lg-brand">
         <div className="lg-brand__glow" aria-hidden />
+        {isAudi ? null : <div className="lg-brand__photo" aria-hidden />}
         <div className="lg-brand__top">
           {isAudi ? (
             <div className="login-wordmark lg-wordmark" role="img" aria-label="Explanada · Auditorio Arema">
@@ -228,7 +229,7 @@ function LoginForm() {
           <a href={links.arta}>Panel Arta</a>
           <a href={links.audi}>Panel Auditorio</a>
         </nav>
-      </aside>
+      </div>
 
       <main className="lg-main">
         <div className="lg-card">
@@ -367,9 +368,10 @@ function LoginForm() {
 function LoginFallback() {
   return (
     <div className="lg lg--arta">
-      <aside className="lg-brand" aria-hidden>
+      <div className="lg-brand" aria-hidden>
         <div className="lg-brand__glow" />
-      </aside>
+        <div className="lg-brand__photo" />
+      </div>
       <main className="lg-main">
         <div className="lg-card">
           <LoadingBlock rows={4} label="Preparando acceso…" />
