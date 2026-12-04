@@ -7,11 +7,12 @@
 - **Producción:** `1b1228a` desplegado el 2026-12-04 ~18:20 UTC con `ARTA_DEPLOY_MAX_DISK=87 bash deploy/update.sh --no-pull`
   (disco 85 % antes, 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` y `/api/ready` 200, ícono
   nuevo servido (mismo md5). Rollback: `bash deploy/rollback.sh`.
-- **En curso:** apps. `f85260c` en main (lista de chats a color). iOS compila (`ios-build.yml` verde); capturas nuevas:
-  iOS run 47399234340, Android run 47399240922 (lámina en `C:\dev\datos\proyectos-clauderta-producciones
-ovedades-2026-12-04`).
-  Espera OK de Adam a las capturas para subirlas y mandar iOS y Android a revisión (ios-testflight/ios-revision/android-play).
-- **Capataz:** 407/407 en 100 (`C:\dev\datos\capatazrta-2026-12-04-r3` y `-r4`).
+- **En curso:** apps. `3ec40b6`: Inicio con rejilla de módulos (Android `WebModules.launcherFor` + `LauncherGrid`;
+  iOS `HomeLauncher`/`ModuleLauncherGrid` en MoreView.swift) y «Todo» con Inicio/Tareas/Chat en tarjetas. iOS compila.
+  Capturas: iOS run 47413702450 (8, con Todo y perfil), Android run 47413708612. Láminas en
+  `C:\dev\datos\proyectos-claude\arta-producciones\novedades-2026-12-04` (ios-v2.png, android-v2.png). Adam rechazó las
+  primeras («no se ve como lo que me enseñaste… Inicio»); estas esperan su OK para subir capturas y mandar a revisión.
+- **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
 ## Turno claude-code — 04-12-2026 (tarde): app nativa en Android e iOS, ícono 3D
 
