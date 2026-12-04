@@ -1,13 +1,31 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-11-30
+- **Fecha:** 2026-12-04
 - **Rama:** main
   (Adam es el único programador).
-- **Producción:** `a888397` desplegado el 2026-11-30 con `bash deploy/update.sh` (menú lateral macOS y color, PR #1). Sin
-  migraciones pendientes (la de responsable ya estaba aplicada desde el 22-11). Verificado: contenedores sanos, `/login` 200,
-  `/api/ready` ok, CSS nuevo en el build. Disco 85 %. Falta borrar la rama remota `claude/project-thread-xmd0zz` (el
-  clasificador de permisos bloqueó el borrado).
+- **Producción:** sigue `a888397` (30-11). En main sin desplegar: todo lo del 02-12 (capataz rondas 8-10, ficha del evento en
+  apps, publicar desde GitHub), las ramas integradas hoy y las rondas del capataz de hoy. Adam dijo «Sí, todo sí» a desplegar
+  tras el 10/10; quedan 3 excepciones pendientes de su OK (ver abajo).
+
+## Turno claude-code — 04-12-2026: retomar, integrar ramas, palabras de Adam y capataz en 11 tamaños
+
+- **Integré a main** (merge, sin PR nuevo): `claude/project-thread-3deou2` (sitio al 10, errores claros, azul AA en apps;
+  PR #5 en borrador) y `claude/project-thread-fxamzi` (cada OC en su página `/purchase-orders/<id>`, filas que abren su
+  elemento; PR #3 en borrador). Los dos PR quedan abiertos en GitHub: cerrarlos, ya están en main.
+- La copia suelta de Android del 03-12 (idéntica a `7b3c498`) quedó en `git stash` («copia local 03-12 01:25…»); no se borró.
+- **Palabras (Adam: «Sí, todo sí» a mis recomendaciones):** «Adenda» en vez de «Adendum» (web, API, Android, iOS; claves
+  internas `ADENDUM`/`adendum` sin cambio), «Usar archivo propio» en vez de «Reemplazar por externo», «evento» en vez de
+  «show» en el panel (el sitio público conserva «show»), «Convenios» se queda. Acceso del Auditorio con foto propia
+  (`public/brand/login-auditorio.jpg`, galería Grupo Frontera, en grises).
+- **Capataz en el repo** (`e2e/audit/capataz.audit.ts`, ahora con `CAP_ANCHOS=todos` = 11 tamaños): 378 de 385 en 100/100.
+  Informes en `C:\dev\datos\capatazrta-2026-12-04*`. Cambios de criterio en el detector: un hijo dentro de un renglón
+  con «…»/line-clamp ya no se cuenta dos veces; el separador de día del chat (pegado, fondo opaco) no cuenta como encimado.
+- **Excepciones que pido a Adam:** hoja de cálculo de Finanzas en tablet (desplaza de lado, como Excel), menciones y ligas
+  en línea del chat en 2K/ultrawide (<24 px), tarjeta «Datos» de la OC en 430 y vacío de Ubicación en 360 (>30 %).
+- **Pruebas:** tipos verdes; API 1,227; web 326 (falla solo `real-stack-files`, que pide el servidor real); Android unit verde.
+- **Siguiente:** con el OK de Adam, `bash deploy/update.sh` en el Hetzner y verificar (`/login`, `/api/ready`, logs). Luego
+  capturas de tienda (workflows `ios-screenshots.yml`, `android-capturas.yml`; no hay paso que las suba a las fichas).
 
 ## Turno claude-code — 22 al 29-11-2026: 30 megapasadas con varios agentes
 
