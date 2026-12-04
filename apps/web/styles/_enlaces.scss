@@ -409,3 +409,28 @@ html[data-entity] .shell tr[data-href]:hover a.oc-vendor .oc-vendor__name {
     min-height: 44px;
   }
 }
+
+/* Teléfono: «Datos» con tres renglones y «Ver todos los datos» (la tarjeta no pasa del 30 % de la pantalla). */
+.ocd-facts__more {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .ocd-facts:not(.is-all) > div:nth-child(n + 4),
+  .ocd-facts:not(.is-all) > div:first-child {
+    /* El proveedor ya es el título de la página. */
+    display: none;
+  }
+
+  .ocd-facts:not(.is-all) > div:nth-child(2) {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .ocd-facts:not(.is-all) ~ .ocd-facts__more {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    margin-top: 4px;
+  }
+}

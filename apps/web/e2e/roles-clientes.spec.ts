@@ -156,6 +156,30 @@ test.describe('Pestañas del evento', () => {
   });
 });
 
+test.describe('Campaña · documentos (Leida, 23-11)', () => {
+  test('quien edita la campaña sube documentos a su sección sin tocar el Excel', async ({ page, baseURL }) => {
+    await openEvent(page, baseURL!, LEIDA, {}, '?tab=campaign');
+    const posted: string[] = [];
+    await page.route('**/api/uploads', async (route: Route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posted.push(route.request().postData() || '');
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"f-new","fileName":"cotizacion.pdf"}' });
+    });
+    await expect(page.getByRole('heading', { name: 'Documentos de la campaña' })).toBeVisible();
+    await page
+      .locator('.cmp-docs input[type=file]')
+      .setInputFiles({ name: 'cotizacion.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toContain('name="module"');
+    expect(posted[0]).toContain('campaign');
+  });
+
+  test('quien no edita la campaña no ve «Subir documento»', async ({ page, baseURL }) => {
+    await openEvent(page, baseURL!, ILIANA, {}, '?tab=campaign');
+    await expect(page.getByRole('button', { name: 'Subir documento' })).toHaveCount(0);
+  });
+});
+
 test.describe('Corrida', () => {
   test('Chacho la genera y el botón sí llama al servidor', async ({ page, baseURL }) => {
     let generated = false;

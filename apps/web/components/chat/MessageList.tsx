@@ -416,7 +416,7 @@ export function MessageItem({
               x.openThread(m);
             }}
           >
-            <Icon d={ICONS.thread} size={13} />
+            <Icon d={ICONS.thread} size={12} />
             {m.replyCount === 1 ? '1 respuesta' : `${m.replyCount} respuestas`}
           </button>
         ) : null}

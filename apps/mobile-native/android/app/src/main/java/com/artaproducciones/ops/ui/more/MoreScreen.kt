@@ -217,20 +217,20 @@ object WebModules {
     }
 
     private val RULES = listOf(
-        Rule("/dashboard", "Inicio", "Operación", Icons.Outlined.Home),
-        Rule("/finanzas", "Finanzas", "Operación", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything")),
-        Rule("/chat", "Chat", "Equipo", Icons.Outlined.ChatBubbleOutline),
+        Rule("/dashboard", "Inicio", "Hoy", Icons.Outlined.Home),
+        Rule("/finanzas", "Finanzas", "Hoy", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything")),
+        Rule("/chat", "Chat", "Hoy", Icons.Outlined.ChatBubbleOutline),
         Rule("/ubicacion", "Ubicación", "Equipo", Icons.Outlined.LocationOn, roles = ADMINS),
-        Rule("/events/new", "Nuevo evento", "Operación", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true),
-        Rule("/events", "Eventos", "Operación", Icons.Outlined.StarOutline, query = "scope=active", requiresEventOps = true),
-        Rule("/events", "Eventos pasados", "Operación", Icons.Outlined.History, query = "scope=past", requiresEventOps = true),
-        Rule("/calendar", "Calendario", "Operación", Icons.Outlined.CalendarMonth, requiresCalendar = true),
-        Rule("/tasks", "Tareas", "Operación", Icons.Outlined.CheckBox, roles = EVERYONE_BUT_FOLDERS),
-        Rule("/purchase-orders", "Órdenes de compra", "Control", Icons.Outlined.Receipt, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true),
-        Rule("/studio", "Studio web", "Marca", Icons.Outlined.Brush, permissions = listOf("studio.edit", "everything"), entities = listOf(ARTA)),
-        Rule("/testigos", "Testigos de publicidad", "Marca", Icons.Outlined.PhotoLibrary, permissions = listOf("testigos.edit", "everything"), hidden = true),
-        Rule("/studio/practicantes", "Perfiles de practicante", "Marca", Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
-        Rule("/site", "Ver sitio Arta", "Marca", Icons.Outlined.Public, entities = listOf(ARTA)),
+        Rule("/events/new", "Nuevo evento", "Eventos", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true),
+        Rule("/events", "Eventos", "Eventos", Icons.Outlined.StarOutline, query = "scope=active", requiresEventOps = true),
+        Rule("/events", "Eventos pasados", "Eventos", Icons.Outlined.History, query = "scope=past", requiresEventOps = true),
+        Rule("/calendar", "Calendario", "Hoy", Icons.Outlined.CalendarMonth, requiresCalendar = true),
+        Rule("/tasks", "Tareas", "Hoy", Icons.Outlined.CheckBox, roles = EVERYONE_BUT_FOLDERS),
+        Rule("/purchase-orders", "Órdenes de compra", "Dinero", Icons.Outlined.Receipt, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true),
+        Rule("/studio", "Studio web", "Sitio web", Icons.Outlined.Brush, permissions = listOf("studio.edit", "everything"), entities = listOf(ARTA)),
+        Rule("/testigos", "Testigos de publicidad", "Sitio web", Icons.Outlined.PhotoLibrary, permissions = listOf("testigos.edit", "everything"), hidden = true),
+        Rule("/studio/practicantes", "Perfiles de practicante", "Sitio web", Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
+        Rule("/site", "Ver sitio Arta", "Sitio web", Icons.Outlined.Public, entities = listOf(ARTA)),
         Rule("/users", "Usuarios", "Admin", Icons.Outlined.Group, permissions = listOf("users.manage", "users.create"), roles = ADMINS),
         Rule("/settings", "Configuración", "Admin", Icons.Outlined.Settings, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
         Rule("/organizations", "Organización", "Admin", Icons.Outlined.Business, permissions = listOf("users.manage", "everything"), roles = ADMINS),
@@ -241,8 +241,8 @@ object WebModules {
         Rule("/checklists", "Plantillas", HIDDEN_GROUP, Icons.Outlined.Checklist, permissions = listOf("checklist.edit", "everything"), requiresEventOps = true, hidden = true),
         Rule("/folders", "Carpetas generales", HIDDEN_GROUP, Icons.Outlined.Folder, permissions = listOf("folders.edit", "checklist.edit", "everything"), hidden = true),
         Rule("/finance", "Corridas", HIDDEN_GROUP, Icons.Outlined.TableChart, permissions = listOf("corrida.view", "everything"), entities = listOf(ARTA), requiresEventOps = true, hidden = true),
-        Rule("/campaigns", "Campañas", "Control", Icons.Outlined.Campaign, permissions = listOf("campaign.view", "campaign.edit", "everything"), entities = listOf(ARTA), requiresEventOps = true),
-        Rule("/ticketing", "Boletera", "Control", Icons.Outlined.ConfirmationNumber, permissions = listOf("ticketing.view", "ticketing.edit", "everything"), requiresEventOps = true),
+        Rule("/campaigns", "Campañas", "Eventos", Icons.Outlined.Campaign, permissions = listOf("campaign.view", "campaign.edit", "everything"), entities = listOf(ARTA), requiresEventOps = true),
+        Rule("/ticketing", "Boletera", "Eventos", Icons.Outlined.ConfirmationNumber, permissions = listOf("ticketing.view", "ticketing.edit", "everything"), requiresEventOps = true),
         Rule("/advances", "Anticipos", HIDDEN_GROUP, Icons.Outlined.RequestQuote, permissions = listOf("checklist.edit", "finance.view", "finance.edit", "everything"), requiresEventOps = true, hidden = true),
         Rule("/hospitality", "Hospedaje", HIDDEN_GROUP, Icons.Outlined.Hotel, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/transport", "Transportación", HIDDEN_GROUP, Icons.Outlined.DirectionsBus, permissions = OPS, requiresEventOps = true, hidden = true),
@@ -256,7 +256,7 @@ object WebModules {
     )
 
     /** Orden de los grupos del menú de la web. */
-    val GROUP_ORDER = listOf("Operación", "Equipo", "Control", "Marca", "Admin")
+    val GROUP_ORDER = listOf("Hoy", "Eventos", "Dinero", "Equipo", "Sitio web", "Admin")
 
     fun roleLabel(roleKey: String?): String {
         if (roleKey.isNullOrBlank()) return ""
@@ -313,7 +313,7 @@ object WebModules {
             .map { rule ->
                 when {
                     needsFolders && rule.href == "/folders" -> WebModule(rule.path, rule.label, "Equipo", rule.icon, hidden = false)
-                    rule.href in surfaced -> WebModule(rule.path, rule.label, "Control", rule.icon, hidden = false)
+                    rule.href in surfaced -> WebModule(rule.path, rule.label, "Eventos", rule.icon, hidden = false)
                     else -> WebModule(rule.path, rule.label, rule.group, rule.icon, rule.hidden)
                 }
             }

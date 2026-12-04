@@ -186,7 +186,7 @@ test.describe('App shell', () => {
     await page.goto('/dashboard');
 
     const menu = page.getByRole('navigation', { name: 'Módulos del panel' });
-    const control = menu.getByRole('button', { name: 'Control' });
+    const control = menu.getByRole('button', { name: 'Dinero' });
     await control.click();
     await expect(control).toHaveAttribute('aria-expanded', 'false');
     await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
@@ -195,7 +195,7 @@ test.describe('App shell', () => {
     await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
 
     // La sección de la pantalla abierta no se esconde.
-    await menu.getByRole('button', { name: 'Operación' }).click();
+    await menu.getByRole('button', { name: 'Hoy' }).click();
     await expect(menu.getByRole('link', { name: 'Inicio' })).toBeVisible();
   });
 

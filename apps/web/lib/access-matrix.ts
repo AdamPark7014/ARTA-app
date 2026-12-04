@@ -78,43 +78,60 @@ export const HIDDEN_NAV_GROUP = 'Otras herramientas';
  * del hub de cada evento.
  */
 export const NAV_ITEMS: NavItem[] = [
-  // Sistema visual 11-10-2026 (docs/diseno/SISTEMA-VISUAL.md): el menú se agrupa en
-  // «Operación» y «Equipo»; Control, Marca y Admin siguen con su propio grupo.
-  // Solo cambia la etiqueta del grupo: permisos, roles y entidades quedan igual.
-  { href: '/dashboard', label: 'Inicio', group: 'Operación', exact: true },
-  // 01-11-2026: arriba, junto a Inicio. Lo ven Paula, Chacho y Arturo.
+  // 04-12-2026 (Arturo, 26-11: «siento que está revuelto»): el menú sigue el día y la vida del evento.
+  // Hoy (lo de todos los días) · Eventos (el evento y lo que cuelga de él) · Dinero · Equipo · Sitio web · Admin.
+  // Se quedan las cuatro entradas de la junta 28-08 (Nuevo evento, Eventos, Eventos pasados y Tareas); cambian
+  // solo los grupos y el orden: permisos, roles y entidades quedan igual. Las apps (Más) siguen el mismo orden.
+  // ── Hoy ──
+  { href: '/dashboard', label: 'Inicio', group: 'Hoy', exact: true },
+  // 01-11-2026: Finanzas arriba, junto a Inicio (Paula, Chacho y Arturo); es lo de todos los días de quien la ve.
   {
     href: '/finanzas',
     label: 'Finanzas',
     permissions: ['finanzas.view', 'everything'],
-    group: 'Operación',
+    group: 'Hoy',
     keywords: 'contabilidad pagos transferencias comprobantes adendum adenda',
   },
-  // Junta 11-09-2026: «crear un chat interno entre todos y personal».
-  { href: '/chat', label: 'Chat', group: 'Equipo', keywords: 'mensajes equipo conversacion personal' },
-  // 01-11-2026: la ubicación del equipo en las apps solo la ven Chacho y Arturo (docs/UBICACION.md).
   {
-    href: '/ubicacion',
-    label: 'Ubicación',
-    roles: ['dir_general', 'super_admin'],
-    group: 'Equipo',
-    keywords: 'gps mapa recorrido geolocalizacion donde esta',
+    href: '/tasks',
+    label: 'Tareas',
+    group: 'Hoy',
+    // Junta 11-09-2026: «solo carpetas generales» no ve tareas. Junta 23-10-2026: contabilidad sí
+    // (le piden pagos por tarea); el practicante no.
+    roles: [
+      'super_admin',
+      'dir_general',
+      'dir_adjunta',
+      'gerente_arta',
+      'dir_auditorio',
+      'logistica',
+      'convenios',
+      'enlace_gobierno',
+      'contabilidad',
+      'compras',
+      'produccion',
+    ],
+    keywords: 'pendientes apoyo asignar workload',
+  },
+  {
+    href: '/calendar',
+    label: 'Calendario',
+    group: 'Hoy',
+    requiresCalendar: true,
+    keywords: 'agenda mes semana fechas shows',
+  },
+  {
+    href: '/chat',
+    label: 'Chat',
+    group: 'Hoy',
+    keywords: 'mensajes equipo conversacion personal',
   },
 
-  // ── Eventos: las cuatro entradas que pidió la junta ────────────────────────
-  {
-    href: '/events/new',
-    label: 'Nuevo evento',
-    permissions: ['event.create', 'everything'],
-    group: 'Operación',
-    requiresEventOps: true,
-    exact: true,
-    keywords: 'nuevo alta show',
-  },
+  // ── Eventos ──
   {
     href: '/events',
     label: 'Eventos',
-    group: 'Operación',
+    group: 'Eventos',
     requiresEventOps: true,
     query: 'scope=active',
     queryIsDefault: true,
@@ -123,54 +140,54 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/events',
     label: 'Eventos pasados',
-    group: 'Operación',
+    group: 'Eventos',
     requiresEventOps: true,
     query: 'scope=past',
     keywords: 'historico cerrados archivo',
   },
   {
-    href: '/calendar',
-    label: 'Calendario',
-    group: 'Operación',
-    requiresCalendar: true,
-    keywords: 'agenda mes semana fechas shows',
-  },
-  {
-    href: '/tasks',
-    label: 'Tareas',
-    group: 'Operación',
-    // Junta 11-09-2026: «solo carpetas generales» no ve tareas. Junta 23-10-2026: contabilidad sí
-    // (le piden pagos por tarea); el practicante no.
-    roles: ['super_admin', 'dir_general', 'dir_adjunta', 'gerente_arta', 'dir_auditorio', 'logistica', 'convenios', 'enlace_gobierno', 'contabilidad', 'compras', 'produccion'],
-    keywords: 'pendientes apoyo asignar workload',
+    href: '/events/new',
+    label: 'Nuevo evento',
+    permissions: ['event.create', 'everything'],
+    group: 'Eventos',
+    requiresEventOps: true,
+    exact: true,
+    keywords: 'nuevo alta show',
   },
 
-  // ── Control ───────────────────────────────────────────────────────────────
-  // La junta le dedicó una sección propia a las OC (la ventana de solicitud);
-  // nunca pidió moverlas dentro del evento, así que la torre de control se
-  // queda en el menú.
+  // ── Dinero ──
+  // La junta le dedicó una sección propia a las OC.
   {
     href: '/purchase-orders',
     label: 'Órdenes de compra',
     permissions: ['po.view', 'po.edit', 'po.authorize', 'po.mark_paid', 'everything'],
-    group: 'Control',
+    group: 'Dinero',
     requiresEventOps: true,
     keywords: 'oc procurement compras ventana',
   },
 
-  // ── Marca ─────────────────────────────────────────────────────────────────
+  // ── Equipo ──
+  {
+    href: '/ubicacion',
+    label: 'Ubicación',
+    roles: ['dir_general', 'super_admin'],
+    group: 'Equipo',
+    keywords: 'gps mapa recorrido geolocalizacion donde esta',
+  },
+
+  // ── Sitio web ──
   {
     href: '/studio',
     label: 'Studio web',
     permissions: ['studio.edit', 'everything'],
-    group: 'Marca',
+    group: 'Sitio web',
     entities: ['ARTA'],
   },
   {
     href: '/testigos',
     label: 'Testigos de publicidad',
     permissions: ['testigos.edit', 'everything'],
-    group: 'Marca',
+    group: 'Sitio web',
     hidden: true,
     keywords: 'evidencia publicidad espectacular pendon prensa',
   },
@@ -178,14 +195,14 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/studio/practicantes',
     label: 'Perfiles de practicante',
     permissions: ['practicantes.manage', 'everything'],
-    group: 'Marca',
+    group: 'Sitio web',
     hidden: true,
     keywords: 'temporada generar perfil acceso',
   },
   {
     href: '/site',
     label: 'Ver sitio Arta',
-    group: 'Marca',
+    group: 'Sitio web',
     entities: ['ARTA'],
   },
 
@@ -281,7 +298,7 @@ export const NAV_ITEMS: NavItem[] = [
     // El Auditorio no lleva campaña (01-11-2026).
     entities: ['ARTA'],
     // Junta 11-09-2026: campaña con calendario propio — vuelve al menú.
-    group: 'Control',
+    group: 'Eventos',
     requiresEventOps: true,
     keywords: 'publicidad medios pauta calendario',
   },
@@ -290,7 +307,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Boletera',
     permissions: ['ticketing.view', 'ticketing.edit', 'everything'],
     // Junta 11-09-2026: «crear una sección para Boletera».
-    group: 'Control',
+    group: 'Eventos',
     requiresEventOps: true,
     keywords: 'taquilla zonas aforo creacion boletera',
   },
@@ -374,7 +391,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: '/maintenance/inventario-limpieza',
     label: 'Inventario de limpieza',
     entities: ['EXPLANADA'],
-    group: 'Operación',
+    group: 'Equipo',
     requiresEventOps: true,
     keywords: 'insumos semanal limpieza consumo existencias faltantes inventario',
   },
@@ -406,11 +423,7 @@ function pathMatches(item: NavItem, pathname: string): boolean {
 }
 
 /** ¿Este item corresponde a la URL actual? */
-export function isNavActive(
-  item: NavItem,
-  pathname: string,
-  params?: URLSearchParams | null,
-): boolean {
+export function isNavActive(item: NavItem, pathname: string, params?: URLSearchParams | null): boolean {
   if (!pathMatches(item, pathname)) return false;
   if (!item.query) return true;
   const expected = new URLSearchParams(item.query);
@@ -424,11 +437,7 @@ export function isNavActive(
 }
 
 /** El item activo: gana la coincidencia exacta sobre la de prefijo. */
-export function activeNavKey(
-  items: NavItem[],
-  pathname: string,
-  params?: URLSearchParams | null,
-): string {
+export function activeNavKey(items: NavItem[], pathname: string, params?: URLSearchParams | null): string {
   const exact = items.find((i) => i.exact && isNavActive(i, pathname, params));
   if (exact) return navKey(exact);
   const loose = items.find((i) => !i.exact && isNavActive(i, pathname, params));
@@ -468,18 +477,19 @@ export function visibleNavItems(
   const surfaced = ROLE_SURFACED[user.roleKey as RoleKey] ?? [];
   const items = NAV_ITEMS.filter((item) => canSeeNavItem(user, item, entity)).map((item) =>
     surfaced.includes(item.href)
-      ? { ...item, hidden: false, group: item.group === HIDDEN_NAV_GROUP ? 'Control' : item.group }
+      ? {
+          ...item,
+          hidden: false,
+          group: item.group === HIDDEN_NAV_GROUP ? 'Eventos' : item.group,
+        }
       : item,
   );
   // El practicante no trabaja con carpetas generales: su menú es Studio y calendario.
   const needsFolders =
     user.roleKey !== 'practicante' &&
-    (!canAccessEventOps(user.roleKey, entity) ||
-      FOLDER_CENTRIC_ROLES.includes(user.roleKey as RoleKey));
+    (!canAccessEventOps(user.roleKey, entity) || FOLDER_CENTRIC_ROLES.includes(user.roleKey as RoleKey));
   if (!needsFolders) return items;
-  return items.map((item) =>
-    item.href === '/folders' ? { ...item, hidden: false, group: 'Equipo' } : item,
-  );
+  return items.map((item) => (item.href === '/folders' ? { ...item, hidden: false, group: 'Equipo' } : item));
 }
 
 /** Coincidencia del buscador del sidebar (incluye items ocultos). */
@@ -507,17 +517,11 @@ export function canSeeCalendar(roleKey: string, entity: EntityKey): boolean {
   return rbacCanSeeEventCalendar([entity] as RbacEntity[], roleKey as RbacRole, entity as RbacEntity);
 }
 
-export function userHasPermission(
-  roleKey: string,
-  permissions: string[],
-  needed?: string[],
-): boolean {
+export function userHasPermission(roleKey: string, permissions: string[], needed?: string[]): boolean {
   if (!needed?.length) return true;
   if (roleKey === 'super_admin' || roleKey === 'dir_general') return true;
   if (permissions.includes('everything')) return true;
-  return needed.some((p) =>
-    hasPermission(roleKey as RbacRole, permissions, p as Permission),
-  );
+  return needed.some((p) => hasPermission(roleKey as RbacRole, permissions, p as Permission));
 }
 
 export function canSeeNavItem(

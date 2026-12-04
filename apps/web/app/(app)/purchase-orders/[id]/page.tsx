@@ -120,6 +120,8 @@ export default function PurchaseOrderPage() {
 
   const [po, setPo] = useState<PoFull | null>(null);
   const [siblings, setSiblings] = useState<Po[] | null>(null);
+  /** En el teléfono «Datos» enseña tres renglones; el resto con «Ver todos los datos» (como «Mostrar más» de iOS). */
+  const [allFacts, setAllFacts] = useState(false);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -427,7 +429,7 @@ export default function PurchaseOrderPage() {
           <aside className="ocd-side">
             <section className="surface ocd-card" aria-label="Datos de la orden">
               <h2 className="ocd-card__title">Datos</h2>
-              <dl className="ocd-facts">
+              <dl className={`ocd-facts${allFacts ? ' is-all' : ''}`} id="ocd-facts">
                 <div>
                   <dt>Proveedor</dt>
                   <dd>{vendor}</dd>
@@ -475,6 +477,17 @@ export default function PurchaseOrderPage() {
                   <dd>{poNeedsProof(method) ? po.proofs?.length || 0 : 'No aplica (efectivo)'}</dd>
                 </div>
               </dl>
+              {allFacts ? null : (
+                <button
+                  type="button"
+                  className="btn-quiet ocd-facts__more"
+                  aria-controls="ocd-facts"
+                  aria-expanded={false}
+                  onClick={() => setAllFacts(true)}
+                >
+                  Ver todos los datos
+                </button>
+              )}
             </section>
 
             <section className="surface ocd-card" aria-label="Historial">

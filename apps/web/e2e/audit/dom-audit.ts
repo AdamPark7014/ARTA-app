@@ -357,6 +357,8 @@ export function domAudit(): AuditResult {
     if (!top || el.contains(top) || top.contains(el)) continue;
     // Una etiqueta que envuelve el control cuenta como el mismo.
     if (top.closest('label') && top.closest('label')!.contains(el)) continue;
+    // El separador de día del chat va pegado arriba con fondo opaco: tapa al desplazarse, como Mensajes.
+    if (top.closest('.chat-day')) continue;
     // Debajo de una capa abierta: tapado a propósito.
     if (anyLayerOpen && layerOf(top) && layerOf(top) !== layerOf(el)) continue;
     out.overlap.push({

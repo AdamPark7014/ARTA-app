@@ -9,6 +9,7 @@ import { InkSummary, reviewSteps } from '@/components/ticketing/InkSummary';
 import { EmptyLite, FileRow, Seg } from '@/components/ui/Lite';
 import { Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { UploadButton } from '@/components/ui/UploadButton';
 import { api, userMessage } from '@/lib/api';
 import { moneyKpi, shortDateTime } from '@/lib/format';
 import { useUser } from '@/lib/user-context';
@@ -109,6 +110,7 @@ export function EventCampaignPanel({
   }, [draftKey, notesDraftKey, dirty, rows, notes]);
   const [view, setView] = useState<'conceptos' | 'calendario'>('conceptos');
   const [busy, setBusy] = useState(false);
+  const [uploadingDocs, setUploadingDocs] = useState(false);
   const [picker, setPicker] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sheetMode, setSheetMode] = useState<'view' | 'edit' | null>(null);
@@ -277,6 +279,26 @@ export function EventCampaignPanel({
       await onChanged();
     } catch (e) {
       flash(userMessage(e, 'reemplazar la campaña'), 'error');
+    }
+  }
+  /** Documentos de la campaña (cotizaciones, contratos, testigos): se suben a la sección sin tocar el Excel (Leida, 23-11). */
+  async function uploadDocs(files: File[]) {
+    if (!files.length) return;
+    setUploadingDocs(true);
+    try {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('eventId', event.id);
+        fd.append('module', CAMPAIGN_FILE_MODULE);
+        await api<EventFile>('/uploads', { method: 'POST', body: fd });
+      }
+      flash(files.length === 1 ? 'Documento subido a la campaña' : `${files.length} documentos subidos a la campaña`, 'success');
+      await onChanged();
+    } catch (e) {
+      flash(userMessage(e, 'subir el documento'), 'error');
+    } finally {
+      setUploadingDocs(false);
     }
   }
   async function restoreInternal() {
@@ -814,9 +836,9 @@ export function EventCampaignPanel({
       {view === 'conceptos' && (notes.length > 0 || (!editable && shownNotes.length > 0)) ? (
         <section className="surface" aria-labelledby="cmp-notes-title">
           <div className="surface__head">
-            <h3 className="surface__title" id="cmp-notes-title">
+            <h2 className="surface__title" id="cmp-notes-title">
               Notas finales
-            </h3>
+            </h2>
             <span className="is-muted t-small">Van al final de los PDF interna y externa</span>
           </div>
           <div className="surface__body final-notes">
@@ -938,18 +960,46 @@ export function EventCampaignPanel({
         </div>
       ) : null}
 
-      {others.length || canAudit ? (
-        <details className="disclose" onToggle={(e) => setOthersOpen(e.currentTarget.open)}>
-          <summary>{others.length ? `Otros archivos e historial (${others.length})` : 'Historial de la campaña'}</summary>
-          <div className="sx-stack">
-            {others.map((f) => (
+      <section className="surface cmp-docs" aria-labelledby="cmp-docs-title">
+        <div className="surface__head">
+          <h2 className="surface__title" id="cmp-docs-title">
+            Documentos de la campaña
+          </h2>
+          {canEdit && !closed ? (
+            <UploadButton
+              size="sm"
+              multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
+              busy={uploadingDocs}
+              busyLabel="Subiendo…"
+              onPick={uploadDocs}
+            >
+              Subir documento
+            </UploadButton>
+          ) : null}
+        </div>
+        <div className="sx-stack">
+          {others.length ? (
+            others.map((f) => (
               <FileRow key={f.id} kind={isSheet(f) ? 'xlsx' : /\.pdf$/i.test(f.fileName) ? 'pdf' : 'file'} name={f.fileName}>
                 <a className="btn-quiet" href={f.url} target="_blank" rel="noreferrer">
                   Abrir
                 </a>
               </FileRow>
-            ))}
-            {canAudit && othersOpen ? <AuditBlock eventId={event.id} campaignId={event.campaign?.id ?? null} /> : null}
+            ))
+          ) : (
+            <p className="is-muted t-small">
+              Cotizaciones, contratos o testigos de la campaña. También aparecen en Documentos del evento.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {canAudit ? (
+        <details className="disclose" onToggle={(e) => setOthersOpen(e.currentTarget.open)}>
+          <summary>Historial de la campaña</summary>
+          <div className="sx-stack">
+            {othersOpen ? <AuditBlock eventId={event.id} campaignId={event.campaign?.id ?? null} /> : null}
           </div>
         </details>
       ) : null}

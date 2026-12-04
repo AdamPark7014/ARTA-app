@@ -990,6 +990,10 @@ html[data-entity] .shell.shell .topbar-search__input:focus-visible {
     padding-left: 16px;
     padding-right: 16px;
   }
+  /* En 430 la tarjeta de 384 dejaba 23 px a cada lado: en el teléfono va a todo el ancho, orilla de 16. */
+  html .lg-main.lg-main .lg-card {
+    width: 100%;
+  }
 }
 
 @media (max-width: 768px) {
@@ -1576,4 +1580,31 @@ html[data-entity] .ev-detail .ev-head__meta > :is(.ev-head__when, .ev-head__fact
 /* Una esquina menos: las notas del calendario a 6 como los demás chips. */
 html[data-entity] .shell .mcal__note {
   border-radius: 6px;
+}
+
+/* Chat en monitores grandes: menciones y ligas en el texto con blanco de toque de 24 (WCAG 2.5.8) sin mover el
+   renglón (el relleno vertical no cambia la altura de la línea), en la rejilla de 4 y con la esquina de 6. */
+html[data-entity] .shell .chat-mention {
+  padding: 4px;
+  border-radius: 6px;
+}
+html[data-entity] .shell :is(.chat-ref, .ref-card__title) {
+  padding-block: 4px;
+}
+
+/* Hoja de cálculo: en tablet se desplaza de lado como Excel; la orilla derecha se desvanece para que se note que
+   sigue (el corte ya no es un recorte seco). */
+@media (max-width: 1199px) {
+  html[data-entity] .shell .sheet-wrap {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+}
+
+/* Listas vacías en un mosaico (Ubicación, Usuarios…) en el teléfono: el aviso con menos aire, bajo el 30 %. */
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell .eq-tile > .empty-lite {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
 }

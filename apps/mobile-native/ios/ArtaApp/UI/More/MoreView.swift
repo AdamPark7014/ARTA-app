@@ -332,30 +332,30 @@ struct WebModule: Identifiable, Hashable {
     /// Inicio, Chat y Tareas no están: son pestañas nativas.
     static let catalog: [WebModule] = [
         // Mismos nombres, grupos y orden que el menú del panel (`NAV_ITEMS`).
-        WebModule(path: "/finanzas", label: "Finanzas", icon: "chart.line.uptrend.xyaxis", group: "Operación",
+        WebModule(path: "/finanzas", label: "Finanzas", icon: "chart.line.uptrend.xyaxis", group: "Hoy",
                   permissions: ["finanzas.view", "everything"]),
-        WebModule(path: "/events/new", label: "Nuevo evento", icon: "plus", group: "Operación",
+        WebModule(path: "/events/new", label: "Nuevo evento", icon: "plus", group: "Eventos",
                   permissions: ["event.create", "everything"], requiresEventOps: true),
-        WebModule(path: "/events?scope=active", label: "Eventos", icon: "star", group: "Operación",
+        WebModule(path: "/events?scope=active", label: "Eventos", icon: "star", group: "Eventos",
                   requiresEventOps: true),
-        WebModule(path: "/events?scope=past", label: "Eventos pasados", icon: "clock.arrow.circlepath", group: "Operación",
+        WebModule(path: "/events?scope=past", label: "Eventos pasados", icon: "clock.arrow.circlepath", group: "Eventos",
                   requiresEventOps: true),
-        WebModule(path: "/calendar", label: "Calendario", icon: "calendar", group: "Operación",
+        WebModule(path: "/calendar", label: "Calendario", icon: "calendar", group: "Hoy",
                   requiresCalendar: true),
 
         WebModule(path: "/ubicacion", label: "Ubicación", icon: "location", group: "Equipo",
                   roles: admins),
 
-        WebModule(path: "/purchase-orders", label: "Órdenes de compra", icon: "doc.text", group: "Control",
+        WebModule(path: "/purchase-orders", label: "Órdenes de compra", icon: "doc.text", group: "Dinero",
                   permissions: ["po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"], requiresEventOps: true),
-        WebModule(path: "/campaigns", label: "Campañas", icon: "megaphone", group: "Control",
+        WebModule(path: "/campaigns", label: "Campañas", icon: "megaphone", group: "Eventos",
                   permissions: ["campaign.view", "campaign.edit", "everything"], entities: ["ARTA"], requiresEventOps: true),
-        WebModule(path: "/ticketing", label: "Boletera", icon: "ticket", group: "Control",
+        WebModule(path: "/ticketing", label: "Boletera", icon: "ticket", group: "Eventos",
                   permissions: ["ticketing.view", "ticketing.edit", "everything"], requiresEventOps: true),
 
-        WebModule(path: "/studio", label: "Studio web", icon: "paintbrush", group: "Marca",
+        WebModule(path: "/studio", label: "Studio web", icon: "paintbrush", group: "Sitio web",
                   permissions: ["studio.edit", "everything"], entities: ["ARTA"]),
-        WebModule(path: "/site", label: "Ver sitio Arta", icon: "globe", group: "Marca",
+        WebModule(path: "/site", label: "Ver sitio Arta", icon: "globe", group: "Sitio web",
                   entities: ["ARTA"]),
 
         WebModule(path: "/users", label: "Usuarios", icon: "person.2", group: "Admin",
@@ -451,13 +451,13 @@ struct WebModule: Identifiable, Hashable {
             if module.path == "/folders" && needsFolders {
                 group = "Equipo"
             } else if surfaced.contains(module.path) {
-                group = "Control"
+                group = "Eventos"
             }
             if groups[group] == nil { order.append(group) }
             groups[group, default: []].append(module)
         }
         // Los grupos en el orden del menú de la web; lo demás al final.
-        let rank = ["Operación", "Equipo", "Control", "Marca", "Admin"]
+        let rank = ["Hoy", "Eventos", "Dinero", "Equipo", "Sitio web", "Admin"]
         let sorted = order.enumerated().sorted { a, b in
             let ra = rank.firstIndex(of: a.element) ?? (rank.count + a.offset)
             let rb = rank.firstIndex(of: b.element) ?? (rank.count + b.offset)

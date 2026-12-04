@@ -81,7 +81,7 @@ class WebModulesTest {
         val items = menu("practicante")
         val testigos = items.first { it.path == "/testigos" }
         assertFalse(testigos.hidden)
-        assertEquals("Control", testigos.group)
+        assertEquals("Eventos", testigos.group)
         val paths = items.map { it.path }.toSet()
         assertTrue("/calendar" in paths)
         assertTrue("/studio" in paths)
@@ -108,6 +108,6 @@ class WebModulesTest {
     fun accountingSeesAdvancesInTheMenu() {
         val advances = menu("contabilidad").first { it.path == "/advances" }
         assertFalse(advances.hidden)
-        assertEquals("Control", advances.group)
+        assertEquals("Eventos", advances.group)
     }
 }
