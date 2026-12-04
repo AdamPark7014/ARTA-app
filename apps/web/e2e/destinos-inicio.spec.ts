@@ -99,8 +99,8 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     const sections = page.getByRole('region', { name: 'Secciones de órdenes de compra' });
     await expect(sections.getByRole('button', { name: /^Por pagar/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(sections.getByRole('button', { name: /^Por autorizar/ })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('button', { name: /^Audio Puebla/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Catering Sol/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /^Audio Puebla/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Catering Sol/ })).toHaveCount(0);
     // La liga del evento abre esa orden dentro de su evento.
     await expect(page.getByRole('link', { name: 'Noche de Bandas' })).toHaveAttribute('href', '/events/evt-e2e-1?tab=ocs&po=po-1');
   });

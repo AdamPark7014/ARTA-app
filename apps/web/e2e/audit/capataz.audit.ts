@@ -43,6 +43,7 @@ export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANA
   { clave: 'chat', ruta: '/chat' },
   { clave: 'ubicacion', ruta: '/ubicacion' },
   { clave: 'ordenes', ruta: '/purchase-orders' },
+  { clave: 'orden', ruta: '/purchase-orders/po-rich-2' },
   { clave: 'campanas', ruta: '/campaigns' },
   { clave: 'boletera', ruta: '/ticketing' },
   { clave: 'studio', ruta: '/studio' },

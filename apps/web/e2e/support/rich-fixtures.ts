@@ -3297,7 +3297,25 @@ const PUSH_DEVICES = [
   { id: 'dev-rich-3', platform: 'web', deviceName: null, appVersion: null, lastSeenAt: daysAgo(12, 10, 0) },
 ];
 
+/** Página propia de cada orden (`/purchase-orders/<id>`): la orden con su evento y su historial. */
+const PO_DETAIL_STUBS: ApiStubs = Object.fromEntries(
+  PURCHASE_ORDERS.flatMap((p) => {
+    const e = evt(p.eventId);
+    const history = [
+      ...(p.authorizedAt
+        ? [{ id: `${p.id}-h2`, action: 'po.authorize', at: p.authorizedAt, user: p.authorizedBy ?? null, meta: {} }]
+        : []),
+      { id: `${p.id}-h1`, action: 'po.create', at: p.createdAt, user: p.createdBy ?? null, meta: { amount: p.amount } },
+    ];
+    return [
+      [`/purchase-orders/${p.id}`, { ...p, event: { id: e.id, name: e.name, entity: e.entity, status: e.status } }],
+      [`/purchase-orders/${p.id}/history`, history],
+    ];
+  }),
+);
+
 export const RICH_STUBS: ApiStubs = {
+  ...PO_DETAIL_STUBS,
   // Barrido 07-11-2026: funciones del backend que no tenían botón
   '/chat/reports': CHAT_REPORTS,
   '/chat/blocks': [],
