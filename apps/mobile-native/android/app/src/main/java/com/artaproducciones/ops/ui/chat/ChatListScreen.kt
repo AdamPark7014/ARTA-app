@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.artaproducciones.ops.ui.common.initialsOf
+import com.artaproducciones.ops.ui.common.personColor
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.ui.unit.sp
@@ -422,19 +423,24 @@ private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            c.isGroupDm -> ConversationAvatar(c.name, c.kind, true, online = online, size = 32.dp)
+            c.isGroupDm -> ConversationAvatar(c.name, c.kind, true, online = online, size = 40.dp)
             direct -> Box {
-                Box(Modifier.size(32.dp).clip(CircleShape).background(ArtaColors.Surface2), contentAlignment = Alignment.Center) {
-                    Text(initialsOf(c.name), color = ArtaColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                // Foto de color por persona, como WhatsApp y la web (04-12-2026).
+                Box(Modifier.size(40.dp).clip(CircleShape).background(personColor(c.name)), contentAlignment = Alignment.Center) {
+                    Text(initialsOf(c.name), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Box(
                     Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(ArtaColors.Bg).padding(2.dp)
                         .clip(CircleShape).then(if (online) Modifier.background(Color(0xFF34C759)) else Modifier.border(1.dp, ArtaColors.Muted, CircleShape)),
                 )
             }
-            else -> Box(Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(ArtaColors.Surface2), contentAlignment = Alignment.Center) {
-                if (isEvent) Icon(Icons.Outlined.CalendarToday, null, tint = ArtaColors.Text, modifier = Modifier.size(16.dp))
-                else Text("#", color = ArtaColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            // Canal en verde con #, evento en morado con calendario (los colores de módulo de la web, oscurecidos para 4.5:1).
+            else -> Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (isEvent) Color(0xFF6C3289) else Color(0xFF207B37)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isEvent) Icon(Icons.Outlined.CalendarToday, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                else Text("#", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.width(Space.M))

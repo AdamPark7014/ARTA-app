@@ -538,29 +538,30 @@ private struct ChannelRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Cuadro de 32 con # (canal) o calendario (evento); en directos, la cara gris de iniciales (como la web).
+    /// Foto de color como WhatsApp (Adam, 04-12-2026), igual que la web: en directos la persona con su tono; canal en
+    /// verde con #, evento en morado con calendario.
     @ViewBuilder
     private var avatar: some View {
         if channel.isGroup {
-            StackedAvatars(names: groupMemberNames(channel.name), size: 32)
+            StackedAvatars(names: groupMemberNames(channel.name), size: 40)
         } else if channel.isDirect {
             Text(initials(channel.displayName))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(ArtaColor.text)
-                .frame(width: 32, height: 32)
-                .background(ArtaColor.surface2, in: Circle())
-                .overlay(alignment: .bottomTrailing) { PresenceDot(online: online, size: 10) }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(PersonTone.color(for: channel.displayName), in: Circle())
+                .overlay(alignment: .bottomTrailing) { PresenceDot(online: online, size: 11) }
         } else {
             Group {
                 if channel.isEvent {
-                    Image(systemName: "calendar").font(.system(size: 14, weight: .medium))
+                    Image(systemName: "calendar").font(.system(size: 16, weight: .semibold))
                 } else {
-                    Text("#").font(.system(size: 16, weight: .semibold))
+                    Text("#").font(.system(size: 18, weight: .bold))
                 }
             }
-            .foregroundStyle(ArtaColor.text)
-            .frame(width: 32, height: 32)
-            .background(ArtaColor.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 40)
+            .background(channel.isEvent ? Color(hex: 0x6C3289) : Color(hex: 0x207B37), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 
