@@ -123,6 +123,11 @@ html[data-entity] [data-mod='past'].launch__app {
   font-variant-numeric: tabular-nums;
 }
 
+/* En el Auditorio (oscuro) el rojo es el coral claro del sistema: el número va casi negro para pasar 4.5:1. */
+html[data-entity='EXPLANADA'] .launch__badge {
+  color: #0a0a0b;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .launch__ico {
     transition: none;
