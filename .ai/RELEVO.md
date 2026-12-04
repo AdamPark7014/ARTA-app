@@ -23,7 +23,7 @@
   con «…»/line-clamp ya no se cuenta dos veces; el separador de día del chat (pegado, fondo opaco) no cuenta como encimado.
 - **Las 3 excepciones ya se arreglaron** (Adam: «arregla sus detalles»): hoja de cálculo con orilla que se desvanece en
   tablet, menciones y ligas del chat con blanco de 24, «Datos» de la OC con «Ver todos los datos» en teléfono, vacío de
-  Ubicación con menos aire. Capataz final: **385/385 en 100** (`C:\dev\datos\capatazrta-2026-12-04-final`).
+  Ubicación con menos aire. Capataz final: **385/385 en 100** (`C:\dev\datos\capataz\arta-2026-12-04-final`).
 - **WhatsApp (solo lectura, nada enviado):** grupo «Dashboard ARTA», Leida 23-11: (1) subir documentos en Campaña →
   hecho: sección «Documentos de la campaña» con «Subir documento» (módulo `campaign`, permiso `canEditCampaign`);
   (2) gastos del show → es Finanzas del evento (Dinero); (3) cantidad interna y externa en campaña → ya estaba.
