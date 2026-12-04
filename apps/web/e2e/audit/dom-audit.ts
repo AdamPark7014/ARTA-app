@@ -237,6 +237,13 @@ export function domAudit(): AuditResult {
       if (masked) continue; // corte suave: el contenedor se desvanece
     }
     if (fixedAnc && byViewport && (r.right < 0 || r.left > vw)) continue;
+    // Un hijo dentro de un renglón con «…» o line-clamp: ese corte ya lo juzga la regla de puntos suspensivos
+    // (exige el texto completo en title); contarlo otra vez aquí castigaba dos veces el mismo truncado.
+    if (clipper && !clipperScroll) {
+      const ccs = getComputedStyle(clipper);
+      const clampValue = ccs.getPropertyValue('-webkit-line-clamp');
+      if (ccs.textOverflow === 'ellipsis' || (clampValue && clampValue !== 'none')) continue;
+    }
     out.clip.push({
       kind: byViewport ? 'viewport-x' : clipperScroll ? 'scroll-edge' : 'hidden-clip',
       path: path(el),

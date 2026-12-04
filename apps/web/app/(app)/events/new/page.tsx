@@ -199,7 +199,7 @@ function NewEventInner() {
       <div className="page-workspace new-event">
         <form className="surface new-event__card" onSubmit={onSubmit} noValidate ref={formRef}>
           <header className="new-event__head">
-            <h2 className="new-event__title">{fromId ? 'Duplicar evento' : 'Nuevo evento'}</h2>
+            <h1 className="new-event__title">{fromId ? 'Duplicar evento' : 'Nuevo evento'}</h1>
             <p className="new-event__lead">
               {source
                 ? `Con los datos y los formatos de «${source.name}». Solo faltan la fecha y los horarios.`

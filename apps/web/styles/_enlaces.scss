@@ -49,18 +49,18 @@ html[data-entity] .shell tr[data-href]:hover a.oc-vendor .oc-vendor__name {
 
 .ocd-crumbs {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  /* En línea: el nombre largo del evento sigue tras el punto en vez de brincar solo al renglón de abajo. */
+  display: block;
   color: var(--text-3, var(--muted));
   font-size: var(--fs-14);
 }
 
+.ocd-crumbs > span[aria-hidden] {
+  margin: 0 6px;
+}
+
 .ocd-crumbs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
+  display: inline;
   color: inherit;
   text-decoration: none;
 }

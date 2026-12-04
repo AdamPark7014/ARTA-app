@@ -295,7 +295,7 @@ export default function PurchaseOrderPage() {
     return null;
   }
 
-  const backTo = { href: '/purchase-orders', label: 'Órdenes de compra' };
+  const backTo = { href: '/purchase-orders', label: 'Órdenes' /* corto, como el botón de regreso de iOS: el largo llegaba a la lupa en el teléfono */ };
 
   if (!po) {
     const notFound = loadError instanceof ApiError && (loadError.status === 404 || loadError.status === 403);
@@ -345,7 +345,7 @@ export default function PurchaseOrderPage() {
           </p>
           <div className="ocd-head__row">
             <div className="ocd-head__copy">
-              <h2 className="ocd-title">{vendor}</h2>
+              <h1 className="ocd-title">{vendor}</h1>
               <p className="ocd-sub">
                 <Pill tone={pill.tone}>{pill.label}</Pill>
                 <span>{poRubroLabel(po.rubro)}</span>
@@ -414,7 +414,7 @@ export default function PurchaseOrderPage() {
 
         <div className="ocd-grid">
           <section className="surface ocd-card ocd-main" aria-label="Partidas y comprobantes">
-            <h3 className="ocd-card__title">Detalle</h3>
+            <h2 className="ocd-card__title">Detalle</h2>
             <PoDetail
               po={po}
               eventId={eventId}
@@ -426,7 +426,7 @@ export default function PurchaseOrderPage() {
 
           <aside className="ocd-side">
             <section className="surface ocd-card" aria-label="Datos de la orden">
-              <h3 className="ocd-card__title">Datos</h3>
+              <h2 className="ocd-card__title">Datos</h2>
               <dl className="ocd-facts">
                 <div>
                   <dt>Proveedor</dt>
@@ -478,7 +478,7 @@ export default function PurchaseOrderPage() {
             </section>
 
             <section className="surface ocd-card" aria-label="Historial">
-              <h3 className="ocd-card__title">Historial</h3>
+              <h2 className="ocd-card__title">Historial</h2>
               {history === null ? (
                 <Skeleton shape="text" count={3} label="Cargando historial" />
               ) : history.length ? (
@@ -499,7 +499,7 @@ export default function PurchaseOrderPage() {
 
             {nav.others.length ? (
               <section className="surface ocd-card" aria-label="Otras órdenes del evento">
-                <h3 className="ocd-card__title">Otras órdenes de {eventName}</h3>
+                <h2 className="ocd-card__title">Otras órdenes de {eventName}</h2>
                 <ul className="ocd-others">
                   {nav.others.map((o) => {
                     const p = poStatePill(poStateView(o));

@@ -165,7 +165,7 @@ export function RefBacklinks({ kind, id }: { kind: ChatRef['kind']; id: string }
   if (!links.length) return null;
   return (
     <section className="ref-links" aria-label="Mencionado en el chat">
-      <h4 className="ref-links__title">Mencionado en el chat</h4>
+      <h3 className="ref-links__title">Mencionado en el chat</h3>
       <ul>
         {links.map((l) => (
           <li key={l.messageId}>

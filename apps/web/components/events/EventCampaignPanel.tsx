@@ -414,7 +414,7 @@ export function EventCampaignPanel({
           filled.length
             ? [
                 { label: 'Se cobra al cliente', value: moneyKpi(totals.externo) },
-                { label: 'Ahorro (cliente − interno)', value: moneyKpi(totals.ahorro) },
+                { label: 'Ahorro', value: moneyKpi(totals.ahorro) },
               ]
             : undefined
         }

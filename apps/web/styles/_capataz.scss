@@ -483,7 +483,6 @@ html[data-entity] .shell :is(.sidebar-rail-btn, .icon-btn, .qc__btn, .sidebar-cl
   html[data-entity] .shell .topbar-crumb {
     min-height: 44px;
   }
-
   html[data-entity] .shell .fin-event {
     overflow: visible;
     white-space: normal;
@@ -1048,6 +1047,11 @@ html[data-entity] .shell.shell .topbar-search__input:focus-visible {
   html[data-entity] .shell.shell.shell.shell .ink-sum .ink-sum__value {
     line-height: 32px;
   }
+  /* En el teléfono el mosaico no pasa del 30 % de la pantalla: «Borrador · paso 1 de 4» ya dice el avance;
+     la barra de segmentos (decorativa, aria-hidden) se queda en el escritorio. */
+  html[data-entity] .shell.shell.shell .ink-sum .ink-steps__bar {
+    display: none;
+  }
 }
 
 /* ═══ §26 · Menú «Más» del teléfono como Ajustes de iOS ════════════════════════════════════════════════════
@@ -1241,7 +1245,8 @@ html[data-entity] .shell .cal-ink__next .cal-ink__when {
   html[data-entity] {
     --fs-12: 13px;
     --fs-14: 15px;
-    --fs-16: 16px;
+    /* 17: el cuerpo de iOS (16 no está en la escala de la rúbrica). */
+    --fs-16: 17px;
     --lh-14: 20px;
   }
 }

@@ -274,9 +274,9 @@ function BoleteraSummary({
       <div className="bol-sheet2__grid">
         <section className="surface bol-tile" aria-labelledby={`bol-zonas-${setup.id}`}>
           <div className="bol-tile__head">
-            <h3 className="bol-tile__title" id={`bol-zonas-${setup.id}`}>
+            <h2 className="bol-tile__title" id={`bol-zonas-${setup.id}`}>
               Zonas
-            </h3>
+            </h2>
             {sheet.functions && sheet.functions > 1 ? <span className="bol-tile__meta">{sheet.functions} funciones</span> : null}
           </div>
           {sheet.zones.length ? (
@@ -317,9 +317,9 @@ function BoleteraSummary({
         <div className="bol-sheet2__side">
           <section className="surface bol-tile" aria-labelledby={`bol-hold-${setup.id}`}>
             <div className="bol-tile__head">
-              <h3 className="bol-tile__title" id={`bol-hold-${setup.id}`}>
+              <h2 className="bol-tile__title" id={`bol-hold-${setup.id}`}>
                 Apartados
-              </h3>
+              </h2>
               {held ? <span className="bol-tile__meta">{held.toLocaleString('es-MX')} boletos</span> : null}
             </div>
             <dl className="bol-holds">
@@ -336,7 +336,7 @@ function BoleteraSummary({
             <section className="surface bol-tile" aria-label="Artes y descripción">
               {sheet.artsUrl ? (
                 <div className="bol-tile__block">
-                  <h3 className="bol-tile__label">Artes del evento</h3>
+                  <h2 className="bol-tile__label">Artes del evento</h2>
                   {sheet.artsHref ? (
                     <a className="bol-sheet__link" href={sheet.artsHref} target="_blank" rel="noopener noreferrer">
                       Abrir carpeta
@@ -349,7 +349,7 @@ function BoleteraSummary({
               ) : null}
               {sheet.description ? (
                 <div className="bol-tile__block">
-                  <h3 className="bol-tile__label">Descripción del evento</h3>
+                  <h2 className="bol-tile__label">Descripción del evento</h2>
                   <p className="bol-tile__desc">{sheet.description}</p>
                 </div>
               ) : null}
@@ -521,9 +521,9 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
       <section className="surface bol-form" aria-labelledby="bol-form-title">
         <div className="surface__head">
           <div>
-            <h3 className="surface__title" id="bol-form-title">
+            <h2 className="surface__title" id="bol-form-title">
               {editingId ? 'Editar boletera' : 'Nueva boletera'}
-            </h3>
+            </h2>
             {!editingId ? <p className="bol-form__lead">Captura los datos; al crearla se descarga el PDF para la boletera.</p> : null}
           </div>
         </div>

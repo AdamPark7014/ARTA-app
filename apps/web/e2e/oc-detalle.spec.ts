@@ -63,7 +63,7 @@ test.describe('Órdenes de compra · cada orden en su página', () => {
     // El monto, no el nombre: la fila entera es la liga.
     await page.getByRole('row', { name: /Luces del Centro/ }).getByText('$9,500.00').click();
     await expect(page).toHaveURL(/\/purchase-orders\/po-2$/);
-    await expect(page.getByRole('heading', { name: 'Luces del Centro', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Luces del Centro', level: 1 })).toBeVisible();
     await expect(page.getByText('Autorizó la orden')).toBeVisible();
     await expect(page.getByText('Pidió la orden por $9,500.00')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Pasaje Siniestro' }).first()).toHaveAttribute('href', /\/events\/evt-e2e-1/);
@@ -73,7 +73,7 @@ test.describe('Órdenes de compra · cada orden en su página', () => {
     await setup(page, baseURL!);
     await page.goto('/purchase-orders?po=po-3');
     await expect(page).toHaveURL(/\/purchase-orders\/po-3$/);
-    await expect(page.getByRole('heading', { name: 'Blackticket', level: 2 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Blackticket', level: 1 })).toBeVisible();
     await expect(page.getByText('No aplica (efectivo)')).toBeVisible();
   });
 

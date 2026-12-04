@@ -92,10 +92,18 @@ export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANA
   },
 ];
 
-const VIEWPORTS = [
-  { w: 1536, h: 864 },
-  { w: 390, h: 844 },
-];
+/** Matriz completa del capataz (regla de Adam 01-12): CAP_ANCHOS=todos o una lista «390x844,1366x768». */
+const MATRIZ = '360x780,390x844,430x932,844x390,820x1180,1180x820,1366x768,1536x864,1920x1080,2560x1440,3440x1440';
+const ANCHOS = process.env.CAP_ANCHOS === 'todos' ? MATRIZ : process.env.CAP_ANCHOS;
+const VIEWPORTS = ANCHOS
+  ? ANCHOS.split(',').map((x) => {
+      const [w, h] = x.split('x').map(Number);
+      return { w, h };
+    })
+  : [
+      { w: 1536, h: 864 },
+      { w: 390, h: 844 },
+    ];
 
 /** Corre dentro de la página: junta lo que la rúbrica califica. Todo vive aquí porque Playwright la serializa. */
 function medir(): Omit<Medicion, 'audit' | 'foco'> {
@@ -255,7 +263,8 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
   for (let n = walker.nextNode(); n && lines.length < 1500; n = walker.nextNode()) {
     const el = n.parentElement;
     if (!el || !(n.textContent || '').trim() || el.closest(PAPER) || !visible(el)) continue;
-    if (el.closest('.bnav, .topbar, [role=dialog], [role=menu], .sr-only, [inert]')) continue;
+    // .chat-day: el separador de día queda pegado arriba con fondo opaco al desplazarse (como Mensajes); tapa, no encima.
+    if (el.closest('.bnav, .topbar, .chat-day, [role=dialog], [role=menu], .sr-only, [inert]')) continue;
     const range = document.createRange();
     range.selectNodeContents(n);
     for (const raw of Array.from(range.getClientRects())) {

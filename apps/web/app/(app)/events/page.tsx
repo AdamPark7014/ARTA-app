@@ -376,7 +376,7 @@ function EventsPageInner() {
             {lead ? <h2 className="ev-listtile__title">Después</h2> : null}
             {groups.map((g) => (
               <div key={g.key} className="ev-group">
-                {g.title ? <h3 className="ev-group__title">{g.title}</h3> : null}
+                {g.title ? (lead ? <h3 className="ev-group__title">{g.title}</h3> : <h2 className="ev-group__title">{g.title}</h2>) : null}
                 <ul className="ev-list">
                   {g.rows.map((e) => {
                     const h = health?.get(e.id);

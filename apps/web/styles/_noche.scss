@@ -166,7 +166,8 @@
 
 /* La foto arriba y el texto abajo sobre negro liso: nada de texto encima de la foto (regla R9). */
 .lg--arta .lg-brand {
-  --lg-orilla: max(56px, 4.5vw);
+  /* En la rejilla de 4 px: 4.5vw redondeado hacia abajo. */
+  --lg-orilla: max(56px, round(down, 4.5vw, 4px));
   justify-content: flex-start;
   gap: 0;
   padding: 0;
