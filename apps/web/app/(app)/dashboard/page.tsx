@@ -522,7 +522,7 @@ export default function DashboardPage() {
           <EmptyLite
             icon="✎"
             title="El sitio y los testigos"
-            text="Prepara noticias, eventos destacados y slides en Studio; dirección los publica. Sube los testigos de publicidad de cada show en cuanto los tengas."
+            text="Prepara noticias, eventos destacados y slides en Studio; dirección los publica. Sube los testigos de publicidad de cada evento en cuanto los tengas."
           >
             <Link className="btn btn-sm" href="/studio">
               Abrir Studio

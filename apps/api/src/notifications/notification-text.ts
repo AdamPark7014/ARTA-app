@@ -292,7 +292,7 @@ export function poNotice(kind: PoNoticeKind, input: PoNoticeInput): Notice {
       );
     case 'to_transfer':
       return notice(
-        `${actor} autorizó la ${ref}: falta ${order.paymentMethod === 'ADENDUM' ? 'el adendum' : 'la transferencia'}`,
+        `${actor} autorizó la ${ref}: falta ${order.paymentMethod === 'ADENDUM' ? 'la adenda' : 'la transferencia'}`,
         facts(vendor, total, event.name),
         `Haz el pago y sube el comprobante${when ? ` ${when}` : ''}.`,
       );

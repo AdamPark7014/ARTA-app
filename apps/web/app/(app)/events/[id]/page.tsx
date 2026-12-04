@@ -305,7 +305,7 @@ function EventDetailInner() {
       { key: 'files', label: 'Documentos', count: event.files.length, show: see('documents') },
       {
         key: 'adendum',
-        label: 'Adendum',
+        label: 'Adenda',
         count: event.purchaseOrders.filter((p) => p.paymentMethod === 'ADENDUM').length,
         show: see('adendum'),
       },

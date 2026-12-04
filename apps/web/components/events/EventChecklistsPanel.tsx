@@ -1000,7 +1000,7 @@ export function EventChecklistsPanel({
                         if (f) void replaceWithExternal(f);
                       }}
                     >
-                      Reemplazar por externo (.docx o PDF)
+                      Usar archivo propio (.docx o PDF)
                     </UploadButton>
                   )
                 ) : null}

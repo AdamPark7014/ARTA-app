@@ -22,7 +22,7 @@ export const PO_PAYMENT_LABELS: Record<PoPaymentMethod, string> = {
   CHEQUE: 'Cheque',
   TARJETA: 'Tarjeta',
   OTRO: 'Otro',
-  ADENDUM: 'Adendum',
+  ADENDUM: 'Adenda',
 };
 
 export function isPoPaymentMethod(v: unknown): v is PoPaymentMethod {

@@ -429,10 +429,10 @@ struct EventDetailView: View {
         let total = rows.reduce(0.0) { $0 + ($1.amount?.value ?? 0) }
         return VStack(alignment: .leading, spacing: 12) {
             if rows.isEmpty {
-                ModuleEmptyView(icon: "banknote", title: "Sin adendums", message: "Cuando se haga uno, aparecerá aquí.")
+                ModuleEmptyView(icon: "banknote", title: "Sin adendas", message: "Cuando se haga una, aparecerá aquí.")
                     .frame(minHeight: 240)
             } else {
-                CardSection(title: "Adendum", count: rows.count, items: rows) { po in
+                CardSection(title: "Adenda", count: rows.count, items: rows) { po in
                     adendumRow(po)
                 }
                 FactRow(label: "Monto total", value: Money.mxn(total))
@@ -657,7 +657,7 @@ struct EventDetailView: View {
         if sees(.tasks, event) { tabs.append(EventModuleTab(key: "tasks", label: "Tareas", count: openTasks.count, pane: .tasks)) }
         if sees(.documents, event) { tabs.append(EventModuleTab(key: "files", label: "Documentos", count: (event.files ?? []).count)) }
         if sees(.adendum, event) {
-            tabs.append(EventModuleTab(key: "adendum", label: "Adendum", count: orders.filter(\.isAdendum).count, pane: .adendum))
+            tabs.append(EventModuleTab(key: "adendum", label: "Adenda", count: orders.filter(\.isAdendum).count, pane: .adendum))
         }
         if sees(.testigos, event) {
             tabs.append(EventModuleTab(key: "testigos", label: "Testigos de publicidad", count: 0, pane: .testigos))

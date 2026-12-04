@@ -200,7 +200,7 @@ export function EventFields({
           autoFocus={autoFocus}
           value={value.name}
           onChange={(e) => set({ name: e.target.value })}
-          placeholder="Artista o nombre del show"
+          placeholder="Artista o nombre del evento"
         />
       </Field>
 

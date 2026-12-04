@@ -599,7 +599,7 @@ export function EventTicketingPanel({ event, closed, canEdit, onChanged, flash }
               <textarea
                 rows={4}
                 value={form.description}
-                placeholder="Lo que la boletera publica del show"
+                placeholder="Lo que la boletera publica del evento"
                 disabled={busy}
                 onChange={(e) => set('description', e.target.value)}
               />

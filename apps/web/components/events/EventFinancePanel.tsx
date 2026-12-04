@@ -201,7 +201,7 @@ export function EventFinancePanel({
       title="Sustituye la corrida interna por un Excel hecho fuera del panel; se pide el motivo"
       onPick={([f]) => replaceExternal(f)}
     >
-      Reemplazar por externo
+      Usar archivo propio
     </UploadButton>
   );
 

@@ -387,7 +387,7 @@ export function EventCampaignPanel({
   }
   if (!closed && !replaced) {
     moreItems.push({
-      label: 'Reemplazar por externo',
+      label: 'Usar archivo propio',
       hint: 'Sube un Excel hecho fuera del panel',
       separatorBefore: moreItems.length > 0,
       file: { accept: '.xlsx,.xls', onPick: (f) => void replaceExternal(f) },

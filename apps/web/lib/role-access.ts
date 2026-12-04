@@ -76,7 +76,7 @@ export function describeAccess(user: AccessUser, entity: EntityKey): ModuleAcces
     seen('ticketing', 'Boletera', canEditTicketing(user, entity)),
     seen('tasks', 'Tareas', true),
     seen('documents', 'Documentos', canEditEventInfo(user, entity)),
-    { key: 'adendum', label: 'Adendum', ...orderAccess(user, entity, 'adendum') },
+    { key: 'adendum', label: 'Adenda', ...orderAccess(user, entity, 'adendum') },
     seen('testigos', 'Testigos', canEditTestigos(user, entity)),
   ];
 }

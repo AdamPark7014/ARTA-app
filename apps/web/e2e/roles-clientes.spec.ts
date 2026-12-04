@@ -112,7 +112,7 @@ test.describe('Pestañas del evento', () => {
       'Corrida',
       'Órdenes de compra',
       'Convenios',
-      'Adendum',
+      'Adenda',
       'Campaña',
       'Boletera',
     ]);
@@ -130,12 +130,12 @@ test.describe('Pestañas del evento', () => {
   });
 
   const CASES: Array<[string, ReturnType<typeof person>, string[], string[]]> = [
-    ['Juan Pablo ve todo menos la corrida', JP, ['Campaña', 'Formatos', 'Órdenes de compra', 'Adendum'], ['Corrida']],
-    ['Paula ve todo menos la corrida', PAULA, ['Órdenes de compra', 'Adendum', 'Boletera'], ['Corrida']],
+    ['Juan Pablo ve todo menos la corrida', JP, ['Campaña', 'Formatos', 'Órdenes de compra', 'Adenda'], ['Corrida']],
+    ['Paula ve todo menos la corrida', PAULA, ['Órdenes de compra', 'Adenda', 'Boletera'], ['Corrida']],
     ['Leida ve la corrida', LEIDA, ['Corrida', 'Órdenes de compra'], []],
-    ['Williams no ve corrida ni OC', WILLIAMS, ['Campaña', 'Formatos'], ['Corrida', 'Órdenes de compra', 'Adendum']],
-    ['Monse ve formatos y campaña, nada de dinero', MONSE, ['Campaña', 'Formatos'], ['Corrida', 'Órdenes de compra', 'Adendum', 'Tareas', 'Documentos', 'Boletera']],
-    ['Iliana solo ve formatos', ILIANA, ['Formatos'], ['Corrida', 'Campaña', 'Órdenes de compra', 'Adendum', 'Tareas', 'Documentos', 'Testigos']],
+    ['Williams no ve corrida ni OC', WILLIAMS, ['Campaña', 'Formatos'], ['Corrida', 'Órdenes de compra', 'Adenda']],
+    ['Monse ve formatos y campaña, nada de dinero', MONSE, ['Campaña', 'Formatos'], ['Corrida', 'Órdenes de compra', 'Adenda', 'Tareas', 'Documentos', 'Boletera']],
+    ['Iliana solo ve formatos', ILIANA, ['Formatos'], ['Corrida', 'Campaña', 'Órdenes de compra', 'Adenda', 'Tareas', 'Documentos', 'Testigos']],
     ['Rodrigo en Arta solo llega a formatos', RODRIGO, ['Formatos'], ['Corrida', 'Campaña', 'Órdenes de compra', 'Boletera', 'Testigos']],
   ];
   for (const [name, user, visible, hidden] of CASES) {
@@ -178,7 +178,7 @@ test.describe('Corrida', () => {
     await openEvent(page, baseURL!, LEIDA, {}, '?tab=finance');
     await expect(page.getByText('Subir corrida')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generar corrida' })).toHaveCount(0);
-    await expect(page.getByText('Reemplazar por externo')).toHaveCount(0);
+    await expect(page.getByText('Usar archivo propio')).toHaveCount(0);
   });
 });
 
@@ -212,10 +212,10 @@ test.describe('Órdenes de compra', () => {
     await expect(page.getByRole('button', { name: /Nueva orden|Crear orden/ })).toHaveCount(0);
   });
 
-  test('adendum: persona y cuenta son obligatorias y viajan en la orden', async ({ page, baseURL }) => {
+  test('adenda: persona y cuenta son obligatorias y viajan en la orden', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, JP, {}, '?tab=ocs');
     await page.getByRole('button', { name: /Nueva orden|Crear orden/ }).first().click();
-    await page.getByRole('radio', { name: 'Adendum' }).click();
+    await page.getByRole('radio', { name: 'Adenda' }).click();
 
     const posted: Array<Record<string, unknown>> = [];
     await page.route('**/api/purchase-orders', async (route: Route) => {
@@ -226,11 +226,11 @@ test.describe('Órdenes de compra', () => {
 
     await page.getByRole('combobox', { name: 'Descripción, partida 1' }).fill('Adendum de producción');
     await page.getByRole('spinbutton', { name: 'Precio, partida 1' }).fill('15000');
-    await expect(page.getByText('Falta la persona o la cuenta del adendum')).toBeVisible();
+    await expect(page.getByText('Falta la persona o la cuenta de la adenda')).toBeVisible();
     // El botón no se apaga para validar: al enviar sin persona ni cuenta se marca el error y no se manda nada.
     const submit = page.getByRole('button', { name: /^Crear orden/ });
     await submit.click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Falta la persona o la cuenta del adendum' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Falta la persona o la cuenta de la adenda' })).toBeVisible();
     await expect(page.getByPlaceholder('Nombre de quien recibe')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByPlaceholder('Nombre de quien recibe')).toBeFocused();
     expect(posted).toHaveLength(0);
@@ -247,7 +247,7 @@ test.describe('Órdenes de compra', () => {
     });
   });
 
-  test('la pestaña Adendum junta los de ese evento', async ({ page, baseURL }) => {
+  test('la pestaña Adenda junta los de ese evento', async ({ page, baseURL }) => {
     const po = {
       id: 'po-a',
       rubro: 'audio',

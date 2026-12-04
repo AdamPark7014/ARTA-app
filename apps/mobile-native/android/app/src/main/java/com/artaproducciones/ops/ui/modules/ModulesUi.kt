@@ -370,7 +370,7 @@ fun poPaymentLabel(method: String?): String = when (method) {
     "CHEQUE" -> "Cheque"
     "TARJETA" -> "Tarjeta"
     "OTRO" -> "Otro"
-    "ADENDUM" -> "Adendum"
+    "ADENDUM" -> "Adenda"
     else -> "Transferencia"
 }
 

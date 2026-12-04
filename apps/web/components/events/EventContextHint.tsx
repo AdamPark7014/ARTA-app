@@ -2,7 +2,7 @@ import type { Tab } from './event-detail.types';
 import { TAB_LABELS } from './useEventTab';
 
 const TAB_HINTS: Record<Tab, string> = {
-  overview: 'Panorama del show: avance global, disciplinas y notas del equipo.',
+  overview: 'Panorama del evento: avance global, disciplinas y notas del equipo.',
   checklists: 'Marca ítems, guarda, genera PDF y firma entregado / autorizado por formato.',
   ocs: 'Órdenes de compra: crea partidas, autoriza y marca pagado cuando corresponda.',
   finance: 'Corrida financiera del evento. Importa Excel o edita ingresos y egresos.',
@@ -10,9 +10,9 @@ const TAB_HINTS: Record<Tab, string> = {
   ticketing: 'Configura boletera, zonas, aforo y ventas por zona.',
   tasks: 'Asigna pendientes al equipo con módulo, responsable y fecha.',
   sponsors: 'Patrocinios, aportes y contactos del evento.',
-  adendum: 'Pagos por adendum: persona, cuenta, monto y su imagen o PDF.',
+  adendum: 'Pagos por adenda: persona, cuenta, monto y su imagen o PDF.',
   testigos: 'La evidencia de cada anuncio del evento; al final se arma un solo archivo.',
-  files: 'Documentos del show: escribe actas y cartas aquí, edita el Excel en la hoja y escribe encima del PDF. Todo se guarda en el evento.',
+  files: 'Documentos del evento: escribe actas y cartas aquí, edita el Excel en la hoja y escribe encima del PDF. Todo se guarda en el evento.',
 };
 
 type Props = {

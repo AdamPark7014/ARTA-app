@@ -88,7 +88,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Finanzas',
     permissions: ['finanzas.view', 'everything'],
     group: 'Operación',
-    keywords: 'contabilidad pagos transferencias comprobantes adendum',
+    keywords: 'contabilidad pagos transferencias comprobantes adendum adenda',
   },
   // Junta 11-09-2026: «crear un chat interno entre todos y personal».
   { href: '/chat', label: 'Chat', group: 'Equipo', keywords: 'mensajes equipo conversacion personal' },

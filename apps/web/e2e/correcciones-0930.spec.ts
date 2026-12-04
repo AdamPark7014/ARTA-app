@@ -21,7 +21,7 @@ test.describe('Correcciones 30-09', () => {
     await page.goto('/events/new');
     await expect(page.getByText('Horario · cierra')).toHaveCount(0);
 
-    await page.getByPlaceholder('Artista o nombre del show').fill('La leyenda de la Nahuala');
+    await page.getByPlaceholder('Artista o nombre del evento').fill('La leyenda de la Nahuala');
     await page.getByLabel('Fecha del evento').fill('2026-11-08');
     await expect(page.getByLabel('Horario', { exact: true })).toBeVisible();
 

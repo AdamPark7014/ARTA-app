@@ -158,7 +158,7 @@ private fun eventModules(p: ModulesPerms, entity: String): List<EventModuleTab> 
     if (p.canSeeModule(entity, EventModule.TICKETING)) add(EventModuleTab("Boletera", webKey = "ticketing"))
     if (p.canSeeModule(entity, EventModule.TASKS)) add(EventModuleTab("Tareas", tab = NativeTab.TASKS))
     if (p.canSeeModule(entity, EventModule.DOCUMENTS)) add(EventModuleTab("Documentos", webKey = "files"))
-    if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Adendum", tab = NativeTab.ADENDUM))
+    if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Adenda", tab = NativeTab.ADENDUM))
     if (p.canSeeModule(entity, EventModule.TESTIGOS)) add(EventModuleTab("Testigos de publicidad", tab = NativeTab.TESTIGOS))
     add(EventModuleTab("Equipo", tab = NativeTab.TEAM))
 }
@@ -371,14 +371,14 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 // Solo lectura: un adendum se crea y se autoriza como cualquier OC, en la web.
                                 val rows = ev.purchaseOrders.filter { it.paymentMethod == "ADENDUM" }.sortedByDescending { it.createdAt.orEmpty() }
                                 item {
-                                    SectionTitle("Adendum", count = rows.size.takeIf { it > 0 }) {
+                                    SectionTitle("Adenda", count = rows.size.takeIf { it > 0 }) {
                                         if (rows.isNotEmpty()) {
                                             Text(money(rows.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
                                         }
                                     }
                                 }
                                 if (rows.isEmpty()) {
-                                    item { EmptyState("Sin adendums", "Cuando se haga uno, aparecerá aquí.", icon = Icons.Outlined.RequestQuote) }
+                                    item { EmptyState("Sin adendas", "Cuando se haga una, aparecerá aquí.", icon = Icons.Outlined.RequestQuote) }
                                 }
                                 items(rows, key = { "a-${it.id}" }) { po ->
                                     AdendumRow(
@@ -514,7 +514,7 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
     val scope = rememberCoroutineScope()
     val file = po.adendumFileUrl?.takeIf { it.isNotBlank() }
     val openFile: (() -> Unit)? = file?.let { { openRemoteFile(context, scope, it, po.adendumFileName) } }
-    ModuleCard(modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = openFile, onClickLabel = "Abrir el archivo del adendum") {
+    ModuleCard(modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = openFile, onClickLabel = "Abrir el archivo de la adenda") {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

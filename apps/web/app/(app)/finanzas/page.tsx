@@ -222,7 +222,7 @@ export default function FinanzasPage() {
           title="Finanzas"
           pending={!denied && !data && load.status !== 'error'}
           lead={allowed ? lead : null}
-          description={allowed && load.status === 'error' ? 'Pagos, comprobantes y adendums de cada evento.' : undefined}
+          description={allowed && load.status === 'error' ? 'Pagos, comprobantes y adendas de cada evento.' : undefined}
           below={
             allowed && preset === 'custom' ? (
               <div className="fin-custom">
@@ -289,7 +289,7 @@ export default function FinanzasPage() {
                   // El periodo no acota «Por pagar»: se rotula para que no se lea como «del mes».
                   sub: k.toPay.count
                     ? `${plural(k.toPay.count, 'orden autorizada', 'órdenes autorizadas')} sin pagar, de cualquier fecha${
-                        toPayAdendums ? ` (incluye ${plural(toPayAdendums, 'adendum', 'adendums')})` : ''
+                        toPayAdendums ? ` (incluye ${plural(toPayAdendums, 'adenda', 'adendas')})` : ''
                       }`
                     : 'Nada autorizado pendiente',
                 },
@@ -313,7 +313,7 @@ export default function FinanzasPage() {
               options={[
                 { key: 'pay', label: 'Por pagar', count: data.toPay.length },
                 { key: 'paid', label: 'Pagado', count: data.paid.length },
-                { key: 'adendum', label: 'Adendums', count: data.adendums.length },
+                { key: 'adendum', label: 'Adendas', count: data.adendums.length },
                 { key: 'advances', label: 'Anticipos', count: data.advances.length },
                 { key: 'events', label: 'Por evento', count: data.byEvent.length },
               ]}
@@ -470,7 +470,7 @@ function account(v?: string | null) {
 }
 
 function AdendumTable({ rows }: { rows: OrderRow[] }) {
-  if (!rows.length) return <Empty title="Sin adendums" text="Los adendums se crean en cada evento, como orden de compra." />;
+  if (!rows.length) return <Empty title="Sin adendas" text="Las adendas se crean en cada evento, como orden de compra." />;
   return (
     <div className="surface fin-list">
       <div className="dtable-wrap">

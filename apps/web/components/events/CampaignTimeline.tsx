@@ -144,7 +144,7 @@ export function CampaignTimeline({
     <section className="surface tl-weeks" aria-label="Calendario de la campaña">
       {show !== null ? (
         <p className="tl-weeks__show">
-          Show: <strong>{shortDay(show)}</strong>
+          Evento: <strong>{shortDay(show)}</strong>
           {sameDay ? ' · hoy' : ''}
         </p>
       ) : null}
@@ -188,7 +188,7 @@ export function CampaignTimeline({
           ) : null}
           {show !== null ? (
             <span className={`timeline__flag ${near && show < today.getTime() ? 'is-before' : ''}`.trim()} style={{ left: pct(show) }}>
-              {sameDay ? 'Show · hoy' : 'Show'}
+              {sameDay ? 'Evento · hoy' : 'Evento'}
             </span>
           ) : null}
         </div>

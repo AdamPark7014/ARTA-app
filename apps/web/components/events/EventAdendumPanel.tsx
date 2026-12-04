@@ -78,7 +78,7 @@ export function EventAdendumPanel({
   /** El dato que manda: lo que falta pagar; si ya no falta nada, lo pagado. */
   const ink = toPay.length
     ? {
-        label: 'Por pagar en adendums',
+        label: 'Por pagar en adendas',
         value: moneyKpi(sum(toPay)),
         sub: [
           `${toPay.length} ${toPay.length === 1 ? 'adendum autorizado' : 'adendums autorizados'}`,
@@ -93,7 +93,7 @@ export function EventAdendumPanel({
           value: moneyKpi(sum(toAuth)),
           sub: `${toAuth.length} ${toAuth.length === 1 ? 'adendum espera' : 'adendums esperan'} autorización`,
         }
-      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todos los adendums están pagados' : 'Sin adendums vigentes' };
+      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todas las adendas están pagadas' : 'Sin adendas vigentes' };
 
   const rest = [
     toPay.length && toAuth.length ? `${moneyKpi(sum(toAuth))} por autorizar` : null,
@@ -102,7 +102,7 @@ export function EventAdendumPanel({
 
   return (
     <div className="sx-stack ad-panel">
-      <SectionHead title="Adendum" sub={rows.length ? 'Se crean y autorizan como orden de compra.' : undefined}>
+      <SectionHead title="Adenda" sub={rows.length ? 'Se crean y autorizan como orden de compra.' : undefined}>
         {canAdd && rows.length ? (
           <button className="btn btn-sm" type="button" onClick={start}>
             Nuevo adendum
@@ -114,10 +114,10 @@ export function EventAdendumPanel({
         <div className="surface">
           <EmptyLite
             icon="$"
-            title="Sin adendums"
+            title="Sin adendas"
             text={
               canAdd
-                ? 'Un adendum lleva persona, cuenta, monto y su imagen o PDF; se autoriza como orden de compra.'
+                ? 'Una adenda lleva persona, cuenta, monto y su imagen o PDF; se autoriza como orden de compra.'
                 : 'Cuando se haga uno, aparecerá aquí.'
             }
           >
