@@ -4,14 +4,14 @@
 - **Fecha:** 2026-12-04
 - **Rama:** main
   (Adam es el único programador).
-- **Producción:** `a286add` desplegado el 2026-12-04 07:30 UTC con `ARTA_DEPLOY_MAX_DISK=83 bash deploy/update.sh --no-pull`
-  (el guardia de 80 % abortaba con 81 %; había 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` 200,
-  `/api/ready` ok, CSS nuevo en vivo (`login-auditorio`), `/purchase-orders/<id>` responde. Disco 82 % al terminar.
-  Respaldo previo: `/root/arta-backups/20261204-0725.sql.gz`. Rollback: `bash deploy/rollback.sh`.
-- **En curso:** «app nativa» (dirección A). En main sin desplegar: `1eba8e4` y `02248dc` (web: perfil, «Todo», chat
-  WhatsApp) y `1e412db` (Android e iOS: tonos por persona, pestaña «Todo» en rejilla de color, perfil nativo).
-  Falta: capataz 11 tamaños (`C:\dev\datos\capataz\arta-2026-12-04-r3`), desplegar (Adam ya dio OK de desplegar tras los
-  detalles) y capturas de tienda. Ícono 3D ya integrado.
+- **Producción:** `1b1228a` desplegado el 2026-12-04 ~18:20 UTC con `ARTA_DEPLOY_MAX_DISK=87 bash deploy/update.sh --no-pull`
+  (disco 85 % antes, 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` y `/api/ready` 200, ícono
+  nuevo servido (mismo md5). Rollback: `bash deploy/rollback.sh`.
+- **En curso:** apps. `f85260c` en main (lista de chats a color). iOS compila (`ios-build.yml` verde); capturas nuevas:
+  iOS run 47399234340, Android run 47399240922 (lámina en `C:\dev\datos\proyectos-clauderta-producciones
+ovedades-2026-12-04`).
+  Espera OK de Adam a las capturas para subirlas y mandar iOS y Android a revisión (ios-testflight/ios-revision/android-play).
+- **Capataz:** 407/407 en 100 (`C:\dev\datos\capatazrta-2026-12-04-r3` y `-r4`).
 
 ## Turno claude-code — 04-12-2026 (tarde): app nativa en Android e iOS, ícono 3D
 
