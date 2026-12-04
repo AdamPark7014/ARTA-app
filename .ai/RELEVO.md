@@ -10,7 +10,7 @@
   Respaldo previo: `/root/arta-backups/20261204-0725.sql.gz`. Rollback: `bash deploy/rollback.sh`.
 - **En curso:** propuesta de rediseño (Adam 04-12: «se ve bien X», íconos grises, chat amontonado, perfil sin vida,
   fricción, teléfono = web encogida). Maqueta local con dos direcciones en
-  `C:\dev\datos\proyectos-clauderta-producciones\propuesta-2026-12-04\index.html` (A.png, B.png). Espera su elección.
+  `C:\dev\datos\proyectos-claude\arta-producciones\propuesta-2026-12-04\index.html` (A.png, B.png). Espera su elección.
 
 ## Turno claude-code — 04-12-2026: retomar, integrar ramas, palabras de Adam y capataz en 11 tamaños
 
