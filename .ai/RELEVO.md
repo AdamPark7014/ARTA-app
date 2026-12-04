@@ -19,7 +19,7 @@
   «show» en el panel (el sitio público conserva «show»), «Convenios» se queda. Acceso del Auditorio con foto propia
   (`public/brand/login-auditorio.jpg`, galería Grupo Frontera, en grises).
 - **Capataz en el repo** (`e2e/audit/capataz.audit.ts`, ahora con `CAP_ANCHOS=todos` = 11 tamaños): 378 de 385 en 100/100.
-  Informes en `C:\dev\datos\capatazrta-2026-12-04*`. Cambios de criterio en el detector: un hijo dentro de un renglón
+  Informes en `C:\dev\datos\capataz\arta-2026-12-04*`. Cambios de criterio en el detector: un hijo dentro de un renglón
   con «…»/line-clamp ya no se cuenta dos veces; el separador de día del chat (pegado, fondo opaco) no cuenta como encimado.
 - **Excepciones que pido a Adam:** hoja de cálculo de Finanzas en tablet (desplaza de lado, como Excel), menciones y ligas
   en línea del chat en 2K/ultrawide (<24 px), tarjeta «Datos» de la OC en 430 y vacío de Ubicación en 360 (>30 %).
