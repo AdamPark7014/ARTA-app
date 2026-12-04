@@ -1,5 +1,6 @@
 'use client';
 
+import { toneFor } from '@/lib/person-tone';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Icon, ICONS } from './ChatAttachment';
 import { initials, type ChannelSummary } from './chat-model';
@@ -102,9 +103,9 @@ export function Avatar({
   /** `undefined` = sin punto; `false` = aro gris (desconectado). */
   online?: boolean;
 }) {
-  // Monocromo (docs/diseno/SISTEMA-VISUAL.md): el avatar es del tema, no un color por persona.
+  // 04-12-2026 (Adam: «el chat no se ve bonito… como WhatsApp»): cada persona con su color, siempre el mismo.
   return (
-    <span className={`chat-avatar chat-avatar--${size}`} aria-hidden>
+    <span className={`chat-avatar chat-avatar--${size}`} data-tone={toneFor(name)} aria-hidden>
       {initials(name)}
       {online === undefined ? null : <span className={`chat-presence${online ? ' is-on' : ''}`} />}
     </span>
@@ -131,7 +132,11 @@ export function ChannelGlyph({
     );
   }
   return (
-    <span className={`chat-avatar chat-avatar--general chat-avatar--${size}`} aria-hidden>
+    <span
+      className={`chat-avatar chat-avatar--general chat-avatar--${size}`}
+      data-tone={isEvent(c) ? 0 : c.kind === 'PRIVATE' ? 7 : 4}
+      aria-hidden
+    >
       {isEvent(c) ? <Icon d={ICON_EVENT} size={16} /> : c.kind === 'PRIVATE' ? <Icon d={ICON_LOCK} size={15} /> : '#'}
     </span>
   );

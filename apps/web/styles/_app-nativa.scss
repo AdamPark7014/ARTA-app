@@ -18,7 +18,8 @@ $person-tones: (
 );
 
 @each $i, $c in $person-tones {
-  html[data-entity] [data-tone='#{$i}']:is(.pf-avatar, .eq-av, .chat-avatar) {
+  // Más fuerte que el monograma gris del capataz (§4 de `_capataz.scss`).
+  html[data-entity] .shell [data-tone='#{$i}']:is(.pf-avatar, .eq-av, .chat-avatar):not(:has(img)) {
     /* Un tono más oscuro que el del sistema: las iniciales blancas pasan 4.5:1. */
     background: color-mix(in srgb, #{$c} 62%, #000);
     color: #fff;
@@ -603,5 +604,46 @@ a.eq-av {
 
   .pf-stats > div {
     min-width: 0;
+  }
+}
+
+/* ═══ 7 · Chat como WhatsApp en el teléfono ═════════════════════════════════════════════════════════════
+   Fotos de color más grandes, nombre a 17, vista previa de dos renglones y el número de no leídos en verde. */
+@media (max-width: 768px) {
+  html[data-entity] .chat .chat-row:not(.chat-row--dense) {
+    gap: var(--sp-12);
+    min-height: 76px;
+    padding-top: var(--sp-8);
+    padding-bottom: var(--sp-8);
+  }
+
+  html[data-entity] .chat .chat-row:not(.chat-row--dense) > .chat-avatar,
+  html[data-entity] .chat .chat-row:not(.chat-row--dense) > .chat-stack {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    font-size: 17px;
+  }
+
+  html[data-entity] .chat .chat-row__name {
+    font-size: var(--fs-16);
+  }
+
+  html[data-entity] .chat .chat-row__bottom {
+    align-items: flex-start;
+  }
+
+  html[data-entity] .chat .chat-row:not(.chat-row--dense) .chat-row__preview {
+    display: -webkit-box;
+    font-size: var(--fs-14);
+    line-height: 20px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  html[data-entity] .chat .chat-row__badge {
+    background: color-mix(in srgb, var(--c-green) 62%, #000);
+    color: #fff;
   }
 }
