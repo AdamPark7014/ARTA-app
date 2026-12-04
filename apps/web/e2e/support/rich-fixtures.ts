@@ -3396,6 +3396,25 @@ export const RICH_STUBS: ApiStubs = {
   '/tasks/requested': TASKS.filter((t) => t.createdById === ANA.id),
   '/tasks/workload': TASKS,
   '/tasks': TASKS,
+  // Perfil (04-12-2026): el propio y el de dirección, con cifras, pendientes y teléfono.
+  '/users/usr-e2e-super/profile': {
+    id: 'usr-e2e-super',
+    fullName: 'Ana Robles Villaseñor',
+    title: 'Dirección de operaciones y producción',
+    email: 'ana.robles@arta.test',
+    phone: '222 123 4567',
+    roleKey: 'super_admin',
+    roleLabel: 'Super administración',
+    entities: ['ARTA', 'EXPLANADA'],
+    active: true,
+    createdAt: '2021-03-01T12:00:00.000Z',
+    stats: { openTasks: 7, overdueTasks: 2, doneTasks30: 18, authorizedThisMonth: 6, authorizedAmountThisMonth: 412870 },
+    pending: [
+      { id: 'tk-p1', title: 'Firmar el convenio de patrocinio con Cervecería del Valle', status: 'OPEN', dueAt: '2026-12-03T18:00:00.000Z', event: { id: 'evt-rich-1', name: 'Gira Latinoamericana Sinfónica 2026' } },
+      { id: 'tk-p2', title: 'Revisar el plano de escenario con producción técnica', status: 'IN_PROGRESS', dueAt: '2026-12-05T18:00:00.000Z', event: { id: 'evt-rich-4', name: 'Festival de Bandas Emergentes del Auditorio' } },
+      { id: 'tk-p3', title: 'Confirmar hospedaje de la orquesta', status: 'OPEN', dueAt: null, event: null },
+    ],
+  },
   '/users/directory': DIRECTORY,
 
   // Chat

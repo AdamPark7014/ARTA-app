@@ -10,6 +10,8 @@ import { api } from '@/lib/api';
 import { canAccessEventOps, userHasPermission, visibleNavItems } from '@/lib/access-matrix';
 import { canApproveFormat, canEditEventInfo, canSeeModule } from '@arta/rbac';
 import { useUser } from '@/lib/user-context';
+import { ModuleLauncher } from '@/components/app-shell/ModuleLauncher';
+import { useChatUnread } from '@/components/app-shell/useChatUnread';
 import { moneyKpi, pct } from '@/lib/format';
 
 /** Lo que el inicio usa de `/analytics/overview` (la API trae más; aquí no se inventa nada). */
@@ -429,6 +431,14 @@ function HomeSkeleton() {
  */
 export default function DashboardPage() {
   const { entity, user } = useUser();
+  const launchItems = useMemo(
+    () => (user ? visibleNavItems(user, entity)
+            // Los de todos los días: sin Inicio (ya estás), ni «Nuevo evento» (está en «+») ni «Eventos pasados» (pestaña de Eventos).
+            .filter((i) => !i.hidden && i.href !== '/dashboard' && i.href !== '/events/new' && i.query !== 'scope=past')
+            .slice(0, 8) : []),
+    [user, entity],
+  );
+  const chatUnread = useChatUnread(launchItems.some((i) => i.href === '/chat'));
 
   const role = user?.roleKey || '';
   const perms = user?.permissions || [];
@@ -714,6 +724,9 @@ export default function DashboardPage() {
             date={longDate(now)}
             empty={heroEmpty}
           />
+
+          {/* Teléfono (04-12-2026): los módulos a un toque, con su color y su número, debajo del show de hoy. */}
+          <ModuleLauncher className="home-launch" items={launchItems} badges={{ '/chat': chatUnread }} label="Tus módulos" />
 
           <section className="mz-tile mz-turns" aria-labelledby="home-approvals">
             <div className="mz-tile__head">

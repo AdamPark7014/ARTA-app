@@ -289,7 +289,9 @@ export function AppShell({
 
         {/* Junta 11-09-2026: el pie del menú era un bloque de texto; ahora es la persona y un icono. */}
         <div className="sidebar-foot sidebar-foot--lite">
-          <UserChip name={user.fullName} subtitle={user.title || undefined} short />
+          <Link href="/perfil" className="sidebar-foot__me" title="Mi perfil">
+            <UserChip name={user.fullName} subtitle={user.title || undefined} short />
+          </Link>
           <div className="sidebar-foot__actions">
             <button type="button" className="icon-btn" onClick={logout} title="Salir" aria-label="Salir">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>

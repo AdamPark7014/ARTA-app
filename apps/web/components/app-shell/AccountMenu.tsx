@@ -49,6 +49,9 @@ export function AccountMenu({ name, title, onLogout }: Props) {
             <strong>{name}</strong>
             {title ? <span>{title}</span> : null}
           </div>
+          <Link role="menuitem" className="account__item" href="/perfil" onClick={() => setOpen(false)}>
+            Mi perfil
+          </Link>
           <Link role="menuitem" className="account__item" href="/security" onClick={() => setOpen(false)}>
             Seguridad de la cuenta
           </Link>

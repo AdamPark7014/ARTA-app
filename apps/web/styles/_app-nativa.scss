@@ -1,0 +1,607 @@
+// App nativa (04-12-2026). Adam: «se ve bien X… los módulos no te dicen nada, íconos en gris… en el teléfono estamos
+// amontonando». Dirección A aprobada en camino (propuesta en datos/proyectos-claude/arta-producciones/propuesta-2026-12-04).
+// Escritorio: sidebar con aire de Mac. Teléfono: como una app de iOS (título grande, módulos a un toque con color y número,
+// listas agrupadas). Usa los colores de módulo de `_color.scss` ($mods) y la escala de `_sis-base.scss`.
+//
+// Índice: 1 tonos de persona · 2 rejilla de módulos · 3 «Todo» · 4 perfil · 5 pie del menú · 6 teléfono
+
+/* ═══ 1 · Tonos de persona (iniciales de color, el mismo nombre siempre igual) ═══════════════════════════════ */
+$person-tones: (
+  0: var(--c-purple),
+  1: var(--c-blue),
+  2: var(--c-pink),
+  3: var(--c-orange),
+  4: var(--c-green),
+  5: var(--c-indigo),
+  6: var(--c-teal),
+  7: var(--c-brown),
+);
+
+@each $i, $c in $person-tones {
+  html[data-entity] [data-tone='#{$i}']:is(.pf-avatar, .eq-av, .chat-avatar) {
+    /* Un tono más oscuro que el del sistema: las iniciales blancas pasan 4.5:1. */
+    background: color-mix(in srgb, #{$c} 62%, #000);
+    color: #fff;
+  }
+}
+
+/* ═══ 2 · Rejilla de módulos ═══════════════════════════════════════════════════════════════════════════ */
+@each $key, $color in $mods {
+  html[data-entity] [data-mod='#{$key}']:is(.launch__app, .pf-row__ico) {
+    --ico-bg: #{$color};
+  }
+}
+
+html[data-entity] [data-mod='past'].launch__app {
+  --ico-bg: var(--c-gray);
+}
+
+.launch__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--sp-16) var(--sp-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch__app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-8);
+  min-height: 44px;
+  padding: var(--sp-4) 0;
+  border-radius: 14px;
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.launch__ico {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  /* Brillo arriba y sombra suave abajo: el ícono se lee como una pieza, no como un círculo plano. */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 55%),
+    color-mix(in srgb, var(--ico-bg, var(--c-blue)) 72%, #000);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 14px -8px color-mix(in srgb, var(--ico-bg, var(--c-blue)) 70%, #000);
+  color: #fff;
+  transition: transform 160ms ease;
+}
+
+.launch__ico svg {
+  width: 22px;
+  height: 22px;
+  /* El mismo trazo que el resto de los íconos del panel (1.25 px a la vista). */
+  stroke-width: 1.36;
+}
+
+.launch__app:hover .launch__ico {
+  transform: translateY(-2px);
+}
+
+.launch__app:active .launch__ico {
+  transform: scale(0.94);
+}
+
+.launch__app:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.launch__name {
+  max-width: 96px;
+}
+
+.launch__badge {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 18px);
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 2px solid var(--bg, #f7f6f3);
+  border-radius: 999px;
+  background: var(--t-red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch__ico {
+    transition: none;
+  }
+}
+
+/* ═══ 3 · «Todo» ═══════════════════════════════════════════════════════════════════════════════════════ */
+.todo {
+  display: grid;
+  gap: var(--sp-24);
+  max-width: 960px;
+}
+
+.todo__group {
+  display: grid;
+  gap: var(--sp-12);
+  padding: var(--sp-20, 20px) var(--sp-16);
+  border-radius: var(--radius-tile, 14px);
+  background: var(--card-bg);
+}
+
+.todo__title {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: 600;
+}
+
+.todo__me {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: 72px;
+  padding: var(--sp-12) var(--sp-16);
+  border-radius: var(--radius-tile, 14px);
+  background: var(--card-bg);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.todo__me-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.todo__me-copy strong {
+  font-size: var(--fs-16);
+  font-weight: 600;
+}
+
+.todo__me-copy span {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.todo__chev,
+.pf-row__chev {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.todo__chev,
+.pf-row__chev {
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* ═══ 4 · Perfil ═══════════════════════════════════════════════════════════════════════════════════════ */
+.pf {
+  display: grid;
+  gap: var(--sp-16);
+  max-width: 960px;
+}
+
+.pf-hero {
+  overflow: hidden;
+  border-radius: var(--radius-tile, 14px);
+  background: var(--card-bg);
+}
+
+.pf-cover {
+  height: 132px;
+  background:
+    radial-gradient(420px 220px at 88% -10%, rgba(255, 255, 255, 0.12), transparent 70%),
+    repeating-radial-gradient(circle at 86% 0%, transparent 0 46px, rgba(255, 255, 255, 0.07) 46px 47px),
+    linear-gradient(135deg, #1c1c1e, #3a3a3c);
+}
+
+html[data-entity='EXPLANADA'] .pf-cover {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 55px, rgba(255, 255, 255, 0.06) 55px 56px),
+    linear-gradient(135deg, #0b0b0e, #2c2c2e);
+}
+
+.pf-id {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-16);
+  margin-top: -48px;
+  padding: 0 var(--sp-24);
+}
+
+.pf-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border: 4px solid var(--card-bg);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c-blue) 62%, #000);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.pf-avatar--sm {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  font-size: 15px !important;
+}
+
+.pf-id__copy {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+  /* El nombre va debajo de la portada, nunca sobre ella. */
+  padding-top: 56px;
+}
+
+.pf-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 34px;
+}
+
+.pf-role {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-16);
+}
+
+.pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8);
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-chips li {
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: var(--fs-12);
+  font-weight: 600;
+}
+
+.pf-chips li.is-off {
+  color: var(--t-red);
+}
+
+.pf-acts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-8);
+  padding: var(--sp-20, 20px) var(--sp-24) var(--sp-24);
+}
+
+.pf-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  min-height: 64px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--c-blue) 10%, transparent);
+  color: var(--t-blue);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pf-act:hover {
+  background: color-mix(in srgb, var(--c-blue) 16%, transparent);
+}
+
+.pf-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-tile, 14px);
+  background: var(--line);
+}
+
+.pf-stats > div {
+  display: grid;
+  gap: var(--sp-4);
+  padding: var(--sp-16) var(--sp-20, 20px);
+  background: var(--card-bg);
+}
+
+.pf-stats dt {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+html[data-entity] .shell .pf-stats dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 34px;
+}
+
+.pf-stats .is-alert dd {
+  color: var(--t-red);
+}
+
+.pf-list {
+  overflow: hidden;
+  border-radius: var(--radius-tile, 14px);
+  background: var(--card-bg);
+}
+
+.pf-list__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--sp-16) var(--sp-20, 20px) var(--sp-4);
+}
+
+.pf-list__head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.pf-list__head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pf-list ul {
+  margin: 0;
+  padding: 0 0 var(--sp-8);
+  list-style: none;
+}
+
+.pf-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  min-height: 60px;
+  padding: var(--sp-8) var(--sp-20, 20px);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.pf-list li + li .pf-row {
+  background: linear-gradient(var(--line), var(--line)) 64px 0 / calc(100% - 64px) 1px no-repeat;
+}
+
+.pf-row__ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ico-bg, var(--c-orange));
+  color: #fff;
+}
+
+.pf-row__ico svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.9;
+}
+
+.pf-row__copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pf-row__copy strong {
+  font-size: var(--fs-16);
+  font-weight: 600;
+}
+
+.pf-row__copy span {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.pf-empty {
+  margin: 0;
+  padding: var(--sp-8) var(--sp-20, 20px) var(--sp-20, 20px);
+  color: var(--muted);
+}
+
+.pf-facts {
+  margin: 0;
+  padding: 0 var(--sp-20, 20px) var(--sp-12);
+}
+
+.pf-facts > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--sp-12);
+  padding: var(--sp-12) 0;
+  border-top: 1px solid var(--line);
+}
+
+.pf-facts > div:first-child {
+  border-top: 0;
+}
+
+.pf-facts dt {
+  color: var(--muted);
+  font-size: var(--fs-14);
+}
+
+.pf-facts dd {
+  margin: 0;
+  font-size: var(--fs-14);
+  overflow-wrap: anywhere;
+}
+
+.pf-facts a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+/* ═══ 5 · Pie del menú: la persona abre su perfil ═══════════════════════════════════════════════════════ */
+.sidebar-foot__me {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sidebar-foot__me:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+a.eq-av {
+  text-decoration: none;
+}
+
+/* En el teléfono la foto abre el perfil: blanco de toque de 44. */
+@media (max-width: 768px) {
+  html[data-entity] .shell .eq-who > a.eq-av {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ═══ 6 · Teléfono: como una app, no la web apretada ════════════════════════════════════════════════════ */
+.home-launch {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .home-launch {
+    display: block;
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: var(--sp-8) 0 var(--sp-4);
+  }
+
+  .home-launch .launch__grid,
+  .todo .launch__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--sp-16) 0;
+  }
+
+  .launch__ico {
+    width: 56px;
+    height: 56px;
+  }
+
+  .todo__group {
+    padding: var(--sp-16) var(--sp-8);
+  }
+
+  .todo__title {
+    padding: 0 var(--sp-8);
+  }
+
+  .todo__head .ph__lead {
+    display: none;
+  }
+
+  /* Perfil centrado, como Contactos de iOS. */
+  .pf-id {
+    flex-direction: column;
+    align-items: center;
+    padding: 0 var(--sp-16);
+    text-align: center;
+  }
+
+  .pf-avatar:not(.pf-avatar--sm) {
+    width: 96px;
+    height: 96px;
+  }
+
+  .pf-id__copy {
+    padding-top: 0;
+  }
+
+  .pf-chips {
+    justify-content: center;
+  }
+
+  .pf-acts {
+    padding: var(--sp-16);
+  }
+
+  .pf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pf-stats > div {
+    min-width: 0;
+    padding: var(--sp-12) var(--sp-16);
+  }
+
+  /* «$412,870.00» no cabe a 28 en media pantalla. */
+  html[data-entity] .shell .pf-stats dd {
+    font-size: 22px;
+    line-height: 28px;
+    overflow-wrap: anywhere;
+  }
+
+
+  .pf-row,
+  .pf-list__head,
+  .pf-facts,
+  .pf-empty {
+    padding-left: var(--sp-16);
+    padding-right: var(--sp-16);
+  }
+
+  .pf-facts > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}
+
+/* Tablet: cuatro cifras en dos columnas y el monto a 22 (a 28 no cabía en 820). */
+@media (min-width: 769px) and (max-width: 1199px) {
+  .pf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pf-stats > div {
+    min-width: 0;
+  }
+}

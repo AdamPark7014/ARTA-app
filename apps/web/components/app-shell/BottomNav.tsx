@@ -44,14 +44,14 @@ const SIZE = 4;
  */
 export function BottomNav({
   items,
-  onMore,
   moreOpen,
   chatUnread = 0,
   roleKey = '',
 }: {
   items: NavItem[];
   roleKey?: string;
-  onMore: () => void;
+  /** Ya no abre el cajón: «Todo» es una pantalla. Se conserva para no romper a quien lo pasa. */
+  onMore?: () => void;
   moreOpen: boolean;
   chatUnread?: number;
 }) {
@@ -84,23 +84,23 @@ export function BottomNav({
           {t.href === '/chat' && chatUnread > 0 ? <span className="bnav__dot" aria-hidden /> : null}
         </Link>
       ))}
-      <button
-        type="button"
-        className={`bnav__tab ${moreOpen || !active ? 'is-on' : ''}`}
-        aria-expanded={moreOpen}
-        aria-controls="app-sidebar"
-        onClick={onMore}
+      {/* «Todo» (04-12-2026): una pantalla con cada módulo a un toque, con color y número, en vez del cajón del menú. */}
+      <Link
+        href="/todo"
+        className={`bnav__tab ${pathname === '/todo' || pathname.startsWith('/perfil') ? 'is-on' : ''}`}
+        aria-current={pathname === '/todo' ? 'page' : undefined}
       >
         <span className="bnav__mark" aria-hidden />
         <span className="bnav__ico" aria-hidden>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-            <circle cx="5" cy="12" r="1.25" />
-            <circle cx="12" cy="12" r="1.25" />
-            <circle cx="19" cy="12" r="1.25" />
+            <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+            <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+            <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+            <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
           </svg>
         </span>
-        <span className="bnav__label">Más</span>
-      </button>
+        <span className="bnav__label">Todo</span>
+      </Link>
     </nav>
   );
 }

@@ -512,6 +512,72 @@ export class UsersController {
     return { ok: true, id, active: false };
   }
 
+  /**
+   * Perfil de una persona (Adam, 04-12-2026: «me meto al perfil del CEO… no te dice nada del perfil»).
+   * Cualquiera de la organización lo ve: puesto, entidades y cuánto trabajo trae. Correo y teléfono para escribirle o
+   * llamarle. El monto que autorizó solo lo ve quien puede ver órdenes de compra; la lista de pendientes, solo la persona
+   * misma y dirección (`users.manage`).
+   */
+  @Get(':id/profile')
+  async profile(
+    @Req() req: { user: { id: string; roleKey: string; permissions?: string[]; organizationId?: string | null } },
+    @Param('id') id: string,
+  ) {
+    const person = await this.prisma.user.findFirst({
+      where: { id, organizationId: tenantIdOf(req.user) },
+      select: {
+        id: true,
+        fullName: true,
+        title: true,
+        email: true,
+        phone: true,
+        roleKey: true,
+        entities: true,
+        active: true,
+        createdAt: true,
+      },
+    });
+    if (!person) throw new NotFoundException('No encontramos a esa persona');
+    const can = (p: string) => hasPermission(req.user.roleKey as RoleKey, req.user.permissions || [], p as never);
+    const self = req.user.id === id;
+    const seesPending = self || can(PERMISSIONS.USERS_MANAGE);
+    const seesMoney = can(PERMISSIONS.PO_VIEW) || can(PERMISSIONS.PO_AUTHORIZE) || can(PERMISSIONS.FINANZAS_VIEW);
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const since30 = new Date(now.getTime() - 30 * 86400000);
+    const openWhere = { assigneeId: id, status: { not: 'DONE' as const } };
+    const [openTasks, overdueTasks, doneTasks, authorized, pending] = await Promise.all([
+      this.prisma.taskAssignment.count({ where: openWhere }),
+      this.prisma.taskAssignment.count({ where: { ...openWhere, dueAt: { lt: now } } }),
+      this.prisma.taskAssignment.count({ where: { assigneeId: id, status: 'DONE', updatedAt: { gte: since30 } } }),
+      this.prisma.purchaseOrder.aggregate({
+        where: { authorizedById: id, authorizedAt: { gte: monthStart } },
+        _count: { _all: true },
+        _sum: { amount: true },
+      }),
+      seesPending
+        ? this.prisma.taskAssignment.findMany({
+            where: openWhere,
+            orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
+            take: 5,
+            select: { id: true, title: true, status: true, dueAt: true, event: { select: { id: true, name: true } } },
+          })
+        : Promise.resolve(null),
+    ]);
+    return {
+      ...person,
+      roleLabel: ROLE_LABELS[person.roleKey as RoleKey] ?? person.roleKey,
+      stats: {
+        openTasks,
+        overdueTasks,
+        doneTasks30: doneTasks,
+        authorizedThisMonth: authorized._count._all,
+        authorizedAmountThisMonth: seesMoney ? Number(authorized._sum.amount ?? 0) : null,
+      },
+      pending,
+    };
+  }
+
   @Get('me/summary')
   async mySummary(@Req() req: { user: { id: string } }) {
     return this.prisma.user.findUnique({

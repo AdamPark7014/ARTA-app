@@ -14,6 +14,7 @@ import { FieldCheck, FieldSearch, FieldSelect, FlashMessage, PageHeader } from '
 import { Menu as TaskMenu, type MenuItem as TaskMenuItem } from '@/components/ui/Menu';
 import { api, userMessage } from '@/lib/api';
 import { fullDateTime, shortDate, shortDateTime } from '@/lib/format';
+import { toneFor } from '@/lib/person-tone';
 import { useUser } from '@/lib/user-context';
 import { userHasPermission } from '@/lib/access-matrix';
 import { panelLoginUrl } from '@/lib/domains';
@@ -662,18 +663,18 @@ export default function UsersPage() {
       >
         <td className="eq-row__who">
           <span className="eq-who">
-          <span className="eq-av" aria-hidden>
+          <Link className="eq-av" href={`/perfil/${u.id}`} aria-label={`Perfil de ${u.fullName}`} data-tone={toneFor(u.fullName)}>
             {initials(u.fullName)}
-          </span>
+          </Link>
           <span className="eq-row__copy">
             {canManage ? (
               <button type="button" className="eq-row__name" onClick={() => openEdit(u)} title={u.fullName}>
                 {u.fullName}
               </button>
             ) : (
-              <span className="eq-row__name" title={u.fullName}>
+              <Link className="eq-row__name" href={`/perfil/${u.id}`} title={u.fullName}>
                 {u.fullName}
-              </span>
+              </Link>
             )}
             <span className="eq-row__mail" title={u.email}>
               {u.email}

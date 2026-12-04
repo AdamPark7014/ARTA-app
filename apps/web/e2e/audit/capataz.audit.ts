@@ -48,6 +48,8 @@ export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANA
   { clave: 'boletera', ruta: '/ticketing' },
   { clave: 'studio', ruta: '/studio' },
   { clave: 'usuarios', ruta: '/users' },
+  { clave: 'perfil', ruta: '/perfil/usr-e2e-super' },
+  { clave: 'todo', ruta: '/todo' },
   // Segunda vuelta: lo que no se veía en la primera (pestañas internas, entrada, avisos, estados abiertos).
   { clave: 'login', ruta: '/login', sinSesion: true },
   { clave: 'eventos-pasados', ruta: '/events?scope=past' },

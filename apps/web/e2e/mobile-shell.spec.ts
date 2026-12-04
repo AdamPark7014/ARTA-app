@@ -168,21 +168,26 @@ test.describe('Navegador de teléfono', () => {
     await bell.tap();
     await expect(page.locator('.notif-panel')).toHaveCount(0);
 
-    // En teléfono el menú se abre desde «Más», en la barra inferior.
+    // En teléfono (04-12-2026) «Todo» es una pantalla con cada módulo a un toque; el cajón sigue en la hamburguesa.
     const bar = page.getByRole('navigation', { name: 'Navegación principal' });
     await expect(bar).toBeInViewport();
     await expect(bar.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
-    const burger = bar.getByRole('button', { name: 'Más' });
-    await expect(burger).toBeVisible();
+    await bar.getByRole('link', { name: 'Todo' }).tap();
+    await page.waitForURL('**/todo');
+    await expect(page.getByRole('heading', { name: 'Todo', level: 1 })).toBeVisible();
+    await page.screenshot({ path: path.join(SHOTS, 'web-todo.png') });
+    await page.getByRole('navigation', { name: 'Hoy' }).getByRole('link', { name: 'Tareas' }).tap();
+    await page.waitForURL('**/tasks**');
+
+    const burger = page.getByRole('button', { name: /Menú/ }).first();
     await burger.tap();
     await expect(sidebar).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: path.join(SHOTS, 'web-drawer.png') });
-
     await sidebar
       .getByRole('navigation', { name: 'Módulos del panel' })
-      .getByRole('link', { name: 'Tareas' })
+      .getByRole('link', { name: 'Calendario' })
       .tap();
-    await page.waitForURL('**/tasks**');
+    await page.waitForURL('**/calendar**');
     await expect(sidebar).not.toBeInViewport();
   });
 });
