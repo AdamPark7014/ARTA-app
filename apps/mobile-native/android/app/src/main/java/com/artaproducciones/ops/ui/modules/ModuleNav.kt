@@ -31,5 +31,7 @@ interface ModuleNav {
     fun openNotificationPrefs()
     /** La cartelera pública de Arta: lo que viene y la temporada; con [showId], ese show ya abierto. */
     fun openCartelera(showId: String? = null)
+    /** Perfil de una persona (pantalla nativa; antes de 1.1 caía en la web `/perfil/<id>`). */
+    fun openProfile(userId: String) = openWeb("/perfil/$userId", "Perfil")
     fun back()
 }

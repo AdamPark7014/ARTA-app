@@ -382,14 +382,29 @@ struct Avatar: View {
                 Circle().fill(ArtaColor.surface2)
                 Circle().strokeBorder(ArtaColor.line, lineWidth: 1)
             } else {
-                Circle().fill(ArtaColor.accentFill)
+                // Foto de color por persona (Adam, 04-12-2026: «el chat como WhatsApp»), igual que la web y Android.
+                Circle().fill(PersonTone.color(for: name))
             }
             Text(channel ? "#" : initials(of: name))
                 .font(.system(size: size * 0.38, weight: .semibold))
-                .foregroundStyle(channel ? ArtaColor.text : ArtaColor.onAccent)
+                .foregroundStyle(channel ? ArtaColor.text : Color.white)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+/// Colores del sistema de Apple (`$person-tones` de la web) al 62 % hacia negro: iniciales blancas a 4.5:1.
+enum PersonTone {
+    private static let tones: [UInt32] = [0xAF52DE, 0x007AFF, 0xFF2D55, 0xFF9500, 0x34C759, 0x5856D6, 0x30B0C7, 0xA2845E]
+
+    static func color(for name: String) -> Color {
+        let rgb = tones[toneFor(name)]
+        return Color(
+            red: Double((rgb >> 16) & 0xFF) * 0.62 / 255,
+            green: Double((rgb >> 8) & 0xFF) * 0.62 / 255,
+            blue: Double(rgb & 0xFF) * 0.62 / 255
+        )
     }
 }
 

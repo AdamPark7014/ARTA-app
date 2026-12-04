@@ -99,6 +99,10 @@ enum PanelLink {
             return .screen(.event(parts[1], tab: tab))
         case "dashboard":
             return parts.count == 1 ? .tab(.inicio) : nil
+        case "perfil":
+            return parts.count == 2 ? .screen(.profile(parts[1])) : nil
+        case "todo":
+            return parts.count == 1 ? .tab(.mas) : nil
         case "notifications":
             guard parts.count == 1 else { return nil }
             return value("tab") == "enviados" ? .sentNotices : .screen(.notifications)
@@ -293,7 +297,7 @@ final class AppRouter: ObservableObject {
         case .task: return .tareas
         case .event, .events: return .eventos
         case .approvals, .notifications: return .inicio
-        case .web, .blockedUsers, .notificationPreferences, .cartelera, .show: return .mas
+        case .web, .blockedUsers, .notificationPreferences, .cartelera, .show, .profile: return .mas
         case .chat: return .chats
         }
     }

@@ -248,8 +248,9 @@ export async function mockAuthenticatedApi(page: Page, stubs: ApiStubs = {}): Pr
 }
 
 /**
- * En escritorio el menú lateral siempre está a la vista; en teléfono es un cajón
- * que abre «Más» de la barra inferior. Lo deja visible para revisar sus entradas.
+ * En escritorio el menú lateral siempre está a la vista; en teléfono es un cajón que abre la hamburguesa
+ * («Menú») de arriba: desde el 04-12-2026 la barra inferior lleva «Todo», que es una pantalla, no el cajón.
+ * Lo deja visible para revisar sus entradas.
  */
 export async function openMenu(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
@@ -259,6 +260,9 @@ export async function openMenu(page: Page): Promise<void> {
     return;
   }
   if (await nav.isVisible()) return;
-  await page.getByRole('button', { name: 'Más', exact: true }).click();
+  const burger = page.locator('button.nav-toggle');
+  // En una pantalla con regreso (el evento) la hamburguesa cede su lugar a «‹ Atrás»: el menú se ve desde Inicio.
+  if (!(await burger.isVisible())) await page.goto('/dashboard');
+  await burger.click();
   await nav.waitFor({ state: 'visible' });
 }

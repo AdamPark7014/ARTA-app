@@ -29,7 +29,9 @@ struct MoreView: View {
     var body: some View {
         List {
             Section {
-                profileHeader
+                // Toca y abre tu perfil (pendientes, cifras y seguridad), como la web.
+                NavigationLink(value: AppRoute.profile(user.id)) { profileHeader }
+                    .accessibilityIdentifier("more-profile")
             }
             .listRowBackground(ArtaColor.bgElev)
 
@@ -51,17 +53,25 @@ struct MoreView: View {
                 .listRowBackground(ArtaColor.bgElev)
             }
 
+            // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción»): cada módulo a
+            // un toque con su color, en rejilla de cuatro como la pantalla de inicio. Mismo orden que `todo/page.tsx`.
             ForEach(sections) { section in
                 Section {
-                    ForEach(section.modules) { module in
-                        NavigationLink(value: route(for: module)) {
-                            rowLabel(module.label, systemImage: module.icon, tile: ModuleTint.color(for: module.path))
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 14) {
+                        ForEach(section.modules) { module in
+                            NavigationLink(value: route(for: module)) {
+                                launcherTile(module)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(module.label)
                         }
                     }
+                    .padding(.vertical, 6)
                 } header: {
                     ArtaSectionHeader(section.group)
                 }
-                .listRowBackground(ArtaColor.bgElev)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
             }
 
             if !PushManager.shared.firebaseEnabled {
@@ -176,7 +186,7 @@ struct MoreView: View {
         .scrollContentBackground(.hidden)
         .artaTabBarScrim()
         .artaScreenBackground()
-        .navigationTitle("Más")
+        .navigationTitle("Todo")
         .confirmationDialog("¿Cerrar sesión en este teléfono?", isPresented: $confirmLogout, titleVisibility: .visible) {
             Button("Cerrar sesión", role: .destructive) {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -229,6 +239,40 @@ struct MoreView: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, ArtaSpace.s)
+    }
+
+    /// Etiqueta corta para la rejilla (dos renglones de 12), como `SHORT` de `ModuleLauncher.tsx`.
+    private static let shortLabel = [
+        "Órdenes de compra": "Órdenes",
+        "Eventos pasados": "Pasados",
+        "Ver sitio Arta": "Sitio",
+        "Studio web": "Studio",
+    ]
+
+    /// Cuadro de color de 60 con ícono blanco y el nombre abajo, como un ícono de la pantalla de inicio.
+    private func launcherTile(_ module: WebModule) -> some View {
+        let tile = ModuleTint.color(for: module.path)
+        return VStack(spacing: 6) {
+            Image(systemName: module.icon)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background {
+                    ZStack {
+                        tile
+                        LinearGradient(colors: [Color.white.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                }
+            Text(Self.shortLabel[module.label] ?? module.label)
+                .font(.system(size: 12))
+                .foregroundStyle(ArtaColor.text)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
 
     /// Eventos actuales y pasados tienen pantalla nativa (`EventsView`); el resto abre la vista web.

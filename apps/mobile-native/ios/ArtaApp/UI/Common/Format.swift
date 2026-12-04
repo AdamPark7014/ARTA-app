@@ -89,6 +89,13 @@ func plainText(_ body: String) -> String {
 
 func mentionToken(name: String, userId: String) -> String { "[@\(name)](user:\(userId))" }
 
+/// Tono estable por persona (0–7), el mismo cálculo que `apps/web/lib/person-tone.ts` y `toneFor` de Android.
+func toneFor(_ name: String) -> Int {
+    var h: UInt32 = 0
+    for unit in name.utf16 { h = h &* 31 &+ UInt32(unit) }
+    return Int(h % 8)
+}
+
 func initials(of name: String) -> String {
     let words = name.trimmingCharacters(in: .whitespaces)
         .replacingOccurrences(of: "#", with: "")

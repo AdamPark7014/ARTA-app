@@ -70,7 +70,7 @@ final class ReviewVideoUITests: XCTestCase {
         static let inicio = Pestana(id: "tab-inicio", etiqueta: "Inicio", titulo: "Inicio")
         static let chats = Pestana(id: "tab-chats", etiqueta: "Chat", titulo: "Chat")
         static let tareas = Pestana(id: "tab-tareas", etiqueta: "Tareas", titulo: "Tareas")
-        static let mas = Pestana(id: "tab-mas", etiqueta: "Más", titulo: "Más")
+        static let mas = Pestana(id: "tab-mas", etiqueta: "Todo", titulo: "Todo")
     }
 
     /// Botones que contestan una alerta del sistema (permiso de avisos y similares), en orden.

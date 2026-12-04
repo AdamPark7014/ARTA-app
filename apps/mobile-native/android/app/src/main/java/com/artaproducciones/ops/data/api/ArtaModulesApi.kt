@@ -62,6 +62,39 @@ data class DirUserDto(
     val roleKey: String? = null,
 )
 
+/** `GET /users/:id/profile` (perfil de una persona, igual que `/perfil/[id]` de la web). */
+data class ProfileStatsDto(
+    val openTasks: Int = 0,
+    val overdueTasks: Int = 0,
+    val doneTasks30: Int = 0,
+    val authorizedThisMonth: Int = 0,
+    val authorizedAmountThisMonth: Double? = null,
+)
+
+data class ProfilePendingDto(
+    val id: String,
+    val title: String = "",
+    val status: String = "",
+    val dueAt: String? = null,
+    val event: TaskEventRef? = null,
+)
+
+data class ProfileDto(
+    val id: String,
+    val fullName: String = "",
+    val title: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val roleKey: String? = null,
+    val roleLabel: String? = null,
+    val entities: List<String> = emptyList(),
+    val active: Boolean = true,
+    val createdAt: String? = null,
+    val stats: ProfileStatsDto = ProfileStatsDto(),
+    /** Solo la persona misma y dirección; null para los demás. */
+    val pending: List<ProfilePendingDto>? = null,
+)
+
 // ─── Tareas ─────────────────────────────────────────────────────────────────
 
 data class TaskEventRef(val id: String, val name: String = "", val status: String? = null, val entity: String? = null)
@@ -350,6 +383,9 @@ interface ArtaModulesApi {
 
     @GET("users/directory")
     suspend fun directory(): List<DirUserDto>
+
+    @GET("users/{id}/profile")
+    suspend fun profile(@Path("id") id: String): ProfileDto
 
     // Tareas. [entity] en los listados: solo esa entidad (null = todas las mías, apps 1.0.0).
     @GET("tasks/mine")

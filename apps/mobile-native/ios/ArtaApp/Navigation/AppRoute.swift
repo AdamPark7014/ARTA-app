@@ -24,4 +24,6 @@ enum AppRoute: Hashable {
     case events(scope: String? = nil, calendar: Bool = false)
     /// La bandeja de avisos (la campana de arriba, como en la web): se apila en la pestaña actual.
     case notifications
+    /// Perfil de una persona (`/perfil/<id>`), nativo desde 04-12-2026.
+    case profile(String)
 }

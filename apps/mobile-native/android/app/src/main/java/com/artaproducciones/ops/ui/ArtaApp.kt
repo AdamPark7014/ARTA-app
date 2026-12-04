@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Home
@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -107,6 +108,7 @@ import com.artaproducciones.ops.ui.modules.TasksScreen
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.more.BlockedUsersScreen
 import com.artaproducciones.ops.ui.more.MoreScreen
+import com.artaproducciones.ops.ui.more.ProfileScreen
 import com.artaproducciones.ops.ui.notifications.NotificationPrefsScreen
 import com.artaproducciones.ops.ui.notifications.NotificationsScreen
 import com.artaproducciones.ops.ui.theme.ArtaColors
@@ -187,6 +189,9 @@ sealed interface DeepLink {
     data object Events : DeepLink
     data class Section(val tab: Tab) : DeepLink
 
+    /** Perfil de una persona (`/perfil/<id>`; `/perfil` es el propio). */
+    data class Profile(val userId: String?) : DeepLink
+
     /** La bandeja de avisos (`/notifications`): se apila encima de lo que se esté viendo; atrás regresa. */
     data object Notices : DeepLink
 
@@ -250,6 +255,8 @@ sealed interface DeepLink {
 
             return when (segments.firstOrNull()) {
                 null, "dashboard" -> Section(Tab.Inicio)
+                "perfil" -> Profile(segments.getOrNull(1))
+                "todo" -> Section(Tab.Mas)
                 "notifications" -> if (q("tab") == "enviados") SentNotices else Notices
                 "chat" -> q("channel")?.let { Chat(it, q("msg"), q("thread")) } ?: Section(Tab.Chats)
                 "tasks" -> when (val id = segments.getOrNull(1)) {
@@ -415,6 +422,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 showSentNotices = true
                 nav.navigate(NOTIFICATIONS_ROUTE) { launchSingleTop = true }
             }
+            is DeepLink.Profile -> nav.navigate("perfil/${Uri.encode(target.userId ?: user.id)}")
             is DeepLink.Web -> nav.navigate(webRoute(target.path, target.title))
         }
     }
@@ -455,6 +463,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             override fun openNotificationPrefs() {
                 nav.navigate(NOTIFICATION_PREFS_ROUTE) { launchSingleTop = true }
             }
+            override fun openProfile(userId: String) = go(DeepLink.Profile(userId))
             override fun openCartelera(showId: String?) {
                 nav.navigate("cartelera" + (showId?.takeIf { it.isNotBlank() }?.let { "?show=${Uri.encode(it)}" } ?: "")) { launchSingleTop = true }
             }
@@ -552,6 +561,20 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             CarteleraScreen(onBack = { nav.popBackStack() }, initialShowId = entry.arguments?.getString("show"))
         }
         composable(NOTIFICATION_PREFS_ROUTE) { NotificationPrefsScreen(onBack = { nav.popBackStack() }) }
+        composable(
+            route = "perfil/{id}",
+            arguments = listOf(navArgument("id") { type = NavType.StringType }),
+        ) { entry ->
+            ProfileScreen(
+                userId = entry.arguments?.getString("id").orEmpty(),
+                meId = user.id,
+                onBack = { nav.popBackStack() },
+                openTask = moduleNav::openTask,
+                openTasks = { moduleNav.openTasks() },
+                openChat = { id -> nav.navigate("chat/$id") },
+                openNotificationPrefs = moduleNav::openNotificationPrefs,
+            )
+        }
         composable(
             route = "web?path={path}&title={title}",
             arguments = listOf(
@@ -785,8 +808,8 @@ private fun HomeScreen(
                 NavigationBarItem(
                     selected = tab == Tab.Mas,
                     onClick = { onTab(Tab.Mas) },
-                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.MoreHoriz, Icons.Filled.MoreHoriz) },
-                    label = { TabLabel("Más", tab == Tab.Mas) },
+                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.Apps, Icons.Outlined.Apps) },
+                    label = { TabLabel("Todo", tab == Tab.Mas) },
                     colors = colors,
                 )
             }

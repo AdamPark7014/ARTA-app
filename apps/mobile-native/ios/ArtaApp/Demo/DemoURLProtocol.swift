@@ -71,6 +71,11 @@ enum DemoBackend {
         if path == "chat/blocks" {
             return json(200, "[]")
         }
+        // Perfil (`users/:id/profile`, 04-12-2026): se arma con el directorio y mis tareas grabadas.
+        let parts = path.split(separator: "/").map(String.init)
+        if parts.count == 3, parts[0] == "users", parts[2] == "profile", let reply = profile(parts[1]) {
+            return reply
+        }
         return json(404, #"{"statusCode":404,"message":"Sin datos de muestra para esta pantalla."}"#)
     }
 
@@ -111,6 +116,40 @@ enum DemoBackend {
         let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
         let match = list.first(where: { ($0["eventId"] as? String) == eventId })
         return match?["id"] as? String
+    }
+
+    private static func profile(_ id: String) -> Reply? {
+        func rows(_ key: String) -> [[String: Any]] {
+            guard let data = DemoFixtures.data(forKey: key) else { return [] }
+            return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        }
+        let me = DemoFixtures.data(forKey: "auth/me")
+            .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }?["user"] as? [String: Any]
+        let self_ = (me?["id"] as? String) == id
+        guard let person = rows("users/directory").first(where: { ($0["id"] as? String) == id }) ?? (self_ ? me : nil) else {
+            return nil
+        }
+        let open = self_ ? rows("tasks/mine").filter { ($0["status"] as? String) != "DONE" } : []
+        let pending: Any = self_
+            ? open.prefix(5).map { t -> [String: Any] in
+                ["id": t["id"] ?? "", "title": t["title"] ?? "", "status": t["status"] ?? "", "dueAt": t["dueAt"] ?? NSNull(), "event": t["event"] ?? NSNull()]
+            }
+            : NSNull()
+        let body: [String: Any] = [
+            "id": id,
+            "fullName": person["fullName"] ?? "",
+            "title": person["title"] ?? NSNull(),
+            "email": person["email"] ?? NSNull(),
+            "phone": NSNull(),
+            "roleKey": person["roleKey"] ?? NSNull(),
+            "entities": ["ARTA"],
+            "active": true,
+            "createdAt": "2025-03-01T12:00:00.000Z",
+            "stats": ["openTasks": open.count, "overdueTasks": 0, "doneTasks30": self_ ? 6 : 3, "authorizedThisMonth": 0, "authorizedAmountThisMonth": NSNull()] as [String: Any],
+            "pending": pending,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        return Reply(status: 200, data: DemoClock.shift(data))
     }
 
     fileprivate static func json(_ status: Int, _ body: String) -> Reply {

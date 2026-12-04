@@ -61,7 +61,7 @@ object DemoLaunch {
             "chats", "chat" -> DeepLink.Section(Tab.Chats)
             "tasks", "tareas" -> DeepLink.Section(Tab.Tareas)
             "notifications", "avisos" -> DeepLink.Notices
-            "more", "mas", "más" -> DeepLink.Section(Tab.Mas)
+            "more", "mas", "más", "todo" -> DeepLink.Section(Tab.Mas)
             "approvals", "aprobaciones" -> DeepLink.Approvals
             "events", "eventos" -> DeepLink.Section(Tab.Eventos)
             "calendar" -> DeepLink.Events

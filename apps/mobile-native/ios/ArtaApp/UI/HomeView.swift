@@ -135,7 +135,8 @@ struct HomeView: View {
                     .noticesBell(unread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
-            .tabItem { Label("Más", systemImage: "ellipsis").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-mas") }
+            // «Todo» (Adam, 04-12-2026): cada módulo a un toque; el id se queda `tab-mas` por las pruebas de interfaz.
+            .tabItem { Label("Todo", systemImage: "square.grid.2x2").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-mas") }
             .tag(AppRouter.Tab.mas)
         }
         .task {
@@ -207,6 +208,8 @@ struct HomeView: View {
             EventsView(scope: scope, calendar: calendar)
         case .notifications:
             NotificationsView(onUnreadChange: { noticeUnread = $0 })
+        case .profile(let userId):
+            ProfileView(userId: userId, meId: user.id)
         }
     }
 }

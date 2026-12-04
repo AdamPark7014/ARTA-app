@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -87,6 +88,29 @@ fun initialsOf(name: String): String = name.trim().removePrefix("#")
     .joinToString("")
     .ifBlank { "A" }
 
+/**
+ * Tono estable por persona (0–7), el mismo cálculo que `apps/web/lib/person-tone.ts`: el mismo nombre cae en el mismo
+ * color en la web, Android e iOS (perfil, chat, equipo).
+ */
+fun toneFor(name: String): Int {
+    var h = 0L
+    for (ch in name) h = (h * 31 + ch.code) and 0xFFFFFFFFL
+    return (h % 8).toInt()
+}
+
+/** Colores del sistema de Apple (`$person-tones` de `_app-nativa.scss`), al 62 % hacia negro: iniciales blancas a 4.5:1. */
+private val PERSON_TONES = listOf(0xAF52DE, 0x007AFF, 0xFF2D55, 0xFF9500, 0x34C759, 0x5856D6, 0x30B0C7, 0xA2845E)
+    .map { rgb ->
+        Color(
+            red = ((rgb shr 16) and 0xFF) * 0.62f / 255f,
+            green = ((rgb shr 8) and 0xFF) * 0.62f / 255f,
+            blue = (rgb and 0xFF) * 0.62f / 255f,
+        )
+    }
+
+fun personColor(name: String): Color = PERSON_TONES[toneFor(name)]
+
+/** Foto de color por persona (Adam, 04-12-2026: «el chat como WhatsApp»); el canal conserva su «#» sobre gris. */
 @Composable
 fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier, channel: Boolean = false) {
     val t = LocalArtaTokens.current
@@ -94,12 +118,12 @@ fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier, channe
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (channel) SolidColor(t.fill) else t.accentBrush),
+            .background(if (channel) SolidColor(t.fill) else SolidColor(personColor(name))),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = if (channel) "#" else initialsOf(name),
-            color = if (channel) t.text else t.onAccent,
+            color = if (channel) t.text else Color.White,
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.38f).sp,
         )

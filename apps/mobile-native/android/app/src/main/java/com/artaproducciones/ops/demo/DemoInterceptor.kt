@@ -87,6 +87,7 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         val s = path.split('/')
         return when {
             s.size == 4 && s[0] == "chat" && s[1] == "messages" && s[3] == "thread" -> thread(s[2])
+            s.size == 3 && s[0] == "users" && s[2] == "profile" -> profile(s[1])
             path == "chat/search" -> search(url.queryParameter("q").orEmpty(), url.queryParameter("channelId"), entity)
             path == "chat/refs/search" -> refSearch(url.queryParameter("q").orEmpty())
             path == "chat/refs/backlinks" -> """{"links":[]}"""
@@ -498,6 +499,42 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         store.put("tasks/$id", t)
         replaceInTaskLists(t)
         return t.toString()
+    }
+
+    /** `users/:id/profile` armado con el directorio y las tareas grabadas (la demo no tiene esa ruta grabada). */
+    private fun profile(id: String): String {
+        val me = me()
+        val u = store.arr("users/directory").objects().firstOrNull { it.optString("id") == id }
+            ?: me.takeIf { it.optString("id") == id } ?: return """{"message":"No encontramos a esa persona"}"""
+        val mine = store.arr("tasks/mine").objects().filter { it.optString("status") != "DONE" }
+        val self = id == me.optString("id")
+        val open = if (self) mine else emptyList()
+        return JSONObject()
+            .put("id", id)
+            .put("fullName", u.optString("fullName"))
+            .put("title", u.opt("title") ?: JSONObject.NULL)
+            .put("email", u.opt("email") ?: JSONObject.NULL)
+            .put("phone", JSONObject.NULL)
+            .put("roleKey", u.opt("roleKey") ?: JSONObject.NULL)
+            .put("entities", JSONArray(listOf("ARTA")))
+            .put("active", true)
+            .put("createdAt", "2025-03-01T12:00:00.000Z")
+            .put(
+                "stats",
+                JSONObject().put("openTasks", open.size).put("overdueTasks", 0).put("doneTasks30", if (self) 6 else 3)
+                    .put("authorizedThisMonth", 0).put("authorizedAmountThisMonth", JSONObject.NULL),
+            )
+            .put(
+                "pending",
+                if (!self) JSONObject.NULL else JSONArray(
+                    open.take(5).map {
+                        JSONObject().put("id", it.optString("id")).put("title", it.optString("title"))
+                            .put("status", it.optString("status")).put("dueAt", it.opt("dueAt") ?: JSONObject.NULL)
+                            .put("event", it.opt("event") ?: JSONObject.NULL)
+                    },
+                ),
+            )
+            .toString()
     }
 
     private fun person(id: String): JSONObject {

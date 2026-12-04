@@ -141,7 +141,7 @@ def pestana(n):
     return bool(m) and int(m.group(2)) > 1800
 
 
-for nombre, etiqueta in [('11-eventos', 'Eventos'), ('12-tareas', 'Tareas'), ('13-chat', 'Chat'), ('14-mas', 'Más')]:
+for nombre, etiqueta in [('11-eventos', 'Eventos'), ('12-tareas', 'Tareas'), ('13-chat', 'Chat'), ('14-mas', 'Todo')]:
     PESTANA = etiqueta
     try:
         tocar(pestana, 'pestaña ' + etiqueta, intentos=10)

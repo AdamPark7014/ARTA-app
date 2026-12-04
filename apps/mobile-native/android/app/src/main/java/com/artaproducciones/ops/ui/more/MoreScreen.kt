@@ -101,6 +101,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.dp
 import com.artaproducciones.ops.BuildConfig
 import com.artaproducciones.ops.data.ActiveEntity
@@ -362,7 +365,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
     // El contenido se desvanece al pasar bajo la barra de estado en vez de cortarse en seco.
     val listState = rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().fadingEdges(listState, start = 20.dp, end = 28.dp), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { ProfileHeader(user) }
+        item { ProfileHeader(user, onClick = { nav.openProfile(user.id) }) }
 
         // Solo híbridos: el mismo cambio que el doble toque en Inicio.
         if (ActiveEntity.isHybrid) {
@@ -379,22 +382,13 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
             }
         }
 
-        // Cada grupo es una tarjeta blanca con renglones de 52, letra de 17 e icono en cuadro de color,
-        // como el menú del panel en el teléfono (Ajustes de iOS).
+        // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción… hay que buscar las
+        // cosas»): cada módulo a un toque, con su color, en rejilla de cuatro como la pantalla de inicio del teléfono.
+        // Mismo orden y grupos que `todo/page.tsx` de la web.
         visibleGroups.forEach { (group, items) ->
             item(key = "h-$group") { SectionLabel(group) }
             item(key = "g-$group") {
-                MoreCard {
-                    items.forEachIndexed { i, module ->
-                        MoreRow(
-                            icon = module.icon,
-                            label = module.label,
-                            tile = moduleColor(module.path),
-                            divider = i > 0,
-                            onClick = { nav.openWeb(module.path, module.label) },
-                        )
-                    }
-                }
+                LauncherGrid(items) { module -> nav.openWeb(module.path, module.label) }
             }
         }
 
@@ -624,10 +618,69 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
     }
 }
 
+/** Etiqueta corta para la rejilla (cabe en dos renglones de 12), como `SHORT` de `ModuleLauncher.tsx`. */
+private val SHORT_LABEL = mapOf(
+    "Órdenes de compra" to "Órdenes",
+    "Eventos pasados" to "Pasados",
+    "Ver sitio Arta" to "Sitio",
+    "Studio web" to "Studio",
+)
+
+/** Rejilla de módulos: cuadro de color de 60 con ícono blanco y nombre abajo, cuatro por renglón. */
 @Composable
-private fun ProfileHeader(user: UserDto) {
+private fun LauncherGrid(items: List<WebModule>, open: (WebModule) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        items.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { module ->
+                    val tile = moduleColor(module.path)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button, onClickLabel = module.label) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                open(module)
+                            }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.22f), tile))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(module.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                        Text(
+                            SHORT_LABEL[module.label] ?: module.label,
+                            color = ArtaColors.Text,
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileHeader(user: UserDto, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 28.dp, bottom = 20.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = "Ver mi perfil", onClick = onClick)
+            .padding(start = 20.dp, end = 16.dp, top = 28.dp, bottom = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -637,8 +690,9 @@ private fun ProfileHeader(user: UserDto) {
             val role = WebModules.roleLabel(user.roleKey)
             if (role.isNotBlank()) Text(role, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium)
             Text(LocalActiveEntity.current.brand, color = ArtaColors.Tertiary, style = ArtaType.Cap, modifier = Modifier.padding(top = 4.dp))
-            user.email?.takeIf { it.isNotBlank() }?.let { Text(it, color = ArtaColors.Tertiary, style = MaterialTheme.typography.bodySmall) }
+            Text("Tu perfil, tus pendientes y tu seguridad", color = ArtaColors.Tertiary, style = MaterialTheme.typography.bodySmall)
         }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
     }
     HorizontalDivider(color = ArtaColors.Line)
 }
