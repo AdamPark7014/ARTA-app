@@ -4,9 +4,13 @@
 - **Fecha:** 2026-12-04
 - **Rama:** main
   (Adam es el único programador).
-- **Producción:** sigue `a888397` (30-11). En main sin desplegar hasta `164a8cd`. Adam (04-12, 06:46 UTC): «Arregla sus
-  detalles y ya luego lo despliegas». Capataz 385/385. El despliegue lo bloqueó el clasificador de permisos de esta sesión:
-  falta correr en el Hetzner `cd /var/www/arta-app && bash deploy/update.sh` (sin migraciones nuevas desde `a888397`).
+- **Producción:** `a286add` desplegado el 2026-12-04 07:30 UTC con `ARTA_DEPLOY_MAX_DISK=83 bash deploy/update.sh --no-pull`
+  (el guardia de 80 % abortaba con 81 %; había 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` 200,
+  `/api/ready` ok, CSS nuevo en vivo (`login-auditorio`), `/purchase-orders/<id>` responde. Disco 82 % al terminar.
+  Respaldo previo: `/root/arta-backups/20261204-0725.sql.gz`. Rollback: `bash deploy/rollback.sh`.
+- **En curso:** propuesta de rediseño (Adam 04-12: «se ve bien X», íconos grises, chat amontonado, perfil sin vida,
+  fricción, teléfono = web encogida). Maqueta local con dos direcciones en
+  `C:\dev\datos\proyectos-clauderta-producciones\propuesta-2026-12-04\index.html` (A.png, B.png). Espera su elección.
 
 ## Turno claude-code — 04-12-2026: retomar, integrar ramas, palabras de Adam y capataz en 11 tamaños
 
