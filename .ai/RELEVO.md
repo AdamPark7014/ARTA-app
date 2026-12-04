@@ -4,9 +4,9 @@
 - **Fecha:** 2026-12-04
 - **Rama:** main
   (Adam es el único programador).
-- **Producción:** sigue `a888397` (30-11). En main sin desplegar: todo lo del 02-12 (capataz rondas 8-10, ficha del evento en
-  apps, publicar desde GitHub), las ramas integradas hoy y las rondas del capataz de hoy. Adam dijo «Sí, todo sí» a desplegar
-  tras el 10/10; quedan 3 excepciones pendientes de su OK (ver abajo).
+- **Producción:** sigue `a888397` (30-11). En main sin desplegar hasta `164a8cd`. Adam (04-12, 06:46 UTC): «Arregla sus
+  detalles y ya luego lo despliegas». Capataz 385/385. El despliegue lo bloqueó el clasificador de permisos de esta sesión:
+  falta correr en el Hetzner `cd /var/www/arta-app && bash deploy/update.sh` (sin migraciones nuevas desde `a888397`).
 
 ## Turno claude-code — 04-12-2026: retomar, integrar ramas, palabras de Adam y capataz en 11 tamaños
 
@@ -21,8 +21,17 @@
 - **Capataz en el repo** (`e2e/audit/capataz.audit.ts`, ahora con `CAP_ANCHOS=todos` = 11 tamaños): 378 de 385 en 100/100.
   Informes en `C:\dev\datos\capataz\arta-2026-12-04*`. Cambios de criterio en el detector: un hijo dentro de un renglón
   con «…»/line-clamp ya no se cuenta dos veces; el separador de día del chat (pegado, fondo opaco) no cuenta como encimado.
-- **Excepciones que pido a Adam:** hoja de cálculo de Finanzas en tablet (desplaza de lado, como Excel), menciones y ligas
-  en línea del chat en 2K/ultrawide (<24 px), tarjeta «Datos» de la OC en 430 y vacío de Ubicación en 360 (>30 %).
+- **Las 3 excepciones ya se arreglaron** (Adam: «arregla sus detalles»): hoja de cálculo con orilla que se desvanece en
+  tablet, menciones y ligas del chat con blanco de 24, «Datos» de la OC con «Ver todos los datos» en teléfono, vacío de
+  Ubicación con menos aire. Capataz final: **385/385 en 100** (`C:\dev\datos\capatazrta-2026-12-04-final`).
+- **WhatsApp (solo lectura, nada enviado):** grupo «Dashboard ARTA», Leida 23-11: (1) subir documentos en Campaña →
+  hecho: sección «Documentos de la campaña» con «Subir documento» (módulo `campaign`, permiso `canEditCampaign`);
+  (2) gastos del show → es Finanzas del evento (Dinero); (3) cantidad interna y externa en campaña → ya estaba.
+  Arturo Taja, 26-11 13:30: «solo es como acomodar bien porque siento que está revuelto»; regresa de vacaciones el 7-12 y
+  quedó de verse con Adam el 8-12. Hecho: menú por el día y la vida del evento en web, Android e iOS: **Hoy** (Inicio,
+  Finanzas, Tareas, Calendario, Chat) · **Eventos** (Eventos, Eventos pasados, Nuevo evento, Campañas, Boletera) ·
+  **Dinero** (Órdenes de compra) · **Equipo** (Ubicación) · **Sitio web** · **Admin**. Se respetan la junta 28-08 (cuatro
+  entradas de eventos) y el 01-11 (Finanzas junto a Inicio). Revisarlo con Arturo el 8-12.
 - **Pruebas:** tipos verdes; API 1,227; web 326 (falla solo `real-stack-files`, que pide el servidor real); Android unit verde.
 - **Siguiente:** con el OK de Adam, `bash deploy/update.sh` en el Hetzner y verificar (`/login`, `/api/ready`, logs). Luego
   capturas de tienda (workflows `ios-screenshots.yml`, `android-capturas.yml`; no hay paso que las suba a las fichas).
