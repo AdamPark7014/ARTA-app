@@ -14,6 +14,11 @@ sobre papel claro (opción «A · Papel», elegida por Adam el 11-10-2026 con el
   web/public/icons/badge-96.png                                       insignia blanca de los avisos web
 
 Uso:  python apps/mobile-native/play-assets/generar.py
+
+OJO (04-12-2026): el ícono de iOS, el primer plano de Android, icon-512 de Play y los íconos de la web ahora son el
+render 3D en vidrio pulido que aprobó Adam (regla del capataz §2g). Sale de
+`C:\dev\datos\proyectos-clauderta-producciones\icono-3didrio.py` (`claro` para iOS y `capa` para Android). Correr
+este script los regresa a la «a» plana: después hay que volver a correr `vidrio.py`.
 """
 from pathlib import Path
 

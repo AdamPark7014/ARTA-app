@@ -8,9 +8,25 @@
   (el guardia de 80 % abortaba con 81 %; había 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` 200,
   `/api/ready` ok, CSS nuevo en vivo (`login-auditorio`), `/purchase-orders/<id>` responde. Disco 82 % al terminar.
   Respaldo previo: `/root/arta-backups/20261204-0725.sql.gz`. Rollback: `bash deploy/rollback.sh`.
-- **En curso:** propuesta de rediseño (Adam 04-12: «se ve bien X», íconos grises, chat amontonado, perfil sin vida,
-  fricción, teléfono = web encogida). Maqueta local con dos direcciones en
-  `C:\dev\datos\proyectos-claude\arta-producciones\propuesta-2026-12-04\index.html` (A.png, B.png). Espera su elección.
+- **En curso:** «app nativa» (dirección A). En main sin desplegar: `1eba8e4` y `02248dc` (web: perfil, «Todo», chat
+  WhatsApp) y `1e412db` (Android e iOS: tonos por persona, pestaña «Todo» en rejilla de color, perfil nativo).
+  Falta: capataz 11 tamaños (`C:\dev\datos\capataz\arta-2026-12-04-r3`), desplegar (Adam ya dio OK de desplegar tras los
+  detalles) y capturas de tienda. Ícono 3D ya integrado.
+
+## Turno claude-code — 04-12-2026 (tarde): app nativa en Android e iOS, ícono 3D
+
+- **Android** (compila; unit verdes con `PersonToneTest`): `ui/common/Format.kt` `toneFor`/`personColor` (mismo cálculo
+  que `web/lib/person-tone.ts`), `Avatar` de color por persona; `ui/more/ProfileScreen.kt` nuevo (ruta `perfil/{id}`,
+  `DeepLink.Profile`, `/perfil` y `/todo` de la web abren nativo); `MoreScreen` con rejilla de módulos (`LauncherGrid`) y
+  encabezado que abre mi perfil; pestaña «Todo» (ícono Apps). Demo: `users/:id/profile` armado en `DemoInterceptor`.
+- **iOS** (sin Mac: lo compila `ios-build.yml`): `PersonTone`, `Avatar` de color, `ProfileView.swift`,
+  `AppRoute.profile`, rejilla en `MoreView`, pestaña «Todo» (id sigue `tab-mas`), demo en `DemoURLProtocol.profile`.
+- **e2e:** `openMenu` (mock-api.ts) usa la hamburguesa; la suite «Web · Safari» falla desde el 21-11 en el proyecto
+  de iPhone (14 pruebas de teléfono que suponen escritorio: celdas de tabla, pestañas «Por completar», «+2 más» del
+  calendario…). Es deuda previa; no bloqueó los despliegues del 30-11 ni del 04-12. Pendiente aparte.
+- **Ícono 3D** (regla del capataz §2g, «empresa formal»): `C:\dev\datos\proyectos-claude\arta-producciones\icono-3d\`
+  (`vidrio.py`, `lamina-vidrio.png`). Adam: «si tienes mi ok» (04-12 16:39 UTC). Puesto en iOS (AppIcon-1024),
+  Android (primer plano adaptable; fondo y monocromo sin cambio), Play icon-512 y los íconos de la web (PWA).
 
 ## Turno claude-code — 04-12-2026: retomar, integrar ramas, palabras de Adam y capataz en 11 tamaños
 
