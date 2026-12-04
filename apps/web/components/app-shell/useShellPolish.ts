@@ -67,6 +67,18 @@ const SINGLE_LINE_SELECTOR = [
   '.hub-attach__name',
   '.file-row__name',
   '.ev-card__meta',
+  // Capataz 04-12 (tablet y teléfono): renglones densos que se cortan con «…».
+  '.ev-row__place',
+  '.eq-row__mail',
+  '.eq-row__sub',
+  '.eq-row__title',
+  '.fin-who__sub',
+  '.tk-row__event',
+  '.fmt-owner__who',
+  '.fmt-owner__name',
+  '.fmt-row__meta',
+  '.cmp-rows__meta',
+  '.tile__sub',
   '[data-trunc]',
 ].join(',');
 

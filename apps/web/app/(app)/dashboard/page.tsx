@@ -211,7 +211,10 @@ function HeroTile({
           <div className="mz-hero__foot">
             <div className="mz-hero__progress">
               <div className="mz-hero__progress-head">
-                <span>Avance de formatos{days > 1 ? `, ${daysLabel(days)}` : ''}</span>
+                <span>
+                  Avance de formatos
+                  {days > 1 ? <span className="mz-hero__days">, {daysLabel(days)}</span> : null}
+                </span>
                 <span className="t-num">{pct(progress)}</span>
               </div>
               <span className="mz-hero__bar" aria-hidden>

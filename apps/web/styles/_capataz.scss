@@ -1547,3 +1547,33 @@ html[data-entity] .ev-detail .ev-head__meta > :is(.ev-head__when, .ev-head__fact
   color: var(--muted);
   font-weight: var(--fw-400);
 }
+
+
+/* ═══ §40 · Capataz 04-12, matriz completa: teléfono chico (360), tablet y calendario ═══════════════════════════
+   En 360×780 el 30 % de la pantalla son 234 px: los mosaicos de tinta sueltan lo que ya dice otra parte. */
+@media (max-width: 400px) {
+  /* «en 3 días» ya lo dice la fecha del mosaico; partía «Avance de formatos» en tres renglones. */
+  html[data-entity] .shell .mz-hero__days {
+    display: none;
+  }
+  /* La fecha larga («Dom 6 dic, en 3 días») se montaba sobre el «0 %»: el renglón baja en vez de encimarse. */
+  html[data-entity] .shell.shell .ev-row__meta {
+    flex-wrap: wrap;
+  }
+  html[data-entity] .shell.shell .ev-row__when {
+    white-space: normal;
+  }
+  /* El mosaico de Inicio cabe en el 30 %: la fecha de hoy se queda en 390 y más; aquí manda la del evento. */
+  html[data-entity] .shell.shell .mz-hero .mz-hero__date {
+    display: none;
+  }
+  /* «8 conceptos · 1 con un solo precio» se ve en la lista de abajo. */
+  html[data-entity] .shell.shell .ink-sum .ink-sum__sub {
+    display: none;
+  }
+}
+
+/* Una esquina menos: las notas del calendario a 6 como los demás chips. */
+html[data-entity] .shell .mcal__note {
+  border-radius: 6px;
+}

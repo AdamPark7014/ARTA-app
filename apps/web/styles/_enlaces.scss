@@ -336,6 +336,10 @@ html[data-entity] .shell tr[data-href]:hover a.oc-vendor .oc-vendor__name {
 }
 
 .ocd-others__name {
+  /* Blanco de toque de 24 como mínimo (WCAG 2.5.8) aunque el nombre quepa en un renglón. */
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
   overflow-wrap: anywhere;
   color: var(--text);
   font-size: var(--fs-14);

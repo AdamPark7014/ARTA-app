@@ -31,7 +31,7 @@ $paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-editor, .sheet-rib
   --c-graphite: #636366;
   /* Versiones para texto sobre blanco (pasan AA). */
   --t-red: #c4170c;
-  --t-orange: #b25000;
+  --t-orange: #a14800; /* #b25000 daba 4.3:1 sobre la tinta naranja dentro de las tarjetas del chat; así pasa AA */
   --t-green: #1e7a34;
   --t-blue: #0058d0;
   --t-purple: #8944ab;

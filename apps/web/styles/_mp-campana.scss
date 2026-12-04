@@ -1253,7 +1253,7 @@ button.cmp-rows__row:active {
   font-weight: var(--fw-500);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1199px) { /* tablet incluida: la tabla de 7 columnas no cabía en 820–1180 */
   /* Cifras: la tinta a todo lo ancho y las otras tres en una sola fila compacta. */
   .bol-figs .fstrip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1503,7 +1503,7 @@ button.cmp-rows__row:active {
   color: var(--text);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1199px) { /* tablet incluida: la tabla no cabía en 820–844 */
   .cmps-toolbar {
     flex-wrap: wrap;
   }
