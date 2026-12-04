@@ -8,7 +8,7 @@ import XCTest
 /// `simctl status_bar` desde `.github/workflows/ios-screenshots.yml`.
 ///
 /// Recorrido y nombres de los adjuntos (`NN-nombre`, lifetime `.keepAlways`):
-///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  07-avisos
+///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  07-avisos  08-todo  09-perfil
 /// Las capturas de tienda son de Arta (tema claro). Después, para revisar el tema oscuro, el
 /// chip de Inicio cambia a Auditorio (la cuenta demo es híbrida) y se adjuntan capturas de
 /// revisión `auditorio-*` (sin prefijo `NN-`: van a `debug/` del artefacto de logs, no a la tienda).
@@ -78,6 +78,7 @@ final class StoreScreenshotsUITests: XCTestCase {
         static let eventos = Pestana(id: "tab-eventos", etiqueta: "Eventos")
         static let chats = Pestana(id: "tab-chats", etiqueta: "Chat")
         static let tareas = Pestana(id: "tab-tareas", etiqueta: "Tareas")
+        static let mas = Pestana(id: "tab-mas", etiqueta: "Todo")
         /// No es pestaña: la campana de arriba (como en la web), en la raíz de Inicio.
         static let avisos = Pestana(id: "tab-avisos", etiqueta: "Avisos")
     }
@@ -211,7 +212,22 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("avisos: no se encontró la pestaña")
         }
 
-        // 8. Más pantallas de Arta para revisar cortes (no son capturas de tienda: van a debug/).
+        // 8 y 9. «Todo» (cada módulo a un toque, con su color) y el perfil propio (04-12-2026).
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+            pausa(1.5)
+            capturar(8, "todo")
+            if tocarSiExiste([porId("more-profile")], timeout: 6) {
+                pausa(2.0)
+                capturar(9, "perfil")
+                volver(a: "Todo", pestana: .mas)
+            } else {
+                omitir("perfil: no se encontró el acceso en Todo")
+            }
+        } else {
+            omitir("todo: no se encontró la pestaña")
+        }
+
+        // 10. Más pantallas de Arta para revisar cortes (no son capturas de tienda: van a debug/).
         recorrerArtaExtra()
 
         // 9. Tema oscuro: Auditorio (revisión visual, no son capturas de tienda).

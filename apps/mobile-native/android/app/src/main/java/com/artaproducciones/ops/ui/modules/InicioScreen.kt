@@ -1,5 +1,8 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.more.LauncherGrid
+import com.artaproducciones.ops.ui.more.WebModules
+
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,7 +126,7 @@ internal class InicioData(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotices: () -> Unit = {}) {
+fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotices: () -> Unit = {}, chatUnread: Int = 0) {
     // Lo último cargado se ve de inmediato al volver y se actualiza por detrás, sin esqueleto.
     var perms by remember { mutableStateOf(ModulesStore.perms) }
     var data by remember { mutableStateOf(ModulesStore.inicio) }
@@ -221,6 +224,15 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                                 emptyAction = if (p.opsEntity != null) "Ver eventos" to { nav.openWeb("/events", "Eventos") } else null,
                                 onOpen = { nav.openEvent(it) },
                             )
+                        }
+                    }
+                    // Los módulos a un toque, con su color y su número, debajo del evento de hoy (como Inicio de la web).
+                    item(key = "launcher") {
+                        val launch = remember(user, entity) { WebModules.launcherFor(user, entity.key) }
+                        if (launch.isNotEmpty()) {
+                            Box(Modifier.animateItem().padding(top = 16.dp)) {
+                                LauncherGrid(launch, badges = mapOf("/chat" to chatUnread)) { m -> nav.openWeb(m.path, m.label) }
+                            }
                         }
                     }
                     item(key = "turns") {

@@ -7,6 +7,7 @@ import SwiftUI
 /// muestra y, a los híbridos, la cambia). Solo usa lo que ya se cargaba: sin rutas nuevas.
 struct InicioView: View {
     let user: UserDto
+    var chatUnread: Int = 0
     /// Globo de la campana (lo cuenta `HomeView`): en Inicio la campana va en el encabezado, junto al chip.
     var noticeUnread: Int = 0
 
@@ -116,6 +117,8 @@ struct InicioView: View {
                     .padding(.bottom, ArtaSpace.xs)
                 // Como el Inicio del panel en el teléfono: tinta con el show que sigue, «Te toca a ti» y lo comprometido.
                 hero
+                // Los módulos a un toque, con su color y su número (04-12-2026), como Inicio de la web.
+                HomeLauncher(user: user, chatUnread: chatUnread)
                 if let problem = location.problem {
                     LocationNoticeRow(problem: problem)
                 }

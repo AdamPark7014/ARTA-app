@@ -104,6 +104,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.dp
 import com.artaproducciones.ops.BuildConfig
 import com.artaproducciones.ops.data.ActiveEntity
@@ -304,15 +305,21 @@ object WebModules {
 
     /**
      * Módulos que la barra lateral web le muestra a [user] en [entity] (el negocio activo), sin los que
-     * ya son pestaña nativa.
+     * ya son pestaña nativa salvo con [includeNative] («Todo» e Inicio los muestran como la web).
      */
-    fun visibleFor(user: UserDto, entity: String): List<WebModule> {
+    fun launcherFor(user: UserDto, entity: String): List<WebModule> =
+        // Como Inicio de la web en el teléfono: los de todos los días, sin Inicio, «Nuevo evento» ni «Eventos pasados».
+        visibleFor(user, entity, includeNative = true)
+            .filter { !it.hidden && it.path != "/dashboard" && !it.path.startsWith("/events/new") && !it.path.contains("scope=past") }
+            .take(8)
+
+    fun visibleFor(user: UserDto, entity: String, includeNative: Boolean = false): List<WebModule> {
         val role = user.roleKey.orEmpty()
         val surfaced = ROLE_SURFACED[role].orEmpty()
         // El practicante no trabaja con carpetas generales: su menú es Studio, testigos y calendario.
         val needsFolders = role != "practicante" && (!canAccessEventOps(role, entity) || role in FOLDER_CENTRIC_ROLES)
         return RULES
-            .filter { it.href !in NATIVE_TABS && canSee(role, user.permissions, it, entity) }
+            .filter { (includeNative || it.href !in NATIVE_TABS) && canSee(role, user.permissions, it, entity) }
             .map { rule ->
                 when {
                     needsFolders && rule.href == "/folders" -> WebModule(rule.path, rule.label, "Equipo", rule.icon, hidden = false)
@@ -325,13 +332,13 @@ object WebModules {
 
 /** Pestaña «Más»: perfil, todos los módulos web de mi rol y ajustes de la app. */
 @Composable
-fun MoreScreen(user: UserDto, nav: ModuleNav) {
+fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
     val entity = ActiveEntity.current.key
-    val modules = remember(user, entity) { WebModules.visibleFor(user, entity) }
+    val modules = remember(user, entity) { WebModules.visibleFor(user, entity, includeNative = true) }
     val visibleGroups = remember(modules) {
         modules.filter { !it.hidden }.groupBy { it.group }.toList()
             .sortedBy { (g, _) -> WebModules.GROUP_ORDER.indexOf(g).let { if (it < 0) 99 else it } }
@@ -388,7 +395,11 @@ fun MoreScreen(user: UserDto, nav: ModuleNav) {
         visibleGroups.forEach { (group, items) ->
             item(key = "h-$group") { SectionLabel(group) }
             item(key = "g-$group") {
-                LauncherGrid(items) { module -> nav.openWeb(module.path, module.label) }
+                MoreCard {
+                    Box(Modifier.padding(vertical = 12.dp)) {
+                        LauncherGrid(items, badges = mapOf("/chat" to chatUnread)) { module -> nav.openWeb(module.path, module.label) }
+                    }
+                }
             }
         }
 
@@ -626,9 +637,12 @@ private val SHORT_LABEL = mapOf(
     "Studio web" to "Studio",
 )
 
-/** Rejilla de módulos: cuadro de color de 60 con ícono blanco y nombre abajo, cuatro por renglón. */
+/**
+ * Rejilla de módulos: cuadro de color de 60 con ícono blanco y nombre abajo, cuatro por renglón, con su número en rojo
+ * (`ModuleLauncher.tsx` de la web). La usan «Todo» e Inicio.
+ */
 @Composable
-private fun LauncherGrid(items: List<WebModule>, open: (WebModule) -> Unit) {
+fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), open: (WebModule) -> Unit) {
     val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items.chunked(4).forEach { row ->
@@ -647,14 +661,32 @@ private fun LauncherGrid(items: List<WebModule>, open: (WebModule) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Box(
-                            Modifier
-                                .size(60.dp)
-                                .clip(RoundedCornerShape(15.dp))
-                                .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.22f), tile))),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(module.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                        val n = badges[module.path.substringBefore('?')] ?: 0
+                        Box {
+                            Box(
+                                Modifier
+                                    .size(60.dp)
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.22f), tile))),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(module.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                            }
+                            if (n > 0) {
+                                Text(
+                                    if (n > 99) "99+" else n.toString(),
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 8.dp, y = (-6).dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFFD70015))
+                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
                         }
                         Text(
                             SHORT_LABEL[module.label] ?: module.label,

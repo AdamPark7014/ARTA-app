@@ -824,11 +824,11 @@ private fun HomeScreen(
             ) { current ->
                 tabStates.SaveableStateProvider(current.name) {
                     when (current) {
-                        Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices)
+                        Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices, chatUnread = chatUnread)
                         Tab.Eventos -> EventsScreen(nav = moduleNav, showBack = false)
                         Tab.Tareas -> TasksScreen(nav = moduleNav)
                         Tab.Chats -> ChatListScreen(openChat = openChat)
-                        Tab.Mas -> MoreScreen(user = user, nav = moduleNav)
+                        Tab.Mas -> MoreScreen(user = user, nav = moduleNav, chatUnread = chatUnread)
                     }
                 }
             }

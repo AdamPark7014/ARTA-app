@@ -84,7 +84,7 @@ struct HomeView: View {
     var body: some View {
         TabView(selection: tabSelection) {
             NavigationStack(path: $router.inicioPath) {
-                InicioView(user: user, noticeUnread: noticeUnread)
+                InicioView(user: user, chatUnread: chatUnread, noticeUnread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }
             // Identificadores en la etiqueta de cada pestaña para la prueba de
@@ -131,7 +131,7 @@ struct HomeView: View {
             .tag(AppRouter.Tab.chats)
 
             NavigationStack(path: $router.masPath) {
-                MoreView(user: user)
+                MoreView(user: user, chatUnread: chatUnread)
                     .noticesBell(unread: noticeUnread)
                     .navigationDestination(for: AppRoute.self) { destination($0) }
             }

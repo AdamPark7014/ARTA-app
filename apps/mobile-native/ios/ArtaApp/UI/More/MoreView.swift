@@ -5,6 +5,7 @@ import UIKit
 /// (cada uno abre la vista web) y los ajustes de la app. Contrato de paridad §1.
 struct MoreView: View {
     let user: UserDto
+    var chatUnread: Int = 0
 
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var activeEntity: ActiveEntity
@@ -16,14 +17,15 @@ struct MoreView: View {
     @State private var openingSafari = false
     @State private var legalPage: SafariPage?
 
-    init(user: UserDto) {
+    init(user: UserDto, chatUnread: Int = 0) {
         self.user = user
+        self.chatUnread = chatUnread
         _access = State(initialValue: WebAccess(roleKey: user.roleKey ?? "", permissions: [], entities: []))
     }
 
     private var sections: [WebModuleSection] {
         // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
-        WebModule.visible(for: access, entity: activeEntity.current.rawValue)
+        WebModule.withNativeTabs(WebModule.visible(for: access, entity: activeEntity.current.rawValue), roleKey: access.roleKey)
     }
 
     var body: some View {
@@ -57,20 +59,12 @@ struct MoreView: View {
             // un toque con su color, en rejilla de cuatro como la pantalla de inicio. Mismo orden que `todo/page.tsx`.
             ForEach(sections) { section in
                 Section {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 14) {
-                        ForEach(section.modules) { module in
-                            NavigationLink(value: route(for: module)) {
-                                launcherTile(module)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(module.label)
-                        }
-                    }
-                    .padding(.vertical, 6)
+                    ModuleLauncherGrid(modules: section.modules, chatUnread: chatUnread)
+                        .padding(.vertical, 10)
                 } header: {
                     ArtaSectionHeader(section.group)
                 }
-                .listRowBackground(Color.clear)
+                .listRowBackground(ArtaColor.bgElev)
                 .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
             }
 
@@ -239,40 +233,6 @@ struct MoreView: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, ArtaSpace.s)
-    }
-
-    /// Etiqueta corta para la rejilla (dos renglones de 12), como `SHORT` de `ModuleLauncher.tsx`.
-    private static let shortLabel = [
-        "Órdenes de compra": "Órdenes",
-        "Eventos pasados": "Pasados",
-        "Ver sitio Arta": "Sitio",
-        "Studio web": "Studio",
-    ]
-
-    /// Cuadro de color de 60 con ícono blanco y el nombre abajo, como un ícono de la pantalla de inicio.
-    private func launcherTile(_ module: WebModule) -> some View {
-        let tile = ModuleTint.color(for: module.path)
-        return VStack(spacing: 6) {
-            Image(systemName: module.icon)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 60, height: 60)
-                .background {
-                    ZStack {
-                        tile
-                        LinearGradient(colors: [Color.white.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                }
-            Text(Self.shortLabel[module.label] ?? module.label)
-                .font(.system(size: 12))
-                .foregroundStyle(ArtaColor.text)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
     }
 
     /// Eventos actuales y pasados tienen pantalla nativa (`EventsView`); el resto abre la vista web.
@@ -483,6 +443,39 @@ struct WebModule: Identifiable, Hashable {
     }
 
     /// Módulos visibles agrupados en el orden del menú web (`visibleNavItems`).
+    /// Roles que ven Tareas (`EVERYONE_BUT_FOLDERS` de la web).
+    private static let taskRoles = [
+        "super_admin", "dir_general", "dir_adjunta", "gerente_arta", "dir_auditorio", "logistica", "convenios",
+        "enlace_gobierno", "contabilidad", "compras", "produccion",
+    ]
+
+    /// «Todo» e Inicio muestran también Inicio, Tareas y Chat (que son pestañas), como la web en el teléfono.
+    static func withNativeTabs(_ sections: [WebModuleSection], roleKey: String) -> [WebModuleSection] {
+        let inicio = WebModule(path: "/dashboard", label: "Inicio", icon: "house", group: "Hoy")
+        let tareas = WebModule(path: "/tasks", label: "Tareas", icon: "checkmark.square", group: "Hoy")
+        let chat = WebModule(path: "/chat", label: "Chat", icon: "bubble.left", group: "Hoy")
+        var list = sections
+        var hoy = list.first(where: { $0.group == "Hoy" })?.modules ?? []
+        hoy.insert(inicio, at: 0)
+        if taskRoles.contains(roleKey) {
+            let at = (hoy.firstIndex(where: { $0.path == "/finanzas" }).map { $0 + 1 }) ?? 1
+            hoy.insert(tareas, at: at)
+        }
+        hoy.append(chat)
+        if let i = list.firstIndex(where: { $0.group == "Hoy" }) {
+            list[i] = WebModuleSection(group: "Hoy", modules: hoy)
+        } else {
+            list.insert(WebModuleSection(group: "Hoy", modules: hoy), at: 0)
+        }
+        return list
+    }
+
+    /// Los de todos los días para Inicio (como la web): sin Inicio, «Nuevo evento» ni «Eventos pasados», hasta 8.
+    static func launcher(for access: WebAccess, entity: String) -> [WebModule] {
+        let all = withNativeTabs(visible(for: access, entity: entity), roleKey: access.roleKey).flatMap(\.modules)
+        return Array(all.filter { $0.path != "/dashboard" && !$0.path.hasPrefix("/events/new") && !$0.path.contains("scope=past") }.prefix(8))
+    }
+
     static func visible(for access: WebAccess, entity: String) -> [WebModuleSection] {
         // El practicante no trabaja con carpetas generales: su menú es Studio, testigos y calendario.
         let needsFolders = access.roleKey != "practicante"
@@ -574,4 +567,115 @@ enum ModuleTint {
         default: return gray
         }
     }
+}
+
+
+/// Rejilla de módulos como la pantalla de inicio del teléfono (`ModuleLauncher.tsx`): cuadro de color de 60 con ícono
+/// blanco, nombre abajo y su número en rojo. La usan «Todo» e Inicio; cada módulo abre su pantalla nativa si la hay.
+struct ModuleLauncherGrid: View {
+    let modules: [WebModule]
+    var chatUnread: Int = 0
+
+    @EnvironmentObject private var router: AppRouter
+
+    private static let shortLabel = [
+        "Órdenes de compra": "Órdenes",
+        "Eventos pasados": "Pasados",
+        "Ver sitio Arta": "Sitio",
+        "Studio web": "Studio",
+    ]
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 14) {
+            ForEach(modules) { module in
+                Button {
+                    Haptics.tap()
+                    router.follow(PanelLink.target(path: module.path))
+                } label: {
+                    tile(module)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(module.path == "/chat" && chatUnread > 0 ? "\(module.label), \(chatUnread) sin leer" : module.label)
+            }
+        }
+    }
+
+    private func tile(_ module: WebModule) -> some View {
+        let color = ModuleTint.color(for: module.path)
+        let n = module.path == "/chat" ? chatUnread : 0
+        return VStack(spacing: 6) {
+            Image(systemName: module.icon)
+                .font(.system(size: 24, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 60, height: 60)
+                .background {
+                    ZStack {
+                        color
+                        LinearGradient(colors: [Color.white.opacity(0.22), .clear], startPoint: .top, endPoint: .bottom)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                }
+                .overlay(alignment: .topTrailing) {
+                    if n > 0 {
+                        Text(n > 99 ? "99+" : "\(n)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 20)
+                            .background(Color(hex: 0xD70015), in: Capsule())
+                            .offset(x: 8, y: -6)
+                    }
+                }
+            Text(Self.shortLabel[module.label] ?? module.label)
+                .font(.system(size: 12))
+                .foregroundStyle(ArtaColor.text)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Los módulos de todos los días en Inicio, debajo del evento que sigue (como Inicio de la web en el teléfono).
+struct HomeLauncher: View {
+    let user: UserDto
+    var chatUnread: Int = 0
+
+    @EnvironmentObject private var activeEntity: ActiveEntity
+    @State private var access: WebAccess
+
+    init(user: UserDto, chatUnread: Int = 0) {
+        self.user = user
+        self.chatUnread = chatUnread
+        _access = State(initialValue: WebAccess(roleKey: user.roleKey ?? "", permissions: [], entities: []))
+    }
+
+    var body: some View {
+        let modules = WebModule.launcher(for: access, entity: activeEntity.current.rawValue)
+        Group {
+            if !modules.isEmpty {
+                ModuleLauncherGrid(modules: modules, chatUnread: chatUnread)
+                    .padding(.vertical, 4)
+            }
+        }
+        .task {
+            guard let res: HomeLauncherMe = try? await ApiClient.shared.get("auth/me") else { return }
+            access = WebAccess(
+                roleKey: res.user.roleKey ?? user.roleKey ?? "",
+                permissions: res.user.permissions ?? [],
+                entities: res.user.entities ?? []
+            )
+        }
+    }
+}
+
+private struct HomeLauncherMe: Decodable {
+    struct User: Decodable {
+        var roleKey: String?
+        var permissions: [String]?
+        var entities: [String]?
+    }
+    let user: User
 }
