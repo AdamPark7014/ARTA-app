@@ -166,7 +166,10 @@ struct TaskDetailView: View {
                 }
             }
             .padding(.horizontal, ArtaLayout.gutter)
-            .padding(.vertical, ArtaSpace.l)
+            .padding(.top, ArtaSpace.l)
+            // Ronda 8 (defecto 1): aire extra al final para poder dejar la última tarjeta completa sobre la barra de pestañas
+            // sin que arriba quede cortado el botón principal bajo la barra de título.
+            .padding(.bottom, ArtaSpace.l + 36)
         }
         .refreshable { await load() }
         .artaTabBarScrim()
@@ -440,7 +443,8 @@ struct TaskDetailView: View {
     private var commentBox: some View {
         let shape = RoundedRectangle(cornerRadius: ArtaRadius.inner, style: .continuous)
         return VStack(alignment: .trailing, spacing: ArtaSpace.s) {
-            TextField("Escribe un comentario", text: $comment, axis: .vertical)
+            // Ronda 8 (defecto 5): el texto de ayuda en el gris secundario (≥ 4.5:1 en claro y oscuro), no en el del sistema (1.7:1).
+            TextField("Comentario", text: $comment, prompt: Text("Escribe un comentario").foregroundStyle(ArtaColor.muted), axis: .vertical)
                 .lineLimit(1...6)
                 .font(.subheadline)
                 .foregroundStyle(ArtaColor.text)

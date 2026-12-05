@@ -20,6 +20,8 @@ struct MoreView: View {
     @State private var legalPage: SafariPage?
     /// Órdenes que te tocan (por autorizar o por pagar): la misma cuenta que la insignia de Inicio.
     @State private var orderBadge = 0
+    /// Anticipos por aprobar (o por pagar si me toca): la misma cuenta que «Te toca a ti» (ronda 8, defecto 8).
+    @State private var advanceBadge = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 48
 
@@ -44,7 +46,9 @@ struct MoreView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: ArtaSpace.m) {
+            // Ronda 8 (defecto 1): 17 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Equipo y sitio»
+            // completo y el título del siguiente grupo ya queda bajo la barra de pestañas, no huérfano sobre ella.
+            VStack(alignment: .leading, spacing: ArtaSpace.m + 5) {
                 ArtaScreenHeader("Todo", module: ModuleTint.style(tab: .mas))
                 profileCard
 
@@ -60,7 +64,7 @@ struct MoreView: View {
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: ArtaSpace.s) {
                         sectionLabel(section.group)
-                        ModuleLauncherGrid(modules: section.modules, chatUnread: chatUnread, badges: ["/purchase-orders": orderBadge])
+                        ModuleLauncherGrid(modules: section.modules, chatUnread: chatUnread, badges: ["/purchase-orders": orderBadge, "/advances": advanceBadge])
                             .padding(.vertical, 14)
                             .padding(.horizontal, 8)
                             .moduleCard()
@@ -378,6 +382,12 @@ struct MoreView: View {
 
     /// La cuenta de Inicio: por autorizar si autorizas, por pagar si marcas pagado; solo la entidad activa y eventos abiertos.
     private func loadOrderBadge() async {
+        if let me = try? await ModulesProfileStore.shared.load(expectedUserId: user.id) {
+            let advances = (try? await ApiClient.shared.pendingAdvances()) ?? []
+            advanceBadge = advances.filter { $0.isPending || ($0.isApproved && me.canMarkPaid) }.count
+        } else {
+            advanceBadge = 0
+        }
         guard let me = try? await ModulesProfileStore.shared.load(expectedUserId: user.id),
               let entity = me.activeEventEntity,
               me.authorizesPO(entity: entity) || me.canMarkPaid,
@@ -620,7 +630,10 @@ struct WebModule: Identifiable, Hashable {
         let rank = ["Dinero", "Eventos", "Equipo y sitio", "Admin", portfolioGroup]
         var order: [String] = []
         var groups: [String: [WebModule]] = [:]
-        for module in sections.flatMap(\.modules) where !tabBarPaths.contains(module.path) {
+        // Ronda 8 (defecto 7): «Nuevo evento» (el «+» de Eventos) y «Pasados» (un segmento de Eventos) no son mosaicos: «Sin repetir lo
+        // que ya está en la barra» (maqueta aprobada).
+        for module in sections.flatMap(\.modules)
+            where !tabBarPaths.contains(module.path) && !module.path.hasPrefix("/events/new") && !module.path.contains("scope=past") {
             let group = regroup[module.path] ?? module.group
             if groups[group] == nil { order.append(group) }
             groups[group, default: []].append(module)
@@ -716,7 +729,8 @@ enum ModuleTint {
         case "finance": return 0x1E8E3E
         case "advances": return 0x2E7D32
         case "tasks": return 0xC2510A
-        case "checklists": return 0x6A1B9A
+        // Ronda 8 (defecto 7): Plantillas en pizarra (antes el mismo morado que Campañas).
+        case "checklists": return 0x455A64
         case "digests": return 0x546E7A
         case "risk": return 0xBF360C
         case "calendar": return 0xD93025
@@ -737,7 +751,8 @@ enum ModuleTint {
         case "transport": return 0x006064
         case "site": return 0x0B57D0
         case "users": return 0x5C4DB1
-        case "folders": return 0x7B1FA2
+        // Carpetas en el azul de la maqueta (antes un morado más entre cinco).
+        case "folders": return 0x0277BD
         case "security": return 0x3949AB
         case "pendones": return 0xC62828
         case "notifications": return 0xC62828
@@ -772,6 +787,9 @@ struct ModuleLauncherGrid: View {
     ]
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Ronda 8 (defecto 19): el ícono y su recuadro crecen con la letra (hasta 1.6x) en vez de quedarse en 54 pt junto a texto de 40.
+    @ScaledMetric(relativeTo: .body) private var iconScale: CGFloat = 1
+    private var glyphScale: CGFloat { min(iconScale, 1.6) }
 
     /// Columnas según la letra: con Dynamic Type grande ya no caben 4 etiquetas sin partir palabras («Finan-zas»,
     /// «Antici-pos»): 3 desde XL, 2 en accesibilidad 1-2 y una lista de ícono + texto desde accesibilidad 3.
@@ -811,9 +829,9 @@ struct ModuleLauncherGrid: View {
         let color = ModuleTint.color(for: module.path)
         let n = count(for: module)
         let icon = Image(systemName: module.icon)
-            .font(.system(size: 25, weight: .semibold))
+            .font(.system(size: 25 * glyphScale, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 54, height: 54)
+            .frame(width: 54 * glyphScale, height: 54 * glyphScale)
             .background {
                 ZStack {
                     color
@@ -828,7 +846,8 @@ struct ModuleLauncherGrid: View {
         return Group {
             if columnCount == 1 {
                 // Lista de ícono + texto: la etiqueta ocupa el ancho, sin partir palabras.
-                HStack(spacing: 14) {
+                // 22 pt entre el ícono y el nombre: la insignia (a 8 pt fuera del ícono) ya no se monta sobre la primera letra.
+                HStack(spacing: 22) {
                     icon
                     Text(label)
                         .font(.arta(12, .medium))
@@ -838,7 +857,7 @@ struct ModuleLauncherGrid: View {
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(minHeight: 54)
+                .frame(minHeight: 54 * glyphScale)
                 .padding(.horizontal, 6)
             } else {
                 VStack(spacing: 6) {

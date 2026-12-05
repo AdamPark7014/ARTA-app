@@ -1541,12 +1541,13 @@ struct MessageBubble: View {
                         Text(r.emoji)
                         Text("\(r.count)").font(.caption.weight(.semibold))
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    // Ronda 8 (defecto 6): la reacción se dibuja de 44 pt (antes ~30 con el área de toque ampliada).
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(ArtaControlShape().fill(reacted ? ArtaColor.chatSoft : ArtaColor.surface2))
                     .overlay(ArtaControlShape().strokeBorder(reacted ? ArtaColor.chatInk : Color.clear, lineWidth: 1))
                     .foregroundStyle(ArtaColor.text)
-                    .artaHitArea(dx: ArtaSpace.xxs, dy: ArtaSpace.s)
+                    .contentShape(ArtaControlShape())
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -1562,12 +1563,11 @@ struct MessageBubble: View {
             }
             Button(action: onMoreReactions) {
                 Image(systemName: "face.smiling")
-                    .font(.caption)
+                    .font(.callout)
                     .foregroundStyle(ArtaColor.muted)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(ArtaControlShape().fill(ArtaColor.surface2))
-                    .artaHitArea(dx: ArtaSpace.xxs, dy: ArtaSpace.s)
+                    .contentShape(ArtaControlShape())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Agregar reacción")

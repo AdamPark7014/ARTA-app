@@ -138,6 +138,17 @@ no account and no network: it opens the full app (Inicio, Chats, Tareas, Avisos,
 fictional data from a sample production company and shows a "Modo demostración" pill with "Salir" (exit).
 Sections of "Más" that open the web panel show an explanatory notice in demo mode.
 
+NATIVE VS. WEB CONTENT (guideline 4.2)
+The daily-work screens are native SwiftUI, not web views: Inicio (home with "Te toca a ti" and the next show),
+Eventos (list and event detail with its Resumen, Producción tasks, Dinero/adenda and advertising-witness tabs),
+Tareas (list, task detail, delivery with photo or file evidence), Chat (channels, threads, voice notes, reactions),
+Avisos (notifications with Authorize / Approve / Pay actions), Aprobaciones, people profiles, notification
+preferences, blocked users and the "Todo" launcher. A few dense back-office modules reached from "Todo" (for
+example Finanzas, Órdenes de compra, Anticipos, Calendario, Campañas, Boletera, Carpetas, Plantillas de
+formatos, Hospedaje, Sitio web, Seguridad) are pages of the same product's web panel opened inside the app with
+the user's own session, because they are spreadsheet-like screens shared with the desktop panel. In demo mode
+those pages show an explanatory notice instead of loading.
+
 DEMO ACCOUNT (real backend)
 The account in Sign-in Information belongs to an isolated demo organization ("ARTA Demo · Revisión de
 tiendas") with fictional data only; no two-factor authentication.

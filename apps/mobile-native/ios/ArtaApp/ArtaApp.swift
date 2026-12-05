@@ -17,9 +17,9 @@ struct ArtaApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                // Crece con el tamaño de letra del sistema hasta «accesibilidad 3»: más allá las filas de acciones
-                // ya no caben en un teléfono y no mejora la lectura (ronda 6).
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                // Ronda 8 (defecto 3): sin tope. Quien elige «accesibilidad 4» o «5» en Ajustes recibe esa letra (antes la app se
+                // detenía en AX3 y las capturas AX5 eran copias de AX3). Las filas de acciones se apilan desde AX1; la barra de
+                // pestañas conserva su propio tope (`HomeView`).
                 .environmentObject(session)
                 .environmentObject(router)
                 .environmentObject(activeEntity)

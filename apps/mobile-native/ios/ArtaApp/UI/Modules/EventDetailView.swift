@@ -29,6 +29,8 @@ struct EventDetailView: View {
     /// «Mencionado en el chat» (docs/CHAT-V2-CONTRATO.md §9). Sin ninguno, la sección no aparece.
     @State private var backlinks: [ChatBacklink] = []
     /// `GET testigos/event/:id`; `nil` hasta que se abre la pestaña por primera vez.
+    /// Anticipos de este evento que esperan aprobación: «Por autorizar» cuenta órdenes y anticipos (ronda 8, defecto 8).
+    @State private var pendingAdvances: [AdvanceRow] = []
     @State private var witnesses: [EventWitness]?
     @State private var witnessesError: String?
     @State private var previewURL: URL?
@@ -218,7 +220,9 @@ struct EventDetailView: View {
         let behind = checklists
             .filter { ChecklistBucket.of($0, eventDone: event.isClosed) != .ready }
             .sorted { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) }
-        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(4))
+        // Ronda 8 (defecto 1): los 2 más atrasados (con «Ver los N» para el resto), no 4: la tarjeta cabe y termina sobre la barra
+        // de pestañas en vez de quedar cortada por ella.
+        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(2))
         let createsFormats = profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false
         let next = EventNextSteps.build(
             event: event,
@@ -269,10 +273,20 @@ struct EventDetailView: View {
             if !checklists.isEmpty {
                 EventWebSurface(title: behind.isEmpty ? "Formatos" : "Formatos más atrasados") {
                     if sees(.formats, event) {
-                        Button("Ver los \(checklists.count)") { openWeb(event, tab: "checklists", label: "Formatos") }
+                        // Ronda 8 (defecto 17): con el color del módulo y un chevron, como enlace (antes negro y sin forma de enlace).
+                        Button {
+                            openWeb(event, tab: "checklists", label: "Formatos")
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text("Ver los \(checklists.count)")
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                            }
                             .font(.arta(15, .semibold))
-                            .foregroundStyle(ArtaColor.text)
+                            .foregroundStyle(ModuleTint.style(for: "/events").ink)
                             .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 } content: {
                     VStack(alignment: .leading, spacing: 0) {
@@ -357,18 +371,27 @@ struct EventDetailView: View {
         }
     }
 
-    /// «Por autorizar · $37,700 · 1 orden» (ronda 7): el monto y cuántas órdenes, no «1 / de 1 orden en el evento».
+    /// «Por autorizar · $46,100 · 1 orden · 1 anticipo» (rondas 7 y 8): el monto y cuántas órdenes y anticipos esperan visto
+    /// bueno en este evento, lo mismo que cuenta «Te toca a ti» en Inicio.
     @ViewBuilder
     private func poTile(_ event: ArtaEventDetail, orders: [EventPurchaseOrderRef], pendingOrders: Int, pendingAmount: Double, toPay: Double) -> some View {
-        let label = pendingOrders == 0 && toPay > 0 ? "Por pagar" : "Por autorizar"
-        let value: String? = pendingOrders > 0 ? HomeText.money(pendingAmount) : (toPay > 0 ? HomeText.money(toPay) : nil)
+        let advances = pendingAdvances.count
+        let advanceAmount = pendingAdvances.reduce(0) { $0 + ($1.amount?.value ?? 0) }
+        let waiting = pendingOrders + advances
+        let label = waiting == 0 && toPay > 0 ? "Por pagar" : "Por autorizar"
+        let value: String? = waiting > 0 ? HomeText.money(pendingAmount + advanceAmount) : (toPay > 0 ? HomeText.money(toPay) : nil)
         let sub: String = {
-            if orders.isEmpty { return "Sin órdenes todavía" }
-            if pendingOrders > 0 { return pendingOrders == 1 ? "1 orden" : "\(pendingOrders) órdenes" }
+            if orders.isEmpty && advances == 0 { return "Sin órdenes todavía" }
+            if waiting > 0 {
+                var parts: [String] = []
+                if pendingOrders > 0 { parts.append(pendingOrders == 1 ? "1 orden" : "\(pendingOrders) órdenes") }
+                if advances > 0 { parts.append(advances == 1 ? "1 anticipo" : "\(advances) anticipos") }
+                return parts.joined(separator: " · ")
+            }
             if toPay > 0 { return "Ya autorizada" }
             return "Nada por autorizar"
         }()
-        EventWebTile(label: label, value: value, sub: sub, warn: pendingOrders > 0) {
+        EventWebTile(label: label, value: value, sub: sub, warn: waiting > 0) {
             openWeb(event, tab: "ocs", label: "Órdenes de compra")
         }
     }
@@ -751,6 +774,9 @@ struct EventDetailView: View {
             }
         }
         loading = false
+        // Sin permiso o con un API viejo, la lista queda vacía y el mosaico cuenta solo órdenes.
+        pendingAdvances = ((try? await ApiClient.shared.pendingAdvances()) ?? [])
+            .filter { $0.isPending && ($0.eventId == eventId || $0.event?.id == eventId) }
         // API viejo o sin acceso: la sección simplemente no aparece.
         if let links = try? await ApiClient.shared.refBacklinks(kind: ChatRefKind.event.rawValue, id: eventId) {
             backlinks = links

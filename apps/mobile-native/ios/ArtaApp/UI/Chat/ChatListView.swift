@@ -621,7 +621,8 @@ private struct ChannelRow: View {
     /// La hora, en el verde azulado del módulo cuando hay sin leer.
     private var timeText: some View {
         Text(relativeTime(channel.lastMessageAt))
-            .font(.arta(12.5, unread ? .bold : .regular))
+            // Ronda 8 (defecto 19): con letra de accesibilidad la hora va en «caption» (no compite con el título).
+            .font(typeSize.isAccessibilitySize ? Font.system(.caption).weight(unread ? .bold : .regular) : .arta(12.5, unread ? .bold : .regular))
             .monospacedDigit()
             .foregroundStyle(unread ? module.ink : ArtaColor.muted)
             .fixedSize()

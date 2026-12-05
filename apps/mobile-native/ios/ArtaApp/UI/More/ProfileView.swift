@@ -83,14 +83,15 @@ struct ProfileView: View {
             }
         }
         .artaScreenBackground()
-        // Abajo, el desvanecido de siempre; arriba, nada: la portada sangra hasta el borde de la pantalla.
+        // Abajo, el desvanecido de siempre; arriba, la franja de la barra de estado (hora sobre el fondo crema).
         .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
         .overlay(alignment: .bottom) { ArtaBottomScrim() }
-        // Sin barra de navegación (el «atrás» del sistema salía como una píldora ovalada con aro de enfoque en iOS 26). Ronda 7:
-        // la portada vuelve a sangrar hasta arriba (como la maqueta); la hora se lee por la lavada de 110 pt de `cover`, porque
-        // `preferredColorScheme(.dark)` no volvía clara la barra de estado en CI.
+        // Sin barra de navegación (el «atrás» del sistema salía como una píldora ovalada con aro de enfoque en iOS 26). Ronda 8
+        // (defecto 10): como en la maqueta, la hora va sobre el fondo y la portada empieza debajo, de color sólido (sin la lavada
+        // lavanda de la ronda 7); el «atrás» queda a 62 pt como en Avisos, Evento, Tarea y Chat.
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
+        .overlay(alignment: .top) { ArtaStatusBarScrim() }
         .overlay(alignment: .topLeading) { backButton }
         .background(SwipeBackEnabler())
         .task {
@@ -128,7 +129,6 @@ struct ProfileView: View {
         .accessibilityLabel("Atrás")
         .accessibilityIdentifier("profile-back")
         .padding(.leading, 20)
-        .padding(.top, 4)
     }
 
     /// Color de la persona; para quien usa la app, el morado de la marca (no el café de su tono).
@@ -138,22 +138,16 @@ struct ProfileView: View {
 
     private static let brandPurple = Color(hex: 0x6B3F9E)
 
-    /// Portada que sangra hasta el borde de arriba (ronda 7, defecto 9: antes dejaba una franja gris bajo la barra de estado):
-    /// degradado lineal del 100 % al 78 % del color de la persona y, encima, una lavada de 110 pt que aclara (tema claro, reloj
-    /// negro) u oscurece (tema oscuro, reloj blanco) solo el borde de arriba para que la hora se lea ≥ 4.5:1 sobre cualquier color.
-    private func cover(_ name: String, top: CGFloat) -> some View {
+    /// Portada bajo la barra de estado (ronda 8, defecto 10; maqueta aprobada): degradado lineal del 100 % al 78 % del color de
+    /// la persona, sólido, sin lavada encima. La hora queda sobre el fondo de la pantalla, no sobre el morado.
+    private func cover(_ name: String) -> some View {
         let base = personColor(name)
-        let wash: Color = ArtaTheme.isLight ? Color.white.opacity(0.42) : Color.black.opacity(0.42)
-        return ZStack(alignment: .top) {
-            LinearGradient(
-                colors: [base, base.darkened(0.22)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            LinearGradient(colors: [wash, wash.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: top + 56)
-        }
-        .frame(height: 150 + top)
+        return LinearGradient(
+            colors: [base, base.darkened(0.22)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .frame(height: 150)
         .accessibilityHidden(true)
     }
 
@@ -163,7 +157,10 @@ struct ProfileView: View {
         GeometryReader { geo in
           ScrollView {
             VStack(spacing: 0) {
-                cover(p.fullName, top: geo.safeAreaInsets.top)
+                // La portada empieza 8 pt arriba del borde de la barra de estado: la hora (que termina ~45 pt) queda sobre el fondo
+                // y el «atrás» (a 62 pt) cae dentro de la portada.
+                Color.clear.frame(height: max(geo.safeAreaInsets.top - 8, 0))
+                cover(p.fullName)
                 // Iniciales grandes, montadas sobre el borde de la portada.
                 Text(initials(of: p.fullName))
                     .font(.arta(32, .bold))

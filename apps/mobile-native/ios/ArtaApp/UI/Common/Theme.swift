@@ -364,11 +364,13 @@ private struct ArtaButtonBody: View {
             .lineLimit(1)
             .padding(.horizontal, compact ? 14 : 18)
             .padding(.vertical, compact ? 8 : 13)
+            // Ronda 8 (defecto 6): los compactos (Foto, Archivo…) median 32-34 pt; ahora se dibujan de 44 pt, no solo con el área
+            // de toque ampliada.
+            .frame(minHeight: compact ? 44 : nil)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background(shape.fill(fill))
             .overlay(shape.strokeBorder(border, lineWidth: 1))
-            // Los compactos miden ~34 pt: el dedo alcanza 44 sin agrandar lo que se dibuja.
-            .contentShape(compact ? AnyShape(ArtaHitArea(dy: 5)) : AnyShape(shape))
+            .contentShape(shape)
             .opacity(configuration.isPressed ? 0.82 : 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -695,12 +697,10 @@ struct ArtaStatusBarScrim: View {
             .accessibilityHidden(true)
     }
 
-    /// Alto de la barra de estado más el desvanecido (59–62 pt en los iPhone con isla).
-    @MainActor private static var height: CGFloat {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        let status = scene?.statusBarManager?.statusBarFrame.height ?? 0
-        return Self.status + 18
-    }
+    /// Alto de la franja: la barra de estado y nada más (59-62 pt en los iPhone con isla). Ronda 8 (defecto 4): el desvanecido de
+    /// 18 pt por debajo de la barra lavaba el cuarto de arriba de los botones «+» y de la portada, que empiezan justo ahí; ahora
+    /// el velo termina en el borde de la barra de estado.
+    @MainActor private static var height: CGFloat { Self.status }
 
     @MainActor private static var status: CGFloat {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
@@ -708,7 +708,8 @@ struct ArtaStatusBarScrim: View {
         return status > 0 ? status : 54
     }
 
-    @MainActor private static var solidFraction: CGFloat { status / (status + 18) }
+    /// Sólido hasta 12 pt antes del borde (donde acaban la hora y las señales) y desvanecido en esos 12 pt.
+    @MainActor private static var solidFraction: CGFloat { max(status - 12, 1) / status }
 }
 
 extension View {

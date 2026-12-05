@@ -273,7 +273,7 @@ struct NoticeCardRow: View {
 
     private var module: ModuleStyle { NoticeWeb.module(for: item) }
     private var channel: NoticeChannel { NoticeChannel.of(item.type) }
-    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 36
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var age: String {
@@ -284,7 +284,7 @@ struct NoticeCardRow: View {
     var body: some View {
         let verb = NoticeWeb.cardVerb(item)
         HStack(alignment: .top, spacing: 12) {
-            ModuleGlyph(symbol: NoticeWeb.symbol(for: item), module: module, size: min(glyphSize, 44))
+            ModuleGlyph(symbol: NoticeWeb.symbol(for: item), module: module, size: min(glyphSize, 48))
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 Button(action: onOpen) {

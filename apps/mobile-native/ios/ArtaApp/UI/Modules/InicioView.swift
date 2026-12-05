@@ -172,8 +172,11 @@ struct InicioView: View {
         .frame(minHeight: 44)
     }
 
+    /// «Buenos días, Daniela»: con espacio duro entre «Buenos» y «días» el renglón parte antes del nombre, no después de «Buenos»
+    /// (ronda 8, defecto 17).
     private var greetingTitle: String {
-        firstName.isEmpty ? HomeText.greeting() : "\(HomeText.greeting()), \(firstName)"
+        let greeting = HomeText.greeting().replacingOccurrences(of: " ", with: "\u{00A0}")
+        return firstName.isEmpty ? greeting : "\(greeting), \(firstName)"
     }
 
     /// Lo que espera una decisión: cada orden, anticipo o entrega por aprobar y cada tarea que vence hoy o ya venció.
@@ -230,11 +233,20 @@ struct InicioView: View {
 
     /// Todo lo que cuenta la tarjeta (ronda 5, 05-12-2026): el subtítulo «N cosas esperan tu decisión» y «Ver todo (N)»
     /// salen de esta misma lista; la tarjeta enseña las 3 primeras.
+    /// Ronda 8 (defecto 2): lo que pide una decisión o vence hoy va primero y «Pagar» (una orden ya autorizada, un trámite que
+    /// vive en Órdenes) al final; así la tarea «Vence hoy 23:00», lo único con hora límite, ya no queda fuera de las 3 filas.
     private var turnRows: [TurnRow] {
-        let approvals: [TurnRow] = approvalItems.map { TurnRow.approval($0) }
+        let items = approvalItems
+        let decisions: [TurnRow] = items.filter { !Self.isPayItem($0) }.map { TurnRow.approval($0) }
+        let pay: [TurnRow] = items.filter { Self.isPayItem($0) }.map { TurnRow.approval($0) }
         let due: [TurnRow] = dueTasks.map { TurnRow.due($0) }
         let extras: [TurnRow] = extraTurns.map { TurnRow.extra($0) }
-        return approvals + due + extras
+        return decisions + due + pay + extras
+    }
+
+    /// Una orden ya autorizada que solo falta pagar.
+    private static func isPayItem(_ item: ApprovalItem) -> Bool {
+        item.id.hasPrefix("po-") && item.order?.isPending != true
     }
 
     private static let maxTurnRows = 3
@@ -244,27 +256,17 @@ struct InicioView: View {
         let shown = Array(all.prefix(Self.maxTurnRows))
         let hasApprovals = !approvalItems.isEmpty
         return VStack(alignment: .leading, spacing: 0) {
-            // Ronda 7 (defecto 12): en letra grande la cabecera se apila y «Ver todo (N)» no se parte en dos renglones.
-            // Defecto 15: si la tarjeta enseña 3 de 4, lo dice («3 de 4»).
+            // Ronda 7 (defecto 12): en letra grande la cabecera se apila y «Ver todo» no se parte en dos renglones.
+            // Ronda 8 (defecto 2): el conteo se dice una sola vez (en el subtítulo del saludo); ni «3 de 4» ni «Ver todo (4)».
             let hiddenSome = all.count > Self.maxTurnRows
             let headerLayout = dynamicTypeSize >= .xxLarge
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: ArtaSpace.s))
             headerLayout {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Te toca a ti")
-                        .font(.arta(18, .bold))
-                        .foregroundStyle(ArtaColor.text)
-                        .accessibilityAddTraits(.isHeader)
-                    if hiddenSome {
-                        Text("\(shown.count) de \(all.count)")
-                            .font(.arta(13, .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(ArtaColor.muted)
-                            .lineLimit(1)
-                            .accessibilityHidden(true)
-                    }
-                }
+                Text("Te toca a ti")
+                    .font(.arta(18, .bold))
+                    .foregroundStyle(ArtaColor.text)
+                    .accessibilityAddTraits(.isHeader)
                 if dynamicTypeSize < .xxLarge { Spacer(minLength: ArtaSpace.s) }
                 if hasApprovals || hiddenSome {
                     Button {
@@ -274,7 +276,7 @@ struct InicioView: View {
                             router.openTasks(filter: .open)
                         }
                     } label: {
-                        Text(hiddenSome ? "Ver todo (\(all.count))" : "Ver todo")
+                        Text("Ver todo")
                             .font(.arta(14, .semibold))
                             .foregroundStyle(ArtaColor.accent)
                             .lineLimit(1)

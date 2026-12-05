@@ -35,10 +35,19 @@ struct ModuleStyle {
             default: return ModuleTint.mix(base, 0x000000, 0.12)
             }
         }
+        // Ronda 8 (defecto 18): «Todo» (grafito) en oscuro quedaba más apagada que las pestañas sin seleccionar y su píldora a 1.07:1
+        // de la barra; ahora etiqueta clara y píldora un escalón más clara que la barra.
+        if base == Self.graphiteBase { return Color(hex: 0xF2F2F7) }
         return ModuleTint.mix(base, 0xFFFFFF, 0.45)
     }
 
-    var soft: Color { Color(hex: base, opacity: ArtaTheme.isLight ? 0.12 : 0.24) }
+    /// El grafito de la pestaña «Todo».
+    private static let graphiteBase: UInt32 = 0x3C4043
+
+    var soft: Color {
+        if !ArtaTheme.isLight && base == Self.graphiteBase { return Color(hex: 0x48484C) }
+        return Color(hex: base, opacity: ArtaTheme.isLight ? 0.12 : 0.24)
+    }
 }
 
 extension ModuleTint {

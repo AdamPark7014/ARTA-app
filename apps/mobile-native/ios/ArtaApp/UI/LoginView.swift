@@ -26,9 +26,9 @@ struct LoginView: View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: ArtaSpace.xxxl)
+                    Spacer(minLength: ArtaSpace.m)
                     brand
-                        .padding(.bottom, ArtaSpace.xxxl)
+                        .padding(.bottom, ArtaSpace.xxl)
 
                     VStack(alignment: .leading, spacing: ArtaSpace.l) {
                         if needsEnrollment {
@@ -60,6 +60,10 @@ struct LoginView: View {
                     demoEntry
                         .padding(.top, ArtaSpace.s)
 
+                    // Ronda 8 (defecto 9): el aviso de privacidad y los términos van al final del contenido, no en un borde seguro
+                    // aparte: con el teclado arriba subían y se pintaban sobre «Entrar», y la raya quedaba pegada a «Solicítala aquí».
+                    legalLinks
+
                     Spacer(minLength: ArtaSpace.m)
                         .frame(maxHeight: ArtaSpace.xl)
                 }
@@ -71,12 +75,6 @@ struct LoginView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
-        }
-        // Ronda 6 (05-12-2026): el aviso de privacidad y los términos van en el borde inferior seguro, con 16 pt sobre el
-        // indicador de inicio (antes quedaban dentro de su zona de 34 pt).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            legalLinks
-                .padding(.bottom, ArtaSpace.l)
         }
         .artaScreenBackground()
         .fullScreenCover(isPresented: $showCartelera) {
@@ -307,14 +305,16 @@ struct LoginView: View {
     /// Aviso de privacidad y términos alcanzables antes de entrar (Apple 5.1.1(i)): al pie,
     /// discretos pero claramente enlaces (subrayado fino).
     private var legalLinks: some View {
-        VStack(spacing: 2) {
+        // La raya corta separa «Solicítala aquí» de los enlaces legales, con 8 pt a cada lado: las áreas de toque de 44 pt ya no
+        // se pisan.
+        VStack(spacing: 0) {
             Rectangle()
                 .fill(ArtaColor.tertiary.opacity(0.45))
                 .frame(width: 40, height: 1)
+                .padding(.vertical, ArtaSpace.s)
                 .accessibilityHidden(true)
             legalLinksRow
         }
-        .padding(.top, ArtaSpace.m)
     }
 
     private var legalLinksRow: some View {

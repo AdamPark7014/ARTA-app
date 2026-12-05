@@ -1,4 +1,5 @@
 import CryptoKit
+import UIKit
 import XCTest
 
 /// Capturas de la ficha de App Store con el simulador de iPhone (6.9").
@@ -10,7 +11,11 @@ import XCTest
 ///
 /// Recorrido y nombres de los adjuntos (`NN-nombre`, lifetime `.keepAlways`):
 ///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  06b-evento-detalle  07-tarea
-///   08-todo  09-perfil  10-perfil-otro
+///   08-todo  09-evento-produccion  10-perfil-otro
+/// Ronda 8 (05-12-2026): ninguna captura de tienda queda cortada por la barra de pestañas. `colocarCorteLimpio` lee los
+/// píxeles de la pantalla (bandas de contenido contra el fondo) y desplaza con un arrastre lento hasta que lo último que se
+/// ve termina en un hueco entre tarjetas (ni un pedazo de la siguiente asoma sobre la barra); lo que hizo queda en el
+/// adjunto de texto `corte-NN-nombre` (a debug/). «09» es el detalle del evento en Producción (antes un segundo perfil).
 /// Ronda 6 (05-12-2026): «05-aprobaciones» son los Avisos en «Por atender» (con Autorizar, Aprobar y Pagar), no Inicio otra
 /// vez; «06-eventos» es la pestaña Eventos con sus pósters (con Eventos encendida en la barra) y «06b-evento-detalle» el
 /// detalle abierto desde esa lista. Cada captura espera un elemento propio de su pantalla: si no aparece, no se numera como
@@ -21,8 +26,10 @@ import XCTest
 /// `debug/` del artefacto de logs, no a la tienda).
 /// Para revisar cortes también se adjuntan (a `debug/`, nunca a la tienda): `arta-*` (detalle
 /// de tarea, hojas, finales de pantalla contra la barra de pestañas, Más, info del canal),
-/// `auditorio-*`, `xxl-*` (relanzando con letra grande, Dynamic Type XXL), `ax1-*`, `ax2-*`, `ax3-*` y `ax5-*` (tamaños de
-/// accesibilidad AX1, AX2, AX3 y AX5, con Tareas, Chat, Avisos, Todo y el perfil) y `login-*` (relanzando sin modo demo).
+/// `auditorio-*`, `xxl-*` (relanzando con letra grande, Dynamic Type XXL), `ax1-*`, `ax2-*`, `ax3-*`, `ax4-*` y `ax5-*`
+/// (tamaños de accesibilidad AX1 a AX5, con Tareas, Chat, Avisos, Todo y el perfil) y `login-*` (relanzando sin modo demo).
+/// Ronda 8: el mismo recorrido a dos tamaños distintos no puede dar capturas idénticas (en R7 `ax3-*` y `ax5-*` eran la
+/// misma por un tope de la app); `comprobarLetraGrandeDistinta` falla el test si dos niveles dan el mismo PNG.
 ///
 /// Identificadores que pone la app:
 ///   tab-inicio  tab-eventos  tab-tareas  tab-chats  tab-mas         (HomeView, pestañas)
@@ -34,7 +41,7 @@ import XCTest
 ///   approval-order-<id>                                             (ApprovalsView)
 ///   more-entity-picker  entity-notice                               (MoreView, ActiveEntity)
 ///   notice-filter-<filtro>  notice-row-<id>  notice-prefs           (NotificationsView)
-///   event-module-<clave>                                            (EventDetailView)
+///   event-module-<clave>  event-group-<grupo>                       (EventDetailView; el Resumen es event-module-overview)
 ///   location-accept  location-later  location-privacy               (LocationConsentSheet)
 ///
 /// Revisión de Avisos (a `debug/`): `arta-20-avisos-por-atender`, `arta-21/22-avisos-preferencias`,
@@ -63,6 +70,10 @@ final class StoreScreenshotsUITests: XCTestCase {
     private var revisiones: [String] = []
     /// Huella (SHA-256 del PNG) de cada captura de tienda, para detectar dos capturas iguales.
     private var huellas: [String: String] = [:]
+    /// Huella de CADA captura de revisión (ax*, xxl-*, arta-*…), para que dos tamaños de letra no den la misma imagen.
+    private var huellasDebug: [String: String] = [:]
+    /// Lo que hizo `colocarCorteLimpio` en cada captura de tienda (va al resumen).
+    private var cortes: [String] = []
 
     /// Botones que aceptan una alerta del sistema (no se espera ninguna: el demo no pide permisos).
     private static let botonesPermitir = [
@@ -199,7 +210,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             let rider = porId("task-row-cda29bbe09655a95f799bee13")
             if abrir([rider, porPrefijo("task-row-")], desde: tituloTareas, llegada: { !self.porPrefijo("tasks-filter-").exists && !self.porId("tasks-quick-add").exists }) {
                 pausa(1.5)
-                capturar(7, "tarea", llegada: { !self.porPrefijo("tasks-filter-").exists })
+                // La barra de título termina en y≈116: el botón principal no puede quedar a medias debajo de ella (arriba: 116).
+                capturar(7, "tarea", llegada: { !self.porPrefijo("tasks-filter-").exists }, corteLimpio: true, arribaDelCorte: 116)
                 volver(a: tituloTareas, pestana: .tareas)
             } else {
                 omitir("tarea: no se abrió el detalle de la tarea del rider")
@@ -216,7 +228,9 @@ final class StoreScreenshotsUITests: XCTestCase {
             let tituloEventos = tituloActual()
             if abrir([porPrefijo("events-row-")], desde: tituloEventos, llegada: { self.porId("event-module-overview").exists }) {
                 pausa(1.5)
-                capturar(6, "evento-detalle", sufijo: "b", llegada: { self.porId("event-module-overview").exists })
+                capturar(6, "evento-detalle", sufijo: "b", llegada: { self.porId("event-module-overview").exists }, corteLimpio: true)
+                // 9. El mismo evento en Producción (ronda 8: antes era un segundo perfil, casi igual al 10): sus tareas nativas.
+                capturarEventoProduccion()
                 volver(a: tituloEventos, pestana: .eventos)
             } else {
                 omitir("evento-detalle: no se abrió el primer evento de la lista de Eventos")
@@ -226,17 +240,20 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("eventos: no se encontró la pestaña Eventos")
         }
 
-        // 8 y 9. «Todo» (cada módulo a un toque, con su color) y el perfil propio (04-12-2026).
+        // 8. «Todo» (cada módulo a un toque, con su color). El perfil propio ya no es captura de tienda (ronda 8: el 10 es el
+        // perfil de otra persona y no deben ir dos perfiles); se revisa aparte en `arta-26-perfil-propio` (debug).
         if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
             pausa(1.5)
-            capturar(8, "todo", llegada: { self.porId("more-profile").exists })
+            // La barra de estado termina en y≈62: la tarjeta del perfil no puede quedar a medias debajo de ella (arriba: 64).
+            capturar(8, "todo", llegada: { self.porId("more-profile").exists }, corteLimpio: true, arribaDelCorte: 64)
+            for _ in 0..<2 { app.swipeDown(); pausa(0.5) }
             if tocarSiExiste([porId("more-profile")], timeout: 6) {
                 _ = buscar([porId("profile-back")], timeout: 10)
                 pausa(2.0)
-                capturar(9, "perfil", llegada: { self.porId("profile-back").exists })
+                revisar("arta-26-perfil-propio")
                 volver(a: "Todo", pestana: .mas)
             } else {
-                omitir("perfil: no se encontró el acceso en Todo")
+                omitir("perfil propio: no se encontró el acceso en Todo")
             }
         } else {
             omitir("todo: no se encontró la pestaña")
@@ -248,7 +265,7 @@ final class StoreScreenshotsUITests: XCTestCase {
         app.launch()
         _ = buscar([porId("profile-back")], timeout: 40)
         pausa(5.0)
-        capturar(10, "perfil-otro", llegada: { self.porId("profile-back").exists })
+        capturar(10, "perfil-otro", llegada: { self.porId("profile-back").exists }, corteLimpio: true)
         app.launchEnvironment["ARTA_DEMO_OPEN"] = nil
         app.terminate()
         app.launch()
@@ -270,7 +287,10 @@ final class StoreScreenshotsUITests: XCTestCase {
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityM", prefijo: "ax1", completo: true)
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityL", prefijo: "ax2", completo: true)
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXL", prefijo: "ax3", completo: true)
+        // AX4 (ronda 8): el nivel que faltaba entre AX3 y AX5. En R7 la app topaba en AX3 y AX5 salía igual a AX3.
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXXL", prefijo: "ax4", completo: true)
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXXXL", prefijo: "ax5", completo: true)
+        comprobarLetraGrandeDistinta()
         capturarHojaDeUbicacion()
         capturarLogin()
         adjuntarResumen()
@@ -292,9 +312,10 @@ final class StoreScreenshotsUITests: XCTestCase {
     private func adjuntarResumen() {
         let listaCapturadas = capturadas.joined(separator: ", ")
         let listaOmitidas = omitidas.map { "  - \($0)" }.joined(separator: "\n")
+        let listaCortes = cortes.map { "  - \($0)" }.joined(separator: "\n")
         adjuntarTexto(
             "resumen",
-            "Capturadas (\(capturadas.count)): \(listaCapturadas)\nRevisión: \(revisiones.joined(separator: ", "))\nOmitidas (\(omitidas.count)):\n\(listaOmitidas)\n"
+            "Capturadas (\(capturadas.count)): \(listaCapturadas)\nCortes contra la barra:\n\(listaCortes)\nRevisión: \(revisiones.joined(separator: ", "))\nOmitidas (\(omitidas.count)):\n\(listaOmitidas)\n"
         )
     }
 
@@ -364,11 +385,14 @@ final class StoreScreenshotsUITests: XCTestCase {
                 deslizarArriba(4)
                 revisar("arta-15-evento-abajo")
                 for _ in 0..<4 { app.swipeDown(); pausa(0.4) }
-                let tareasDelEvento = app.segmentedControls.buttons["Tareas"]
-                if tareasDelEvento.exists {
-                    tocar(tareasDelEvento)
+                // Ronda 8: la barra del evento ya no es un segmentado «Tareas»: es Resumen | Producción | Dinero | Venta.
+                if tocarSiExiste([porId("event-group-produccion")], timeout: 4) {
                     pausa(1.0)
-                    revisar("arta-16-evento-tareas")
+                    revisar("arta-16-evento-produccion")
+                    if tocarSiExiste([porId("event-group-dinero")], timeout: 4) {
+                        pausa(1.0)
+                        revisar("arta-27-evento-dinero")
+                    }
                 }
                 volver(a: "Inicio", pestana: .inicio)
             }
@@ -749,12 +773,270 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
     }
 
+    // MARK: - Evento en Producción (09)
+
+    /// 09. Desde el detalle del evento abierto: arriba, «Producción» (sus tareas nativas: «Nueva tarea del evento» y «Abiertas»).
+    private func capturarEventoProduccion() {
+        // El Resumen quedó desplazado por el corte de 06b: se regresa arriba para ver la barra de grupos y se parte de cero.
+        for _ in 0..<2 { app.swipeDown(); pausa(0.5) }
+        guard tocarSiExiste([porId("event-group-produccion"), app.buttons["Producción"]], timeout: 6) else {
+            omitir("evento-produccion: no se encontró el grupo Producción en el detalle del evento")
+            adjuntarJerarquia("dbg-sin-grupo-produccion")
+            return
+        }
+        let nuevaTarea = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Nueva tarea")).firstMatch
+        _ = buscar([nuevaTarea, app.staticTexts["Abiertas"]], timeout: 8)
+        pausa(1.5)
+        capturar(9, "evento-produccion", llegada: { nuevaTarea.exists || self.app.staticTexts["Abiertas"].exists }, corteLimpio: true)
+    }
+
+    // MARK: - Cortes limpios (ronda 8)
+
+    /// La barra de pestañas flotante es una cápsula que empieza en y≈850 pt y trae un desvanecido de 24 pt encima. Se leen las
+    /// filas 62…839: lo que cae en 832…839 es lo que se vería asomando sobre la barra. Con esas 8 filas vacías, lo último que
+    /// se ve (tarjeta, fila o botón) termina completo en un hueco y no hay un pedazo de la siguiente.
+    private static let filaCorteDesde = 832
+    private static let filaCorteHasta = 839
+
+    /// Un bloque de contenido: filas consecutivas (en puntos) con algo distinto al fondo de la pantalla.
+    private struct Banda {
+        var arriba: Int
+        var abajo: Int
+        var alto: Int { abajo - arriba + 1 }
+    }
+
+    private struct Lectura {
+        var filas: [Int: Bool]
+        var bandas: [Banda]
+
+        func hayContenido(_ rango: ClosedRange<Int>) -> Bool {
+            rango.contains(where: { filas[$0] == true })
+        }
+    }
+
+    /// Fotografía la pantalla y la reduce a filas «con contenido / sin contenido» (por puntos) y a bandas. Una fila tiene
+    /// contenido si alguna de sus 12 muestras difiere del fondo (columna de 6 pt): más clara (el blanco de las tarjetas sobre
+    /// el gris de la página) o mucho más oscura (texto, iconos). El filo y la sombra de una tarjeta (hasta -14 niveles en sus
+    /// 3 primeras filas de abajo) no cuentan; el desvanecido sobre la barra atenúa el contraste y por eso el umbral baja ahí.
+    private func leerPantalla(desde yMin: Int) -> Lectura? {
+        let captura = XCUIScreen.main.screenshot()
+        guard let imagen = captura.image.cgImage else { return nil }
+        let ancho = imagen.width
+        let alto = imagen.height
+        guard ancho > 0, alto > 0 else { return nil }
+        var datos = [UInt8](repeating: 0, count: ancho * alto * 4)
+        let dibujada: Bool = datos.withUnsafeMutableBytes { memoria -> Bool in
+            guard let contexto = CGContext(
+                data: memoria.baseAddress,
+                width: ancho,
+                height: alto,
+                bitsPerComponent: 8,
+                bytesPerRow: ancho * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            contexto.draw(imagen, in: CGRect(x: 0, y: 0, width: ancho, height: alto))
+            return true
+        }
+        guard dibujada else { return nil }
+        let escala = Double(ancho) / Double(max(app.frame.width, 1))
+        let pixeles = datos
+
+        func luz(_ x: Double, _ y: Int) -> Double {
+            let px = min(max(Int(x * escala), 0), ancho - 1)
+            let py = min(max(Int((Double(y) + 0.5) * escala), 0), alto - 1)
+            let i = (py * ancho + px) * 4
+            return 0.299 * Double(pixeles[i]) + 0.587 * Double(pixeles[i + 1]) + 0.114 * Double(pixeles[i + 2])
+        }
+
+        let columnas: [Double] = [28, 44, 60, 100, 140, 180, 220, 260, 300, 340, 380, 412]
+        var filas: [Int: Bool] = [:]
+        for y in yMin...Self.filaCorteHasta {
+            let referencia = luz(6, y)
+            let visible = y <= 826 ? 1.0 : max(Double(850 - y) / 24.0, 0.2)
+            var contenido = false
+            for x in columnas {
+                let diferencia = luz(x, y) - referencia
+                if diferencia > max(2.2 * visible, 1.6) || diferencia < -24 * visible {
+                    contenido = true
+                    break
+                }
+            }
+            filas[y] = contenido
+        }
+
+        // Bandas: filas con contenido separadas por menos de 6 filas vacías son la misma.
+        var crudas: [Banda] = []
+        var inicio: Int?
+        var ultimo = 0
+        for y in yMin...Self.filaCorteHasta {
+            if filas[y] == true {
+                if inicio == nil { inicio = y }
+                ultimo = y
+            } else if let i = inicio, y - ultimo >= 6 {
+                crudas.append(Banda(arriba: i, abajo: ultimo))
+                inicio = nil
+            }
+        }
+        if let i = inicio { crudas.append(Banda(arriba: i, abajo: ultimo)) }
+
+        // Un renglón suelto (el título de un grupo) pegado a lo de abajo es parte de ello: no se corta entre los dos.
+        var bandas: [Banda] = []
+        for banda in crudas {
+            if let previa = bandas.last, previa.alto < 34, banda.arriba - previa.abajo <= 14 {
+                bandas[bandas.count - 1].abajo = banda.abajo
+            } else {
+                bandas.append(banda)
+            }
+        }
+        return Lectura(filas: filas, bandas: bandas)
+    }
+
+    /// Cuánto se movió de verdad el contenido entre dos lecturas (positivo: subió), emparejando bandas del mismo alto.
+    private func desplazamientoReal(antes: [Banda], despues: [Banda], esperado: Double) -> Double? {
+        if antes.count == despues.count, zip(antes, despues).allSatisfy({ $0.arriba == $1.arriba && $0.abajo == $1.abajo }) {
+            return 0
+        }
+        var mejor: (error: Double, desplazamiento: Double)?
+        for a in antes where a.arriba > 100 && a.arriba < 700 {
+            for b in despues where abs(a.alto - b.alto) <= 6 {
+                let d = Double(a.arriba - b.arriba)
+                let error = abs(d - esperado)
+                if error <= 26, mejor == nil || error < (mejor?.error ?? 0) {
+                    mejor = (error, d)
+                }
+            }
+        }
+        return mejor?.desplazamiento
+    }
+
+    /// Mueve el contenido `delta` pt (positivo: sube, el dedo va hacia arriba) con un arrastre lento y sin inercia.
+    /// `holgura` es el recorrido del dedo que se pierde antes de que el desplazamiento arranque (se calibra con lo medido).
+    private func desplazar(_ delta: Double, holgura: Double) {
+        let recorrido = CGFloat(abs(delta) + holgura)
+        let origen = app.coordinate(withNormalizedOffset: .zero)
+        let x = app.frame.width * 0.5
+        let sube = delta > 0
+        let yInicio: CGFloat = sube ? 760 : 200
+        let yFin = min(max(sube ? yInicio - recorrido : yInicio + recorrido, 120), 800)
+        let desde = origen.withOffset(CGVector(dx: x, dy: yInicio))
+        let hasta = origen.withOffset(CGVector(dx: x, dy: yFin))
+        desde.press(forDuration: 0.05, thenDragTo: hasta, withVelocity: .slow, thenHoldForDuration: 0.3)
+        pausa(0.7)
+    }
+
+    /// Deja la pantalla actual (recién abierta, arriba del todo) con el último bloque completo sobre la barra de pestañas.
+    ///
+    /// Lee la pantalla y, mientras las filas 832…839 tengan contenido (algo cortado o un pedazo asomando de la siguiente):
+    /// - si lo cortado es un bloque que apenas asoma (hasta 110 pt), baja el contenido lo justo para esconderlo;
+    /// - si no se puede (ya está arriba del todo) o el bloque es grande, sube de 24 en 24 hasta que su borde de abajo se vea.
+    /// `arriba` (pt donde termina la barra de título o de estado): si ahí hay un bloque cortado, sube de 10 en 10 hasta que
+    /// aparezca el hueco, siempre que abajo siga limpio; si no lo logra, se queda como estaba y lo anota.
+    /// Devuelve si quedó limpio; el detalle va al adjunto `corte-<etiqueta>` y al resumen.
+    @discardableResult
+    private func colocarCorteLimpio(_ etiqueta: String, arriba: Int? = nil) -> Bool {
+        let yMin = (arriba ?? 62) + 2
+        var holgura = 10.0
+        var subido = 0.0
+        var anterior: Lectura?
+        var ultimoDelta = 0.0
+        var tanteoArriba = false
+        var aceptarArriba = false
+        var limpia = false
+        var bitacora: [String] = []
+
+        for paso in 0..<30 {
+            guard let lectura = leerPantalla(desde: yMin) else {
+                bitacora.append("paso \(paso): no se pudo leer la pantalla")
+                break
+            }
+            // Lo que de verdad se movió con el último arrastre (calibra la holgura y la cuenta de lo subido).
+            var real: Double?
+            if let previa = anterior, ultimoDelta != 0 {
+                real = desplazamientoReal(antes: previa.bandas, despues: lectura.bandas, esperado: ultimoDelta)
+                if let real {
+                    subido = max(0, subido + real)
+                    if abs(real) > 3 {
+                        holgura = min(max(abs(ultimoDelta) + holgura - abs(real), 0), 25)
+                    }
+                    // Bajar sin que se mueva nada: se está arriba del todo.
+                    if ultimoDelta < 0 && abs(real) < 3 { subido = 0 }
+                } else {
+                    subido = max(0, subido + ultimoDelta)
+                }
+            }
+
+            let sucio = lectura.hayContenido(Self.filaCorteDesde...Self.filaCorteHasta)
+            var arribaCortado = false
+            if let arriba {
+                arribaCortado = lectura.hayContenido((arriba + 3)...(arriba + 7))
+            }
+            let resumenBandas = lectura.bandas.suffix(3).map { "\($0.arriba)-\($0.abajo)" }.joined(separator: " ")
+            bitacora.append("paso \(paso): sucio=\(sucio) arribaCortado=\(arribaCortado) subido≈\(Int(subido)) holgura≈\(Int(holgura)) real=\(real.map { String(Int($0)) } ?? "?") últimas bandas: \(resumenBandas)")
+
+            if !sucio && (!arribaCortado || aceptarArriba) {
+                limpia = true
+                if arribaCortado { bitacora.append("arriba cortado: no se pudo evitar sin ensuciar abajo") }
+                break
+            }
+
+            var delta = 0.0
+            if sucio {
+                if tanteoArriba {
+                    // El último tanteo hacia arriba dejó algo asomando abajo: se deshace y se acepta el borde de arriba.
+                    delta = -min(ultimoDelta, 10)
+                    tanteoArriba = false
+                    aceptarArriba = true
+                } else if let ultima = lectura.bandas.last {
+                    // Que el bloque que asoma quede con su borde de arriba en y≈844 (bajo el desvanecido): lo de arriba termina ~17 pt antes.
+                    let descenso = Double(844 - ultima.arriba)
+                    if descenso <= 110 && subido >= descenso - 8 {
+                        delta = -descenso
+                    } else {
+                        delta = 24
+                    }
+                } else {
+                    break
+                }
+            } else {
+                // Abajo limpio y arriba cortado: de a poco hacia arriba.
+                delta = 10
+                tanteoArriba = true
+            }
+            // Arriba del todo no se puede subir más: si el último arrastre hacia arriba no movió nada, es el final.
+            if let real, abs(real) < 3, ultimoDelta > 0, delta > 0 {
+                bitacora.append("fin de la pantalla: no se puede subir más")
+                // Si abajo ya estaba limpio, solo queda el borde de arriba sin resolver: se acepta y se anota.
+                if !sucio { limpia = true }
+                break
+            }
+            anterior = lectura
+            ultimoDelta = delta
+            desplazar(delta, holgura: holgura)
+        }
+
+        bitacora.append(limpia ? "RESULTADO: limpio" : "RESULTADO: NO LIMPIO")
+        adjuntarTexto("corte-\(etiqueta)", bitacora.joined(separator: "\n"))
+        cortes.append("\(etiqueta): \(limpia ? "limpio" : "NO LIMPIO") (subido≈\(Int(subido)) pt)")
+        if !limpia {
+            omitir("\(etiqueta): el corte contra la barra de pestañas no quedó limpio (ver corte-\(etiqueta))")
+        }
+        return limpia
+    }
+
     // MARK: - Captura
 
     /// Captura de pantalla completa `NN-nombre`, adjunta al resultado. `llegada` dice qué debe verse para que sea la
     /// pantalla que promete el nombre (ronda 6): si no aparece en 8 s, la captura no se numera como de tienda y queda como
     /// `dbg-NN-nombre-no-coincide` para poder mirarla.
-    private func capturar(_ numero: Int, _ nombre: String, sufijo: String = "", llegada: (() -> Bool)? = nil) {
+    private func capturar(
+        _ numero: Int,
+        _ nombre: String,
+        sufijo: String = "",
+        llegada: (() -> Bool)? = nil,
+        corteLimpio: Bool = false,
+        arribaDelCorte: Int? = nil
+    ) {
         despejarAlertas()
         esperarSinCarga()
         let prefijo = (numero < 10 ? "0\(numero)" : "\(numero)") + sufijo
@@ -769,6 +1051,12 @@ final class StoreScreenshotsUITests: XCTestCase {
                 return
             }
         }
+        if corteLimpio {
+            colocarCorteLimpio(etiqueta, arriba: arribaDelCorte)
+            // El indicador de desplazamiento tarda ~1 s en apagarse: no debe salir en la captura.
+            pausa(1.8)
+            esperarSinCarga()
+        }
         let pantalla = XCUIScreen.main.screenshot()
 
         let adjunto = XCTAttachment(screenshot: pantalla)
@@ -776,17 +1064,45 @@ final class StoreScreenshotsUITests: XCTestCase {
         adjunto.lifetime = .keepAlways
         add(adjunto)
         guardarEnDisco(pantalla, etiqueta)
-        let huella = SHA256.hash(data: pantalla.pngRepresentation).map { String(format: "%02x", $0) }.joined()
-        huellas[etiqueta] = huella
+        huellas[etiqueta] = huella(de: pantalla)
         capturadas.append(etiqueta)
     }
 
     /// Captura para depurar (no es de tienda: el flujo no la confunde con las `NN-`).
     private func adjuntarCapturaDebug(_ nombre: String) {
-        let adjunto = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let pantalla = XCUIScreen.main.screenshot()
+        let adjunto = XCTAttachment(screenshot: pantalla)
         adjunto.name = nombre
         adjunto.lifetime = .keepAlways
         add(adjunto)
+        huellasDebug[nombre] = huella(de: pantalla)
+    }
+
+    /// SHA-256 del PNG: dos capturas con la misma huella son la misma imagen.
+    private func huella(de pantalla: XCUIScreenshot) -> String {
+        SHA256.hash(data: pantalla.pngRepresentation).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Una misma pantalla a dos tamaños de letra distintos nunca puede dar el mismo PNG (ronda 8: `ax3-*` y `ax5-*` de R7
+    /// eran copias porque la app topaba en AX3). Compara `xxl`, `ax1` … `ax5` por nombre de pantalla (`01-inicio`, …).
+    private func comprobarLetraGrandeDistinta() {
+        let niveles = ["xxl", "ax1", "ax2", "ax3", "ax4", "ax5"]
+        var porPantalla: [String: [String: String]] = [:]
+        for (nombre, huellaPng) in huellasDebug {
+            for nivel in niveles where nombre.hasPrefix(nivel + "-") {
+                let pantalla = String(nombre.dropFirst(nivel.count + 1))
+                porPantalla[pantalla, default: [:]][nivel] = huellaPng
+            }
+        }
+        for (pantalla, porNivel) in porPantalla {
+            var porHuella: [String: [String]] = [:]
+            for (nivel, huellaPng) in porNivel { porHuella[huellaPng, default: []].append(nivel) }
+            for grupo in porHuella.values where grupo.count > 1 {
+                let nombres = grupo.sorted().map { "\($0)-\(pantalla)" }.joined(separator: " = ")
+                omitir("LETRA GRANDE IDÉNTICA: \(nombres)")
+                XCTFail("Capturas de letra grande idénticas: \(nombres)")
+            }
+        }
     }
 
     /// Copia el PNG a `ARTA_SHOT_DIR` si existe. Un fallo aquí no rompe nada.

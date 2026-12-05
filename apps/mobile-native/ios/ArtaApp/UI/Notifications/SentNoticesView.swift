@@ -143,7 +143,7 @@ private struct SentNoticeRow: View {
                 }
             }
             if let sentAt = row.createdAt {
-                Text(NoticeKinds.stamp("Mandado", sentAt, now: now))
+                Text(NoticeKinds.stamp("Enviado", sentAt, now: now))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(ArtaColor.tertiary)

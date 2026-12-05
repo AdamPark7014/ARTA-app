@@ -144,6 +144,8 @@ Suggested walkthrough:
 5. Inicio > Aprobaciones (Approvals): approve or reject a purchase order, a cash advance and a delivered task.
 6. Inicio > "Eventos de los próximos 7 días", or Más (More) > Eventos actuales: three upcoming events with their tasks, purchase orders and chat.
 
+NATIVE VS. WEB CONTENT (guideline 4.2): the daily-work screens are native SwiftUI, not web views — Inicio, Eventos (list and event detail with Resumen, Producción tasks, Dinero/adenda and advertising-witness tabs), Tareas (list, detail, delivery with evidence), Chat, Avisos, Aprobaciones, people profiles, notification preferences, blocked users and the "Todo" launcher. A few dense back-office modules reached from "Todo" (Finanzas, Órdenes de compra, Anticipos, Calendario, Campañas, Boletera, Carpetas, Plantillas de formatos, Hospedaje, Sitio web, Seguridad) are pages of the same product's web panel opened inside the app with the user's own session, because they are spreadsheet-like screens shared with the desktop panel.
+
 Push notifications are optional; the app works normally if you decline them. Accounts are created by the organization's administrators (there is no public sign-up). Account deletion: https://artaproducciones.com/legal/eliminar-cuenta (also linked from the app).
 ```
 

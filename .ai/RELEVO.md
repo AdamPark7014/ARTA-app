@@ -20,6 +20,48 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Turno claude-code — 05-12-2026 (14:05 México / 20:05 UTC): iOS ronda 8 (revisor 7.5/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r8\REVISION-IOS-R8.md`)
+
+Solo iOS (`apps/mobile-native/ios`), más datos de muestra compartidos con Android (ver «Fixtures compartidos»). Nada de Android se tocó.
+El código de esta ronda se escribió sin Mac: compila solo en CI (`ios-build`) y las capturas salen de `ios-screenshots`; abajo, el resultado.
+
+- **Capturas cortadas por la barra (1):** `StoreScreenshotsUITests.colocarCorteLimpio` mide la captura cruda (píxeles de las filas 62–839,
+  12 columnas contra el margen) y mueve el scroll con arrastres lentos sin inercia hasta que la última fila visible termina en ≤ 836 pt
+  (la barra empieza en ≈ 850) y, en 07 y 08, también el borde de arriba queda limpio. Se aplica a 06b, 07, 08, 09 y 10; cada intento
+  queda en el resumen («Cortes contra la barra») y en `corte-*` de `debug/`. El Resumen del evento lista 2 formatos (antes 4) y el
+  detalle de tarea / Todo llevan aire al final para que exista un corte limpio.
+- **Inicio (2):** «Vence hoy 23:00» sube a la lista de «Te toca a ti» (decisiones → vence hoy → por pagar → resto), sin repetir el conteo;
+  «Te toca a ti» y «Ver todo» en texto plano. Saludo con espacios sin corte (ya no «Buenos / días»).
+- **Letra grande (3, 19):** se quitó el tope de AX3; el guion recorre XXL → AX1…AX5 (AX4 nuevo) y falla si dos tamaños dan la misma
+  imagen (huella SHA-256 por pantalla); las huellas van al resumen.
+- **Barra de estado (4):** `ArtaStatusBarScrim` mide solo la barra de estado (sin lavar «+», banners ni títulos) y se funde en 12 pt.
+- **Contraste y toques (5, 6):** el prompt «Escribe un comentario» pasa a texto secundario con contraste; Foto/Archivo y las
+  reacciones del chat llegan a 44 pt (`frame(minHeight: 44)` + `contentShape`).
+- **Todo (7):** sin «Nuevo evento» ni «Pasados»; Carpetas azul `0x0277BD`, Plantillas pizarra `0x455A64`; separación entre bloques de
+  17 pt para que la primera pantalla termine en «Equipo y sitio» completo; la cuadrícula se escala con letra grande.
+- **Anticipos (8):** `advanceBadge` en Todo/Anticipos y «Por autorizar» del evento cuenta el anticipo de $8,400.
+- **Login (9):** los enlaces legales viven dentro del scroll (ya no flotan sobre el botón).
+- **Perfil (10):** botón de regreso a 62 pt, banner sin cortarse con la barra de estado, hora no pegada al notch; el perfil propio ya no
+  repite en la serie de tienda (queda solo como `arta-26-perfil-propio` de depuración).
+- **Serie de tienda (11):** 09 = detalle de evento en Producción/Dinero (`event-group-produccion` / `event-group-dinero`); 10 =
+  perfil-otro. Correos de muestra `@arta.mx` (antes `@arta.demo`, que Apple lee como dominio inexistente).
+- **Contradicciones y pulido (12, 14–18):** Enviados desde `DemoURLProtocol.sentRows` («Enviado», no «Enviado hace…»), tarea
+  Auditorio vence mañana, círculo de tarea entregada `circle.lefthalf.filled`, glifo de Avisos a 36, tinta oscura grafito
+  (`0xF2F2F7` / `0x48484C`) para la píldora de Todo en oscuro, tamaños AX3 en chat.
+- **Revisión de Apple (4.2) y versión:** `docs/store/IOS-APP-STORE.md` y `docs/store/CUENTA-REVISION.md` explican, en inglés, qué módulos
+  son nativos y cuáles web; `MARKETING_VERSION` en `ios/project.yml` = 1.0.0 (ya no «0.1.0» visible).
+
+**Fixtures compartidos con Android (`apps/mobile-native/demo/fixtures`):** `notifications.json` (aviso de Banquetes movido a 12:30Z y reordenado);
+tarea Auditorio `cf7c9a3e2d4f6158cab3a5f92` (vence 2026-12-06T04:00Z, creada 14:50Z) en `events__c159…`, `tasks__cf7c9a…`, `tasks__event__c159…` y
+`tasks__mine`; `@arta.demo` → `@arta.mx` en ~31 archivos. **Reglas de Inicio en iOS (Android debe igualarlas):** entregas por revisar → OC por
+autorizar → anticipos → tareas que vencen hoy o vencidas → OC por pagar (el `turnRowsOf` de Android aún pone tareas después de OC/anticipos).
+El Resumen del evento en iOS lista 2 formatos; Android muestra los suyos.
+
+**No hecho:** defecto 13 (tarjeta de OC dentro de la burbuja del chat), capturas SE 375 pt / ARTA oscuro / estados vacío-cargando-error y
+`lamina.png` (parte 2 del defecto 20), tile «Ubicación».
+
+**Verificación:** (se completa tras CI) `ios-build` y `ios-screenshots`.
+
 ## Turno claude-code — 05-12-2026 (tarde): Android ronda 7 (revisor 7.3/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r7\REVISION-ANDROID-R7.md`)
 
 Solo Android (`apps/mobile-native/android`); no se tocó `demo/fixtures` (dueño: iOS) ni la contradicción de horas entre Avisos y chat

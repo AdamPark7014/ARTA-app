@@ -578,10 +578,10 @@ struct TaskListRow: View {
                 .frame(width: 24, height: 24)
                 .accessibilityHidden(true)
         } else if task.isPendingApproval {
-            Circle()
-                .strokeBorder(module.ink, lineWidth: 2)
-                .background(Circle().fill(module.soft))
-                .overlay(Circle().fill(module.ink).frame(width: 8, height: 8))
+            // Ronda 8 (defecto 14): medio círculo relleno, no un círculo con punto (que se leía como el radio «seleccionado»).
+            Image(systemName: "circle.lefthalf.filled")
+                .font(.system(size: 24))
+                .foregroundStyle(module.ink)
                 .frame(width: 24, height: 24)
                 .accessibilityHidden(true)
         } else {
@@ -604,6 +604,8 @@ struct TaskListRow: View {
             out.append(MetaTag(text: "Hecha", tone: .neutral))
         } else if task.isPendingApproval {
             out.append(MetaTag(text: "Entregada · espera visto bueno", tone: .warn))
+            // Ronda 8 (defecto 14): la fecha siempre va en su píldora gris, también aquí (antes quedaba suelta, «dom 6 dic»).
+            if let day = day(task.dueAt) { out.append(MetaTag(text: day, tone: .neutral)) }
         } else if task.status == "BLOCKED" {
             out.append(MetaTag(text: "Bloqueada", tone: .warn))
         } else if let due = MDate.dueText(task.dueAt), bucket == .overdue || bucket == .today {
@@ -620,7 +622,6 @@ struct TaskListRow: View {
     /// Lo demás, separado por «·»: la fecha de una entrega, el evento («Sin evento») y el estado normal («Sin avance»).
     private var metaParts: [String] {
         var out: [String] = []
-        if task.isPendingApproval, let day = Self.day(task.dueAt) { out.append(day) }
         if showEvent { out.append(task.event?.name?.nonEmpty ?? "Sin evento") }
         if !task.isDone, let state = TaskInfo.webState(task), state.plain { out.append(state.label) }
         return out

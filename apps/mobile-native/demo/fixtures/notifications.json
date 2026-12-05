@@ -51,20 +51,6 @@
   }
  },
  {
-  "id": "cd0e1a2b3c4d5e6f7a8b9c0d1",
-  "userId": "cff66a001f339cdbbe0796ce0",
-  "organizationId": "org_arta_store_review",
-  "type": "po.to_pay",
-  "title": "Orden autorizada: Banquetes La Cazuela Azul",
-  "body": "Sube el comprobante al pagar.",
-  "linkUrl": "/purchase-orders?po=c1220cf608964b389106426c2",
-  "actorId": null,
-  "entity": "ARTA",
-  "readAt": null,
-  "createdAt": "2026-12-05T13:55:00.000Z",
-  "actor": null
- },
- {
   "id": "c5eb7d2d20aaca6f023c4e3c4",
   "userId": "cff66a001f339cdbbe0796ce0",
   "organizationId": "org_arta_store_review",
@@ -80,6 +66,20 @@
    "id": "c56ea4d06e6e4b57237532cd4",
    "fullName": "Lucía Méndez Arriaga"
   }
+ },
+ {
+  "id": "cd0e1a2b3c4d5e6f7a8b9c0d1",
+  "userId": "cff66a001f339cdbbe0796ce0",
+  "organizationId": "org_arta_store_review",
+  "type": "po.to_pay",
+  "title": "Orden autorizada: Banquetes La Cazuela Azul",
+  "body": "$12,800 · Festival Sabores del Valle",
+  "linkUrl": "/purchase-orders?po=c1220cf608964b389106426c2",
+  "actorId": null,
+  "entity": "ARTA",
+  "readAt": null,
+  "createdAt": "2026-12-05T12:30:00.000Z",
+  "actor": null
  },
  {
   "id": "cfce1f8d7c9eb16adf08fae47",

@@ -342,36 +342,31 @@ private enum DemoNotices {
         var rows: [[String: Any]] = []
         // Ronda 7 (defecto 14): Auditorio tiene sus propios canales y tareas; lo que ve aquí es suyo, no de ARTA.
         if entity.isEmpty || entity == "EXPLANADA" {
+            // Ronda 8 (defecto 12): «Enviados» cuenta lo mismo que el chat y el historial de cada tarea. Daniela no escribió en el
+            // canal «general» de Auditorio, así que no hay mención suya; la tarea se creó el 2 dic a las 10:00 (71 h 41 min).
             rows += [
-                sentRow("chat.mention", "Mencionaste a Mateo R. en general", "/chat?channel=cf1a7c3d5e9b2046a8c1e3f50", minutes: 95, [
-                    person(mateo, seen: 80),
-                ]),
                 sentRow(
                     "task.assigned",
                     "Asignaste a Mateo R.: Revisar el rider de luces con el recinto",
                     "/events/c159b2f535555db3effcb05ba?tab=tasks&task=cfafcd6b5a7c948bfde6d8c25",
-                    minutes: 1440,
-                    [person(mateo, seen: 1400)]
+                    minutes: 4301,
+                    [person(mateo, seen: 4290)]
                 ),
             ]
         }
         if entity.isEmpty || entity == "ARTA" {
             rows += [
-                sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 129, [
-                    person(mateo), person(valeria),
+                // Ronda 8 (defecto 12): las horas son las de los mensajes y tareas de las fixtures. La mención en «general» es del
+                // jueves 4 dic 16:59 (1002 min), la del canal del evento de ayer 19:10 (871 min) y la del plano coincide con la
+                // entrega de las 06:41 (180 min). Se quitó el «comentó» de hace 20 min: la tarea del rider no tiene comentarios.
+                sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 1002, [
+                    person(mateo, seen: 560), person(valeria, seen: 560),
                 ]),
-                sentRow(
-                    "task.comment",
-                    "Daniela R. comentó: Confirmar el rider técnico con el Trío Luna de Plata",
-                    "/events/cbf9b2784b0797342c1629b09?tab=tasks&task=cda29bbe09655a95f799bee13",
-                    minutes: 20,
-                    [person(lucia)]
-                ),
                 sentRow(
                     "chat.mention",
                     "Mencionaste a Lucía M. y Mateo R. en Trío Luna de Plata · Noche de Boleros",
                     "/chat?channel=c65090e75d0dc02ce58fd8254",
-                    minutes: 175,
+                    minutes: 871,
                     [person(lucia, seen: 12), person(mateo, read: 40)]
                 ),
                 sentRow(
@@ -385,15 +380,15 @@ private enum DemoNotices {
                     "task.assigned",
                     "Asignaste a Mateo R.: Confirmar el recinto y el acceso de proveedores",
                     "/events/cbf9b2784b0797342c1629b09?tab=tasks&task=c40c99ec13d86f7ea7b453962",
-                    minutes: 2880,
-                    [person(mateo, seen: 2860)]
+                    minutes: 4320,
+                    [person(mateo, seen: 4300)]
                 ),
                 sentRow(
                     "task.assigned",
                     "Asignaste a Mateo R.: Cerrar la lista de medios para la rueda de prensa",
                     "/events/c3a7d51e90b24f68c1e0a5d72?tab=tasks&task=ced2acc3fbe422e89ea322ed0",
-                    minutes: 4320,
-                    [person(mateo, seen: 4300)]
+                    minutes: 2880,
+                    [person(mateo, seen: 2860)]
                 ),
             ]
         }

@@ -23,7 +23,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -80,7 +80,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -108,7 +108,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -181,7 +181,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -209,7 +209,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -261,7 +261,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -289,7 +289,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -362,7 +362,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -390,7 +390,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -447,7 +447,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -461,8 +461,8 @@
   "module": null,
   "detail": "Horarios de carga, prueba de sonido y apertura de puertas de la gira.",
   "status": "OPEN",
-  "dueAt": "2026-12-06T00:00:00.000Z",
-  "seenAt": "2026-12-04T18:00:00.000Z",
+  "dueAt": "2026-12-06T04:00:00.000Z",
+  "seenAt": null,
   "submittedAt": null,
   "completionNote": null,
   "approvedById": null,
@@ -470,12 +470,12 @@
   "rejectedById": null,
   "rejectedAt": null,
   "rejectionNote": null,
-  "createdAt": "2026-12-02T16:00:00.000Z",
-  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "createdAt": "2026-12-05T14:50:00.000Z",
+  "updatedAt": "2026-12-05T14:51:00.000Z",
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -505,7 +505,7 @@
       "cff66a001f339cdbbe0796ce0"
      ]
     },
-    "createdAt": "2026-12-02T16:00:00.000Z",
+    "createdAt": "2026-12-05T14:50:00.000Z",
     "actor": {
      "id": "c7c0ae50aaa46fda9060d0947",
      "fullName": "Mateo Ríos Calderón"
@@ -518,7 +518,7 @@
     "action": "assigned",
     "detail": "Daniela Reyes Montes",
     "metaJson": null,
-    "createdAt": "2026-12-02T16:01:00.000Z",
+    "createdAt": "2026-12-05T14:51:00.000Z",
     "actor": {
      "id": "c7c0ae50aaa46fda9060d0947",
      "fullName": "Mateo Ríos Calderón"
@@ -532,7 +532,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -560,7 +560,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -617,7 +617,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  },
@@ -645,7 +645,7 @@
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
    "fullName": "Daniela Reyes Montes",
-   "email": "daniela@arta.demo"
+   "email": "daniela@arta.mx"
   },
   "coAssignees": [],
   "createdBy": {
@@ -702,7 +702,7 @@
    {
     "id": "cff66a001f339cdbbe0796ce0",
     "fullName": "Daniela Reyes Montes",
-    "email": "daniela@arta.demo"
+    "email": "daniela@arta.mx"
    }
   ]
  }
