@@ -567,12 +567,14 @@ struct ArtaStatusBarScrim: View {
     var glow = true
 
     var body: some View {
+        // Sólido hasta el borde de la barra de estado y luego un desvanecido corto: antes el desvanecido empezaba a
+        // media barra y se leía texto fantasma junto a la hora (revisión 05-12-2026).
         ArtaScreenBackground(glow: glow)
             .mask(alignment: .top) {
                 LinearGradient(
                     stops: [
                         .init(color: .black, location: 0),
-                        .init(color: .black, location: 0.58),
+                        .init(color: .black, location: Self.solidFraction),
                         .init(color: .clear, location: 1),
                     ],
                     startPoint: .top,
@@ -589,8 +591,16 @@ struct ArtaStatusBarScrim: View {
     @MainActor private static var height: CGFloat {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         let status = scene?.statusBarManager?.statusBarFrame.height ?? 0
-        return (status > 0 ? status : 54) + 16
+        return Self.status + 18
     }
+
+    @MainActor private static var status: CGFloat {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let status = scene?.statusBarManager?.statusBarFrame.height ?? 0
+        return status > 0 ? status : 54
+    }
+
+    @MainActor private static var solidFraction: CGFloat { status / (status + 18) }
 }
 
 extension View {

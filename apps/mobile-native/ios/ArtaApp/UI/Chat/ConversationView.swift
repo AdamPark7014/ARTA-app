@@ -129,6 +129,8 @@ struct ConversationView: View {
         .overlay(alignment: .top) { ArtaStatusBarScrim(glow: false) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
+        // Dentro de una conversación, como WhatsApp: sin la barra de pestañas, el campo de mensaje al fondo con aire.
+        .toolbar(.hidden, for: .tabBar)
         .onAppear {
             onScreen = true
             model.start()

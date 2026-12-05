@@ -315,7 +315,8 @@ struct HomeCommittedCard: View {
         let states = overview.poStates ?? []
         let bars = HomeTurns.barOrder.compactMap { key in states.first(where: { $0.key == key && ($0.amount?.value ?? 0) > 0 }) }
         let total = bars.reduce(0) { $0 + ($1.amount?.value ?? 0) }
-        let maxAmount = max(1, bars.map { $0.amount?.value ?? 0 }.max() ?? 1)
+        // Parte del total comprometido (revisión 05-12-2026: antes era relativo al mayor y se leía 100 %).
+        let maxAmount = max(1, bars.map { $0.amount?.value ?? 0 }.reduce(0, +))
         Button(action: open) {
             HomeTile {
                 Text("Comprometido sin pagar")

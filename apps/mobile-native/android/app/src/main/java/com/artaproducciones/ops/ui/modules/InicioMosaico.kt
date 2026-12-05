@@ -305,7 +305,8 @@ internal fun CommittedCard(o: OverviewDto, onOpen: () -> Unit) {
     val order = PO_BAR_LABEL.keys.toList()
     val bars = o.poStates.filter { PO_BAR_LABEL.containsKey(it.key) && it.amount > 0 }.sortedBy { order.indexOf(it.key) }
     val total = bars.sumOf { it.amount }
-    val max = (bars.maxOfOrNull { it.amount } ?: 1.0).coerceAtLeast(1.0)
+    // Parte del total comprometido (revisión 05-12-2026: antes era relativo al mayor y se leía 100 %).
+    val max = bars.sumOf { it.amount }.coerceAtLeast(1.0)
     MosaicCard(onClick = onOpen) {
         Text("Comprometido sin pagar", color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
         Text(moneyShort(total), color = ArtaColors.Text, style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp))

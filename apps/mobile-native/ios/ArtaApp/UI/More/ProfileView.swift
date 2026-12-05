@@ -63,6 +63,7 @@ struct ProfileView: View {
             }
         }
         .artaScreenBackground()
+        .artaTabBarScrim()
         .navigationTitle(profile?.fullName ?? "Perfil")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

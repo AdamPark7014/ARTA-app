@@ -180,6 +180,14 @@ struct HomeView: View {
     /// Mismas pantallas en cualquier pestaña que no sea Chat (su pila es de `ChatRoute`).
     @ViewBuilder
     private func destination(_ route: AppRoute) -> some View {
+        // La barra de navegación se vuelve sólida al desplazar: sin ella el contenido pasaba por detrás del título y
+        // del botón atrás (revisión 05-12-2026).
+        destinationContent(route)
+            .toolbarBackground(ArtaColor.bg, for: .navigationBar)
+    }
+
+    @ViewBuilder
+    private func destinationContent(_ route: AppRoute) -> some View {
         switch route {
         case .task(let taskId):
             TaskDetailView(taskId: taskId)
