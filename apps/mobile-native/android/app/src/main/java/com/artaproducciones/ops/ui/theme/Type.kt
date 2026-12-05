@@ -1,66 +1,48 @@
 package com.artaproducciones.ops.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.artaproducciones.ops.R
 
 /**
- * Inter para leer e Inter Tight para titulares y cifras (SIL OFL 1.1: `assets/licenses/Inter-OFL.txt`),
- * la misma letra del sitio y del panel desde el rediseño del 02-11-2026. Son variables (eje `wght`): cada
- * peso es una instancia del mismo archivo. La itálica la sintetiza Compose.
+ * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): la app usa la letra del sistema, que en Android
+ * es Roboto, como el resto de las apps de Material 3. Antes era Inter / Inter Tight (la del sitio y de iOS). Los
+ * nombres [Inter] e [InterTight] se conservan para no tocar cada pantalla: los dos apuntan a la letra del
+ * sistema. Sin tracking negativo (la letra del sistema ya viene espaciada para leerse bien en pantalla).
+ * Los archivos `res/font/inter*.ttf` quedan sin uso.
  */
-private val WEIGHTS = listOf(300, 400, 500, 600, 700, 800, 900)
-
-@OptIn(ExperimentalTextApi::class)
-private fun variable(file: Int): FontFamily = FontFamily(
-    WEIGHTS.map { w ->
-        Font(file, FontWeight(w), FontStyle.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-    },
-)
-
-val Inter: FontFamily = variable(R.font.inter)
-val InterTight: FontFamily = variable(R.font.inter_tight)
+val Inter: FontFamily = FontFamily.Default
+val InterTight: FontFamily = FontFamily.Default
 
 /** Cifras tabulares (horas, montos, contadores). */
 const val TABULAR = "tnum"
 
 private val base = Typography()
 
-private fun TextStyle.inter(weight: FontWeight? = null, spacing: Float? = null) = copy(
+private fun TextStyle.sys(weight: FontWeight? = null) = copy(
     fontFamily = Inter,
     fontWeight = weight ?: fontWeight,
-    letterSpacing = spacing?.sp ?: letterSpacing,
-)
-
-private fun TextStyle.tight(spacing: Float) = copy(
-    fontFamily = InterTight,
-    fontWeight = FontWeight.SemiBold,
-    letterSpacing = spacing.sp,
+    letterSpacing = 0.sp,
 )
 
 val ArtaTypography = Typography(
-    displayLarge = base.displayLarge.tight(-1f),
-    displayMedium = base.displayMedium.tight(-0.9f),
-    displaySmall = base.displaySmall.tight(-0.8f),
-    headlineLarge = base.headlineLarge.tight(-0.7f),
-    headlineMedium = base.headlineMedium.tight(-0.6f),
-    headlineSmall = base.headlineSmall.tight(-0.4f),
-    titleLarge = base.titleLarge.inter(FontWeight.SemiBold, -0.3f),
-    titleMedium = base.titleMedium.inter(FontWeight.SemiBold, -0.1f),
-    titleSmall = base.titleSmall.inter(FontWeight.SemiBold, 0f),
-    bodyLarge = base.bodyLarge.inter(spacing = -0.1f),
-    bodyMedium = base.bodyMedium.inter(spacing = -0.05f),
-    bodySmall = base.bodySmall.inter(spacing = 0f),
-    labelLarge = base.labelLarge.inter(FontWeight.Medium, -0.05f),
-    labelMedium = base.labelMedium.inter(FontWeight.Medium, 0f),
-    labelSmall = base.labelSmall.inter(FontWeight.Medium, 0f),
+    displayLarge = base.displayLarge.sys(FontWeight.Medium),
+    displayMedium = base.displayMedium.sys(FontWeight.Medium),
+    displaySmall = base.displaySmall.sys(FontWeight.Medium),
+    headlineLarge = base.headlineLarge.sys(FontWeight.Medium),
+    headlineMedium = base.headlineMedium.sys(FontWeight.Medium),
+    headlineSmall = base.headlineSmall.sys(FontWeight.Medium),
+    titleLarge = base.titleLarge.sys(FontWeight.Medium),
+    titleMedium = base.titleMedium.sys(FontWeight.Medium),
+    titleSmall = base.titleSmall.sys(FontWeight.Medium),
+    bodyLarge = base.bodyLarge.sys(),
+    bodyMedium = base.bodyMedium.sys(),
+    bodySmall = base.bodySmall.sys(),
+    labelLarge = base.labelLarge.sys(FontWeight.Medium),
+    labelMedium = base.labelMedium.sys(FontWeight.Medium),
+    labelSmall = base.labelSmall.sys(FontWeight.Medium),
 )
 
 /** Estilos propios del sistema visual (SISTEMA-VISUAL.md › Tipografía). */
@@ -68,24 +50,26 @@ object ArtaType {
     /** Etiqueta: se lee como frase, sin mayúsculas forzadas. */
     val Cap = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp)
 
-    /** Saludo y título de pantalla. */
-    val Greeting = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.7).sp)
+    /** Saludo de Inicio («Buenos días, Demo»). */
+    val Greeting = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 32.sp)
 
-    /** Título grande de pestaña («Tareas», «Avisos»). */
-    val ScreenTitle = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp)
+    /**
+     * Título de la barra superior de Material 3 (22 sp, como la maqueta): el mismo en Eventos, Tareas, Chat, Todo y
+     * Avisos para que todos queden a la misma altura.
+     */
+    val ScreenTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp)
 
     /** Cifra de tarjeta: con peso y tabular. */
     val Kpi = TextStyle(
-        fontFamily = InterTight,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = Inter,
+        fontWeight = FontWeight.Medium,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.6).sp,
         fontFeatureSettings = TABULAR,
     )
 
     /** Título de panel. */
-    val PanelTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.2).sp)
+    val PanelTitle = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 20.sp)
 
     /** Estado (píldora): chico, pero en frase. */
     val Status = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp)

@@ -67,6 +67,13 @@ data class ChannelSummary(
     val canPost: Boolean = true,
     val lastMessageAt: String? = null,
     val lastMessagePreview: String? = null,
+    /**
+     * Revisión 05-12-2026: quién escribió lo último («Mateo: …», «Tú: …» en la lista de chats). El API todavía no los
+     * manda; mientras tanto la lista los aprende de los mensajes en vivo y de las conversaciones abiertas
+     * ([com.artaproducciones.ops.ui.chat.ChatLastSenders]). Con el API nuevo bastan estos dos campos.
+     */
+    val lastMessageAuthor: String? = null,
+    val lastMessageAuthorId: String? = null,
     val unreadCount: Int = 0,
     val muted: Boolean = false,
     val mutedUntil: String? = null,

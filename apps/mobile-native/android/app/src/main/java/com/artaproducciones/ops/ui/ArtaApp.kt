@@ -113,6 +113,8 @@ import com.artaproducciones.ops.ui.notifications.NotificationPrefsScreen
 import com.artaproducciones.ops.ui.notifications.NotificationsScreen
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.EntitySwitchBanner
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import androidx.compose.ui.graphics.compositeOver
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.TABULAR
@@ -573,6 +575,8 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 openTasks = { moduleNav.openTasks() },
                 openChat = { id -> nav.navigate("chat/$id") },
                 openNotificationPrefs = moduleNav::openNotificationPrefs,
+                openNotices = { go(DeepLink.Notices) },
+                openSecurity = { moduleNav.openWeb("/security", "Seguridad") },
             )
         }
         composable(
@@ -598,8 +602,15 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             }
         }
         // Rutas literales de chat: van antes de "chat/{channelId}" y la coincidencia exacta gana.
-        composable("chat/buscar") {
-            ChatSearchScreen(onBack = { nav.popBackStack() }, openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") })
+        composable(
+            route = "chat/buscar?q={q}",
+            arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" }),
+        ) { entry ->
+            ChatSearchScreen(
+                onBack = { nav.popBackStack() },
+                openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") },
+                initialQuery = entry.arguments?.getString("q").orEmpty(),
+            )
         }
         composable("chat/guardados") {
             SavedMessagesScreen(onBack = { nav.popBackStack() }, openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") })
@@ -736,25 +747,31 @@ private fun HomeScreen(
     }
 
     val tokens = LocalArtaTokens.current
-    val barLine = tokens.line
     // Cada pestaña conserva su scroll y sus filtros al volver a ella.
     val tabStates = rememberSaveableStateHolder()
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = {
-            // Barra de pestañas como la del panel en el teléfono y la de iOS: iconos de contorno en el
-            // color del texto; la activa en azul del sistema sobre su pastilla azul tenue.
+            // Revisión 05-12-2026 (maqueta de Android aprobada): NavigationBar de Material 3 con la píldora del indicador
+            // tintada del color del módulo activo (Inicio azul, Eventos morado, Tareas naranja, Chat verde azulado,
+            // Todo grafito); el fondo de la barra toma un velo del mismo color.
+            val tabColor = when (tab) {
+                Tab.Inicio -> ModuleTint.Inicio
+                Tab.Eventos -> ModuleTint.Eventos
+                Tab.Tareas -> ModuleTint.Tareas
+                Tab.Chats -> ModuleTint.Chat
+                Tab.Mas -> ModuleTint.Todo
+            }
             NavigationBar(
-                containerColor = if (tokens.isDark) Color(0x05FFFFFF) else Color(0xE6FFFFFF),
+                containerColor = if (tokens.isDark) Color(0xFF232326) else tabColor.copy(alpha = 0.05f).compositeOver(Color(0xFFF3F1F4)),
                 tonalElevation = 0.dp,
-                modifier = Modifier.drawBehind { drawLine(barLine, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
             ) {
                 val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = TabBlue,
-                    selectedTextColor = TabBlue,
-                    indicatorColor = TabBlue.copy(alpha = 0.12f),
-                    unselectedIconColor = ArtaColors.Text,
-                    unselectedTextColor = ArtaColors.Text,
+                    selectedIconColor = ArtaColors.Text,
+                    selectedTextColor = ArtaColors.Text,
+                    indicatorColor = if (tokens.isDark) tabColor.copy(alpha = 0.38f).compositeOver(Color(0xFF232326)) else tabColor.copy(alpha = 0.20f).compositeOver(Color.White),
+                    unselectedIconColor = ArtaColors.Muted,
+                    unselectedTextColor = ArtaColors.Muted,
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Inicio,
@@ -846,12 +863,9 @@ private fun TabIcon(@Suppress("UNUSED_PARAMETER") selected: Boolean, @Suppress("
     Icon(outlined, contentDescription = null)
 }
 
-/** Azul del sistema del panel web (#006AD6, el azul con contraste AA). */
-private val TabBlue = Color(0xFF006AD6)
-
 @Composable
 private fun TabLabel(text: String, selected: Boolean) {
-    Text(text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+    Text(text, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
 }
 
 @Composable

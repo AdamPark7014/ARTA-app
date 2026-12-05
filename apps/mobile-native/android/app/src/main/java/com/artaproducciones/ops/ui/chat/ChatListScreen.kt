@@ -1,8 +1,7 @@
 package com.artaproducciones.ops.ui.chat
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,40 +17,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.LocalTextStyle
-import com.artaproducciones.ops.ui.theme.CountBadge
-import com.artaproducciones.ops.ui.theme.SearchField
-import com.artaproducciones.ops.ui.theme.TABULAR
-import com.artaproducciones.ops.ui.theme.fadingEdges
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,25 +49,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.artaproducciones.ops.ui.common.initialsOf
-import com.artaproducciones.ops.ui.common.personColor
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.border
 import com.artaproducciones.ops.data.ActiveEntity
+import com.artaproducciones.ops.data.Session
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.ChannelSummary
 import com.artaproducciones.ops.data.api.userMessage
@@ -92,14 +75,22 @@ import com.artaproducciones.ops.ui.common.plainText
 import com.artaproducciones.ops.ui.common.relativeTime
 import com.artaproducciones.ops.ui.modules.ModulesStore
 import com.artaproducciones.ops.ui.modules.PhaseSwap
+import com.artaproducciones.ops.ui.modules.firstName
 import com.artaproducciones.ops.ui.modules.rememberHaptics
+import com.artaproducciones.ops.ui.theme.ArtaCircleBadge
 import com.artaproducciones.ops.ui.theme.ArtaColors
-import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.ui.theme.ArtaFab
+import com.artaproducciones.ops.ui.theme.ArtaFilterChip
+import com.artaproducciones.ops.ui.theme.ArtaSearchBar
+import com.artaproducciones.ops.ui.theme.ArtaTopBar
+import com.artaproducciones.ops.ui.theme.ChipRow
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TextButton
-import com.artaproducciones.ops.ui.theme.artaFilterChipBorder
-import com.artaproducciones.ops.ui.theme.artaFilterChipColors
+import com.artaproducciones.ops.ui.theme.asText
+import com.artaproducciones.ops.ui.theme.fadingEdges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.merge
@@ -112,7 +103,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 private enum class Section(val key: String, val title: String) {
     Channels("canales", "Canales"),
@@ -146,6 +136,17 @@ private fun dndOptions(): List<Pair<String, Instant?>> {
     )
 }
 
+/** Los chips de la maqueta: Todos · No leídos · Eventos · Guardados (este último abre los mensajes guardados). */
+private enum class ChatFilter(val label: String) { ALL("Todos"), UNREAD("No leídos"), EVENTS("Eventos"), SAVED("Guardados") }
+
+private fun ChannelSummary.isDirect() = kind == "DIRECT" || isGroupDm
+private fun ChannelSummary.isEventChannel() = !isDirect() && eventId != null
+
+/**
+ * Chat como la maqueta de Android (revisión 05-12-2026): barra superior con «Chat» y el menú de tres puntos (aquí vive
+ * «No molestar»), un buscador redondo «Buscar chats y mensajes», chips con palomita, vista previa de dos renglones con
+ * «Nombre:» o «Tú:», hora y no leídos en el verde azulado del Chat, y el botón flotante «Nuevo chat».
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatListScreen(openChat: (String) -> Unit) {
@@ -156,18 +157,21 @@ fun ChatListScreen(openChat: (String) -> Unit) {
     var loaded by remember { mutableStateOf(ModulesStore.channels != null) }
     var error by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    var unreadOnly by rememberSaveable { mutableStateOf(false) }
-    var collapsed by rememberSaveable { mutableStateOf(setOf(Section.Browse.key)) }
+    var filterKey by rememberSaveable { mutableStateOf(ChatFilter.ALL.name) }
+    val filter = ChatFilter.valueOf(filterKey)
     var reloadTick by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var dndUntil by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { ChatPresence.ensureStarted() }
+    LaunchedEffect(Unit) { ChatLastSenders.ensureStarted() }
     // Al entrar al chat: quién está bloqueado (pudo cambiar desde la web), para ignorar lo suyo en tiempo real.
     LaunchedEffect(Unit) { ChatBlocks.ensureLoaded(refresh = true) }
     val online by ChatPresence.online.collectAsState()
+    val senders by ChatLastSenders.senders.collectAsState()
     val entity = LocalActiveEntity.current
     val haptics = rememberHaptics()
     var shownEntity by remember { mutableStateOf(entity) }
+    val myId = Session.currentUser?.id.orEmpty()
 
     suspend fun load() {
         // Lo de la otra entidad no se queda mientras llega lo nuevo. Se lee la entidad del momento:
@@ -222,86 +226,87 @@ fun ChatListScreen(openChat: (String) -> Unit) {
         }
     }
 
-    val visible = channels.filter { c ->
-        val matchesQuery = query.isBlank() || c.name.contains(query, ignoreCase = true) ||
-            (c.peer?.fullName?.contains(query, ignoreCase = true) == true)
-        matchesQuery && (!unreadOnly || c.unreadCount > 0)
+    val q = query.trim()
+    val visible = remember(channels, q, filter) {
+        channels
+            .filter { c ->
+                (q.isEmpty() || c.name.contains(q, ignoreCase = true) || c.peer?.fullName?.contains(q, ignoreCase = true) == true ||
+                    plainText(c.lastMessagePreview.orEmpty()).contains(q, ignoreCase = true)) &&
+                    (filter != ChatFilter.UNREAD || c.unreadCount > 0) &&
+                    (filter != ChatFilter.EVENTS || c.isEventChannel())
+            }
     }
-    val grouped = visible.groupBy(::sectionOf)
-    val filtering = query.isNotBlank() || unreadOnly
+    // La lista, como WhatsApp: lo más reciente arriba. Los canales que aún no son míos (explorar) van al final.
+    val mine = remember(visible) { visible.filter { it.isMember }.sortedByDescending { it.lastMessageAt ?: "" } }
+    val browse = remember(visible) { visible.filter { !it.isMember } }
+    val filtering = q.isNotEmpty() || filter != ChatFilter.ALL
     val listState = rememberLazyListState()
+    val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    val accent = ModuleTint.Chat
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = Space.L + Space.XS, end = Space.XS, top = Space.L, bottom = Space.XS),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Chat", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
-            }
-            // Como la web en el teléfono: «Buscar» con la luna de No molestar y el lápiz al lado.
-            Row(
-                Modifier.fillMaxWidth().padding(start = Space.L, end = Space.XS, top = Space.XS, bottom = Space.XS),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    // Un solo buscador arriba (revisión 05-12-2026: había lupa y campo); dentro de los mensajes va en la
-                    // píldora «En mensajes».
-                    placeholder = "Buscar chats",
-                    compactPlaceholder = "Buscar",
-                    leadingIcon = Icons.Outlined.Search,
-                    modifier = Modifier.weight(1f),
-                )
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.Bedtime, "No molestar", tint = ArtaColors.Text) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = ArtaColors.BgElev) {
-                        Text(
-                            "No molestar",
-                            color = ArtaColors.Muted,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = Space.L, vertical = Space.S),
-                        )
-                        dndOptions().forEach { (label, until) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                leadingIcon = { Icon(Icons.Outlined.Bedtime, null) },
-                                onClick = { setDnd(until) },
+            ArtaTopBar(
+                title = "Chat",
+                actions = {
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Más opciones del chat") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = ArtaColors.BgElev) {
+                            Text(
+                                "No molestar",
+                                color = ArtaColors.Muted,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = Space.L, vertical = Space.S),
                             )
-                        }
-                        if (dndLabel(dndUntil) != null) {
-                            DropdownMenuItem(
-                                text = { Text("Desactivar No molestar", color = ArtaColors.Gold) },
-                                leadingIcon = { Icon(Icons.Outlined.Close, null, tint = ArtaColors.Gold) },
-                                onClick = { setDnd(null) },
-                            )
+                            dndOptions().forEach { (label, until) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    leadingIcon = { Icon(Icons.Outlined.Bedtime, null) },
+                                    onClick = { setDnd(until) },
+                                )
+                            }
+                            if (dndLabel(dndUntil) != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Desactivar No molestar", color = accent.asText()) },
+                                    leadingIcon = { Icon(Icons.Outlined.Close, null, tint = accent.asText()) },
+                                    onClick = { setDnd(null) },
+                                )
+                            }
                         }
                     }
+                },
+            )
+            // Un solo buscador (maqueta): filtra los chats y, escrito algo, ofrece buscarlo dentro de los mensajes.
+            ArtaSearchBar(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "Buscar chats y mensajes",
+                color = accent,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            )
+            ChipRow(Modifier.padding(bottom = 6.dp)) {
+                items(ChatFilter.entries.toList()) { f ->
+                    ArtaFilterChip(
+                        label = f.label,
+                        selected = f == filter && f != ChatFilter.SAVED,
+                        color = accent,
+                        onClick = { if (f == ChatFilter.SAVED) openChat(ChatRoutes.SAVED) else filterKey = f.name },
+                    )
                 }
-                IconButton(onClick = { openChat(ChatRoutes.NEW) }) { Icon(Icons.Outlined.Edit, "Nueva conversación", tint = ArtaColors.Text) }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.L, vertical = Space.XS),
-                horizontalArrangement = Arrangement.spacedBy(Space.S),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ChatPill("Guardados", Icons.Outlined.BookmarkBorder) { openChat(ChatRoutes.SAVED) }
-                ChatPill("En mensajes", Icons.Outlined.Search) { openChat(ChatRoutes.SEARCH) }
             }
             dndLabel(dndUntil)?.let { label ->
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Space.L, vertical = Space.XS)
-                        .background(ArtaColors.GoldSoft, LocalArtaTokens.current.controlShape)
+                        .background(accent.copy(alpha = 0.12f), LocalArtaTokens.current.controlShape)
                         .padding(start = Space.M),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Bedtime, null, tint = ArtaColors.Gold, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Bedtime, null, tint = accent.asText(), modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(Space.S))
-                    Text(label, color = ArtaColors.Gold, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { setDnd(null) }) { Text("Desactivar", color = ArtaColors.Gold) }
+                    Text(label, color = ArtaColors.Text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { setDnd(null) }) { Text("Desactivar", color = accent.asText()) }
                 }
             }
             PullToRefreshBox(
@@ -315,7 +320,7 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 val view = when {
                     !loaded && error == null -> "loading"
                     !loaded -> "error"
-                    visible.isEmpty() -> "empty"
+                    visible.isEmpty() && q.isEmpty() -> "empty"
                     else -> "list"
                 }
                 PhaseSwap(view) { phase ->
@@ -325,43 +330,73 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                             error = null
                             reloadTick++
                         })
-                        "empty" -> EmptyState(
-                            Icons.Outlined.Forum,
-                            if (filtering) "Nada por aquí" else "Aún no hay conversaciones",
-                            when {
-                                query.isNotBlank() -> "Nada coincide con «$query»."
-                                unreadOnly -> "Estás al día."
-                                else -> "Toca el lápiz para escribirle a alguien o crear un canal."
+                        "empty" -> com.artaproducciones.ops.ui.modules.EmptyState(
+                            title = if (filtering) "Nada por aquí" else "Aún no hay conversaciones",
+                            text = when (filter) {
+                                ChatFilter.UNREAD -> "Estás al día."
+                                ChatFilter.EVENTS -> "Los chats de cada evento aparecen aquí."
+                                else -> "Escríbele a alguien o crea un canal."
                             },
-                            Modifier.padding(top = Space.XL),
+                            actionLabel = if (filter == ChatFilter.ALL) "Nuevo chat" else "Ver todos",
+                            onAction = { if (filter == ChatFilter.ALL) openChat(ChatRoutes.NEW) else filterKey = ChatFilter.ALL.name },
+                            icon = Icons.Outlined.Forum,
+                            modifier = Modifier.padding(top = Space.XL),
                         )
                         else -> LazyColumn(
                             Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),
                             state = listState,
-                            contentPadding = PaddingValues(bottom = 24.dp),
+                            contentPadding = PaddingValues(bottom = 96.dp),
                         ) {
                             error?.let { msg ->
                                 item {
                                     Row(Modifier.fillMaxWidth().padding(start = Space.L), verticalAlignment = Alignment.CenterVertically) {
                                         Text(msg, color = ArtaColors.Danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { reloadTick++ }) { Text("Reintentar", color = ArtaColors.Gold) }
+                                        TextButton(onClick = { reloadTick++ }) { Text("Reintentar") }
                                     }
                                 }
                             }
-                            Section.entries.forEach { section ->
-                                val rows = grouped[section].orEmpty()
-                                if (rows.isEmpty()) return@forEach
-                                val open = true
-                                item(key = "h-" + section.key) {
-                                    SectionHeader(
-                                        title = section.title,
-                                        onAdd = if (section == Section.Events) null else ({ openChat(ChatRoutes.NEW) }),
+                            // Escrito algo, primero la puerta a los mensajes (el buscador es uno solo, como la maqueta).
+                            if (q.isNotEmpty()) {
+                                item(key = "in-messages") {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { openChat(ChatRoutes.search(q)) }
+                                            .heightIn(min = 56.dp)
+                                            .padding(horizontal = Space.L, vertical = Space.S),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Space.M),
+                                    ) {
+                                        Icon(Icons.Outlined.Search, null, tint = accent.asText(), modifier = Modifier.size(24.dp))
+                                        Text(
+                                            "Buscar «$q» en los mensajes",
+                                            color = accent.asText(),
+                                            style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (visible.isEmpty()) {
+                                    item(key = "nothing") {
+                                        Text("Ningún chat se llama así.", color = ArtaColors.Muted, modifier = Modifier.padding(horizontal = Space.L, vertical = Space.S))
+                                    }
+                                }
+                            }
+                            items(mine, key = { it.id }) { c ->
+                                ChannelRow(c, online = c.peer?.id in online, sender = senders[c.id], myId = myId, modifier = Modifier.animateItem()) { openChat(c.id) }
+                            }
+                            if (browse.isNotEmpty()) {
+                                item(key = "h-browse") {
+                                    Text(
+                                        "Explorar canales",
+                                        color = ArtaColors.Muted,
+                                        style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                                        modifier = Modifier.padding(start = Space.L, end = Space.L, top = Space.L, bottom = Space.S).semantics { heading() },
                                     )
                                 }
-                                if (open) {
-                                    items(rows, key = { it.id }) { c ->
-                                        ChannelRow(c, online = c.peer?.id in online, modifier = Modifier.animateItem()) { openChat(c.id) }
-                                    }
+                                items(browse, key = { it.id }) { c ->
+                                    ChannelRow(c, online = false, sender = null, myId = myId, modifier = Modifier.animateItem()) { openChat(c.id) }
                                 }
                             }
                         }
@@ -369,92 +404,74 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 }
             }
         }
-    }
-}
-
-/** «Guardados» y la búsqueda en mensajes: píldoras blancas de 44 con ícono, como la web. */
-@Composable
-private fun ChatPill(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .background(ArtaColors.BgElev)
-            .border(1.dp, ArtaColors.Line, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = ArtaColors.Text, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = ArtaColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** «Canales», «Eventos», «Mensajes directos» en 15 y gris, con el + de la web donde se puede crear. */
-@Composable
-private fun SectionHeader(title: String, onAdd: (() -> Unit)?) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = Space.L, end = Space.XS, top = Space.M),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, color = ArtaColors.Muted, fontSize = 15.sp, modifier = Modifier.weight(1f).semantics { heading() })
-        if (onAdd != null) {
-            IconButton(onClick = onAdd) { Icon(Icons.Outlined.Add, "Nueva conversación en $title", tint = ArtaColors.Muted, modifier = Modifier.size(20.dp)) }
+        if (loaded && error == null) {
+            ArtaFab(
+                label = "Nuevo chat",
+                color = accent,
+                expanded = atTop,
+                onClick = { openChat(ChatRoutes.NEW) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+            )
         }
     }
 }
 
 /**
- * Conversación de la lista como la web: cuadro de 32 con # (canal) o calendario (evento), cara gris
- * de iniciales en directos; nombre en 16, hora a la derecha, una línea de vista previa y el globo azul.
+ * Conversación de la lista como la maqueta: ícono de 48 (cuadro morado con calendario para el evento, verde azulado con
+ * «#» para el canal, naranja con megáfono para anuncios, foto de color para las personas), nombre, hora, vista previa de
+ * dos renglones con «Nombre:» o «Tú: … ✓✓» y los no leídos en el color del Chat.
  */
 @Composable
-private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ChannelRow(
+    c: ChannelSummary,
+    online: Boolean,
+    sender: ChatLastSenders.Sender?,
+    myId: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val unread = c.unreadCount > 0
-    val direct = c.kind == "DIRECT" || c.isGroupDm
-    val isEvent = !direct && c.eventId != null
+    val direct = c.isDirect()
+    val isEvent = c.isEventChannel()
     val name = EventChannelName(c.name, isEvent = isEvent)
+    val accent = ModuleTint.Chat
+    val loud = unread && !c.muted
+    // Quién escribió lo último: lo que diga el API y, si aún no lo manda, lo aprendido en vivo (solo si no está viejo).
+    val lastAt = parseInstant(c.lastMessageAt)
+    val learned = sender?.takeIf { s -> lastAt == null || parseInstant(s.at)?.let { !it.isBefore(lastAt.minusSeconds(2)) } == true }
+    val authorId = c.lastMessageAuthorId ?: learned?.userId
+    val authorName = c.lastMessageAuthor ?: learned?.name
+    val mineLast = authorId != null && authorId == myId
+    // En un directo de dos no hace falta decir quién habla; en canales y grupos, sí.
+    val prefix = when {
+        mineLast -> "Tú: "
+        authorName != null && (!direct || c.isGroupDm) -> firstName(authorName) + ": "
+        else -> ""
+    }
+    val preview = plainText(c.lastMessagePreview ?: c.topic ?: if (!c.isMember) "Toca para ver el canal" else "")
     Row(
         modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = Space.L, vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Space.L, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        when {
-            c.isGroupDm -> ConversationAvatar(c.name, c.kind, true, online = online, size = 40.dp)
-            direct -> Box {
-                // Foto de color por persona, como WhatsApp y la web (04-12-2026).
-                Box(Modifier.size(40.dp).clip(CircleShape).background(personColor(c.name)), contentAlignment = Alignment.Center) {
-                    Text(initialsOf(c.name), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Box(
-                    Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape).background(ArtaColors.Bg).padding(2.dp)
-                        .clip(CircleShape).then(if (online) Modifier.background(Color(0xFF34C759)) else Modifier.border(1.dp, ArtaColors.Muted, CircleShape)),
-                )
-            }
-            // Canal en verde con #, evento en morado con calendario (los colores de módulo de la web, oscurecidos para 4.5:1).
-            else -> Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (isEvent) Color(0xFF6C3289) else if (c.postingRestricted) Color(0xFFC2510A) else Color(0xFF207B37)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isEvent) Icon(Icons.Outlined.CalendarToday, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                else if (c.postingRestricted) Icon(Icons.Outlined.Campaign, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                else Text("#", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        ChannelIcon(
+            name = c.name,
+            kind = c.kind,
+            isGroupDm = c.isGroupDm,
+            hasEvent = isEvent,
+            restricted = c.postingRestricted,
+            online = online,
+        )
         Spacer(Modifier.width(Space.M))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (c.kind == "PRIVATE" && !c.isGroupDm) Icon(Icons.Outlined.Lock, null, tint = ArtaColors.Muted, modifier = Modifier.padding(end = 4.dp).size(14.dp))
-                if (c.postingRestricted) Icon(Icons.Outlined.Campaign, null, tint = ArtaColors.Muted, modifier = Modifier.padding(end = 4.dp).size(16.dp))
                 Text(
                     name.title,
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = if (unread && !c.muted) FontWeight.Bold else FontWeight.SemiBold,
+                    style = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = if (loud) FontWeight.Bold else FontWeight.Medium),
                     color = if (c.muted && !unread) ArtaColors.Muted else ArtaColors.Text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -463,31 +480,50 @@ private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = 
                 Spacer(Modifier.width(Space.S))
                 Text(
                     relativeTime(c.lastMessageAt),
-                    color = ArtaColors.Muted,
-                    fontSize = 13.sp,
-                    style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR),
+                    color = if (loud) accent.asText() else ArtaColors.Muted,
+                    style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontFeatureSettings = TABULAR, fontWeight = if (loud) FontWeight.Bold else FontWeight.Normal),
                     maxLines = 1,
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val ticks = "ticks"
+                val nameColor = ArtaColors.Text
+                val text = buildAnnotatedString {
+                    if (prefix.isNotEmpty()) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = nameColor)) { append(prefix) }
+                    append(preview)
+                    if (mineLast && preview.isNotEmpty()) {
+                        append(" ")
+                        appendInlineContent(ticks, "✓✓")
+                    }
+                }
                 Text(
-                    plainText(c.lastMessagePreview ?: c.topic ?: if (!c.isMember) "Toca para ver el canal" else ""),
+                    text,
                     color = ArtaColors.Muted,
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
-                    maxLines = 1,
+                    style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    inlineContent = mapOf(
+                        ticks to InlineTextContent(Placeholder(16.sp, 16.sp, PlaceholderVerticalAlign.TextCenter)) {
+                            Icon(Icons.Outlined.DoneAll, contentDescription = "Entregado", tint = ArtaColors.Muted, modifier = Modifier.size(16.dp))
+                        },
+                    ),
                     modifier = Modifier.weight(1f),
                 )
-                if (c.muted) Icon(Icons.AutoMirrored.Outlined.VolumeOff, "Silenciado", tint = ArtaColors.Muted, modifier = Modifier.size(16.dp))
+                if (c.muted) {
+                    Spacer(Modifier.width(Space.XS))
+                    Icon(Icons.AutoMirrored.Outlined.VolumeOff, "Silenciado", tint = ArtaColors.Muted, modifier = Modifier.size(16.dp))
+                }
                 if (unread) {
                     Spacer(Modifier.width(Space.S))
-                    Box(
-                        Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 20.dp).clip(CircleShape)
-                            .background(if (c.muted) ArtaColors.Tertiary else Color(0xFF006AD6)).padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(if (c.unreadCount > 99) "99+" else "${c.unreadCount}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
+                    if (c.muted) {
+                        Box(
+                            Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp).background(ArtaColors.Tertiary, androidx.compose.foundation.shape.CircleShape).padding(horizontal = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(if (c.unreadCount > 99) "99+" else "${c.unreadCount}", color = androidx.compose.ui.graphics.Color.White, style = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = TABULAR))
+                        }
+                    } else {
+                        ArtaCircleBadge(if (c.unreadCount > 99) "99+" else "${c.unreadCount}", accent)
                     }
                 }
             }

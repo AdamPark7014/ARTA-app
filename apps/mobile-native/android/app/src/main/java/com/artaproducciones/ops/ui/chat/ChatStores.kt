@@ -39,6 +39,36 @@ object ChatPresence {
     }
 }
 
+/**
+ * Quién escribió lo último de cada conversación (revisión 05-12-2026, maqueta aprobada: «Mateo: Ya subí la cotización…»,
+ * «Tú: … ✓✓»). La lista de chats del API trae solo el texto de la vista previa; el remitente se aprende de los mensajes
+ * que llegan por el socket y de lo que se vio al abrir cada conversación. Sin ese dato la vista previa sale sin nombre.
+ */
+object ChatLastSenders {
+    data class Sender(val userId: String, val name: String, val at: String)
+
+    private val _senders = MutableStateFlow<Map<String, Sender>>(emptyMap())
+    val senders: StateFlow<Map<String, Sender>> = _senders
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var started = false
+
+    @Synchronized
+    fun ensureStarted() {
+        if (started) return
+        started = true
+        scope.launch { RealtimeClient.messages.collect { record(it) } }
+    }
+
+    /** Solo mensajes del canal (no de hilos ni de sistema) y solo si son más nuevos que lo que ya se sabía. */
+    fun record(m: com.artaproducciones.ops.data.api.ChatMessage) {
+        if (m.parentId != null || m.kind == "SYSTEM" || m.deleted || m.pending || m.failed) return
+        _senders.update { map ->
+            val known = map[m.channelId]
+            if (known != null && known.at > m.createdAt) map else map + (m.channelId to Sender(m.author.id, m.author.fullName, m.createdAt))
+        }
+    }
+}
+
 /** Borradores por conversación (y por hilo), sobreviven a cerrar la app. */
 object ChatDrafts {
     private const val PREFS = "chat_drafts"

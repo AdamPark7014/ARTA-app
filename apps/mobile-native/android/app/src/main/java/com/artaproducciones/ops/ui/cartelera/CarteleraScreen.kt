@@ -276,7 +276,7 @@ private fun ShowTile(show: PublicShowDto, onOpen: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             fontSize = 17.sp,
             lineHeight = 20.sp,
-            letterSpacing = (-0.2).sp,
+            
             maxLines = 3,
             modifier = Modifier.padding(top = 2.dp),
         )

@@ -83,6 +83,8 @@ import com.artaproducciones.ops.data.api.ChatAttachment
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.common.fileSize
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.solid
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -403,8 +405,9 @@ fun UploadBar(progress: UploadProgress) {
 /** Botón de micrófono del composer cuando no hay texto (tocar para grabar). */
 @Composable
 fun MicButton(onClick: () -> Unit) {
-    Surface(color = Color.Transparent, shape = CircleShape, modifier = Modifier.size(48.dp).clip(CircleShape).background(LocalArtaTokens.current.accentBrush).clickable(onClick = onClick)) {
-        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Mic, "Grabar nota de voz", tint = ArtaColors.OnAccent) }
+    // Revisión 05-12-2026 (maqueta de Android): botón circular de 44 en el color del Chat con el micrófono en blanco.
+    Surface(color = Color.Transparent, shape = CircleShape, modifier = Modifier.size(44.dp).clip(CircleShape).background(ModuleTint.Chat.solid()).clickable(onClick = onClick)) {
+        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Mic, "Grabar nota de voz", tint = Color.White) }
     }
 }
 

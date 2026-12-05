@@ -584,6 +584,27 @@ fun SkeletonList(rows: Int = 6, modifier: Modifier = Modifier) {
 }
 
 /**
+ * Esqueleto con la forma de las tarjetas de la maqueta (revisión 05-12-2026): una tarjeta blanca con [rows] renglones,
+ * cada uno con su [leading] (póster, círculo o cuadro de color) y dos líneas de texto. Se usa mientras carga la primera vez.
+ */
+@Composable
+fun SkeletonCards(rows: Int = 4, modifier: Modifier = Modifier, leading: @Composable () -> Unit = { SkeletonBlock(Modifier.size(40.dp), height = 40) }) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        com.artaproducciones.ops.ui.theme.FlatCard {
+            repeat(rows) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    leading()
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SkeletonBlock(height = 14, widthFraction = 0.72f)
+                        SkeletonBlock(height = 10, widthFraction = 0.46f)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * Vacío del sistema (el mismo que el del chat): ícono en círculo de acento tenue, título y una
  * línea de ayuda centrados.
  */

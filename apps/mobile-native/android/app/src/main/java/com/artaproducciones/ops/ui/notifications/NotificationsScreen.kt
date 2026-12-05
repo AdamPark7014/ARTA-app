@@ -102,6 +102,15 @@ import com.artaproducciones.ops.ui.modules.SectionTitle
 import com.artaproducciones.ops.ui.modules.listPhase
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaFilterChip
+import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
+import com.artaproducciones.ops.ui.theme.ArtaTopBar
+import com.artaproducciones.ops.ui.theme.ChipRow
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.skeleton
+import com.artaproducciones.ops.ui.modules.SkeletonCards
+import com.artaproducciones.ops.ui.modules.bottomInset
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
@@ -155,7 +164,8 @@ fun NotificationsScreen(
     val haptics = rememberHaptics()
     val entity = LocalActiveEntity.current
     val snackbar = remember { SnackbarHostState() }
-    var filter by rememberSaveable { mutableStateOf(if (showSent) NoticeFilter.SENT else NoticeFilter.ALL) }
+    // Revisión 05-12-2026 (maqueta): se abre en «Por atender», lo que espera tu decisión.
+    var filter by rememberSaveable { mutableStateOf(if (showSent) NoticeFilter.SENT else NoticeFilter.ACTION) }
     var feeds by remember(entity) { mutableStateOf(ModulesStore.noticeFeeds.toMap()) }
     var unreadTotal by remember(entity) { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -269,6 +279,13 @@ fun NotificationsScreen(
         DeepLink.from(null, null, n.linkUrl, type = n.type)?.let(openLink)
     }
 
+    /** «Ver»: la liga sin el tipo del aviso (la OC en su página y no en Aprobaciones), como Avisos › Enviados. */
+    fun see(n: NotificationDto) {
+        markRead(n, undoOnFailure = false)
+        BizEntity.of(n.entity)?.let { ActiveEntity.select(it) }
+        noticeSeeLink(n)?.let(openLink)
+    }
+
     fun markAll() {
         val before = feeds
         val previousTotal = unreadTotal
@@ -319,11 +336,8 @@ fun NotificationsScreen(
     }
 
     val shown = remember(feed, filter) { feed?.items.orEmpty().filter(filter::matches) }
-    val inkAll = remember(feed, filter) { if (filter == NoticeFilter.ALL) shown.filter { it.readAt == null && NoticeKinds.needsAction(it.type) } else emptyList() }
-    val inkRows = inkAll.take(NOTICE_INK_MAX)
-    val inkTotal = inkAll.size
-    val history = remember(shown, inkRows) { if (inkRows.isEmpty()) shown else shown.filter { it !in inkRows } }
-    val historyGroups = remember(history, now) { NoticeKinds.group(history, { it.createdAt }, now) }
+    // La misma forma de tarjeta en todos los filtros: por día, sin tinta aparte para lo que espera tu decisión.
+    val historyGroups = remember(shown, now) { NoticeKinds.group(shown, { it.createdAt }, now) }
     val listState = rememberLazyListState()
 
     // Otro filtro es otra lista: empieza arriba. Al volver a la pestaña, en cambio, sigue donde iba.
@@ -363,41 +377,32 @@ fun NotificationsScreen(
     // Abierta desde la campana es una pantalla aparte (fuera del andamio de pestañas): baja de la barra de estado.
     Box(Modifier.fillMaxSize().then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)) {
         Column(Modifier.fillMaxSize()) {
-            Row(
-                // El título a la misma altura que en Tareas y Chats, aunque aquí lleve botones al lado.
-                Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
-                }
-                Text("Avisos", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
-            }
-            NoticesHeaderActions(
-                sent = filter == NoticeFilter.SENT,
-                canMarkAll = unreadTotal > 0 && filter != NoticeFilter.SENT,
-                onMarkAll = ::markAll,
-                onPrefs = openPrefs,
+            // Barra superior de Material 3: flecha atrás, «Avisos» y, a la derecha, «marcar todo leído» y las preferencias
+            // como íconos (maqueta de Android aprobada).
+            ArtaTopBar(
+                title = "Avisos",
+                onBack = onBack,
+                actions = {
+                    if (unreadTotal > 0 && filter != NoticeFilter.SENT) {
+                        IconButton(onClick = ::markAll) { Icon(Icons.Outlined.DoneAll, contentDescription = "Marcar todo leído") }
+                    }
+                    IconButton(onClick = openPrefs) { Icon(Icons.Outlined.Tune, contentDescription = "Preferencias de avisos") }
+                },
             )
             // Los conteos de la web junto a «Sin leer» y «Por atender»; con letra agrandada ya no caben.
             val roomForCount = LocalDensity.current.fontScale <= 1.05f
             val waitingCount = feeds[false]?.items.orEmpty().count { it.readAt == null && NoticeKinds.needsAction(it.type) }
-            val filterLabels = NoticeFilter.entries.map {
-                when {
-                    !roomForCount -> it.label
-                    it == NoticeFilter.UNREAD && unreadTotal in 1..99 -> "${it.label} $unreadTotal"
-                    it == NoticeFilter.ACTION && waitingCount in 1..99 -> "${it.label} $waitingCount"
-                    else -> it.label
+            ChipRow(Modifier.padding(bottom = 8.dp)) {
+                items(listOf(NoticeFilter.ACTION, NoticeFilter.UNREAD, NoticeFilter.ALL, NoticeFilter.SENT)) { f ->
+                    val label = when {
+                        !roomForCount -> f.label
+                        f == NoticeFilter.UNREAD && unreadTotal in 1..99 -> "${f.label} $unreadTotal"
+                        f == NoticeFilter.ACTION && waitingCount in 1..99 -> "${f.label} $waitingCount"
+                        else -> f.label
+                    }
+                    ArtaFilterChip(label, selected = filter == f, color = ModuleTint.Inicio, onClick = { filter = f })
                 }
             }
-            SegmentedControl(
-                options = filterLabels,
-                selected = filter.ordinal,
-                onSelect = { filter = NoticeFilter.entries[it] },
-                // «Por atender 3» no cabe en una cuarta parte de un teléfono de 360 dp.
-                weights = filterLabels.map { it.length + 4f },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
-            )
             if (filter == NoticeFilter.SENT) {
                 SentNotices(now = now, openLink = openLink)
             } else {
@@ -412,45 +417,30 @@ fun NotificationsScreen(
                     PhaseSwap(listPhase(feed != null, error)) { phase ->
                         when (phase) {
                             ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
-                            ListPhase.Loading -> ListSkeleton(8)
+                            ListPhase.Loading -> SkeletonCards(3, leading = { Box(Modifier.size(30.dp).skeleton(RoundedCornerShape(8.dp))) })
                             ListPhase.Ready -> LazyColumn(
                                 Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),
                                 state = listState,
-                                contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp),
+                                contentPadding = PaddingValues(top = 0.dp, bottom = if (onBack != null) bottomInset() else 32.dp),
                             ) {
                                 error?.let { msg -> item(key = "error") { InlineError(msg) { tick++ } } }
                                 if (shown.isEmpty() && feed?.hasMore != true) {
-                                    item(key = "empty") { NoticesEmpty(filter, Modifier.animateItem()) }
-                                }
-                                // En «Todos», lo que espera tu decisión va arriba, en tinta; el historial no lo repite.
-                                if (filter == NoticeFilter.ALL && shown.isNotEmpty()) {
-                                    item(key = "ink", contentType = "ink") {
-                                        NoticesInk(
-                                            rows = inkRows,
-                                            total = inkTotal,
-                                            now = now,
-                                            modifier = Modifier.animateItem(),
-                                            onOpen = ::open,
-                                            onMarkRead = { markRead(it, undoOnFailure = true) },
-                                            onSeeAll = { filter = NoticeFilter.ACTION },
-                                        )
-                                    }
+                                    item(key = "empty") { NoticesEmpty(filter, onShowAll = { filter = NoticeFilter.ALL }, onPrefs = openPrefs, modifier = Modifier.animateItem()) }
                                 }
                                 historyGroups.forEachIndexed { gi, group ->
-                                    val firstGroup = gi == 0
-                                    val lastGroup = gi == historyGroups.lastIndex
                                     item(key = "h-${group.day.name}", contentType = "header") {
-                                        NoticeGroupLabel(group.day.label, Modifier.animateItem().noticeSlice(first = firstGroup, last = false))
+                                        ArtaSectionLabel(group.day.label, Modifier.animateItem())
                                     }
                                     items(group.items, key = { it.id }, contentType = { "notice" }) { n ->
+                                        val firstRow = n === group.items.first()
                                         val lastRow = n === group.items.last()
-                                        NoticeWebRow(
+                                        NoticeCard(
                                             n = n,
                                             now = now,
-                                            onInk = false,
-                                            divider = !lastRow,
-                                            modifier = Modifier.animateItem().noticeSlice(first = false, last = lastGroup && lastRow),
+                                            divider = !firstRow,
+                                            modifier = Modifier.animateItem().noticeCardSlice(first = firstRow, last = lastRow),
                                             onOpen = { open(n) },
+                                            onSee = noticeSeeLink(n)?.let { { see(n) } },
                                             onMarkRead = { markRead(n, undoOnFailure = true) },
                                         )
                                     }
@@ -496,20 +486,24 @@ private fun reportSeen(onScreen: List<NotificationDto>) {
 }
 
 @Composable
-private fun NoticesEmpty(filter: NoticeFilter, modifier: Modifier = Modifier) {
+private fun NoticesEmpty(filter: NoticeFilter, onShowAll: () -> Unit, onPrefs: () -> Unit, modifier: Modifier = Modifier) {
     when (filter) {
         // En Enviados esta lista no se pinta: tiene su propio vacío (SentNotices).
         NoticeFilter.SENT -> Unit
         NoticeFilter.ALL -> EmptyState(
             "No tienes avisos",
             "Aquí llegan las entregas, aprobaciones y menciones de tu equipo.",
+            actionLabel = "Preferencias de avisos",
+            onAction = onPrefs,
             icon = Icons.Outlined.NotificationsNone,
             modifier = modifier,
         )
-        NoticeFilter.UNREAD -> EmptyState("Todo leído", "No tienes avisos pendientes de leer.", icon = Icons.Outlined.DoneAll, modifier = modifier)
+        NoticeFilter.UNREAD -> EmptyState("Todo leído", "No tienes avisos pendientes de leer.", actionLabel = "Ver todos", onAction = onShowAll, icon = Icons.Outlined.DoneAll, modifier = modifier)
         NoticeFilter.ACTION -> EmptyState(
             "Nada por atender",
             "Cuando algo espere tu visto bueno o tu respuesta aparecerá aquí.",
+            actionLabel = "Ver todos",
+            onAction = onShowAll,
             icon = Icons.Outlined.TaskAlt,
             modifier = modifier,
         )

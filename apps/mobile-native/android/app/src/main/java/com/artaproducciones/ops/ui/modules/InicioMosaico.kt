@@ -1,10 +1,11 @@
 package com.artaproducciones.ops.ui.modules
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,17 +14,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,32 +36,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.OverviewDto
 import com.artaproducciones.ops.data.api.OverviewEventDto
+import com.artaproducciones.ops.data.api.TaskDto
+import com.artaproducciones.ops.ui.theme.ArtaActionButton
 import com.artaproducciones.ops.ui.theme.ArtaColors
-import java.time.ZoneId
+import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ArtaProgressBar
+import com.artaproducciones.ops.ui.theme.ArtaTag
+import com.artaproducciones.ops.ui.theme.EventPoster
+import com.artaproducciones.ops.ui.theme.EventPosters
+import com.artaproducciones.ops.ui.theme.FlatCard
+import com.artaproducciones.ops.ui.theme.LocalArtaTokens
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.TABULAR
+import com.artaproducciones.ops.ui.theme.TagTone
+import com.artaproducciones.ops.ui.theme.asText
+import com.artaproducciones.ops.ui.theme.solid
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
-import kotlin.math.roundToInt
 
 /*
- * Inicio homologado con el panel web en el teléfono (dashboard/page.tsx): el mosaico de tinta con el
- * saludo y el show que sigue, «Te toca a ti» con un renglón por lo que falta y «Comprometido sin
- * pagar» con sus barras. Mismas palabras, mismo orden y mismos colores que la web.
+ * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): Inicio abre con el saludo, luego «Te toca a ti» con cada
+ * pendiente en su fila y SUS botones en la misma tarjeta («Autorizar», «Aprobar», «Revisar» + «Ver»), el evento que sigue con
+ * su póster y, abajo, solo los módulos que no están en la barra inferior. Los datos son los de siempre (ApprovalsData,
+ * mis tareas, el resumen de `analytics/overview`); solo cambia cómo se ordenan y se pintan.
  */
-
-/** Tinta del mosaico principal y azul del sistema: los mismos valores que la web. */
-// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
-private val HeroInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
-private val HeroMuted = Color(0xB3FFFFFF)
-private val HeroTrack = Color(0x33FFFFFF)
-private val SystemBlue = Color(0xFF006AD6)
-
-private val DATE_LONG = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES_MX)
-private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", ES_MX)
-private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", ES_MX)
-private val HHMM = DateTimeFormatter.ofPattern("HH:mm", ES_MX)
 
 internal fun greeting(now: ZonedDateTime): String = when {
     now.hour < 12 -> "Buenos días"
@@ -65,133 +71,333 @@ internal fun greeting(now: ZonedDateTime): String = when {
     else -> "Buenas noches"
 }
 
-private fun clean(s: String) = s.replace(".", "")
+private val DATE_LONG = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES_MX)
 
-/** «Hoy a las 20:30», «Esta noche a las 21:00», «Mañana a las 18:00» o «Lun 7 dic, 02:30», como la web. */
-internal fun heroWhen(start: ZonedDateTime, now: ZonedDateTime): String {
-    val days = ChronoUnit.DAYS.between(now.toLocalDate(), start.toLocalDate())
-    val hm = HHMM.format(start)
-    return when {
-        days <= 0 -> "${if (now.hour >= 17) "Esta noche" else "Hoy"} a las $hm"
-        days == 1L -> "Mañana a las $hm"
-        else -> clean(WEEKDAY.format(start)).replaceFirstChar { it.titlecase(ES_MX) } + " " + clean(DAY_MONTH.format(start)) + ", " + hm
-    }
+/** «Viernes 4 de diciembre». */
+internal fun dateLong(now: ZonedDateTime): String = DATE_LONG.format(now).replaceFirstChar { it.titlecase(ES_MX) }
+
+/** «3 cosas esperan tu decisión», «1 cosa espera tu decisión» o «Todo al día». */
+internal fun waitingText(n: Int): String = when (n) {
+    0 -> "Todo al día"
+    1 -> "1 cosa espera tu decisión"
+    else -> "$n cosas esperan tu decisión"
 }
 
-private fun daysLabel(days: Long) = if (days == 1L) "en 1 día" else "en $days días"
+internal fun moneyShort(amount: Double): String = money(amount).replace(Regex("\\.00$"), "")
 
-@Composable
-internal fun InicioHero(
-    firstName: String,
-    now: ZonedDateTime,
-    show: OverviewEventDto?,
-    emptyTitle: String,
-    emptyText: String,
-    emptyAction: Pair<String, () -> Unit>?,
-    onOpen: (String) -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(HeroInk)
-            .padding(16.dp),
-    ) {
-        Text(
-            "${greeting(now)}, $firstName",
-            color = Color.White,
-            style = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            DATE_LONG.format(now).replaceFirstChar { it.titlecase(ES_MX) },
-            color = HeroMuted,
-            style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp),
-        )
-        Spacer(Modifier.height(16.dp))
-        val start = show?.startsAt?.let { parseIso(it) }?.atZone(ZoneId.systemDefault())
-        if (show != null && start != null) {
-            Text(
-                heroWhen(start, now),
-                color = Color.White,
-                style = TextStyle(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp),
-            )
-            Text(
-                show.name,
-                color = Color.White,
-                style = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(16.dp))
-            val days = ChronoUnit.DAYS.between(now.toLocalDate(), start.toLocalDate())
-            val pct = show.avgProgress.coerceIn(0.0, 100.0)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row {
-                        Text(
-                            "Avance de formatos" + if (days > 1) ", ${daysLabel(days)}" else "",
-                            color = HeroMuted,
-                            style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("${pct.roundToInt()} %", color = HeroMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Bar(fraction = (pct / 100.0).toFloat(), track = HeroTrack, fill = Color.White)
-                }
-                Spacer(Modifier.width(16.dp))
-                HeroPill("Abrir evento") { onOpen(show.id) }
-            }
-        } else {
-            Text(emptyTitle, color = Color.White, style = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold))
-            Text(emptyText, color = HeroMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-            emptyAction?.let { (label, go) ->
-                Spacer(Modifier.height(16.dp))
-                HeroPill(label, go)
-            }
-        }
-    }
+/** «Mateo Ríos Calderón» → «Mateo R.» (como en la maqueta: «la pidió Mateo R.»). */
+internal fun shortWho(full: String?): String? {
+    val parts = full?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }.orEmpty()
+    if (parts.isEmpty()) return null
+    return if (parts.size == 1) parts[0] else "${parts[0]} ${parts[1].first().uppercaseChar()}."
 }
 
-@Composable
-private fun HeroPill(label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color.White)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, color = HeroInk, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(vertical = 12.dp))
-    }
-}
+/** Una fila de «Te toca a ti»: lo que es, su monto y sus botones. Sin [primary] la fila solo se toca. */
+internal class TurnRow(
+    val key: String,
+    val icon: ImageVector,
+    val tint: Color,
+    val title: String,
+    val detail: String?,
+    val onClick: () -> Unit,
+    val tag: Pair<String, TagTone>? = null,
+    val amount: String? = null,
+    val primary: String? = null,
+    val see: (() -> Unit)? = null,
+    /** Fila que decide dinero o entregas (cuenta para «Ver N más en Aprobaciones»). */
+    val approval: Boolean = true,
+)
 
-@Composable
-private fun Bar(fraction: Float, track: Color, fill: Color) {
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)).background(track)) {
-        if (fraction > 0f) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(999.dp)).background(fill))
-        }
-    }
-}
-
-/** Un renglón de «Te toca a ti»: cuántos, qué falta y el monto o la pista; toca para ir a resolverlo. */
+/** Un renglón agregado del resumen web que las filas por elemento no cubren («Formatos por autorizar»…). */
 internal class Turn(val key: String, val title: String, val count: Int?, val sub: String?, val onClick: () -> Unit)
 
-private class PoRowSpec(val key: String, val authorize: Boolean, val title: String, val hint: String)
+private fun joinDetail(vararg parts: String?): String? = parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
 
-/** Las mismas filas y palabras que la web (`PO_APPROVAL_ROWS`). */
-private val PO_ROWS = listOf(
-    PoRowSpec("unauthorized", true, "OC por autorizar", "esperan tu visto bueno"),
-    PoRowSpec("no_proof", false, "OC por pagar sin comprobante", "súbelo para poder pagar"),
-    PoRowSpec("unpaid", false, "OC por pagar", "listas para pagar hoy"),
-    PoRowSpec("off_pay_day", false, "OC fuera de día de cobro", "se pagan el próximo día de cobro"),
-    PoRowSpec("paid_no_proof", false, "OC por comprobar", "pagadas; falta subir el comprobante"),
-)
+/**
+ * «Te toca a ti» con cada pendiente en su fila: entregas por revisar, OC por autorizar, anticipos por aprobar o pagar, OC
+ * por pagar y mis tareas que vencen hoy o ya vencieron. Los botones llevan al mismo lugar donde se decide
+ * (Aprobaciones con esa tarjeta abierta); «Ver» abre el detalle en su página.
+ */
+internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDto>?, today: LocalDate, nav: ModuleNav): List<TurnRow> = buildList {
+    a?.tasksToReview?.forEach { t ->
+        val who = t.assigneePeople().firstOrNull()?.fullName?.let(::shortWho)
+        add(
+            TurnRow(
+                key = "review-${t.id}", icon = Icons.Outlined.CheckBox, tint = ModuleTint.Tareas,
+                title = "Entrega · ${t.title}", detail = joinDetail(who, t.event?.name),
+                onClick = { nav.openTask(t.id) }, primary = "Revisar",
+            ),
+        )
+    }
+    a?.toAuthorize(p)?.forEach { o ->
+        val r = o.row
+        add(
+            TurnRow(
+                key = "po-${r.id}", icon = Icons.Outlined.Description, tint = ModuleTint.Ordenes,
+                title = "Orden de compra · ${r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro)}",
+                detail = joinDetail(r.eventName, r.createdBy?.let(::shortWho)?.let { "la pidió $it" }),
+                amount = moneyShort(r.amount),
+                onClick = { nav.openApproval(poId = r.id) },
+                primary = "Autorizar",
+                see = { nav.openWeb("/purchase-orders/${r.id}", "Orden de compra") },
+            ),
+        )
+    }
+    a?.actionableAdvances?.forEach { ad ->
+        val toApprove = ad.advanceStatus == "PENDING"
+        add(
+            TurnRow(
+                key = "advance-${ad.id}", icon = Icons.Outlined.Payments, tint = ModuleTint.Finanzas,
+                title = joinDetail(advanceTitle(ad.conceptLabel()), ad.uploadedBy?.fullName?.let(::shortWho)) ?: advanceTitle(ad.conceptLabel()),
+                detail = joinDetail(ad.event?.name, ad.note?.takeIf { it.isNotBlank() }),
+                amount = advanceAmountOrNull(ad.amount)?.removeSuffix(".00"),
+                onClick = { nav.openApproval(advanceId = ad.id) },
+                primary = if (toApprove) "Aprobar" else "Pagar",
+                see = { nav.openWeb("/advances?advance=${ad.id}", "Anticipo") },
+            ),
+        )
+    }
+    a?.toPay(p)?.forEach { o ->
+        val r = o.row
+        add(
+            TurnRow(
+                key = "pay-${r.id}", icon = Icons.Outlined.Description, tint = ModuleTint.Ordenes,
+                title = "Orden de compra · ${r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro)}",
+                detail = joinDetail(r.eventName, "por pagar"),
+                amount = moneyShort(r.amount),
+                onClick = { nav.openApproval(poId = r.id) },
+                // Fuera de la ventana de pagos no hay nada que hacer todavía: la fila solo informa.
+                primary = if (a.canPayNow) "Pagar" else null,
+                see = if (a.canPayNow) ({ nav.openWeb("/purchase-orders/${r.id}", "Orden de compra") }) else null,
+            ),
+        )
+    }
+    // Mis tareas que vencen hoy o ya vencieron: las vencidas primero, luego las de hoy por hora.
+    myTasks.orEmpty()
+        .filter { it.status in ACTIONABLE && (it.bucket(today) == DueBucket.OVERDUE || it.bucket(today) == DueBucket.TODAY) }
+        .sortedWith(compareBy({ it.bucket(today) != DueBucket.OVERDUE }, { it.dueAt ?: "" }))
+        .forEach { t ->
+            val line = taskLine(t, today, canReview = false)
+            add(
+                TurnRow(
+                    key = "task-${t.id}", icon = Icons.Outlined.CheckBox, tint = ModuleTint.Tareas,
+                    title = t.title, detail = line.plain.takeIf { it != "Sin evento" },
+                    tag = line.tags.firstOrNull(),
+                    onClick = { nav.openTask(t.id) }, approval = false,
+                ),
+            )
+        }
+}
+
+/**
+ * Lo que el resumen del Inicio web cuenta y las filas por elemento no cubren: formatos por autorizar, OC pagadas sin
+ * comprobante y tareas vencidas del equipo.
+ */
+internal fun extraTurnsOf(o: OverviewDto?, p: ModulesPerms, hasMyOverdue: Boolean, nav: ModuleNav): List<Turn> = buildList {
+    o?.poStates?.firstOrNull { it.key == "paid_no_proof" }?.takeIf { it.count > 0 && p.canMarkPaid }?.let { st ->
+        add(Turn("po-paid_no_proof", "OC por comprobar", st.count, moneyShort(st.amount) + "; pagadas, falta subir el comprobante") { nav.openApprovals() })
+    }
+    val k = o?.kpis
+    if (k != null && p.approvesMoney && k.pendingAuthorized > 0) {
+        val review = o.eventHealth.filter { it.reviewChecklists > 0 }
+        add(
+            Turn("formats", "Formatos por autorizar", k.pendingAuthorized, if (review.size == 1) "Entregados en ${review[0].name}" else "Entregados; esperan tu autorización") {
+                if (review.size == 1) nav.openEvent(review[0].id) else nav.openWeb("/events?scope=active&ver=revision", "Formatos por autorizar")
+            },
+        )
+    }
+    if (k != null && k.overdueTasks > 0 && !hasMyOverdue) {
+        add(Turn("tasks", if (k.overdueTasks == 1) "Tarea vencida" else "Tareas vencidas", k.overdueTasks, "de ${k.openTasks} abiertas") { nav.openTasks("vencidas") })
+    }
+}
+
+/** Filas visibles antes de «Ver N más»: la tarjeta no se vuelve una lista infinita. */
+private const val TURNS_SHOWN = 6
+
+/** «Te toca a ti»: cada pendiente en una fila con sus botones (maqueta). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeApprovals: () -> Unit, onSeeTasks: () -> Unit) {
+    val t = LocalArtaTokens.current
+    val shown = rows.take(TURNS_SHOWN)
+    val hidden = rows.drop(TURNS_SHOWN)
+    FlatCard(Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            "Te toca a ti",
+            color = ArtaColors.Text,
+            style = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+        )
+        if (rows.isEmpty() && extras.isEmpty()) {
+            Text(
+                "Nada espera tu visto bueno.",
+                color = ArtaColors.Text,
+                style = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+            )
+            Text(
+                "Las órdenes, anticipos, entregas y tareas que te toquen aparecen aquí.",
+                color = ArtaColors.Muted,
+                style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp),
+            )
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)) {
+                ArtaActionButton("Ver mis tareas", onClick = onSeeTasks)
+            }
+        }
+        shown.forEachIndexed { i, r ->
+            if (i > 0) HorizontalDivider(color = t.line, modifier = Modifier.padding(start = 68.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = r.onClick)
+                    .heightIn(min = 62.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = if (r.primary != null) 4.dp else 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ArtaIconTile(r.icon, r.tint, size = 40.dp, corner = 11.dp, iconSize = 22.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        r.title,
+                        color = ArtaColors.Text,
+                        style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (r.tag != null || r.detail != null) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            r.tag?.let { (text, tone) -> ArtaTag(text, tone, Modifier.align(Alignment.CenterVertically)) }
+                            r.detail?.let {
+                                Text(
+                                    it,
+                                    color = ArtaColors.Muted,
+                                    style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
+                            }
+                        }
+                    }
+                }
+                r.amount?.let {
+                    Text(
+                        it,
+                        color = ArtaColors.Text,
+                        style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (r.primary != null) {
+                Row(Modifier.padding(start = 68.dp, end = 16.dp, top = 6.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArtaActionButton(r.primary, onClick = r.onClick, color = r.tint)
+                    r.see?.let { ArtaActionButton("Ver", onClick = it) }
+                }
+            }
+        }
+        extras.forEachIndexed { i, x ->
+            if (shown.isNotEmpty() || i > 0) HorizontalDivider(color = t.line, modifier = Modifier.padding(start = 16.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = x.onClick)
+                    .heightIn(min = 60.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    x.count?.toString() ?: "",
+                    color = ArtaColors.Text,
+                    style = TextStyle(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR),
+                    modifier = Modifier.widthIn(min = 40.dp),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(x.title, color = ArtaColors.Text, style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    x.sub?.let { Text(it, color = ArtaColors.Muted, style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary)
+            }
+        }
+        if (hidden.isNotEmpty()) {
+            HorizontalDivider(color = t.line, modifier = Modifier.padding(start = 16.dp))
+            val toApprovals = hidden.any { it.approval }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = if (toApprovals) onSeeApprovals else onSeeTasks)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${hidden.size} más en ${if (toApprovals) "Aprobaciones" else "Tareas"}",
+                    color = ModuleTint.Inicio.asText(),
+                    style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = ModuleTint.Inicio.asText())
+            }
+        }
+    }
+}
+
+/** El evento que sigue (maqueta): póster, «Sigue · en 5 días», nombre, fecha y lugar y «Formatos 3 de 8». */
+@Composable
+internal fun NextEventCard(
+    show: OverviewEventDto,
+    summary: EventSummaryDto?,
+    now: ZonedDateTime,
+    onOpen: () -> Unit,
+) {
+    LaunchedEffect(Unit) { EventPosters.ensureLoaded() }
+    val today = now.toLocalDate()
+    val place = summary?.let { eventPlaceText(it) }.orEmpty()
+    FlatCard(Modifier.padding(horizontal = 16.dp), onClick = onOpen) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EventPoster(show.name, width = 74.dp, height = 98.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    eventLeadLabel(show.startsAt, summary?.endsAt, today),
+                    color = ModuleTint.Eventos.asText(),
+                    style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                )
+                Text(
+                    show.name,
+                    color = ArtaColors.Text,
+                    style = TextStyle(fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(eventStamp(show.startsAt, summary?.endsAt, today), place.takeIf { it.isNotEmpty() }).joinToString(" · "),
+                    color = ArtaColors.Muted,
+                    style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = TABULAR),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                FormatsLine(formatsOf(show, summary))
+            }
+        }
+    }
+}
+
+/** Sin evento a la vista: frase y una acción, en la misma tarjeta. */
+@Composable
+internal fun NoNextEventCard(title: String, text: String, actionLabel: String?, onAction: () -> Unit) {
+    FlatCard(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = ArtaColors.Text, style = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium))
+            Text(text, color = ArtaColors.Muted, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp))
+            if (actionLabel != null) {
+                Spacer(Modifier.height(8.dp))
+                ArtaActionButton(actionLabel, onClick = onAction)
+            }
+        }
+    }
+}
 
 private val PO_BAR_LABEL = mapOf(
     "unauthorized" to "Por autorizar",
@@ -200,105 +406,7 @@ private val PO_BAR_LABEL = mapOf(
     "off_pay_day" to "Fuera de día de cobro",
 )
 
-private fun moneyShort(amount: Double): String = money(amount).replace(Regex("\\.00$"), "")
-
-/** Arma «Te toca a ti» como la web: OC por lo que les falta, anticipos, formatos, entregas y vencidas. */
-internal fun turnsOf(o: OverviewDto?, a: ApprovalsData?, p: ModulesPerms, nav: ModuleNav): List<Turn> = buildList {
-    o?.poStates?.let { states ->
-        for (row in PO_ROWS) {
-            val st = states.firstOrNull { it.key == row.key } ?: continue
-            if (st.count == 0) continue
-            if (if (row.authorize) !p.canAuthorizePo else !p.canMarkPaid) continue
-            val sub = moneyShort(st.amount) + "; " + if (st.over7 > 0) "${st.over7} con más de 7 días" else row.hint
-            add(Turn("po-${row.key}", row.title, st.count, sub) { nav.openApprovals() })
-        }
-    }
-    a?.advances?.let { advances ->
-        for (status in listOf("PENDING", "APPROVED")) {
-            val rows = advances.filter { it.advanceStatus == status }
-            if (rows.isEmpty()) continue
-            val sum = rows.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
-            val approve = status == "PENDING"
-            add(
-                Turn("advances-$status", if (approve) "Anticipos por aprobar" else "Anticipos por pagar", rows.size, moneyShort(sum)) {
-                    if (rows.size == 1) nav.openApproval(advanceId = rows[0].id) else nav.openApprovals()
-                },
-            )
-        }
-    }
-    val k = o?.kpis
-    if (k != null && p.approvesMoney && k.pendingAuthorized > 0) {
-        val review = o.eventHealth.filter { it.reviewChecklists > 0 }
-        add(
-            Turn(
-                "formats",
-                "Formatos por autorizar",
-                k.pendingAuthorized,
-                if (review.size == 1) "Entregados en ${review[0].name}" else "Entregados; esperan tu autorización",
-            ) {
-                if (review.size == 1) nav.openEvent(review[0].id) else nav.openWeb("/events?scope=active&ver=revision", "Formatos por autorizar")
-            },
-        )
-    }
-    val deliveries = a?.requested?.count { it.status == "PENDING_APPROVAL" } ?: 0
-    if (deliveries > 0) {
-        add(Turn("deliveries", if (deliveries == 1) "Entrega por aprobar" else "Entregas por aprobar", deliveries, "De tareas que pediste") { nav.openApprovals() })
-    }
-    if (k != null && k.overdueTasks > 0) {
-        add(Turn("tasks", if (k.overdueTasks == 1) "Tarea vencida" else "Tareas vencidas", k.overdueTasks, "de ${k.openTasks} abiertas") { nav.openTasks("vencidas") })
-    }
-}
-
-@Composable
-internal fun TurnsCard(turns: List<Turn>) {
-    val waiting = turns.sumOf { it.count ?: 0 }
-    MosaicCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Te toca a ti",
-                color = ArtaColors.Text,
-                style = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            Text(
-                if (waiting > 0) "$waiting ${if (waiting == 1) "pendiente" else "pendientes"}" else if (turns.isEmpty()) "Al día" else "",
-                color = ArtaColors.Muted,
-                style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        if (turns.isEmpty()) {
-            Text("Nada espera tu visto bueno.", color = ArtaColors.Text, style = TextStyle(fontSize = 17.sp, lineHeight = 22.sp))
-            Text("Las órdenes, formatos y tareas que te toquen aparecen aquí.", color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-        } else {
-            turns.forEachIndexed { i, t ->
-                if (i > 0) HorizontalDivider(color = ArtaColors.Line)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 60.dp)
-                        .clickable(role = Role.Button, onClick = t.onClick)
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        t.count?.toString() ?: "",
-                        color = ArtaColors.Text,
-                        style = TextStyle(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium),
-                        modifier = Modifier.widthIn(min = 48.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(t.title, color = ArtaColors.Text, style = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        t.sub?.let { Text(it, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary)
-                }
-            }
-        }
-    }
-}
-
-/** «Comprometido sin pagar»: el total y una barra azul por lo que le falta a cada grupo de órdenes. */
+/** «Comprometido sin pagar»: el total y una barra por lo que le falta a cada grupo de órdenes (en el color de Órdenes). */
 @Composable
 internal fun CommittedCard(o: OverviewDto, onOpen: () -> Unit) {
     // En el orden de la web: por autorizar, sin comprobante, por pagar, fuera de día de cobro.
@@ -306,38 +414,25 @@ internal fun CommittedCard(o: OverviewDto, onOpen: () -> Unit) {
     val bars = o.poStates.filter { PO_BAR_LABEL.containsKey(it.key) && it.amount > 0 }.sortedBy { order.indexOf(it.key) }
     val total = bars.sumOf { it.amount }
     // Parte del total comprometido (revisión 05-12-2026: antes era relativo al mayor y se leía 100 %).
-    val max = bars.sumOf { it.amount }.coerceAtLeast(1.0)
-    MosaicCard(onClick = onOpen) {
-        Text("Comprometido sin pagar", color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-        Text(moneyShort(total), color = ArtaColors.Text, style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp))
-        if (bars.isEmpty()) {
-            Text("Nada por autorizar ni por pagar.", color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-        }
-        bars.forEach { b ->
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(PO_BAR_LABEL.getValue(b.key), color = ArtaColors.Text, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (b.count == 1) "1 orden" else "${b.count} órdenes", color = ArtaColors.Tertiary, style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), modifier = Modifier.weight(1f))
-                Text(moneyShort(b.amount), color = ArtaColors.Text, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
+    val max = total.coerceAtLeast(1.0)
+    FlatCard(Modifier.padding(horizontal = 16.dp), onClick = onOpen) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Comprometido sin pagar", color = ArtaColors.Muted, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp))
+            Text(moneyShort(total), color = ArtaColors.Text, style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR))
+            if (bars.isEmpty()) {
+                Text("Nada por autorizar ni por pagar.", color = ArtaColors.Muted, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp))
             }
-            Spacer(Modifier.height(8.dp))
-            Bar(fraction = (b.amount / max).toFloat(), track = ArtaColors.Line, fill = SystemBlue)
+            bars.forEach { b ->
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(PO_BAR_LABEL.getValue(b.key), color = ArtaColors.Text, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (b.count == 1) "1 orden" else "${b.count} órdenes", color = ArtaColors.Tertiary, style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), modifier = Modifier.weight(1f))
+                    Text(moneyShort(b.amount), color = ArtaColors.Text, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR))
+                }
+                Spacer(Modifier.height(8.dp))
+                ArtaProgressBar((b.amount / max).toFloat(), ModuleTint.Ordenes.solid())
+            }
         }
     }
-}
-
-/** Tarjeta blanca del mosaico (la misma de la web: radio 16, relleno 16). */
-@Composable
-private fun MosaicCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(ArtaColors.BgElev)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Top,
-    ) { content() }
 }

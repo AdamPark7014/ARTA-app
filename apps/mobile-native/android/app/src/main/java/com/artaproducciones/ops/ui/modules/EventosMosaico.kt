@@ -1,71 +1,59 @@
 package com.artaproducciones.ops.ui.modules
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.EventSummaryDto
+import com.artaproducciones.ops.data.api.OverviewEventDto
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaProgressBar
+import com.artaproducciones.ops.ui.theme.ArtaTag
+import com.artaproducciones.ops.ui.theme.EventPoster
+import com.artaproducciones.ops.ui.theme.EventPosters
+import com.artaproducciones.ops.ui.theme.FlatCard
+import com.artaproducciones.ops.ui.theme.LocalArtaTokens
+import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.TABULAR
+import com.artaproducciones.ops.ui.theme.TagTone
+import com.artaproducciones.ops.ui.theme.asText
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 /*
- * Lista de eventos homologada con el panel web en el teléfono (events/page.tsx): arriba el show más
- * cercano en el mosaico de tinta y, debajo, «Después» en un solo mosaico blanco con un renglón por
- * evento. Mismas palabras, tamaños (15/20/16/13) y colores que la web.
+ * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): la lista de eventos con póster, fecha en una línea
+ * («mié 9 dic · 20:30 · lugar»), avance de formatos («Formatos 3 de 8») y, si toca, la etiqueta «1 orden por autorizar».
+ * Reemplaza al mosaico de tinta («lead») y a las filas con la fecha en cuadro del rediseño anterior.
  */
-
-// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
-private val LeadInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
-private val LeadMuted = Color(0xFFB7B7BC)
-private val LeadTrack = Color(0x29FFFFFF)
-private val RowSecondary = Color(0xFF515154)
-private val DateFill = Color(0xFFF5F5F7)
 
 private val WEEKDAYS = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 private val MONTHS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-private fun cap(s: String) = s.replaceFirstChar { it.titlecase(ES_MX) }
-
-/** `eventWhen` de la web: «lun 7 dic · en 5 días», «13 – 14 dic · en 11 días». */
-private fun eventWhenWeb(e: EventSummaryDto, today: LocalDate): String {
-    val s = parseIso(e.startsAt)?.atZone(ZoneId.systemDefault()) ?: return ""
-    val en = parseIso(e.endsAt)?.atZone(ZoneId.systemDefault())
+/** «mié 9 dic · 20:30»; de varios días, «13 – 14 dic · 20:30»; con otro año, el año al final de la fecha. */
+internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = LocalDate.now()): String {
+    val s = parseIso(startsAt)?.atZone(ZoneId.systemDefault()) ?: return "Sin fecha"
+    val e = parseIso(endsAt)?.atZone(ZoneId.systemDefault())
     val sd = s.toLocalDate()
-    val ed = en?.toLocalDate()
+    val ed = e?.toLocalDate()
     val multi = ed != null && ed.isAfter(sd)
     val year = sd.year != today.year || (multi && ed!!.year != today.year)
     val date = if (multi) {
@@ -75,33 +63,8 @@ private fun eventWhenWeb(e: EventSummaryDto, today: LocalDate): String {
     } else {
         "${WEEKDAYS[sd.dayOfWeek.value - 1]} ${sd.dayOfMonth} ${MONTHS[sd.monthValue - 1]}" + if (year) " ${sd.year}" else ""
     }
-    val days = ChronoUnit.DAYS.between(today, sd)
-    val last = ed ?: sd
-    val rel = when {
-        days == 0L -> "hoy"
-        days == 1L -> "mañana"
-        days in 2..90 -> "en $days días"
-        days < 0 && !last.isBefore(today) -> "en curso"
-        else -> ""
-    }
-    return if (rel.isNotEmpty()) "$date · $rel" else date
-}
-
-/** `whenText` de la web: «Hoy, 21:00», «Mañana, 20:30», «Lun 7 dic, en 5 días», «Cancelado, era el jue 17 dic». */
-internal fun eventWhenText(e: EventSummaryDto, today: LocalDate): String {
-    val s = parseIso(e.startsAt)?.atZone(ZoneId.systemDefault()) ?: return "Sin fecha"
-    val sd = s.toLocalDate()
-    val days = ChronoUnit.DAYS.between(today, sd)
-    val base = eventWhenWeb(e, today)
-    val date = base.substringBefore(" · ")
-    if (e.status == "CANCELLED") return if (days >= 0) "Cancelado, era el $date" else cap(date)
     val time = "%02d:%02d".format(s.hour, s.minute)
-    val at = if (time != "00:00") ", $time" else ""
-    val ed = parseIso(e.endsAt)?.atZone(ZoneId.systemDefault())?.toLocalDate()
-    val multi = ed != null && ed.isAfter(sd)
-    if (days == 0L && !multi) return "Hoy$at"
-    if (days == 1L && !multi) return "Mañana$at"
-    return cap(base.replace(" · ", ", "))
+    return if (time == "00:00") date else "$date · $time"
 }
 
 /** Lugar sin repetir la ciudad de casa: «Foro Jardín Quetzal, San Andrés Cholula». */
@@ -110,152 +73,145 @@ internal fun eventPlaceText(e: EventSummaryDto): String {
     return listOfNotNull(e.venue?.trim()?.takeIf { it.isNotEmpty() }, city).joinToString(", ")
 }
 
-private fun pctLabel(v: Double) = "${v.coerceIn(0.0, 100.0).roundToInt()} %"
+/** «Sigue · en 5 días», «Sigue · hoy», «Sigue · mañana» o «En curso». */
+internal fun eventLeadLabel(startsAt: String?, endsAt: String?, today: LocalDate = LocalDate.now()): String {
+    val sd = localDateOf(startsAt) ?: return "Sigue"
+    val ed = localDateOf(endsAt) ?: sd
+    val days = ChronoUnit.DAYS.between(today, sd)
+    return when {
+        days < 0 && !ed.isBefore(today) -> "En curso"
+        days == 0L -> "Sigue · hoy"
+        days == 1L -> "Sigue · mañana"
+        days > 1 -> "Sigue · en $days días"
+        else -> "Pasó"
+    }
+}
 
-/** El show más cercano, en el mosaico de tinta (`.ev-lead`). */
-@Composable
-internal fun EventsLead(e: EventSummaryDto, progress: Double?, today: LocalDate, onOpen: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(LeadInk)
-            .padding(16.dp),
-    ) {
-        Text(eventWhenText(e, today), color = LeadMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium))
-        Spacer(Modifier.height(4.dp))
-        Text(
-            e.name,
-            color = Color.White,
-            style = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
-        )
-        eventPlaceText(e).takeIf { it.isNotEmpty() }?.let {
-            Spacer(Modifier.height(4.dp))
-            Text(it, color = LeadMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
+/** Avance de formatos de un evento: cuántos están listos de cuántos y su barra. */
+internal class FormatsInfo(val total: Int, val ready: Int, val avg: Double) {
+    val hasBar: Boolean get() = total > 0 || avg > 0.0
+    val fraction: Float get() = if (total > 0 && ready >= 0) ready.toFloat() / total else (avg / 100.0).toFloat()
+    val label: String
+        get() = when {
+            total > 0 && ready >= 0 -> "Formatos $ready de $total"
+            avg > 0.0 -> "Formatos ${avg.roundToInt()} %"
+            total > 0 -> if (total == 1) "1 formato" else "$total formatos"
+            else -> "Sin formatos todavía"
         }
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row {
-                    Text("Avance de formatos", color = LeadMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp), modifier = Modifier.weight(1f))
-                    if (progress != null) {
-                        Text(pctLabel(progress), color = Color.White, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR))
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(LeadTrack)) {
-                    val f = ((progress ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
-                    if (f > 0f) Box(Modifier.fillMaxWidth(f).height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color.White))
-                }
+}
+
+/**
+ * Del resumen del Inicio (`analytics/overview`): formatos totales y los que faltan o están en revisión; «listos» es
+ * lo que queda. Con el API viejo (sin `checklistCount`) se cae al avance en porcentaje y al conteo del evento.
+ */
+internal fun formatsOf(o: OverviewEventDto?, summary: EventSummaryDto?): FormatsInfo {
+    val avg = o?.avgProgress ?: 0.0
+    if (o != null && o.checklistCount > 0) {
+        return FormatsInfo(o.checklistCount, (o.checklistCount - o.todoChecklists - o.reviewChecklists).coerceAtLeast(0), avg)
+    }
+    return FormatsInfo(summary?.counts?.checklists ?: 0, -1, avg)
+}
+
+/** Línea de avance: la barra del color de Eventos y «Formatos 3 de 8»; sin formatos, solo el texto (sin barra al 0 %). */
+@Composable
+internal fun FormatsLine(info: FormatsInfo, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (info.hasBar) {
+            ArtaProgressBar(info.fraction, ModuleTint.Eventos, Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            info.label,
+            color = ArtaColors.Muted,
+            style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontFeatureSettings = TABULAR),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (info.hasBar) Modifier else Modifier.weight(1f),
+        )
+    }
+}
+
+/** El póster busca su imagen en la cartelera la primera vez que se pinta una lista de eventos. */
+@Composable
+internal fun LoadEventPosters() {
+    LaunchedEffect(Unit) { EventPosters.ensureLoaded() }
+}
+
+/** Un evento de la lista: póster, nombre, fecha y lugar en una línea, avance de formatos y etiquetas. */
+@Composable
+internal fun EventCardRow(
+    e: EventSummaryDto,
+    formats: FormatsInfo?,
+    ordersToAuthorize: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EventPoster(e.name)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                e.name,
+                color = ArtaColors.Text,
+                style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val place = eventPlaceText(e)
+            Text(
+                listOfNotNull(eventStamp(e.startsAt, e.endsAt), place.takeIf { it.isNotEmpty() }).joinToString(" · "),
+                color = ArtaColors.Muted,
+                style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = TABULAR),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (formats != null && e.status != "CANCELLED") {
+                Spacer(Modifier.height(4.dp))
+                FormatsLine(formats)
             }
-            Spacer(Modifier.width(16.dp))
-            Box(
-                Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.White)
-                    .clickable(role = Role.Button, onClick = onOpen)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("Abrir evento", color = LeadInk, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(vertical = 12.dp))
+            val status = eventStatusLabel(e.status)
+            if (ordersToAuthorize > 0 || status != null) {
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (ordersToAuthorize > 0) {
+                        ArtaTag(if (ordersToAuthorize == 1) "1 orden por autorizar" else "$ordersToAuthorize órdenes por autorizar", TagTone.Warn)
+                    }
+                    if (status != null) ArtaTag(status, if (e.status == "CANCELLED") TagTone.Late else TagTone.Neutral)
+                }
             }
         }
     }
 }
 
-/** Un grupo del mosaico blanco (`.ev-listtile`): título opcional y renglones con línea fina entre ellos. */
+/** Un grupo de eventos en su tarjeta blanca, con un filete fino entre ellos. */
 @Composable
-internal fun EventsListCard(
-    title: String?,
-    groups: List<Pair<String?, List<EventSummaryDto>>>,
-    progress: Map<String, Double>,
-    showProgress: Boolean,
-    today: LocalDate,
+internal fun EventsGroupCard(
+    events: List<EventSummaryDto>,
+    formats: Map<String, OverviewEventDto>,
+    ordersByEvent: Map<String, Int>,
+    showFormats: Boolean,
     onOpen: (EventSummaryDto) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(ArtaColors.BgElev)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        title?.let {
-            Text(
-                it,
-                color = RowSecondary,
-                style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+    FlatCard(modifier.padding(horizontal = 16.dp)) {
+        events.forEachIndexed { i, e ->
+            if (i > 0) HorizontalDivider(color = LocalArtaTokens.current.line, modifier = Modifier.padding(horizontal = 12.dp))
+            EventCardRow(
+                e = e,
+                formats = if (showFormats) formatsOf(formats[e.id], e) else null,
+                ordersToAuthorize = ordersByEvent[e.id] ?: 0,
+                onClick = { onOpen(e) },
             )
         }
-        groups.forEachIndexed { gi, (groupTitle, rows) ->
-            groupTitle?.let {
-                Text(it, color = RowSecondary, style = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(top = 12.dp))
-            }
-            rows.forEachIndexed { i, e ->
-                if (i > 0 || (gi > 0 && groupTitle == null)) HorizontalDivider(color = ArtaColors.Line, modifier = Modifier.padding(start = 52.dp))
-                EventsListRow(e, progress[e.id]?.takeIf { showProgress && e.status != "CANCELLED" }, today) { onOpen(e) }
-            }
-        }
     }
 }
 
+/** El tono de acento de Eventos como texto (enlaces de la tarjeta, día elegido del calendario). */
 @Composable
-private fun EventsListRow(e: EventSummaryDto, progress: Double?, today: LocalDate, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val start = localDateOf(e.startsAt)
-        Column(
-            Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(DateFill),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            if (start != null) {
-                Text("${start.dayOfMonth}", color = ArtaColors.Text, style = TextStyle(fontSize = 16.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR))
-                Text(MONTHS[start.monthValue - 1], color = RowSecondary, style = TextStyle(fontSize = 13.sp, lineHeight = 13.sp))
-            } else {
-                Text("—", color = RowSecondary, style = TextStyle(fontSize = 13.sp, lineHeight = 13.sp))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(e.name, color = ArtaColors.Text, style = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(eventWhenText(e, today), color = ArtaColors.Text, style = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = TABULAR), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (progress != null) {
-            Spacer(Modifier.width(8.dp))
-            Text(pctLabel(progress), color = RowSecondary, style = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = TABULAR))
-        }
-        eventStatusLabel(e.status)?.let {
-            Spacer(Modifier.width(8.dp))
-            Pill(it, if (e.status == "CANCELLED") ArtaColors.Danger else ArtaColors.Muted)
-        }
-    }
-}
-
-/** La lupa redonda de 44 junto al segmentado (`.ev-tools__lupa`): abre y cierra el buscador. */
-@Composable
-internal fun SearchToggle(open: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(ArtaColors.BgElev)
-            .clickable(role = Role.Button, onClickLabel = if (open) "Cerrar búsqueda" else "Buscar evento", onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(if (open) Icons.Default.Close else Icons.Default.Search, contentDescription = if (open) "Cerrar búsqueda" else "Buscar evento", tint = ArtaColors.Text, modifier = Modifier.size(20.dp))
-    }
-}
+internal fun eventsAccentText() = ModuleTint.Eventos.asText()

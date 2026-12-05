@@ -1,0 +1,508 @@
+package com.artaproducciones.ops.ui.theme
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.artaproducciones.ops.data.api.ApiClient
+import com.artaproducciones.ops.data.api.ModulesClient
+import com.artaproducciones.ops.ui.more.moduleColor
+import java.text.Normalizer
+
+/*
+ * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): las piezas de Material 3 que comparten Inicio, Eventos,
+ * Tareas, Chat, Conversación, Avisos, Perfil y Todo. Una sola forma de barra superior, botón flotante, chips con
+ * palomita, buscador redondo, tarjeta, etiqueta de estado y botones, cada una en el color de su módulo.
+ */
+
+/**
+ * Color de cada módulo. El mapa vive en `moduleColor(path)` (Más › Todo); aquí solo se nombran los que usan las
+ * pantallas, para no repetir rutas ni valores.
+ */
+object ModuleTint {
+    val Inicio: Color get() = moduleColor("/dashboard")
+    val Eventos: Color get() = moduleColor("/events")
+    val Tareas: Color get() = moduleColor("/tasks")
+    val Chat: Color get() = moduleColor("/chat")
+    val Ordenes: Color get() = moduleColor("/purchase-orders")
+    val Finanzas: Color get() = moduleColor("/finanzas")
+    val Calendario: Color get() = moduleColor("/calendar")
+    val Ubicacion: Color get() = moduleColor("/ubicacion")
+    val Carpetas: Color get() = moduleColor("/folders")
+
+    /** «Todo» no es un módulo: grafito neutro (la píldora de la barra sale gris). */
+    val Todo = Color(0xFF3C4043)
+}
+
+// ─── Contraste ──────────────────────────────────────────────────────────────
+
+private fun contrastOf(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return maxOf(la, lb) / minOf(la, lb)
+}
+
+/**
+ * El color del módulo como relleno con texto blanco encima (botón, botón flotante, globo): si el color pleno no da 4.5:1
+ * con el blanco, se oscurece lo mínimo (el verde de Finanzas y el verde azulado del Chat quedaban en 4.2–4.3).
+ */
+fun Color.solid(min: Float = 4.5f): Color {
+    var c = this
+    var i = 0
+    while (contrastOf(Color.White, c) < min && i < 24) {
+        c = lerp(c, Color.Black, 0.04f)
+        i++
+    }
+    return c
+}
+
+/**
+ * El color del módulo como texto sobre [background]: en fondo claro se oscurece y en fondo oscuro (Auditorio) se aclara,
+ * lo mínimo para llegar a [min]:1.
+ */
+fun Color.asTextOn(background: Color, min: Float = 4.5f): Color {
+    var c = this
+    val toward = if (background.luminance() > 0.5f) Color.Black else Color.White
+    var i = 0
+    while (contrastOf(c, background) < min && i < 24) {
+        c = lerp(c, toward, 0.05f)
+        i++
+    }
+    return c
+}
+
+/** El color del módulo como texto legible sobre las tarjetas de la entidad activa. */
+@Composable
+@ReadOnlyComposable
+fun Color.asText(): Color = asTextOn(LocalArtaTokens.current.surface)
+
+/** Velo del color del módulo sobre [over] (por omisión la superficie): chip elegido, píldora de la barra, buscador. */
+@Composable
+@ReadOnlyComposable
+fun Color.tinted(amount: Float, over: Color = LocalArtaTokens.current.surface): Color = copy(alpha = amount).compositeOver(over)
+
+// ─── Barra superior ─────────────────────────────────────────────────────────
+
+/**
+ * `TopAppBar` de Material 3 con el título a 22 sp (como la maqueta) y, debajo, una línea de resumen opcional. Todas las
+ * pestañas la usan, así los títulos quedan a la misma altura. [titleContent] reemplaza el texto (Inicio pone la marca).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ArtaTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val t = LocalArtaTokens.current
+    Column(modifier.fillMaxWidth()) {
+        TopAppBar(
+            title = {
+                if (titleContent != null) {
+                    titleContent()
+                } else {
+                    Text(title, style = ArtaType.ScreenTitle, color = t.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                }
+            },
+            navigationIcon = {
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
+            },
+            actions = actions,
+            // Las pestañas viven dentro de un Scaffold que ya libra la barra de estado.
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+                titleContentColor = t.text,
+                navigationIconContentColor = t.text,
+                actionIconContentColor = t.text,
+            ),
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+                color = t.secondary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            )
+        }
+    }
+}
+
+// ─── Botón flotante ─────────────────────────────────────────────────────────
+
+/** Botón flotante extendido en el color del módulo («Nuevo evento», «Nueva tarea», «Nuevo chat»). */
+@Composable
+fun ArtaFab(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = Icons.Filled.Add,
+    expanded: Boolean = true,
+) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        expanded = expanded,
+        containerColor = color.solid(),
+        contentColor = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp, pressedElevation = 8.dp),
+        icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp)) },
+        text = { Text(label, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1) },
+    )
+}
+
+// ─── Chips con palomita ─────────────────────────────────────────────────────
+
+/**
+ * `FilterChip` de Material 3: el elegido lleva palomita y el velo del color del módulo; los demás, borde de 3:1.
+ * (Reemplaza al segmentado estilo iOS.)
+ */
+@Composable
+fun ArtaFilterChip(label: String, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val t = LocalArtaTokens.current
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        label = { Text(label, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1) },
+        leadingIcon = if (selected) {
+            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(8.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            labelColor = t.text,
+            iconColor = t.text,
+            selectedContainerColor = color.tinted(if (t.isDark) 0.30f else 0.16f),
+            selectedLabelColor = t.text,
+            selectedLeadingIconColor = t.text,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = t.lineStrong,
+            selectedBorderColor = Color.Transparent,
+        ),
+    )
+}
+
+// ─── Buscador ───────────────────────────────────────────────────────────────
+
+/** Buscador redondo de 52 dp con el tinte del módulo (tipo `SearchBar` de Material 3). */
+@Composable
+fun ArtaSearchBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    leading: @Composable (() -> Unit)? = null,
+) {
+    val t = LocalArtaTokens.current
+    val base = if (t.isDark) t.fill else Color(0xFFEFEDF1)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(color.tinted(if (t.isDark) 0.16f else 0.09f, base))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) leading() else Icon(Icons.Filled.Search, contentDescription = null, tint = t.secondary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(placeholder, style = TextStyle(fontSize = 16.sp, lineHeight = 22.sp), color = t.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, color = t.text, fontFamily = Inter),
+                cursorBrush = SolidColor(color.asText()),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = "Borrar búsqueda", tint = t.secondary, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+// ─── Tarjeta, etiqueta, ícono, botones ──────────────────────────────────────
+
+/** Tarjeta plana de la maqueta: superficie de la entidad con esquinas de 16, sin sombra ni borde. */
+@Composable
+fun FlatCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val t = LocalArtaTokens.current
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(t.surface)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+    ) { content() }
+}
+
+/** Rótulo de sección de la maqueta («Hoy», «Esta semana»): 14 sp, color secundario. */
+@Composable
+fun ArtaSectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+        color = LocalArtaTokens.current.secondary,
+        modifier = modifier.padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).semantics { heading() },
+    )
+}
+
+/** Tono de una etiqueta de estado: rojo (vence o venció), ámbar (espera algo), gris (fecha, dato). */
+enum class TagTone { Late, Warn, Neutral }
+
+/** Etiqueta de estado en palabras (maqueta: `tagD`, `tagW`, `tagG`): 12 sp semibold, esquinas de 6. */
+@Composable
+fun ArtaTag(text: String, tone: TagTone, modifier: Modifier = Modifier) {
+    val t = LocalArtaTokens.current
+    val (bg, fg) = if (t.isDark) {
+        when (tone) {
+            TagTone.Late -> Color(0x33FF6961) to Color(0xFFFF9C96)
+            TagTone.Warn -> Color(0x33FF9F0A) to Color(0xFFFFB547)
+            TagTone.Neutral -> Color(0x1FFFFFFF) to Color(0xFFC2C2C8)
+        }
+    } else {
+        when (tone) {
+            TagTone.Late -> Color(0xFFFDECEA) to Color(0xFFC62828)
+            TagTone.Warn -> Color(0xFFFFF4E5) to Color(0xFF9A4A00)
+            TagTone.Neutral -> Color(0xFFEEF1F6) to Color(0xFF3C4A5E)
+        }
+    }
+    Text(
+        text,
+        color = fg,
+        style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** Cuadro de color del módulo con su ícono blanco (filas de «Te toca a ti», avisos, canales del chat). */
+@Composable
+fun ArtaIconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 40.dp, corner: Dp = 11.dp, iconSize: Dp = size * 0.55f) {
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(corner)).background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(iconSize))
+    }
+}
+
+/**
+ * Botón de acción en píldora de 40 dp (maqueta): el principal lleva el color del módulo y un verbo claro («Autorizar»,
+ * «Aprobar», «Abrir tarea»); el secundario («Ver») va con borde de 3:1.
+ */
+@Composable
+fun ArtaActionButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color? = null, enabled: Boolean = true) {
+    val t = LocalArtaTokens.current
+    val shape = RoundedCornerShape(20.dp)
+    val padding = PaddingValues(horizontal = 18.dp)
+    val labelStyle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+    if (color != null) {
+        androidx.compose.material3.Button(
+            onClick = onClick,
+            modifier = modifier.height(40.dp),
+            enabled = enabled,
+            shape = shape,
+            contentPadding = padding,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = color.solid(),
+                contentColor = Color.White,
+                disabledContainerColor = t.fill,
+                disabledContentColor = t.tertiary,
+            ),
+        ) { Text(label, style = labelStyle, maxLines = 1) }
+    } else {
+        androidx.compose.material3.OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(40.dp),
+            enabled = enabled,
+            shape = shape,
+            contentPadding = padding,
+            border = BorderStroke(1.dp, t.lineStrong),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = t.text),
+        ) { Text(label, style = labelStyle, maxLines = 1) }
+    }
+}
+
+/** Barra de avance de la maqueta: pista de 6 dp y relleno del color del módulo. Sin avance no se dibuja el relleno. */
+@Composable
+fun ArtaProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+    val t = LocalArtaTokens.current
+    val track = if (t.isDark) t.fill else Color(0xFFE3E1DC)
+    Box(modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(track)) {
+        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction.coerceIn(0.04f, 1f)).height(6.dp).clip(RoundedCornerShape(6.dp)).background(color))
+    }
+}
+
+// ─── Póster del evento ──────────────────────────────────────────────────────
+
+/**
+ * Pósters de la cartelera pública (`studio/public/shows`) por nombre: el evento del panel no trae imagen propia en el
+ * API, así que si un show publicado se llama igual (sin acentos ni mayúsculas) se usa su póster; si no, un bloque de
+ * color con el nombre (nunca un hueco).
+ */
+object EventPosters {
+    private var byName by mutableStateOf<Map<String, String>>(emptyMap())
+    private var loaded = false
+
+    private fun key(name: String): String =
+        Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().filter { it.isLetterOrDigit() }
+
+    suspend fun ensureLoaded() {
+        if (loaded) return
+        loaded = true
+        runCatching { ModulesClient.api.publicShows() }
+            .onSuccess { shows ->
+                byName = (shows.upcoming + shows.past)
+                    .mapNotNull { s -> s.coverUrl?.takeIf { it.isNotBlank() }?.let { key(s.title) to ApiClient.resolveUrl(it) } }
+                    .toMap()
+            }
+            .onFailure { loaded = false }
+    }
+
+    fun urlFor(eventName: String): String? = byName[key(eventName)]
+}
+
+private class PosterPalette(val from: Color, val to: Color, val ink: Color)
+
+private val POSTER_PALETTES = listOf(
+    PosterPalette(Color(0xFF5B2C0E), Color(0xFF1A0F08), Color(0xFFF6D8A8)),
+    PosterPalette(Color(0xFF0F3A2A), Color(0xFF06140F), Color(0xFFBFE8CF)),
+    PosterPalette(Color(0xFF1D2B5B), Color(0xFF090D1D), Color(0xFFC5D0FF)),
+    PosterPalette(Color(0xFF4A1B5C), Color(0xFF17061E), Color(0xFFE8C8F5)),
+    PosterPalette(Color(0xFF5C1B2E), Color(0xFF1E060C), Color(0xFFF5C8D2)),
+    PosterPalette(Color(0xFF1B4A5C), Color(0xFF061A1E), Color(0xFFC8E6F5)),
+)
+
+/** Póster vertical del evento: la imagen si existe y, si no, un bloque de color con el nombre abajo a la izquierda. */
+@Composable
+fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, height: Dp = 76.dp) {
+    val url = EventPosters.urlFor(name)
+    val shape = RoundedCornerShape(10.dp)
+    if (url != null) {
+        AsyncImage(
+            model = url,
+            contentDescription = "Póster de $name",
+            contentScale = ContentScale.Crop,
+            modifier = modifier.size(width, height).clip(shape),
+        )
+        return
+    }
+    val palette = POSTER_PALETTES[(name.sumOf { it.code } % POSTER_PALETTES.size)]
+    Box(
+        modifier
+            .size(width, height)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(palette.from, palette.to))),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Text(
+            name,
+            color = palette.ink,
+            style = TextStyle(fontSize = if (width >= 70.dp) 11.sp else 10.sp, lineHeight = if (width >= 70.dp) 13.sp else 12.sp, fontWeight = FontWeight.Bold),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 7.dp, end = 5.dp, bottom = 7.dp),
+        )
+    }
+}
+
+/** Fila horizontal de acciones (los botones de una tarjeta): separadas 8 dp. */
+@Composable
+fun ArtaActionRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
+/** Globo redondo con una cuenta (no leídos del chat) en el color del módulo; crece con «99+». */
+@Composable
+fun ArtaCircleBadge(text: String, color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp).clip(CircleShape).background(color.solid()).padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Color.White, style = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = TABULAR), maxLines = 1)
+    }
+}

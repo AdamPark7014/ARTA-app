@@ -50,6 +50,8 @@ import com.artaproducciones.ops.ui.modules.PhaseSwap
 import com.artaproducciones.ops.ui.modules.listPhase
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.ui.theme.FlatCard
+import androidx.compose.foundation.layout.Box
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.StatusPill
 import com.artaproducciones.ops.ui.theme.Tone
@@ -139,8 +141,11 @@ internal fun SentNotices(now: Instant, openLink: (DeepLink) -> Unit) {
                                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 2.dp),
                                 )
                             }
-                            itemsIndexed(sent, contentType = { _, _ -> "sent" }) { index, row ->
-                                SentRow(row, now, divider = index < sent.lastIndex, openLink = openLink)
+                            // Revisión 05-12-2026: la misma tarjeta blanca de la maqueta que en los demás filtros.
+                            itemsIndexed(sent, contentType = { _, _ -> "sent" }) { _, row ->
+                                Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                                    FlatCard { SentRow(row, now, divider = false, openLink = openLink) }
+                                }
                             }
                         }
                     }

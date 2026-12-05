@@ -60,7 +60,14 @@ import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
-import com.artaproducciones.ops.ui.theme.SegmentedControl
+import com.artaproducciones.ops.ui.theme.ArtaFab
+import com.artaproducciones.ops.ui.theme.ArtaFilterChip
+import com.artaproducciones.ops.ui.theme.ArtaSearchBar
+import com.artaproducciones.ops.ui.theme.ArtaTopBar
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.skeleton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import com.artaproducciones.ops.ui.theme.artaFilterChipBorder
 import com.artaproducciones.ops.ui.theme.artaFilterChipColors
 import java.time.LocalDate
@@ -149,13 +156,46 @@ internal fun groupByDue(tasks: List<TaskDto>, today: LocalDate): List<Pair<DueBu
         .toSortedMap(compareBy { it.ordinal })
         .map { (bucket, list) -> bucket to list.sortedBy { it.dueAt ?: "9999" } }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * Los chips de la maqueta (Android): Mías · Las que pedí · Todas (solo quien ve al equipo) · Vencidas · Por aprobar ·
+ * Bloqueadas · Hechas. Cada uno fija la vista y el filtro de siempre ([TaskView] y [StatusFilter]); «Todos los
+ * estados» ya no tiene chip (queda para las ligas `?filtro=todas`, que muestran la vista elegida con «Mías» marcado).
+ */
+private enum class TaskChip(val label: String) {
+    MINE("Mías"),
+    REQUESTED("Las que pedí"),
+    TEAM("Todas"),
+    OVERDUE("Vencidas"),
+    REVIEW("Por aprobar"),
+    BLOCKED("Bloqueadas"),
+    DONE("Hechas"),
+}
+
+private fun TaskChip.isSelected(view: TaskView, filter: StatusFilter): Boolean {
+    val openLike = filter == StatusFilter.OPEN || filter == StatusFilter.ALL
+    return when (this) {
+        TaskChip.MINE -> view == TaskView.MINE && openLike
+        TaskChip.REQUESTED -> view == TaskView.REQUESTED && openLike
+        TaskChip.TEAM -> view == TaskView.TEAM && openLike
+        TaskChip.OVERDUE -> filter == StatusFilter.OVERDUE
+        TaskChip.REVIEW -> filter == StatusFilter.REVIEW
+        TaskChip.BLOCKED -> filter == StatusFilter.BLOCKED
+        TaskChip.DONE -> filter == StatusFilter.DONE
+    }
+}
+
+/**
+ * Tareas con la barra superior de Material 3, chips con palomita, secciones «Hoy» / «Esta semana», estado en palabras y
+ * el botón flotante «Nueva tarea» (revisión 05-12-2026, maqueta aprobada).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(nav: ModuleNav) {
     var perms by remember { mutableStateOf(ModulesStore.perms) }
     var view by rememberSaveable { mutableStateOf(TaskView.MINE) }
     var filter by rememberSaveable { mutableStateOf(StatusFilter.OPEN) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var rows by remember { mutableStateOf(ModulesStore.taskLists[view.key]) }
     var shownView by remember { mutableStateOf(view) }
     var refreshing by remember { mutableStateOf(false) }
@@ -210,19 +250,80 @@ fun TasksScreen(nav: ModuleNav) {
         }
     }
 
-    val views = remember(perms) { TaskView.entries.filter { it != TaskView.TEAM || perms?.canSeeTeamTasks == true } }
+    val chips = remember(perms) { TaskChip.entries.filter { it != TaskChip.TEAM || perms?.canSeeTeamTasks == true } }
     val groups = remember(rows, filter, query) {
         groupByDue(rows.orEmpty().filter { filter.matches(it, today) && it.matchesQuery(query) }, today)
     }
     val overdueCount = remember(rows) { rows.orEmpty().count { it.isOverdue(today) } }
     val reviewCount = remember(rows) { rows.orEmpty().count { it.status == "PENDING_APPROVAL" } }
+    // «4 abiertas · 1 vence hoy»: sobre la vista elegida, sin filtrar.
+    val subtitle = rows?.let { list ->
+        val open = list.count { it.status != "DONE" }
+        val dueToday = list.count { it.status != "DONE" && it.bucket(today) == DueBucket.TODAY }
+        when {
+            open == 0 -> "Sin tareas abiertas"
+            else -> listOfNotNull(
+                if (open == 1) "1 abierta" else "$open abiertas",
+                when {
+                    overdueCount > 0 -> if (overdueCount == 1) "1 vencida" else "$overdueCount vencidas"
+                    dueToday > 0 -> if (dueToday == 1) "1 vence hoy" else "$dueToday vencen hoy"
+                    else -> null
+                },
+            ).joinToString(" · ")
+        }
+    }
+    val canCreate = perms?.canCreateTasks != false
     val listState = rememberLazyListState()
     // El botón se encoge al bajar: deja ver lo último de la lista.
     val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    val accent = ModuleTint.Tareas
+    // Mostrar al lado de cada tarea quién la tiene solo cuando no son las mías.
+    val showAssignee = view != TaskView.MINE
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ScreenTitle("Tareas")
+            ArtaTopBar(
+                title = "Tareas",
+                subtitle = subtitle,
+                actions = {
+                    IconButton(onClick = {
+                        if (searchOpen || query.isNotBlank()) {
+                            query = ""
+                            searchOpen = false
+                        } else {
+                            searchOpen = true
+                        }
+                    }) {
+                        if (searchOpen || query.isNotBlank()) Icon(Icons.Default.Close, contentDescription = "Cerrar búsqueda")
+                        else Icon(Icons.Default.Search, contentDescription = "Buscar tarea o persona")
+                    }
+                },
+            )
+            ChipRow(Modifier.padding(bottom = 4.dp)) {
+                items(chips) { chip ->
+                    val label = when {
+                        chip == TaskChip.OVERDUE && overdueCount > 0 -> "${chip.label} $overdueCount"
+                        chip == TaskChip.REVIEW && reviewCount > 0 -> "${chip.label} $reviewCount"
+                        else -> chip.label
+                    }
+                    ArtaFilterChip(
+                        label = label,
+                        selected = chip.isSelected(view, filter),
+                        color = accent,
+                        onClick = {
+                            when (chip) {
+                                TaskChip.MINE -> { view = TaskView.MINE; filter = StatusFilter.OPEN }
+                                TaskChip.REQUESTED -> { view = TaskView.REQUESTED; filter = StatusFilter.OPEN }
+                                TaskChip.TEAM -> { view = TaskView.TEAM; filter = StatusFilter.OPEN }
+                                TaskChip.OVERDUE -> filter = StatusFilter.OVERDUE
+                                TaskChip.REVIEW -> filter = StatusFilter.REVIEW
+                                TaskChip.BLOCKED -> filter = StatusFilter.BLOCKED
+                                TaskChip.DONE -> filter = StatusFilter.DONE
+                            }
+                        },
+                    )
+                }
+            }
             PullToRefreshBox(
                 isRefreshing = refreshing,
                 onRefresh = {
@@ -234,34 +335,28 @@ fun TasksScreen(nav: ModuleNav) {
                 PhaseSwap(listPhase(rows != null, error)) { phase ->
                     when (phase) {
                         ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
-                        ListPhase.Loading -> SkeletonList()
+                        ListPhase.Loading -> SkeletonCards(4, leading = { Box(Modifier.size(24.dp).skeleton(CircleShape)) })
                         ListPhase.Ready -> LazyColumn(
                             Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),
                             state = listState,
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
+                            contentPadding = PaddingValues(top = 0.dp, bottom = 104.dp),
                         ) {
+                            if (searchOpen || query.isNotBlank()) {
+                                item(key = "search") {
+                                    ArtaSearchBar(
+                                        value = query,
+                                        onValueChange = { query = it },
+                                        placeholder = "Buscar tarea o persona",
+                                        color = accent,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    )
+                                }
+                            }
                             error?.let { msg -> item(key = "error") { InlineError(msg) { tick++ } } }
-                            // «Nueva tarea: escribe qué hay que hacer» y el mosaico de tinta, como arriba de la web.
-                            if (perms?.canCreateTasks != false) {
-                                item(key = "quick") { TaskQuickAdd { creating = true } }
-                            }
-                            // Sin el mosaico «Para hoy / N»: repetía la cabecera del grupo y los filtros (revisión 05-12-2026).
-                            // El mosaico blanco de controles de la web: segmentado, búsqueda y filtros con su cuenta.
-                            item(key = "controls") {
-                                TaskControlsCard(
-                                    views = views.map { it.label },
-                                    selectedView = views.indexOf(view).coerceAtLeast(0),
-                                    onView = { view = views[it] },
-                                    query = query,
-                                    onQuery = { query = it },
-                                    filters = StatusFilter.entries.map { f -> Triple(f.label, rows.orEmpty().count { f.matches(it, today) }, f == StatusFilter.OVERDUE) },
-                                    selectedFilter = filter.ordinal,
-                                    onFilter = { filter = StatusFilter.entries[it] },
-                                )
-                            }
                             if (groups.isEmpty()) {
                                 item(key = "empty") {
-                                    val filtered = query.isNotBlank() || filter != StatusFilter.OPEN
+                                    val filtered = query.isNotBlank() || (filter != StatusFilter.OPEN && filter != StatusFilter.ALL)
+                                    val create = if (canCreate) ("Nueva tarea" to { creating = true }) else null
                                     when {
                                         filtered -> EmptyState(
                                             "Nada coincide",
@@ -273,16 +368,24 @@ fun TasksScreen(nav: ModuleNav) {
                                             },
                                             icon = Icons.Default.Search,
                                         )
-                                        view == TaskView.MINE -> EmptyState("No tienes tareas pendientes", "Cuando alguien te asigne algo aparecerá aquí.", icon = Icons.Outlined.TaskAlt)
-                                        view == TaskView.REQUESTED -> EmptyState("No has pedido tareas", "Crea una con «Nueva tarea» y asígnala a una o varias personas.", icon = Icons.Outlined.TaskAlt)
+                                        view == TaskView.MINE -> EmptyState("No tienes tareas pendientes", "Cuando alguien te asigne algo aparecerá aquí.", actionLabel = create?.first, onAction = create?.second, icon = Icons.Outlined.TaskAlt)
+                                        view == TaskView.REQUESTED -> EmptyState("No has pedido tareas", "Crea una con «Nueva tarea» y asígnala a una o varias personas.", actionLabel = create?.first, onAction = create?.second, icon = Icons.Outlined.TaskAlt)
                                         else -> EmptyState("Sin tareas pendientes", "El equipo está al día.", icon = Icons.Outlined.TaskAlt)
                                     }
                                 }
                             }
-                            // Cada grupo en su mosaico blanco con renglones, como `.tk-group` de la web.
+                            // Cada grupo con su rótulo («Hoy», «Esta semana») y sus tareas en una tarjeta blanca.
                             groups.forEach { (bucket, tasks) ->
                                 item(key = "g-${bucket.name}") {
-                                    TaskGroupCard(bucket, tasks, today, Modifier.animateItem()) { nav.openTask(it.id) }
+                                    TaskGroupBlock(
+                                        bucket = bucket,
+                                        tasks = tasks,
+                                        today = today,
+                                        showAssignee = showAssignee,
+                                        canReview = { t -> perms?.canReviewTask(t) == true },
+                                        modifier = Modifier.animateItem(),
+                                        onOpen = { nav.openTask(it.id) },
+                                    )
                                 }
                             }
                         }
@@ -291,6 +394,15 @@ fun TasksScreen(nav: ModuleNav) {
             }
         }
 
+        if (canCreate && error == null && rows != null) {
+            ArtaFab(
+                label = "Nueva tarea",
+                color = accent,
+                expanded = atTop,
+                onClick = { creating = true },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+            )
+        }
     }
 
     if (creating) {

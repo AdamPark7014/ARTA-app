@@ -124,7 +124,12 @@ import com.artaproducciones.ops.ui.demo.DEMO_WEB_TITLE
 import com.artaproducciones.ops.ui.modules.ModuleNav
 import com.artaproducciones.ops.ui.modules.toast
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
+import com.artaproducciones.ops.ui.theme.ArtaTopBar
 import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.ui.theme.FlatCard
+import com.artaproducciones.ops.ui.modules.ModulesStore
+import androidx.compose.ui.semantics.contentDescription
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.TextButton
 import kotlinx.coroutines.Dispatchers
@@ -339,10 +344,6 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
     val entity = ActiveEntity.current.key
     val modules = remember(user, entity) { WebModules.visibleFor(user, entity, includeNative = true) }
-    val visibleGroups = remember(modules) {
-        modules.filter { !it.hidden }.groupBy { it.group }.toList()
-            .sortedBy { (g, _) -> WebModules.GROUP_ORDER.indexOf(g).let { if (it < 0) 99 else it } }
-    }
     val hiddenModules = remember(modules) { modules.filter { it.hidden } }
     var showMore by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
@@ -369,10 +370,26 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
         }
     }
 
-    // El contenido se desvanece al pasar bajo la barra de estado en vez de cortarse en seco.
+    // Revisión 05-12-2026 (maqueta de Android aprobada): barra superior de Material 3 con «Todo», tu perfil en una fila y las
+    // secciones Dinero / Eventos / Equipo y sitio con mosaicos de color. Sin Inicio, Eventos, Tareas ni Chat: ya están en la barra.
     val listState = rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize().fadingEdges(listState, start = 20.dp, end = 28.dp), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { ProfileHeader(user, onClick = { nav.openProfile(user.id) }) }
+    // Lo que espera mi autorización (lo último cargado por Inicio o Aprobaciones): el globo rojo de Órdenes.
+    val poBadge = remember(modules) {
+        val a = ModulesStore.approvals
+        val p = ModulesStore.perms
+        if (a != null && p != null) a.toAuthorize(p).size else 0
+    }
+    val todoGroups = remember(modules) {
+        modules.filter { !it.hidden && !isInTabBar(it) }
+            .groupBy(::todoGroupOf)
+            .toList()
+            .sortedBy { (g, _) -> TODO_GROUP_ORDER.indexOf(g) }
+    }
+    Column(Modifier.fillMaxSize()) {
+    ArtaTopBar("Todo")
+    // El contenido se desvanece al pasar bajo la barra de estado en vez de cortarse en seco.
+    LazyColumn(Modifier.weight(1f).fadingEdges(listState, start = 20.dp, end = 28.dp), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
+        item(key = "profile") { ProfileHeader(user, onClick = { nav.openProfile(user.id) }) }
 
         // Solo híbridos: el mismo cambio que el doble toque en Inicio.
         if (ActiveEntity.isHybrid) {
@@ -391,13 +408,12 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
 
         // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción… hay que buscar las
         // cosas»): cada módulo a un toque, con su color, en rejilla de cuatro como la pantalla de inicio del teléfono.
-        // Mismo orden y grupos que `todo/page.tsx` de la web.
-        visibleGroups.forEach { (group, items) ->
+        todoGroups.forEach { (group, items) ->
             item(key = "h-$group") { SectionLabel(group) }
             item(key = "g-$group") {
                 MoreCard {
                     Box(Modifier.padding(vertical = 12.dp)) {
-                        LauncherGrid(items, badges = mapOf("/chat" to chatUnread)) { module -> nav.openWeb(module.path, module.label) }
+                        LauncherGrid(items, badges = mapOf("/purchase-orders" to poBadge)) { module -> nav.openWeb(module.path, module.label) }
                     }
                 }
             }
@@ -557,6 +573,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
             )
         }
     }
+    }
 
     if (confirmLogout) {
         AlertDialog(
@@ -629,12 +646,41 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     }
 }
 
+/** Secciones de «Todo» (maqueta aprobada): Dinero, Eventos y Equipo y sitio. */
+private val TODO_GROUP_ORDER = listOf("Dinero", "Eventos", "Equipo y sitio")
+
+/** Lo que ya es pestaña de la barra inferior (Inicio, Eventos, Tareas, Chat) no se repite en «Todo» ni en Inicio. */
+internal fun isInTabBar(m: WebModule): Boolean {
+    val base = m.path.substringBefore('?')
+    return base == "/dashboard" || base == "/chat" || base == "/tasks" || base == "/events" || base == "/events/new"
+}
+
+/**
+ * Los módulos de Inicio (maqueta): los mismos de todos los días que da `WebModules.launcherFor` (sin Inicio, «Nuevo evento»
+ * ni «Eventos pasados») pero sin los que ya son pestaña de la barra inferior (Chat, Eventos y Tareas). Se arma desde la
+ * lista completa para que el tope de 8 se cuente después de quitarlos.
+ */
+internal fun inicioLauncherFor(user: UserDto, entity: String): List<WebModule> =
+    WebModules.visibleFor(user, entity, includeNative = true)
+        .filter { !it.hidden && it.path != "/dashboard" && !it.path.startsWith("/events/new") && !it.path.contains("scope=past") && !isInTabBar(it) }
+        .take(8)
+
+private fun todoGroupOf(m: WebModule): String {
+    val base = m.path.substringBefore('?')
+    return when {
+        base == "/finanzas" || base == "/purchase-orders" || m.group == "Dinero" -> "Dinero"
+        base == "/calendar" || base == "/folders" || m.group == "Eventos" -> "Eventos"
+        else -> "Equipo y sitio"
+    }
+}
+
 /** Etiqueta corta para la rejilla (cabe en dos renglones de 12), como `SHORT` de `ModuleLauncher.tsx`. */
 private val SHORT_LABEL = mapOf(
     "Órdenes de compra" to "Órdenes",
     "Eventos pasados" to "Pasados",
     "Ver sitio Arta" to "Sitio",
     "Studio web" to "Studio",
+    "Carpetas generales" to "Carpetas",
 )
 
 /**
@@ -644,7 +690,7 @@ private val SHORT_LABEL = mapOf(
 @Composable
 fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), open: (WebModule) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { module ->
@@ -663,14 +709,16 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
                     ) {
                         val n = badges[module.path.substringBefore('?')] ?: 0
                         Box {
+                            // Revisión 05-12-2026 (maqueta de Android): cuadro plano de 56 con esquinas de 18 y el color
+                            // pleno del módulo (antes 60 con degradado estilo iOS).
                             Box(
                                 Modifier
-                                    .size(60.dp)
-                                    .clip(RoundedCornerShape(15.dp))
-                                    .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.08f), tile))),
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(tile),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(module.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                Icon(module.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                             }
                             if (n > 0) {
                                 Text(
@@ -681,7 +729,7 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .offset(x = 8.dp, y = (-6).dp)
+                                        .offset(x = 6.dp, y = (-5).dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(Color(0xFFD70015))
                                         .padding(horizontal = 6.dp, vertical = 1.dp),
@@ -708,47 +756,53 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
 
 @Composable
 private fun ProfileHeader(user: UserDto, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = "Ver mi perfil", onClick = onClick)
-            .padding(start = 20.dp, end = 16.dp, top = 28.dp, bottom = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Avatar(user.fullName, size = 60.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(user.fullName.ifBlank { "ARTA" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = ArtaColors.Text)
-            val role = WebModules.roleLabel(user.roleKey)
-            if (role.isNotBlank()) Text(role, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium)
-            Text(LocalActiveEntity.current.brand, color = ArtaColors.Tertiary, style = ArtaType.Cap, modifier = Modifier.padding(top = 4.dp))
-            Text("Tu perfil, tus pendientes y tu seguridad", color = ArtaColors.Tertiary, style = MaterialTheme.typography.bodySmall)
+    // Tu perfil arriba en una fila (maqueta de Android aprobada): foto de color, nombre y «puesto · entidad».
+    val role = user.title?.takeIf { it.isNotBlank() } ?: WebModules.roleLabel(user.roleKey)
+    FlatCardRow(onClick = onClick) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Avatar(user.fullName, size = 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(user.fullName.ifBlank { "ARTA" }, style = MaterialTheme.typography.titleMedium, color = ArtaColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(role.takeIf { it.isNotBlank() }, LocalActiveEntity.current.short).joinToString(" · "),
+                    color = ArtaColors.Muted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary, modifier = Modifier.size(22.dp))
         }
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
     }
-    HorizontalDivider(color = ArtaColors.Line)
+}
+
+/** Tarjeta plana de una fila que se toca entera (tu perfil). */
+@Composable
+private fun FlatCardRow(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        FlatCard(modifier = Modifier.semantics { contentDescription = "Ver mi perfil" }, onClick = onClick) { content() }
+    }
 }
 
 @Composable
 private fun SectionLabel(text: String) {
-    // El rótulo gris de 15 del grupo, como `.nav-group-label` del panel en el teléfono.
-    Text(
-        text,
-        color = ArtaColors.Tertiary,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
-    )
+    // El rótulo de sección de la maqueta (14 sp, color secundario), a la altura de la tarjeta.
+    ArtaSectionLabel(text, Modifier.padding(top = 6.dp))
 }
 
-/** La tarjeta blanca de radio 10 que agrupa renglones (Ajustes de iOS). */
+/** La tarjeta blanca de esquinas de 16 que agrupa renglones o mosaicos. */
 @Composable
 private fun MoreCard(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(ArtaColors.BgElev),
     ) { content() }
 }

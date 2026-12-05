@@ -189,7 +189,7 @@ fun LoginScreen() {
                 Spacer(Modifier.height(16.dp))
                 Text(
                     "La experiencia del Show.",
-                    style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp),
+                    style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
                     color = ArtaColors.Muted,
                     textAlign = TextAlign.Center,
                 )
@@ -417,7 +417,7 @@ private fun Heading(title: String, detail: String) {
     Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             title,
-            style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp),
+            style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
             color = ArtaColors.Text,
             modifier = Modifier.semantics { heading() },
         )

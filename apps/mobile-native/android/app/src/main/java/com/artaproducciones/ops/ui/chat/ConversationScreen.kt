@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -168,6 +169,9 @@ import com.artaproducciones.ops.ui.common.parseInstant
 import com.artaproducciones.ops.ui.common.plainText
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.solid
+import com.artaproducciones.ops.ui.common.personColor
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TextButton
@@ -189,6 +193,9 @@ private const val MENTION_PEOPLE_WITH_REFS = 5
  */
 object ChatRoutes {
     const val SEARCH = "buscar"
+
+    /** La búsqueda en mensajes con lo que ya se escribió en el buscador de la lista (revisión 05-12-2026). */
+    fun search(query: String) = "$SEARCH?q=" + android.net.Uri.encode(query.take(100))
     const val SAVED = "guardados"
     const val NEW = "nueva"
     fun info(channelId: String) = "$channelId/info"
@@ -257,6 +264,9 @@ fun ConversationScreen(
     val blockedUsers by ChatBlocks.users.collectAsState()
     val blockedIds = remember(blockedUsers) { blockedUsers.mapTo(HashSet()) { it.id } }
     val messages = remember(state.messages, blockedIds) { state.messages.withoutBlocked(blockedIds) }
+    // La lista de chats dice «Tú:» o «Nombre:» en la vista previa: se aprende de lo último que se vio aquí.
+    val lastRoot = messages.lastOrNull { it.parentId == null && it.kind != "SYSTEM" && !it.deleted && !it.pending && !it.failed }
+    LaunchedEffect(lastRoot?.id) { lastRoot?.let(ChatLastSenders::record) }
 
     // Borrador por conversación: se guarda al escribir (con pausa) y al salir.
     LaunchedEffect(draft.text, editing) {
@@ -491,6 +501,8 @@ fun ConversationScreen(
         parentId != null -> "Hilo"
         channel == null -> ""
         isDirect || isGroupDm -> channel.name
+        // Revisión 05-12-2026 (maqueta): el chat del evento lleva su ícono de calendario y el nombre sin «#».
+        channel.eventId != null -> channelName?.title ?: channel.name
         else -> "#${channelName?.title ?: channel.name}"
     }
     val subtitle = when {
@@ -498,7 +510,7 @@ fun ConversationScreen(
         parentId != null && channel != null -> if (isDirect || isGroupDm) channel.name else "#${channelName?.title ?: channel.name}"
         isDirect -> if (peerOnline) "en línea" else channel?.peer?.title.orEmpty()
         isGroupDm -> "${channel?.memberCount ?: 0} personas"
-        channelName?.context != null -> channelName.context
+        channelName?.context != null -> listOfNotNull(channelName.context, channel?.memberCount?.takeIf { it > 0 }?.let { "$it personas" }).joinToString(" · ")
         channel != null -> channel.topic?.takeIf { it.isNotBlank() } ?: "${channel.memberCount} miembros"
         else -> ""
     }
@@ -547,7 +559,7 @@ fun ConversationScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ArtaColors.BgElev),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ArtaColors.Bg),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") } },
                 title = {
                     Row(
@@ -555,7 +567,16 @@ fun ConversationScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (channel != null && parentId == null) {
-                            ConversationAvatar(channel.name, channel.kind, isGroupDm, peerOnline, size = 36.dp)
+                            // Ícono del canal como en la lista (maqueta): calendario morado, «#» verde azulado, megáfono o foto.
+                            ChannelIcon(
+                                name = channel.name,
+                                kind = channel.kind,
+                                isGroupDm = isGroupDm,
+                                hasEvent = !isDirect && !isGroupDm && channel.eventId != null,
+                                restricted = channel.postingRestricted,
+                                online = peerOnline,
+                                size = 38.dp,
+                            )
                             Spacer(Modifier.width(Space.M))
                         }
                         Column {
@@ -565,8 +586,8 @@ fun ConversationScreen(
                                     title,
                                     maxLines = if (subtitle.isNotBlank()) 1 else 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp),
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                                    fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                                 if (channel?.muted == true) {
@@ -642,7 +663,7 @@ fun ConversationScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).background(if (LocalArtaTokens.current.isDark) Color.Transparent else Color(0xFFEFEAE2))) {
                 when {
                     state.loading && messages.isEmpty() -> ConversationSkeleton()
                     state.loadError != null && messages.isEmpty() ->
@@ -1065,7 +1086,7 @@ private fun LoadingRow() {
 @Composable
 private fun DaySeparator(label: String) {
     Box(Modifier.fillMaxWidth().padding(vertical = Space.M), contentAlignment = Alignment.Center) {
-        Surface(color = ArtaColors.Surface2, shape = LocalArtaTokens.current.controlShape) {
+        Surface(color = ArtaColors.BgElev, shape = RoundedCornerShape(8.dp)) {
             Text(label, color = ArtaColors.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Space.M, vertical = Space.XS))
         }
     }
@@ -1208,8 +1229,8 @@ private fun MessageBubble(
                 }
                 Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
                     val tokens = LocalArtaTokens.current
-                    val big = if (tokens.isPill) 18.dp else 6.dp
-                    val tail = if (tokens.isPill) 5.dp else 2.dp
+                    val big = if (tokens.isPill) 14.dp else 6.dp
+                    val tail = if (tokens.isPill) 4.dp else 2.dp
                     Surface(
                         color = if (mine) ArtaColors.Mine else ArtaColors.BgElev,
                         contentColor = if (mine) ArtaColors.OnMine else ArtaColors.Text,
@@ -1219,7 +1240,8 @@ private fun MessageBubble(
                             bottomStart = big,
                             bottomEnd = big,
                         ),
-                        border = if (mine) null else BorderStroke(1.dp, ArtaColors.Line),
+                        border = if (mine || !tokens.isDark) null else BorderStroke(1.dp, ArtaColors.Line),
+                        shadowElevation = if (tokens.isDark) 0.dp else 0.5.dp,
                         modifier = Modifier
                             .widthIn(max = maxWidth)
                             .combinedClickable(
@@ -1317,7 +1339,8 @@ private fun BubbleContent(
 ) {
     Column(Modifier.padding(horizontal = Space.M, vertical = Space.S)) {
         if (showAuthor && !mine) {
-            Text(m.author.fullName, color = ArtaColors.Gold, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+            // Cada persona con su color (el mismo de su foto), como en la maqueta.
+            Text(m.author.fullName, color = personColor(m.author.fullName), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp))
         }
         if (m.pinnedAt != null || m.saved) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
@@ -1366,7 +1389,7 @@ private fun MetaRow(m: ChatMessage, ticks: Ticks) {
             Ticks.Pending -> Icon(Icons.Outlined.Schedule, "Enviando", tint = ArtaColors.Muted, modifier = Modifier.size(14.dp))
             Ticks.Sent -> Icon(Icons.Outlined.Done, "Enviado", tint = ArtaColors.Muted, modifier = Modifier.size(15.dp))
             Ticks.ReadSome -> Icon(Icons.Outlined.DoneAll, "Visto por algunos", tint = ArtaColors.Muted, modifier = Modifier.size(15.dp))
-            Ticks.ReadAll -> Icon(Icons.Outlined.DoneAll, "Visto", tint = ArtaColors.Read, modifier = Modifier.size(15.dp))
+            Ticks.ReadAll -> Icon(Icons.Outlined.DoneAll, "Visto", tint = Color(0xFF1A73E8), modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -1505,53 +1528,67 @@ private fun Composer(
     onMic: () -> Unit,
     onSend: () -> Unit,
 ) {
-    // Línea fina arriba (no un corte de color), aire a los lados y los botones centrados con el campo.
-    val line = ArtaColors.Line
+    // Revisión 05-12-2026 (maqueta de Android): campo redondo de 44 con el clip adentro y, a la derecha, el botón circular del
+    // color del Chat (micrófono si no hay texto, enviar si lo hay), sobre el papel del chat y no sobre una barra blanca.
+    val t = LocalArtaTokens.current
+    val hasText = value.text.isNotBlank()
+    val chat = ModuleTint.Chat.solid()
     Row(
         Modifier
             .fillMaxWidth()
-            .background(ArtaColors.BgElev)
-            .drawBehind { drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
-            .padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+            .background(if (t.isDark) t.bg else Color(0xFFEFEAE2))
+            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
             .navigationBarsPadding(),
         verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (canAttach) {
-            // Se puede seguir adjuntando mientras sube lo anterior: entra a la cola.
-            IconButton(onClick = onAttach, modifier = Modifier.padding(bottom = 4.dp)) {
-                Icon(Icons.Outlined.AttachFile, "Adjuntar foto, video o documento", tint = if (uploading) ArtaColors.Gold else ArtaColors.Muted)
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(t.surface),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (canAttach) {
+                // Se puede seguir adjuntando mientras sube lo anterior: entra a la cola.
+                IconButton(onClick = onAttach, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Outlined.AttachFile, "Adjuntar foto, video o documento", tint = if (uploading) chat else ArtaColors.Muted)
+                }
+            } else {
+                Spacer(Modifier.width(14.dp))
             }
+            // Campo propio (no `TextField`, que no baja de 56): 44 de alto como la maqueta, con su ayuda dentro.
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                maxLines = 6,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = t.text),
+                cursorBrush = SolidColor(chat),
+                modifier = Modifier.weight(1f).padding(vertical = 10.dp).focusRequester(focusRequester),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.text.isEmpty()) {
+                            Text(placeholder, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        inner()
+                    }
+                },
+            )
+            IconButton(onClick = onEmoji, modifier = Modifier.size(44.dp)) { Icon(Icons.Outlined.EmojiEmotions, "Emojis", tint = ArtaColors.Muted) }
         }
-        TextField(
-            value = value,
-            onValueChange = onChange,
-            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            maxLines = 6,
-            shape = LocalArtaTokens.current.controlShape,
-            trailingIcon = {
-                IconButton(onClick = onEmoji) { Icon(Icons.Outlined.EmojiEmotions, "Emojis", tint = ArtaColors.Muted) }
-            },
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = ArtaColors.Surface2,
-                unfocusedContainerColor = ArtaColors.Surface2,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            modifier = Modifier.weight(1f).focusRequester(focusRequester),
-        )
-        Spacer(Modifier.width(8.dp))
-        if (canAttach && value.text.isBlank()) {
-            Box(Modifier.padding(bottom = 4.dp)) { MicButton(onClick = onMic) }
-            return@Row
+        if (canAttach && !hasText) {
+            MicButton(onClick = onMic)
+        } else {
+            IconButton(
+                onClick = onSend,
+                enabled = hasText,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (hasText) chat else t.fill),
+            ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = if (hasText) Color.White else ArtaColors.Muted) }
         }
-        IconButton(
-            onClick = onSend,
-            enabled = value.text.isNotBlank(),
-            modifier = Modifier
-                .padding(bottom = 4.dp)
-                .clip(CircleShape)
-                .background(if (value.text.isNotBlank()) LocalArtaTokens.current.accentBrush else SolidColor(ArtaColors.Surface2)),
-        ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = if (value.text.isNotBlank()) ArtaColors.OnAccent else ArtaColors.Muted) }
     }
 }
 

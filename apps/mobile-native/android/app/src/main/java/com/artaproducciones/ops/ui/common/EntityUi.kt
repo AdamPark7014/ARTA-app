@@ -30,7 +30,9 @@ import com.artaproducciones.ops.ui.modules.ModulesStore
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
-import com.artaproducciones.ops.ui.theme.SegmentedControl
+import com.artaproducciones.ops.ui.theme.ArtaFilterChip
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import androidx.compose.foundation.layout.Arrangement
 
 /**
  * Cambia la entidad activa (docs/entidades-arta-auditorio.md). La caché de listas era de la
@@ -95,18 +97,25 @@ fun EntityChip(modifier: Modifier = Modifier) {
     }
 }
 
-/** Selector «Arta | Auditorio» de Más (solo híbridos). */
+/**
+ * Selector «Arta | Auditorio» de Todo (solo híbridos). Revisión 05-12-2026 (maqueta de Android): chips con palomita en vez
+ * del segmentado estilo iOS.
+ */
 @Composable
 fun EntitySelector(modifier: Modifier = Modifier) {
     val entity = LocalActiveEntity.current
     val options = ActiveEntity.available
     val haptics = rememberHaptics()
-    SegmentedControl(
-        options = options.map { it.short },
-        selected = options.indexOf(entity).coerceAtLeast(0),
-        onSelect = { i -> if (switchEntity(options[i])) haptics.confirm() },
-        modifier = modifier,
-    )
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            ArtaFilterChip(
+                label = option.short,
+                selected = option == entity,
+                color = ModuleTint.Todo,
+                onClick = { if (switchEntity(option)) haptics.confirm() },
+            )
+        }
+    }
 }
 
 /** Azul del sistema del panel web (#006AD6, el azul con contraste AA), el mismo punto de la píldora en iOS. */

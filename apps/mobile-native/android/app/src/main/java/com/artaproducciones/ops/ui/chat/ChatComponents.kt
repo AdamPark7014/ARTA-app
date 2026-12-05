@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.skeleton
@@ -118,6 +122,37 @@ fun StackedAvatars(names: List<String>, size: Dp = 44.dp, modifier: Modifier = M
             } else {
                 Avatar(names.getOrElse(1) { "?" }, size = small - 4.dp)
             }
+        }
+    }
+}
+
+/**
+ * Ícono de una conversación como en la maqueta de Android (revisión 05-12-2026): canal del evento = cuadro morado con
+ * calendario, canal normal = cuadro verde azulado con «#», anuncios (solo dirección publica) = cuadro naranja con
+ * megáfono, directos = foto de color por persona (con su punto de «en línea») y grupos = dos fotos encimadas.
+ */
+@Composable
+fun ChannelIcon(
+    name: String,
+    kind: String?,
+    isGroupDm: Boolean,
+    hasEvent: Boolean,
+    restricted: Boolean,
+    online: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+) {
+    val corner = size * 0.29f
+    Box(modifier) {
+        when {
+            isGroupDm -> StackedAvatars(groupNames(name), size)
+            kind == "DIRECT" -> PresenceAvatar(name, size, online)
+            hasEvent -> ArtaIconTile(Icons.Outlined.CalendarToday, ModuleTint.Eventos, size = size, corner = corner)
+            restricted -> ArtaIconTile(Icons.Outlined.Campaign, ModuleTint.Tareas, size = size, corner = corner)
+            else -> Box(
+                Modifier.size(size).background(ModuleTint.Chat, RoundedCornerShape(corner)),
+                contentAlignment = Alignment.Center,
+            ) { Text("#", color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp) }
         }
     }
 }

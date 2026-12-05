@@ -299,6 +299,13 @@ data class OverviewEventDto(
     val startsAt: String? = null,
     val avgProgress: Double = 0.0,
     val reviewChecklists: Int = 0,
+    /**
+     * Revisión 05-12-2026: formatos del evento y los que faltan (`todoChecklists`) o esperan revisión
+     * (`reviewChecklists`); «Formatos 3 de 8» = total − faltan − en revisión. El API ya los manda
+     * (`analytics.service.ts` › eventHealth); faltan en el API viejo y en `upcoming`.
+     */
+    val checklistCount: Int = 0,
+    val todoChecklists: Int = 0,
 )
 
 data class NameRef(val fullName: String = "")

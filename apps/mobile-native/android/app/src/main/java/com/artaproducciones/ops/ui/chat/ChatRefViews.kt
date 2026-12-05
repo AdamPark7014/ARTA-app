@@ -9,6 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +85,9 @@ import com.artaproducciones.ops.ui.modules.dueLabel
 import com.artaproducciones.ops.ui.modules.firstName
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.modules.stampLabel
-import com.artaproducciones.ops.ui.theme.ArtaCard
+import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.solid
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.Button
@@ -147,24 +156,44 @@ fun RefCards(
     }
 }
 
-/** Tarjeta en vivo: qué es, cómo va y lo que te toca hacer ahí mismo. */
+/** Color del módulo al que pertenece lo mencionado: la OC en el de Órdenes, la tarea en el de Tareas, etc. */
+private fun refColor(kind: String) = when (kind) {
+    "po" -> ModuleTint.Ordenes
+    "task" -> ModuleTint.Tareas
+    "event", "format" -> ModuleTint.Eventos
+    "advance" -> ModuleTint.Finanzas
+    "doc" -> ModuleTint.Carpetas
+    else -> ModuleTint.Chat
+}
+
+/**
+ * Tarjeta en vivo: qué es, cómo va y lo que te toca hacer ahí mismo. Revisión 05-12-2026 (maqueta de Android): fondo
+ * gris suave, borde izquierdo de 3 del color del módulo (la OC en el de Órdenes) y el ícono en su cuadro de color.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -> Unit, onAction: (String) -> Unit) {
     val hasLink = !r.href.isNullOrBlank()
-    ArtaCard(
-        onClick = if (hasLink) onOpen else null,
-        onClickLabel = "Abrir",
-        contentPadding = PaddingValues(12.dp),
+    val t = LocalArtaTokens.current
+    val accent = refColor(r.kind)
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (t.isDark) t.fill else Color(0xFFF6F5F2))
+            .then(if (hasLink) Modifier.clickable(role = Role.Button, onClickLabel = "Abrir", onClick = onOpen) else Modifier)
+            .drawBehind { drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
+            .padding(start = 13.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Icon(refIcon(r.kind), contentDescription = null, tint = ArtaColors.Muted, modifier = Modifier.padding(top = 1.dp).size(18.dp))
+            ArtaIconTile(refIcon(r.kind), accent, size = 30.dp, corner = 8.dp, iconSize = 17.dp)
             Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     r.title?.takeIf { it.isNotBlank() } ?: r.label,
-                    style = ArtaType.PanelTitle,
+                    style = TextStyle(fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
                     color = ArtaColors.Text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -185,7 +214,7 @@ private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -
                     }
                 }
                 r.subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(it, style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp), color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             r.people?.takeIf { it.isNotEmpty() }?.let { people ->
@@ -199,9 +228,13 @@ private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 actions.forEachIndexed { i, action ->
                     val label = actionLabel(action).orEmpty()
-                    // Un relleno por fila, y solo si te toca actuar.
+                    // Un relleno por fila, y solo si te toca actuar: en el color del módulo de lo mencionado.
                     if (i == 0 && r.tone == ChatRefs.TONE_ACTION) {
-                        Button(onClick = { onAction(action) }, enabled = enabled) { BusyLabel(busy, label) }
+                        Button(
+                            onClick = { onAction(action) },
+                            enabled = enabled,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent.solid(), contentColor = Color.White, disabledContainerColor = t.fill, disabledContentColor = t.tertiary),
+                        ) { BusyLabel(busy, label) }
                     } else {
                         OutlinedButton(onClick = { onAction(action) }, enabled = enabled) { BusyLabel(busy, label) }
                     }

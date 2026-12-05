@@ -131,9 +131,10 @@ data class ArtaTokens(
             danger = Color(0xFFD70015),
             ok = Color(0xFF248A3D),
             warn = Color(0xFFC93400),
-            mine = Color(0xFFE9E9EB),
+            // Mis burbujas en verde claro (#D8F5EA, maqueta de Android aprobada 05-12-2026); el texto sigue oscuro.
+            mine = Color(0xFFD8F5EA),
             onMine = Color(0xFF1D1D1F),
-            onMineSecondary = Color(0xFF515154),
+            onMineSecondary = Color(0xFF3F4A45),
             cardBrush = SolidColor(Color(0xFFFFFFFF)),
             cardRadius = 14.dp,
             controlRadius = null,

@@ -6,17 +6,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,259 +22,190 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.artaproducciones.ops.ui.theme.SegmentedControl
-import com.artaproducciones.ops.ui.theme.SearchField
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.LazyRow
 import com.artaproducciones.ops.data.api.TaskDto
-import com.artaproducciones.ops.ui.common.initialsOf
+import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
+import com.artaproducciones.ops.ui.theme.ArtaTag
+import com.artaproducciones.ops.ui.theme.FlatCard
+import com.artaproducciones.ops.ui.theme.LocalArtaTokens
+import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.ui.theme.TABULAR
+import com.artaproducciones.ops.ui.theme.TagTone
+import com.artaproducciones.ops.ui.theme.tinted
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /*
- * Tareas homologadas con el panel web en el teléfono (tasks/page.tsx y TaskRow.tsx): el campo «Nueva
- * tarea», el mosaico de tinta con lo que vence hoy y cada grupo en su mosaico blanco con renglones de
- * círculo, título, «vence hoy · evento · estado» y la cara de quien la tiene.
+ * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): las tareas como en la maqueta. Cada tarea en una fila con
+ * círculo de estado (vacío = abierta, punto del color = entregada), título de hasta dos renglones y debajo, en palabras,
+ * una etiqueta (roja «Vence hoy 23:00», ámbar «Entregada · espera visto bueno», gris con la fecha) y el evento.
+ * Sin el avatar propio en «Mías»; en «Las que pedí» y «Todas» sí va quien la tiene.
  */
 
-// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
-private val TaskInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
-private val TaskInkMuted = Color(0xFFB7B7BC)
-private val TaskLateOnInk = Color(0xFFFF6961)
-private val TaskLate = Color(0xFFC4170C)
-
+private val HM = DateTimeFormatter.ofPattern("HH:mm", ES_MX)
 private val MONTHS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+private val WEEKDAYS = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
-/** `taskDueInfo` de la web: «vence hoy», «vence mañana», «venció ayer», «vence 5 dic». */
-private fun webDue(t: TaskDto, today: LocalDate): Pair<String, Boolean>? {
-    val d = dueDate(t.dueAt) ?: return null
-    val diff = ChronoUnit.DAYS.between(today, d)
-    val label = "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}" + if (d.year != today.year) " ${d.year}" else ""
-    if (t.status == "DONE") return label to false
-    return when {
-        diff < 0 -> (if (diff == -1L) "venció ayer" else "venció $label") to true
-        diff == 0L -> "vence hoy" to false
-        diff == 1L -> "vence mañana" to false
-        else -> "vence $label" to false
-    }
+/** Los rótulos de grupo de la maqueta: «Hoy» (no «Para hoy»), «Esta semana»… */
+internal fun taskBucketLabel(b: DueBucket): String = when (b) {
+    DueBucket.TODAY -> "Hoy"
+    else -> b.label
 }
 
-/** `taskStateLabel` de la web: lo normal va en gris en el renglón (`plain`); lo que pide atención, en píldora. */
-private class TaskState(val label: String, val color: Color, val plain: Boolean)
+/** «lun 7 dic» (con año si es de otro). */
+private fun taskDayLabel(d: LocalDate, today: LocalDate): String =
+    "${WEEKDAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}" + if (d.year != today.year) " ${d.year}" else ""
 
-@Composable
-private fun webState(t: TaskDto): TaskState? = when {
-    t.status == "DONE" -> null
-    t.status == "PENDING_APPROVAL" -> TaskState("Por aprobar", Color(0xFF006AD6), false)
-    t.status == "BLOCKED" -> TaskState("Bloqueada", Color(0xFFB25000), false)
-    !t.rejectionNote.isNullOrBlank() && t.status == "OPEN" -> TaskState("Pidieron cambios", Color(0xFFB25000), false)
-    t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> TaskState("Sin responsable", ArtaColors.Muted, false)
-    t.status == "IN_PROGRESS" -> TaskState("En curso", ArtaColors.Muted, true)
-    t.seenAt == null -> TaskState("Sin abrir", ArtaColors.Muted, true)
-    else -> TaskState("Vista, sin avance", ArtaColors.Muted, true)
-}
+/** La hora del vencimiento si trae una («23:00»); null si es solo el día. */
+private fun taskDueTime(iso: String?): String? =
+    if (dueHasTime(iso)) parseIso(iso)?.atZone(ZoneId.systemDefault())?.let { HM.format(it) } else null
 
-/** «Nueva tarea: escribe qué hay que hacer», el campo de arriba de la web; abre el formulario. */
-@Composable
-internal fun TaskQuickAdd(onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(ArtaColors.BgElev)
-            .clickable(role = Role.Button, onClickLabel = "Nueva tarea", onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Icons.Default.Add, contentDescription = null, tint = ArtaColors.Tertiary, modifier = Modifier.size(20.dp))
-        Text("Nueva tarea: escribe qué hay que hacer", color = ArtaColors.Tertiary, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** El dato que manda: lo que vence hoy o ya venció; en «Las que pedí», las entregas por aprobar. */
-@Composable
-internal fun TasksInk(rows: List<TaskDto>, requested: Boolean, today: LocalDate) {
-    val overdue = rows.count { it.bucket(today) == DueBucket.OVERDUE }
-    val due = rows.count { it.bucket(today) == DueBucket.TODAY }
-    val open = rows.count { it.status != "DONE" }
-    val review = rows.count { it.status == "PENDING_APPROVAL" }
-    val value = if (requested) review else overdue + due
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(TaskInk)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(if (requested) "Por aprobar" else "Para hoy", color = Color.White, style = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold))
-            val sub = buildAnnotatedString {
-                when {
-                    requested -> append(
-                        when (review) {
-                            0 -> "Ninguna entrega espera tu visto bueno"
-                            1 -> "Una entrega espera tu visto bueno"
-                            else -> "$review entregas esperan tu visto bueno"
-                        },
-                    )
-                    overdue > 0 || due > 0 -> {
-                        if (overdue > 0) withStyle(SpanStyle(color = TaskLateOnInk)) { append(if (overdue == 1) "1 vencida" else "$overdue vencidas") }
-                        if (overdue > 0 && due > 0) append(" y ")
-                        if (due > 0) append("$due de hoy")
-                    }
-                    open > 0 -> append("Nada vence hoy. $open ${if (open == 1) "pendiente" else "pendientes"} en total")
-                    else -> append("Nada vence hoy")
-                }
-            }
-            Text(sub, color = TaskInkMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Text("$value", color = Color.White, style = TextStyle(fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold))
-    }
-}
-
-/** Un grupo («Vencidas 1», «Para hoy 1»…) en su mosaico blanco, con renglones y filete entre ellos. */
-@Composable
-internal fun TaskGroupCard(bucket: DueBucket, tasks: List<TaskDto>, today: LocalDate, modifier: Modifier = Modifier, onOpen: (TaskDto) -> Unit) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(ArtaColors.BgElev)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                bucket.label,
-                color = if (bucket == DueBucket.OVERDUE) TaskLate else ArtaColors.Text,
-                style = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("${tasks.size}", color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
-        }
-        tasks.forEachIndexed { i, t ->
-            if (i > 0) HorizontalDivider(color = ArtaColors.Line, modifier = Modifier.padding(start = 40.dp))
-            TaskListRow(t, today) { onOpen(t) }
-        }
-    }
-}
-
-@Composable
-private fun TaskListRow(t: TaskDto, today: LocalDate, onClick: () -> Unit) {
-    val due = webDue(t, today)
-    val state = webState(t)
-    val done = t.status == "DONE" || t.status == "PENDING_APPROVAL"
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 64.dp)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // El círculo de la web (`.tk-check`): vacío si falta, lleno si ya se entregó o se hizo.
-        Box(
-            Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .then(if (done) Modifier.background(ArtaColors.Muted) else Modifier.border(1.5.dp, ArtaColors.Tertiary, CircleShape)),
-        )
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(t.title, color = ArtaColors.Text, style = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = buildAnnotatedString {
-                due?.let { (text, late) ->
-                    withStyle(SpanStyle(color = if (late) TaskLate else ArtaColors.Muted, fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal)) { append(text) }
-                    append(" · ")
-                }
-                append(t.event?.name ?: t.module ?: "Sin evento")
-                // «vence hoy 23:00 · Noche de Boleros · Vista, sin avance», con el punto medio como la web.
-                if (state != null && state.plain) {
-                    append(" · ")
-                    append(state.label)
-                }
-            }
-            Text(meta, color = ArtaColors.Muted, style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (state != null && !state.plain) {
-            Spacer(Modifier.width(8.dp))
-            Pill(state.label, state.color)
-        }
-        // La cara gris de iniciales de la web (`.av-stack__face`), no el círculo de acento.
-        t.assigneePeople().firstOrNull()?.let {
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(28.dp).clip(CircleShape).background(ArtaColors.Surface2), contentAlignment = Alignment.Center) {
-                Text(initialsOf(it.fullName), color = ArtaColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
+/** Lo que dice la fila de una tarea: etiquetas en palabras y el texto llano que va junto (fecha o evento). */
+internal class TaskLine(val tags: List<Pair<String, TagTone>>, val plain: String)
 
 /**
- * El mosaico blanco de controles de la web (`.tk-bar`): «Mías | Las que pedí», «Buscar tarea o persona»
- * y los filtros en un solo renglón que se desliza, cada uno con su cuenta (la de vencidas en rojo).
+ * Estado en palabras de una tarea. Una etiqueta de estado (ámbar) manda sobre la del vencimiento; el vencimiento va en
+ * rojo si es hoy o ya pasó y en gris si falta. [canReview]: quien ve la tarea es quien da el visto bueno.
  */
+internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean): TaskLine {
+    val where = t.event?.name?.takeIf { it.isNotBlank() } ?: t.module?.takeIf { it.isNotBlank() } ?: "Sin evento"
+    if (t.status == "DONE") return TaskLine(listOf("Hecha" to TagTone.Neutral), where)
+    val due = dueDate(t.dueAt)
+    val diff = due?.let { ChronoUnit.DAYS.between(today, it) }
+    val time = taskDueTime(t.dueAt)
+    val dueTag: Pair<String, TagTone>? = when {
+        due == null || diff == null -> null
+        diff < -1 -> "Venció hace ${-diff} días" to TagTone.Late
+        diff == -1L -> "Venció ayer" to TagTone.Late
+        diff == 0L -> ("Vence hoy" + (time?.let { " $it" } ?: "")) to TagTone.Late
+        diff == 1L -> ("Vence mañana" + (time?.let { " $it" } ?: "")) to TagTone.Neutral
+        else -> taskDayLabel(due, today) to TagTone.Neutral
+    }
+    val state: Pair<String, TagTone>? = when {
+        t.status == "PENDING_APPROVAL" -> (if (canReview) "Entregada · espera tu visto bueno" else "Entregada · espera visto bueno") to TagTone.Warn
+        t.status == "BLOCKED" -> "Bloqueada" to TagTone.Warn
+        !t.rejectionNote.isNullOrBlank() && t.status == "OPEN" -> "Pidieron cambios" to TagTone.Warn
+        t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> "Sin responsable" to TagTone.Warn
+        else -> null
+    }
+    return when {
+        state != null -> {
+            // La fecha pasa a texto llano junto a la etiqueta de estado (maqueta: «Entregada · … sáb 5 dic»); vencida, en rojo.
+            val dueText = due?.let { if (diff!! in -1..0) dueTag!!.first else taskDayLabel(it, today) }
+            val late = if (dueTag != null && dueTag.second == TagTone.Late) listOf(dueTag) else emptyList()
+            TaskLine(listOf(state) + late, listOfNotNull(dueText.takeIf { late.isEmpty() }, where).joinToString(" · "))
+        }
+        dueTag != null -> TaskLine(listOf(dueTag), where)
+        else -> TaskLine(emptyList(), where)
+    }
+}
+
+/** El círculo de la maqueta: vacío = abierta; punto del color de Tareas = entregada; con palomita = hecha. */
 @Composable
-internal fun TaskControlsCard(
-    views: List<String>,
-    selectedView: Int,
-    onView: (Int) -> Unit,
-    query: String,
-    onQuery: (String) -> Unit,
-    filters: List<Triple<String, Int, Boolean>>,
-    selectedFilter: Int,
-    onFilter: (Int) -> Unit,
+internal fun TaskCircle(t: TaskDto, modifier: Modifier = Modifier) {
+    val accent = ModuleTint.Tareas
+    val tokens = LocalArtaTokens.current
+    when (t.status) {
+        "PENDING_APPROVAL" -> Box(
+            modifier.size(24.dp).clip(CircleShape).background(accent.tinted(0.14f)).border(2.dp, accent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Box(Modifier.size(8.dp).clip(CircleShape).background(accent)) }
+        "DONE" -> Box(
+            modifier.size(24.dp).clip(CircleShape).background(ArtaColors.Muted),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Check, contentDescription = "Hecha", tint = tokens.surface, modifier = Modifier.size(15.dp)) }
+        else -> Box(modifier.size(24.dp).clip(CircleShape).border(2.dp, tokens.lineStrong, CircleShape))
+    }
+}
+
+/** Un renglón de tarea: círculo, título (hasta dos renglones), etiquetas en palabras y quien la tiene si no es mía. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TaskCheckRow(
+    t: TaskDto,
+    today: LocalDate,
+    showAssignee: Boolean,
+    canReview: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        Modifier
+    val line = taskLine(t, today, canReview)
+    Row(
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(ArtaColors.BgElev)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (views.size > 1) SegmentedControl(options = views, selected = selectedView, onSelect = onView)
-        SearchField(value = query, onValueChange = onQuery, placeholder = "Buscar tarea o persona", compactPlaceholder = "Buscar tarea", modifier = Modifier.fillMaxWidth())
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(filters) { i, (label, count, late) ->
-                val on = i == selectedFilter
-                Row(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(if (on) ArtaColors.Surface2.copy(alpha = 0.5f) else ArtaColors.BgElev)
-                        .border(if (on) 1.5.dp else 1.dp, if (on) TaskInk else ArtaColors.Line, CircleShape)
-                        .clickable(role = Role.Tab, onClick = { onFilter(i) })
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(label, color = ArtaColors.Text, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                    if (count > 0) {
-                        Spacer(Modifier.width(8.dp))
-                        Text("$count", color = if (late) TaskLate else ArtaColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+        TaskCircle(t, Modifier.padding(top = 1.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                t.title,
+                color = ArtaColors.Text,
+                style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // Etiquetas y texto llano en un renglón que pasa al siguiente: ningún dato se corta a media palabra.
+            FlowRow(
+                Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                line.tags.forEach { (text, tone) -> ArtaTag(text, tone, Modifier.align(Alignment.CenterVertically)) }
+                Text(
+                    line.plain,
+                    color = ArtaColors.Muted,
+                    style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = TABULAR),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+            t.rejectionNote?.takeIf { it.isNotBlank() && t.status != "DONE" }?.let {
+                Text(
+                    "Corrección: $it",
+                    color = ArtaColors.Danger,
+                    style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (showAssignee) {
+            t.assigneePeople().firstOrNull()?.let { Avatar(it.fullName, size = 28.dp, modifier = Modifier.padding(top = 1.dp)) }
+        }
+    }
+}
+
+/** Un grupo («Hoy», «Esta semana»…) con su rótulo y sus tareas en una tarjeta blanca con filete fino. */
+@Composable
+internal fun TaskGroupBlock(
+    bucket: DueBucket,
+    tasks: List<TaskDto>,
+    today: LocalDate,
+    showAssignee: Boolean,
+    canReview: (TaskDto) -> Boolean,
+    modifier: Modifier = Modifier,
+    onOpen: (TaskDto) -> Unit,
+) {
+    Column(modifier) {
+        ArtaSectionLabel(taskBucketLabel(bucket))
+        FlatCard(Modifier.padding(horizontal = 16.dp)) {
+            tasks.forEachIndexed { i, t ->
+                if (i > 0) HorizontalDivider(color = LocalArtaTokens.current.line, modifier = Modifier.padding(horizontal = 16.dp))
+                TaskCheckRow(t, today, showAssignee, canReview(t), onClick = { onOpen(t) })
             }
         }
     }

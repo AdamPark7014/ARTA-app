@@ -190,7 +190,7 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             ev.name,
-            style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp),
+            style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
             color = text,
             modifier = Modifier.semantics { heading() },
         )

@@ -97,8 +97,8 @@ fun channelLabel(c: ChatChannelRef): String = when {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatSearchScreen(onBack: () -> Unit, openMessage: (channelId: String, messageId: String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+fun ChatSearchScreen(onBack: () -> Unit, openMessage: (channelId: String, messageId: String) -> Unit, initialQuery: String = "") {
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     var results by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
