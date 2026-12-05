@@ -83,7 +83,7 @@ La guarda de huellas de letra grande (XXL, AX1…AX5) no encontró dos tamaños 
 apilada, sin «Produc-tora».
 
 **Pendiente / notado, no tocado:** en 06b el póster queda ≈ 10 pt bajo la barra de arriba (el corte limpio abajo exige subir ≈ 34 pt);
-07 enseña el cuerpo de la tarea sin su título (corte limpio al final del desplazamiento); en 09 el último chip de subsección («Testigos…»)
+07 enseña el cuerpo de la tarea sin su título (corte limpio al final del desplazamiento); en 09 el último chip de subsección («Test…»)
 asoma cortado a la derecha (se desplaza); Inicio dice «4 cosas esperan tu decisión» y la tarjeta enseña 3 (la 4.ª, «Pagar», está en
 «Ver todo»; entra una cuarta fila solo si se baja el resto bajo la barra); en AX5 las listas de Chat e Inicio son enormes pero sin
 palabras partidas. Android debe igualar el orden de Inicio (ver arriba).
