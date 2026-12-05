@@ -34,7 +34,7 @@ jobs:
       # R8: el emulador del runner se caía (3 de 5 corridas) al abrir la ficha del evento, con ~25 min de uso seguido. La corrida va en
       # tres emuladores nuevos (a: entrada, cartelera e Inicio; b: pestañas y Avisos; c: ficha del evento, conversación y perfil),
       # con más RAM y heap. Cada parte sigue aunque otra falle, y al final se falla si alguna falló.
-      - name: Capturar en el emulador (a: entrada, cartelera, Inicio)
+      - name: 'Capturar en el emulador (a: entrada, cartelera, Inicio)'
         id: pa
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -50,7 +50,7 @@ jobs:
           working-directory: apps/mobile-native/android
           script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas" a
 
-      - name: Capturar en el emulador (b: pestañas y Avisos)
+      - name: 'Capturar en el emulador (b: pestañas y Avisos)'
         id: pb
         if: always()
         continue-on-error: true
@@ -67,7 +67,7 @@ jobs:
           working-directory: apps/mobile-native/android
           script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas" b
 
-      - name: Capturar en el emulador (c: evento, conversación, perfil)
+      - name: 'Capturar en el emulador (c: evento, conversación, perfil)'
         id: pc
         if: always()
         continue-on-error: true
