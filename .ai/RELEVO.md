@@ -119,6 +119,10 @@
   crea en la sesión salen de ahí; `DemoStore` solo corre semanas enteras (casi siempre cero). `deviceZone()` = ArtaZone en el demo.
   Pósters: los DTO de evento traen `posterUrl` (`fixtures/posters/x.jpg` → `file:///android_asset/…`) y `EventPoster`/héroe del
   detalle lo usan antes de buscar por nombre en la cartelera. Perfil del demo: el fixture `users/<id>/profile` manda.
+- **Formatos y globo de chat (05-12 noche, 3.ª parte):** `OverviewEventDto.checklistsDone` (lo que manda el API y el fixture); `formatsOf`
+  usa «hechos» cuando viene y solo si falta resta pendientes y en revisión; Inicio completa el próximo show con los formatos de
+  `eventHealth` (la lista `upcoming` no los trae). El globo de Chat del demo con entidad cuenta chats con algo sin leer (ARTA 3,
+  EXPLANADA 2, como los fixtures `chat__unread@entity-*`); el API real sigue contando mensajes.
 - **Pendiente (fixtures, dueño: el agente de iOS):** pósters y formatos 3/8 y 1/8 en eventos, tercer evento, rol con todos los
   módulos en `auth__me.json`, 6 tareas y 6 chats (DM de Mateo con «Tú: …✓✓»), perfil con tareas abiertas y correo de la productora,
   aviso «Orden autorizada: …», un solo Daniel Boaventura. El título «Tombocho · Edición Especial» de la Cartelera sale de los

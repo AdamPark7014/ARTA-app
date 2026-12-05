@@ -122,6 +122,15 @@ class RedisenoRulesTest {
         assertEquals(3f / 8f, info.fraction, 0.0001f)
     }
 
+    /** El API ya manda los formatos listos: «Formatos 3 de 8» aunque `todoChecklists` no venga. */
+    @Test
+    fun formatsUseTheDoneCountFromTheApiWhenPresent() {
+        val o = OverviewEventDto(id = "e", name = "Noche de Boleros", avgProgress = 38.0, checklistCount = 8, checklistsDone = 3)
+        val info = formatsOf(o, null)
+        assertEquals("Formatos 3 de 8", info.label)
+        assertEquals(3f / 8f, info.fraction, 0.0001f)
+    }
+
     @Test
     fun noFormatsSaysSoAndDrawsNoBar() {
         val none = formatsOf(OverviewEventDto(id = "e", name = "Rueda de prensa"), EventSummaryDto(id = "e", counts = EventCounts(checklists = 0)))

@@ -312,6 +312,8 @@ data class OverviewEventDto(
      */
     val checklistCount: Int = 0,
     val todoChecklists: Int = 0,
+    /** Formatos listos (sellados o autorizados) que ya calcula el API: «Formatos 3 de 8». Falta en el API viejo. */
+    val checklistsDone: Int? = null,
 )
 
 data class NameRef(val fullName: String = "")

@@ -111,7 +111,9 @@ internal class FormatsInfo(val total: Int, val ready: Int, val avg: Double) {
 internal fun formatsOf(o: OverviewEventDto?, summary: EventSummaryDto?): FormatsInfo {
     val avg = o?.avgProgress ?: 0.0
     if (o != null && o.checklistCount > 0) {
-        return FormatsInfo(o.checklistCount, (o.checklistCount - o.todoChecklists - o.reviewChecklists).coerceAtLeast(0), avg)
+        // El API manda los listos ya contados (`checklistsDone`); con el API viejo se sacan de total − faltan − en revisión.
+        val ready = o.checklistsDone ?: (o.checklistCount - o.todoChecklists - o.reviewChecklists)
+        return FormatsInfo(o.checklistCount, ready.coerceIn(0, o.checklistCount), avg)
     }
     return FormatsInfo(summary?.counts?.checklists ?: 0, -1, avg)
 }

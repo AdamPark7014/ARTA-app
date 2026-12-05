@@ -226,6 +226,13 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                         val nextShow = o?.let { ov ->
                             (ov.upcoming + ov.eventHealth).filter { it.startsAt != null }
                                 .firstOrNull { ev -> parseIso(ev.startsAt)?.let { !it.isBefore(now.toInstant().minusSeconds(4 * 3600)) } == true }
+                                // `upcoming` puede venir sin los formatos: se toman de `eventHealth` (mismo evento) para «Formatos 3 de 8».
+                                ?.let { ev ->
+                                    if (ev.checklistCount > 0) ev
+                                    else ov.eventHealth.firstOrNull { it.id == ev.id && it.checklistCount > 0 }
+                                        ?.let { h -> ev.copy(checklistCount = h.checklistCount, checklistsDone = h.checklistsDone, todoChecklists = h.todoChecklists, reviewChecklists = h.reviewChecklists) }
+                                        ?: ev
+                                }
                         }
                         // 1) Te toca a ti: cada pendiente con sus botones.
                         item(key = "turns") {
