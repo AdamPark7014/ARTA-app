@@ -61,6 +61,9 @@ struct ChannelSummary: Decodable, Identifiable, Equatable {
     var canPost: Bool?
     var lastMessageAt: String?
     var lastMessagePreview: String?
+    /// Quién escribió el último mensaje («Mateo Ríos Calderón») y su id: `chat/channels` los manda desde el 05-12-2026.
+    var lastMessageAuthor: String?
+    var lastMessageAuthorId: String?
     var unreadCount: Int?
     var muted: Bool?
     var mutedUntil: String?

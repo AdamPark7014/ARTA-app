@@ -360,13 +360,11 @@ private struct ArtaButtonBody: View {
 
     private var fill: AnyShapeStyle {
         if kind == .primary { return isEnabled ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface2) }
-        return AnyShapeStyle(ArtaColor.surface)
+        // Ronda 5 (05-12-2026): botones secundarios con relleno tonal suave, sin contorno gris de 1 pt.
+        return AnyShapeStyle(ArtaColor.surface2)
     }
 
-    private var border: Color {
-        if kind == .primary { return .clear }
-        return isEnabled ? ArtaColor.lineStrong : ArtaColor.line
-    }
+    private var border: Color { .clear }
 }
 
 // MARK: - Piezas comunes
@@ -415,6 +413,20 @@ enum PersonTone {
             green: Double((rgb >> 8) & 0xFF) * 0.38 / 255,
             blue: Double(rgb & 0xFF) * 0.38 / 255
         )
+    }
+
+    /// Ronda 5 (05-12-2026): los dos extremos del degradado de la portada: el tono de la persona y el mismo tono un poco más hondo
+    /// (se baja el brillo en HSB, sin mezclar con negro, para que no caiga en café ni caqui).
+    static func coverColors(for name: String) -> [Color] {
+        let rgb = tones[toneFor(name)]
+        var hue: CGFloat = 0
+        var sat: CGFloat = 0
+        var bri: CGFloat = 0
+        var alpha: CGFloat = 0
+        UIColor(hex: rgb).getHue(&hue, saturation: &sat, brightness: &bri, alpha: &alpha)
+        let top = UIColor(hue: hue, saturation: min(1, sat + 0.04), brightness: bri * 0.66, alpha: 1)
+        let bottom = UIColor(hue: hue, saturation: min(1, sat + 0.10), brightness: bri * 0.46, alpha: 1)
+        return [Color(top), Color(bottom)]
     }
 
     /// Revisión 05-12-2026: el nombre de quien escribe, en su color y legible sobre la burbuja. En claro es el mismo tono de
@@ -588,11 +600,19 @@ struct ArtaBottomScrim: View {
 struct ArtaStatusBarScrim: View {
     /// Igual que el fondo de la pantalla: con o sin el brillo del Auditorio.
     var glow = true
+    /// Ronda 5 (05-12-2026): el color del fondo de la pantalla si no es el de siempre (la conversación, de un solo tono).
+    var tint: Color? = nil
 
     var body: some View {
         // Sólido hasta el borde de la barra de estado y luego un desvanecido corto: antes el desvanecido empezaba a
         // media barra y se leía texto fantasma junto a la hora (revisión 05-12-2026).
-        ArtaScreenBackground(glow: glow)
+        Group {
+            if let tint {
+                tint.ignoresSafeArea()
+            } else {
+                ArtaScreenBackground(glow: glow)
+            }
+        }
             .mask(alignment: .top) {
                 LinearGradient(
                     stops: [

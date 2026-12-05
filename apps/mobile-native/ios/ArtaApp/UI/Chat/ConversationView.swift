@@ -129,8 +129,11 @@ struct ConversationView: View {
         // de los demás y las verdes mías.
         .background(ArtaColor.chatBackground)
         // Los mensajes que suben no se enciman a la hora ni a las señales.
-        .overlay(alignment: .top) { ArtaStatusBarScrim(glow: false) }
+        .overlay(alignment: .top) { ArtaStatusBarScrim(glow: false, tint: ArtaColor.chatBackground) }
         .navigationBarTitleDisplayMode(.inline)
+        // Un solo tono de arriba abajo (ronda 5, 05-12-2026): la barra del chat usa el mismo papel que la conversación.
+        .toolbarBackground(ArtaColor.chatBackground, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .toolbar { toolbarContent }
         // Dentro de una conversación, como WhatsApp: sin la barra de pestañas, el campo de mensaje al fondo con aire.
         .toolbar(.hidden, for: .tabBar)
@@ -535,8 +538,7 @@ struct ConversationView: View {
                 .foregroundStyle(newBelow > 0 ? ArtaColor.onAccent : ArtaColor.text)
                 .padding(.horizontal, newBelow > 0 ? 14 : 12)
                 .padding(.vertical, 10)
-                .background(ArtaControlShape().fill(newBelow > 0 ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface)))
-                .overlay(ArtaControlShape().strokeBorder(ArtaColor.lineStrong, lineWidth: newBelow > 0 ? 0 : 1))
+                .background(ArtaControlShape().fill(newBelow > 0 ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface2)))
                 .shadow(color: ArtaTheme.isLight ? Color(hex: 0x0C0C0D, opacity: 0.12) : .black.opacity(0.5), radius: 8, y: 3)
             }
             .buttonStyle(.plain)
@@ -972,7 +974,13 @@ struct ConversationView: View {
                     }
                     .accessibilityLabel("Adjuntar")
                 }
-                TextField(inThread ? "Responder en el hilo" : "Mensaje", text: $draft, axis: .vertical)
+                // El texto de ayuda en el gris terciario (≥ 4.5:1 sobre el campo blanco), no el del sistema.
+                TextField(
+                    "",
+                    text: $draft,
+                    prompt: Text(inThread ? "Responder en el hilo" : "Mensaje").foregroundColor(ArtaColor.tertiary),
+                    axis: .vertical
+                )
                     .lineLimit(1...6)
                     .focused($composerFocused)
                     .padding(.vertical, 8)

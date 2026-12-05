@@ -60,7 +60,9 @@ struct LoginView: View {
                     demoEntry
                         .padding(.top, ArtaSpace.s)
 
-                    Spacer(minLength: ArtaSpace.xxxl)
+                    // Menos aire suelto antes del pie (ronda 5, 05-12-2026): este espacio ya no crece con la pantalla.
+                    Spacer(minLength: ArtaSpace.m)
+                        .frame(maxHeight: ArtaSpace.xl)
                     legalLinks
                         .padding(.bottom, ArtaSpace.s)
                 }
@@ -177,8 +179,8 @@ struct LoginView: View {
                 .padding(.top, ArtaSpace.xs)
                 .accessibilityIdentifier("login-submit")
             Button("¿Olvidaste tu contraseña?") { showForgot = true }
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color(hex: 0x006AD6))
+                .font(Self.linkFont)
+                .foregroundStyle(Self.linkColor)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .alert("¿Olvidaste tu contraseña?", isPresented: $showForgot) {
                     Button("Entendido", role: .cancel) {}
@@ -278,15 +280,18 @@ struct LoginView: View {
                 .foregroundStyle(ArtaColor.tertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            Text("¿Tu productora o recinto aún no usa ARTA?")
+                .font(.caption)
+                .foregroundStyle(ArtaColor.muted)
+                .multilineTextAlignment(.center)
+                .padding(.top, ArtaSpace.xs)
             Link(destination: ArtaAppMeta.contratarURL) {
-                Text("¿Tu productora o recinto aún no usa ARTA? Solicítala aquí")
-                    .font(.caption.weight(.semibold))
-                    .underline(true, color: ArtaColor.lineStrong)
-                    .multilineTextAlignment(.center)
+                Text("Solicítala aquí")
+                    .font(Self.linkFont)
+                    .foregroundStyle(Self.linkColor)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(ArtaColor.muted)
             .accessibilityIdentifier("login-contratar")
         }
         .frame(maxWidth: .infinity)
@@ -298,7 +303,8 @@ struct LoginView: View {
         HStack(spacing: ArtaSpace.m) {
             Link(destination: ArtaAppMeta.privacidadURL) {
                 Text("Aviso de privacidad")
-                    .underline(true, color: ArtaColor.lineStrong)
+                    .font(Self.linkFont)
+                    .foregroundStyle(Self.linkColor)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -306,18 +312,21 @@ struct LoginView: View {
             Text("·").foregroundStyle(ArtaColor.tertiary).accessibilityHidden(true)
             Link(destination: ArtaAppMeta.terminosURL) {
                 Text("Términos")
-                    .underline(true, color: ArtaColor.lineStrong)
+                    .font(Self.linkFont)
+                    .foregroundStyle(Self.linkColor)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("login-terms")
         }
-        .font(.footnote)
-        .foregroundStyle(ArtaColor.muted)
         .frame(maxWidth: .infinity)
     }
 
     // MARK: Piezas
+
+    /// Un solo estilo de enlace en la entrada (ronda 5, 05-12-2026): el azul del sistema, sin subrayado, la misma letra.
+    private static let linkFont = Font.system(size: 15, weight: .medium)
+    private static let linkColor = Color(hex: 0x006AD6)
 
     private func heading(_ title: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: ArtaSpace.xs) {

@@ -222,9 +222,15 @@ struct HomeView: View {
     private func destination(_ route: AppRoute) -> some View {
         // La barra de navegación se vuelve sólida al desplazar: sin ella el contenido pasaba por detrás del título y
         // del botón atrás (revisión 05-12-2026). Con el aire que ocupa la barra de pestañas flotante abajo.
-        destinationContent(route)
-            .artaBarInset()
-            .toolbarBackground(ArtaColor.bg, for: .navigationBar)
+        if case .profile = route {
+            // El perfil lleva su portada a sangre bajo la barra: su barra es transparente (ronda 5, 05-12-2026).
+            destinationContent(route)
+                .artaBarInset()
+        } else {
+            destinationContent(route)
+                .artaBarInset()
+                .toolbarBackground(ArtaColor.bg, for: .navigationBar)
+        }
     }
 
     @ViewBuilder
@@ -342,7 +348,8 @@ struct ArtaFloatingTabBar: View {
         .frame(height: Self.height)
         .background(Capsule().fill(ArtaTheme.isLight ? Color.white.opacity(0.96) : Color(hex: 0x2A2A2D, opacity: 0.96)))
         .overlay(Capsule().strokeBorder(ArtaTheme.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.10), lineWidth: 0.5))
-        .shadow(color: Color.black.opacity(ArtaTheme.isLight ? 0.16 : 0.5), radius: 14, x: 0, y: 8)
+        // Sombra corta y suave (ronda 5, 05-12-2026): antes se leía como una mancha gris grande bajo la barra.
+        .shadow(color: Color.black.opacity(ArtaTheme.isLight ? 0.10 : 0.35), radius: 8, x: 0, y: 3)
         .accessibilityElement(children: .contain)
     }
 

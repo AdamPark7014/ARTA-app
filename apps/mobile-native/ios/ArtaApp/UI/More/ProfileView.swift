@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// `GET /users/:id/profile`: lo mismo que `/perfil/[id]` de la web y `ProfileScreen` de Android.
 struct ProfileDto: Decodable, Equatable {
@@ -37,12 +38,14 @@ struct ProfileDto: Decodable, Equatable {
 /// la persona en degradado con sus iniciales grandes encima, nombre, puesto · «en ARTA desde AAAA», entidades y «En línea»,
 /// tres atajos (escribirle, llamarle, mandarle correo), tres cifras en un renglón y «Lo que le toca» por vencimiento
 /// (revisión 05-12-2026, maqueta aprobada).
+@MainActor
 struct ProfileView: View {
     let userId: String
     let meId: String
 
     @EnvironmentObject private var router: AppRouter
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var presence = PresenceStore.shared
     @State private var profile: ProfileDto?
     @State private var error: String?
@@ -64,7 +67,7 @@ struct ProfileView: View {
                 // Esqueleto del perfil: portada, nombre y tarjetas, nunca una pantalla vacía.
                 ScrollView {
                     VStack(spacing: ArtaSpace.m) {
-                        Rectangle().fill(ArtaColor.surface2).frame(height: 132)
+                        Rectangle().fill(ArtaColor.surface2).frame(height: Self.statusInset + 150)
                         Circle().fill(ArtaColor.surface2).frame(width: 92, height: 92).padding(.top, -58)
                         SkeletonBar(width: 190, height: 18)
                         SkeletonBar(width: 140, height: 10)
@@ -74,15 +77,39 @@ struct ProfileView: View {
                     .artaShimmer()
                 }
                 .scrollDisabled(true)
+                .ignoresSafeArea(.container, edges: .top)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Cargando perfil")
             }
         }
         .artaScreenBackground()
-        .artaTabBarScrim()
-        // El nombre ya va en la pantalla: la barra queda sin título (revisión 05-12-2026).
+        // Sin el desvanecido de arriba (`artaTabBarScrim` lo trae): la portada llega hasta la barra de estado. Abajo, el de siempre.
+        .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
+        .overlay(alignment: .bottom) { ArtaBottomScrim() }
+        // El nombre ya va en la pantalla: la barra queda sin título (revisión 05-12-2026). Ronda 5: barra transparente sobre la
+        // portada, con el «atrás» blanco y la hora clara.
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(Color.black.opacity(0.3)))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Atrás")
+            }
+        }
+        .background(SwipeBackEnabler())
         .task {
             presence.refresh()
             await load()
@@ -100,22 +127,30 @@ struct ProfileView: View {
         }
     }
 
-    /// Portada en degradado del color de la persona (el mismo de su foto en el chat) con un brillo arriba a la derecha.
+    /// Alto de la barra de estado (hora, señales, isla): la portada empieza arriba de todo y lo cubre.
+    @MainActor private static var statusInset: CGFloat {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        let top = scene?.windows.first?.safeAreaInsets.top ?? 0
+        return top > 0 ? top : 54
+    }
+
+    /// Portada a sangre bajo la barra de estado, en degradado limpio del tono de la persona (el de su foto en el chat), con un
+    /// brillo arriba a la derecha.
     private func cover(_ name: String) -> some View {
         ZStack {
             LinearGradient(
-                colors: [PersonTone.color(for: name), PersonTone.deep(for: name)],
+                colors: PersonTone.coverColors(for: name),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             RadialGradient(
-                colors: [Color.white.opacity(0.18), Color.clear],
+                colors: [Color.white.opacity(0.16), Color.clear],
                 center: .topTrailing,
                 startRadius: 0,
                 endRadius: 220
             )
         }
-        .frame(height: 132)
+        .frame(height: Self.statusInset + 150)
         .accessibilityHidden(true)
     }
 
@@ -195,6 +230,7 @@ struct ProfileView: View {
                 .padding(.bottom, 32)
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
     }
 
     private func subtitle(_ p: ProfileDto) -> String {
@@ -287,7 +323,8 @@ struct ProfileView: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Misma altura en todas (ronda 5): la cifra arriba, la etiqueta debajo siempre en el mismo renglón.
+                .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -356,17 +393,10 @@ struct ProfileView: View {
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    FlowLayout(spacing: 6) {
-                        if overdue, let due = MDate.dueText(t.dueAt) {
-                            ArtaTag(text: capFirst(due), tone: .danger)
-                        } else {
-                            let day = MDate.dayShort(t.dueAt)
-                            ArtaTag(text: day.isEmpty ? "Sin fecha" : day, tone: .neutral)
-                        }
-                        if let name = t.event?.name?.nonEmpty {
-                            Text(name).font(.system(size: 13)).foregroundStyle(ArtaColor.muted)
-                        }
-                    }
+                    TaskMetaLine(
+                        tags: [pendingTag(t, overdue: overdue)],
+                        parts: [t.event?.name ?? ""]
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -375,6 +405,13 @@ struct ProfileView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.99))
+    }
+
+    /// «Venció ayer» en rojo; si no, la fecha en gris («lun 7 dic»), igual que en Tareas.
+    private func pendingTag(_ t: ProfileDto.Pending, overdue: Bool) -> MetaTag {
+        if overdue, let due = MDate.dueText(t.dueAt) { return MetaTag(text: capFirst(due), tone: .danger) }
+        let day = MDate.dayShort(t.dueAt)
+        return MetaTag(text: day.isEmpty ? "Sin fecha" : day, tone: .neutral)
     }
 
     private struct Fact {
@@ -433,4 +470,20 @@ struct ProfileView: View {
             .moduleCard()
             .padding(.horizontal, ArtaLayout.gutter)
     }
+}
+
+/// Con el botón «atrás» propio, iOS apaga el deslizar desde el borde; aquí se vuelve a prender (solo en pantallas apiladas).
+private struct SwipeBackEnabler: UIViewControllerRepresentable {
+    final class Holder: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard let nav = navigationController, nav.viewControllers.count > 1 else { return }
+            nav.interactivePopGestureRecognizer?.delegate = nil
+            nav.interactivePopGestureRecognizer?.isEnabled = true
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Holder { Holder() }
+
+    func updateUIViewController(_ uiViewController: Holder, context: Context) {}
 }

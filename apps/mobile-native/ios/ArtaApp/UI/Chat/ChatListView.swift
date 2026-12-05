@@ -15,21 +15,23 @@ final class ChatListModel: ObservableObject {
     @Published private(set) var searching = false
     @Published private(set) var searchError: String?
     @Published private(set) var dndUntil: Date?
-    /// Quién escribió el último mensaje de cada conversación («Mateo:», «Tú:»); el API de canales solo manda el texto.
-    @Published private(set) var lastSenders: [String: LastSender] = [:]
+    /// Cuáles de mis últimos mensajes ya leyó alguien (canal → `lastMessageAt` al que corresponde). Solo para las palomitas.
+    @Published private(set) var readStamps: [String: String] = [:]
 
-    /// `name` vacío = sin prefijo (mensaje de sistema). `stamp` es el `lastMessageAt` al que corresponde.
+    /// Quién escribió lo último en una conversación, para «Mateo: …» / «Tú: …». Sale de `lastMessageAuthor` y
+    /// `lastMessageAuthorId` de `chat/channels` (ronda 5, 05-12-2026); ya no se pide el último mensaje de cada canal.
     struct LastSender: Equatable {
+        /// Primer nombre de quien escribió; vacío si no hay.
         let name: String
         let mine: Bool
         let read: Bool
-        let stamp: String?
     }
 
     private var bag = Set<AnyCancellable>()
     private let reloadSubject = PassthroughSubject<Void, Never>()
     private var searchTask: Task<Void, Never>?
-    private var senderTask: Task<Void, Never>?
+    private var readTask: Task<Void, Never>?
+    private var readChecked: [String: Date] = [:]
 
     init() {
         // Ráfagas de actividad (varios mensajes seguidos) → una sola recarga.
@@ -107,44 +109,51 @@ final class ChatListModel: ObservableObject {
         do {
             channels = try await ApiClient.shared.channels()
             error = nil
-            refreshSenders()
+            refreshReads()
         } catch {
             if channels.isEmpty { self.error = error.userMessage }
         }
         loading = false
     }
 
-    /// Quién escribió lo último en las conversaciones más recientes: se pide el último mensaje (y, si es mío, quién lo leyó)
-    /// solo cuando cambió el de esa conversación. Si algo falla, queda sin prefijo, como antes.
-    private func refreshSenders() {
+    func lastSender(for channel: ChannelSummary) -> LastSender? {
+        guard let author = channel.lastMessageAuthor?.trimmingCharacters(in: .whitespacesAndNewlines), !author.isEmpty else { return nil }
         let myId = Session.shared.currentUser?.id ?? ""
+        let mine = !myId.isEmpty && channel.lastMessageAuthorId == myId
+        let first = author.split(separator: " ").first.map(String.init) ?? ""
+        let read = mine && channel.lastMessageAt != nil && readStamps[channel.id] == channel.lastMessageAt
+        return LastSender(name: first, mine: mine, read: read)
+    }
+
+    /// Palomitas dobles: de mis últimos mensajes, ¿alguien ya los leyó? (`lastReadAt` de los miembros del canal.) Solo se
+    /// pregunta por las conversaciones donde lo último es mío y a lo mucho cada 30 s por conversación.
+    private func refreshReads() {
+        let myId = Session.shared.currentUser?.id ?? ""
+        guard !myId.isEmpty else { return }
+        let now = Date()
         let targets = Array(
             channels
-                .filter { $0.joined && $0.lastMessageAt != nil && lastSenders[$0.id]?.stamp != $0.lastMessageAt }
+                .filter { channel in
+                    guard channel.joined, channel.lastMessageAuthorId == myId, let stamp = channel.lastMessageAt else { return false }
+                    if readStamps[channel.id] == stamp { return false }
+                    return now.timeIntervalSince(readChecked[channel.id] ?? .distantPast) > 30
+                }
                 .sorted(by: Self.byRecency)
-                .prefix(12)
+                .prefix(6)
         )
         guard !targets.isEmpty else { return }
-        senderTask?.cancel()
-        senderTask = Task { [weak self] in
+        readTask?.cancel()
+        readTask = Task { [weak self] in
             for channel in targets {
                 if Task.isCancelled { return }
-                guard let page = try? await ApiClient.shared.messages(channel.id, limit: 1), let last = page.messages.last else { continue }
-                let mine = !myId.isEmpty && last.author.id == myId
-                var name = ""
-                if !last.isSystem && !mine {
-                    name = last.author.fullName.split(separator: " ").first.map(String.init) ?? ""
+                self?.readChecked[channel.id] = Date()
+                guard let detail = try? await ApiClient.shared.channel(channel.id), let stamp = channel.lastMessageAt else { continue }
+                let sentAt = parseDate(stamp) ?? .distantFuture
+                let read = detail.allMembers.contains { member in
+                    guard member.id != myId, let seen = parseDate(member.lastReadAt) else { return false }
+                    return seen >= sentAt
                 }
-                var read = false
-                if mine, let detail = try? await ApiClient.shared.channel(channel.id) {
-                    let sentAt = parseDate(last.createdAt) ?? .distantFuture
-                    read = detail.allMembers.contains { member in
-                        guard member.id != myId, let seen = parseDate(member.lastReadAt) else { return false }
-                        return seen >= sentAt
-                    }
-                }
-                if Task.isCancelled { return }
-                self?.lastSenders[channel.id] = LastSender(name: name, mine: mine && !last.isSystem, read: read, stamp: channel.lastMessageAt)
+                if read && !Task.isCancelled { self?.readStamps[channel.id] = stamp }
             }
         }
     }
@@ -278,6 +287,16 @@ struct ChatListView: View {
     private var header: some View {
         ArtaScreenHeader("Chat", module: module) {
             Menu {
+                Button {
+                    composing = true
+                } label: {
+                    Label("Nueva conversación", systemImage: "square.and.pencil")
+                }
+                Button {
+                    router.chatPath.append(.saved)
+                } label: {
+                    Label("Mensajes guardados", systemImage: "bookmark")
+                }
                 Section("No molestar") {
                     if model.dndActive {
                         Button { model.setDnd(nil) } label: { Label("Desactivar", systemImage: "bell") }
@@ -415,7 +434,7 @@ struct ChatListView: View {
                 channel: channel,
                 online: presence.isOnline(channel.peer?.id),
                 draft: drafts[channel.id],
-                sender: model.lastSenders[channel.id]
+                sender: model.lastSender(for: channel)
             )
             .padding(.horizontal, ArtaLayout.gutter)
             .padding(.vertical, 9)
@@ -629,7 +648,8 @@ private struct ExploreRow: View {
                 .foregroundStyle(ArtaColor.text)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)
-                .overlay(ArtaControlShape().strokeBorder(ArtaColor.lineStrong, lineWidth: 1))
+                // Relleno tonal suave en vez del contorno gris (ronda 5, 05-12-2026).
+                .background(ArtaControlShape().fill(ArtaColor.surface2))
         }
         .padding(.vertical, 3)
     }
@@ -757,13 +777,12 @@ struct NewConversationSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Picker("Tipo", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                    // Ronda 5 (05-12-2026): el segmentado de la maqueta, de margen a margen (sin sangría de la lista).
+                    ArtaSegmented(options: Mode.allCases, selection: $mode, title: { $0.rawValue }, identifier: { "newchat-mode-\($0.rawValue)" })
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                 if mode == .channel {
                     Section {
                         TextField("Nombre del canal", text: $name)

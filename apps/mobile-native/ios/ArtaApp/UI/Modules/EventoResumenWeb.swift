@@ -148,10 +148,8 @@ struct EventNextSteps {
         if !todo.isEmpty && !review.isEmpty && seesFormats {
             extras.append(EventNextExtra(id: "review", label: EventSheetText.plural(review.count, "formato espera autorización", "formatos esperan autorización"), cta: "Ver") { openFormats("revision") })
         }
-        let poPending = (event.purchaseOrders ?? []).filter { $0.status == "PENDING_AUTH" }.count
-        if poPending > 0 && canAuthorizePo {
-            extras.append(EventNextExtra(id: "po", label: EventSheetText.plural(poPending, "orden espera tu autorización", "órdenes esperan tu autorización"), cta: "Revisar", action: openOrders))
-        }
+        // Ronda 5 (05-12-2026): ya no hay renglón «N órdenes esperan tu autorización»: la tarjeta «Órdenes por autorizar» de
+        // abajo dice lo mismo y no se repite.
         let overdue = openTasks.filter { DueBucket.of($0) == .overdue }.count
         if overdue > 0 && seesTasks {
             extras.append(EventNextExtra(id: "tasks", label: EventSheetText.plural(overdue, "tarea vencida", "tareas vencidas"), cta: "Ver", action: openTasksPane))
@@ -173,7 +171,7 @@ struct EventWebHeader: View {
         let countdown = event.isClosed ? nil : MDate.countdown(event.startsAt)
         var text = Text("")
         if let countdown {
-            text = Text(countdown).fontWeight(.medium).foregroundColor(ArtaColor.text)
+            text = Text(countdown).fontWeight(.semibold).foregroundColor(ModuleTint.style(for: "/events").ink)
             if !tail.isEmpty { text = text + Text("\u{00A0}· ").foregroundColor(ArtaColor.muted) }
         }
         return text + Text(tail).foregroundColor(ArtaColor.muted)
@@ -181,6 +179,12 @@ struct EventWebHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            // Ronda 5 (05-12-2026): encabezado del color del módulo Eventos (la misma rayita morada de la pestaña).
+            Capsule()
+                .fill(ModuleTint.style(for: "/events").color)
+                .frame(width: 44, height: 4)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
             Text(event.name)
                 .font(.system(size: 28, weight: .semibold))
                 .tracking(-0.4)
@@ -278,25 +282,28 @@ struct EventSubTab: View {
     }
 }
 
-/// El mosaico de tinta «Lo siguiente» (`NextStepsStrip`).
+/// «Lo siguiente» (`NextStepsStrip`). Ronda 5 (05-12-2026): tarjeta blanca con acento morado (ya no la losa negra), en las dos
+/// entidades; el botón y los enlaces van en el morado del módulo Eventos.
 struct EventNextInk: View {
     let steps: EventNextSteps
+
+    private var module: ModuleStyle { ModuleTint.style(for: "/events") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Lo siguiente")
-                .font(.system(size: 15))
-                .foregroundStyle(EventsInk.muted)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(module.ink)
             Text(steps.headline)
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(ArtaColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
             if let detail = steps.detail, !detail.isEmpty {
                 Text(detail)
                     .font(.system(size: 15))
-                    .foregroundStyle(EventsInk.muted)
+                    .foregroundStyle(ArtaColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
             }
@@ -304,9 +311,9 @@ struct EventNextInk: View {
                 Button(action: action) {
                     Text(label)
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(EventsInk.ink)
+                        .foregroundStyle(module.onFill)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Capsule().fill(Color.white))
+                        .background(Capsule().fill(module.fill))
                 }
                 .buttonStyle(ArtaPressStyle(scale: 0.98))
                 .padding(.top, 16)
@@ -315,17 +322,16 @@ struct EventNextInk: View {
             if !steps.extras.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(steps.extras) { x in
-                        Rectangle().fill(EventsInk.track).frame(height: 0.5)
+                        ArtaDivider()
                         HStack(spacing: 12) {
                             Text(x.label)
                                 .font(.system(size: 15))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(ArtaColor.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button(action: x.action) {
                                 Text(x.cta)
                                     .font(.system(size: 15, weight: .semibold))
-                                    .underline()
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(module.ink)
                                     .frame(minWidth: 44, minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -336,10 +342,18 @@ struct EventNextInk: View {
                 .padding(.top, 16)
             }
         }
-        .padding(16)
+        .padding(.vertical, 16)
+        .padding(.leading, 22)
+        .padding(.trailing, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(EventsInk.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .environment(\.colorScheme, .dark)
+        .background(ArtaCardBackground(radius: 14))
+        .overlay(alignment: .leading) {
+            Capsule()
+                .fill(module.color)
+                .frame(width: 4)
+                .padding(.vertical, 14)
+                .padding(.leading, 8)
+        }
     }
 }
 

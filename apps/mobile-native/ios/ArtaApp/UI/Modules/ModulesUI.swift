@@ -218,8 +218,7 @@ struct FilterChip: View {
                 .fixedSize()
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
-                .background(ArtaControlShape().fill(isOn ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface)))
-                .overlay(ArtaControlShape().strokeBorder(isOn ? Color.clear : ArtaColor.lineStrong, lineWidth: 1))
+                .background(ArtaControlShape().fill(isOn ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface2)))
                 .padding(.vertical, 6)
                 .contentShape(Rectangle())
         }
@@ -654,7 +653,7 @@ enum TaskInfo {
         if task.allAssigneeIds.isEmpty { return ("Sin responsable", .neutral, false) }
         if task.status == "IN_PROGRESS" { return ("En curso", .neutral, true) }
         if task.seenAt == nil { return ("Sin abrir", .neutral, true) }
-        return ("Vista, sin avance", .neutral, true)
+        return ("Sin avance", .neutral, true)
     }
 
     static func engagement(_ task: ArtaTask) -> (String, PillTone)? {

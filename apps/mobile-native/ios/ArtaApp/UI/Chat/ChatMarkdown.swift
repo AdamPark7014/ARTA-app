@@ -258,10 +258,10 @@ enum ChatMarkdown {
                 piece.backgroundColor = ArtaColor.inset
                 out += piece
             } else if found(m, 2) {
-                var piece = AttributedString("\u{2009}@" + ns.substring(with: m.range(at: 2)) + "\u{2009}")
-                piece.font = Font.body.weight(.semibold)
-                piece.foregroundColor = ArtaColor.accent
-                piece.backgroundColor = ArtaColor.accentSoft
+                // Ronda 5 (05-12-2026): «@Nombre» en negrita del color del Chat, sin cápsula.
+                var piece = AttributedString("@" + ns.substring(with: m.range(at: 2)))
+                piece.font = Font.body.weight(.bold)
+                piece.foregroundColor = ModuleTint.style(tab: .chats).ink
                 out += piece
             } else if found(m, 4) {
                 let raw = trimURL(ns.substring(with: m.range(at: 4)))
@@ -287,9 +287,8 @@ enum ChatMarkdown {
                 out += inline(ns.substring(with: m.range(at: 7)), style: s, refs: refs)
             } else if found(m, 8) {
                 var piece = AttributedString("@" + ns.substring(with: m.range(at: 8)))
-                piece.font = Font.body.weight(.semibold)
-                piece.foregroundColor = ArtaColor.accent
-                piece.backgroundColor = ArtaColor.accentSoft
+                piece.font = Font.body.weight(.bold)
+                piece.foregroundColor = ModuleTint.style(tab: .chats).ink
                 out += piece
             } else if found(m, 9) {
                 if let index = Int(ns.substring(with: m.range(at: 9))), refs.indices.contains(index) {

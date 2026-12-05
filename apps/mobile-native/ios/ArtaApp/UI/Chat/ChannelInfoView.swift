@@ -248,7 +248,8 @@ struct ChannelInfoView: View {
     private func header(_ ch: ChannelDetail) -> some View {
         VStack(spacing: 10) {
             avatar(ch)
-            Text(ch.displayName)
+            // El mismo nombre que la lista y la conversación: el evento de título («Noche de Boleros»), el artista aparte.
+            Text(EventChannelName(ch.displayName, isEvent: ch.isEvent && !ch.isDirect && !ch.isGroup).title)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(ArtaColor.text)
                 .multilineTextAlignment(.center)
@@ -272,7 +273,8 @@ struct ChannelInfoView: View {
                     if presence.isOnline(ch.peer?.id) { PresenceDot(online: true, size: 16) }
                 }
         } else {
-            Avatar(name: ch.displayName, size: 72, channel: true)
+            // El mismo cuadro de la lista y de la conversación (ronda 5, 05-12-2026): morado con calendario en un evento.
+            ChannelGlyph(kind: ch.isEvent ? .event : (ch.postingRestricted == true ? .announcement : .channel), size: 72)
         }
     }
 

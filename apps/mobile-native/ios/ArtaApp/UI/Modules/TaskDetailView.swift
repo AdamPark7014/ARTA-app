@@ -3,6 +3,10 @@ import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Ronda 5 (05-12-2026): el detalle de una tarea va en el naranja de Tareas (acentos, íconos y botón principal), no en azul.
+private var tasksStyle: ModuleStyle { ModuleTint.style(for: "/tasks") }
+private var tasksInk: Color { tasksStyle.ink }
+
 /// Detalle de una tarea con las mismas acciones que la web, según permiso y estado
 /// (`apps/api/src/tasks/task-workflow.ts`).
 struct TaskDetailView: View {
@@ -168,6 +172,12 @@ struct TaskDetailView: View {
         .artaTabBarScrim()
     }
 
+    /// El estado normal en palabras («En curso», «Sin avance») para la línea de metadatos; vacío si pide atención (va en etiqueta).
+    private static func plainStateParts(_ t: ArtaTask) -> [String] {
+        guard let state = TaskInfo.webState(t), state.plain else { return [] }
+        return [state.label]
+    }
+
     private func headerCard(_ t: ArtaTask) -> some View {
         ModuleCard {
             VStack(alignment: .leading, spacing: ArtaSpace.s) {
@@ -179,22 +189,19 @@ struct TaskDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .padding(.bottom, ArtaSpace.xxs)
-                HStack(spacing: ArtaSpace.s) {
-                    StatusPill(text: TaskInfo.statusLabel(t.status), tone: TaskInfo.statusTone(t.status))
-                    if !t.isDone, let due = MDate.dueText(t.dueAt) {
-                        Text(due)
-                            .font(.caption.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(DueBucket.of(t) == .overdue ? ArtaColor.danger : ArtaColor.muted)
-                    }
-                }
+                // Ronda 5 (05-12-2026): las mismas etiquetas que la lista («Vence hoy 23:00» en rojo, «Entregada · espera visto
+                // bueno» en ámbar, la fecha en gris) y el estado normal en palabras («Sin avance»).
+                TaskMetaLine(
+                    tags: TaskListRow.tags(for: t),
+                    parts: Self.plainStateParts(t)
+                )
                 if let event = t.event {
                     Button {
                         router.open(AppRoute.event(event.id))
                     } label: {
                         Label(event.name ?? "Evento", systemImage: "calendar")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(ArtaColor.accent)
+                            .foregroundStyle(tasksInk)
                             .multilineTextAlignment(.leading)
                             .artaHitArea(dy: ArtaSpace.m)
                     }
@@ -280,7 +287,7 @@ struct TaskDetailView: View {
             }
         }
         if prominent {
-            button.buttonStyle(ArtaPrimaryButtonStyle())
+            button.buttonStyle(ModulePrimaryButtonStyle(module: tasksStyle))
         } else if destructive {
             button.buttonStyle(ArtaDestructiveButtonStyle())
         } else {
@@ -343,7 +350,7 @@ struct TaskDetailView: View {
                             open(ev)
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: fileIcon(ev.fileUrl)).foregroundStyle(ArtaColor.accent).frame(width: 24)
+                                Image(systemName: fileIcon(ev.fileUrl)).foregroundStyle(tasksInk).frame(width: 24)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ev.displayName)
                                         .font(.subheadline)
@@ -386,7 +393,7 @@ struct TaskDetailView: View {
                             }
                             .buttonStyle(ArtaSecondaryButtonStyle(fullWidth: false, compact: true))
                             Spacer(minLength: 0)
-                            if uploading { ProgressView().tint(ArtaColor.accent) }
+                            if uploading { ProgressView().tint(tasksInk) }
                         }
                         .padding(.top, ArtaSpace.xs)
                         .disabled(uploading)
@@ -437,7 +444,7 @@ struct TaskDetailView: View {
                 .lineLimit(1...6)
                 .font(.subheadline)
                 .foregroundStyle(ArtaColor.text)
-                .tint(ArtaColor.accent)
+                .tint(tasksInk)
                 .padding(.horizontal, ArtaSpace.m)
                 .padding(.vertical, 10)
                 .background(shape.fill(ArtaColor.surfaceSoft))
@@ -461,7 +468,7 @@ struct TaskDetailView: View {
                     Text("Comentar")
                 }
             }
-            .buttonStyle(ArtaPrimaryButtonStyle(fullWidth: false, compact: true))
+            .buttonStyle(ModulePrimaryButtonStyle(module: tasksStyle, fullWidth: false, compact: true))
             .disabled(comment.moduleTrimmed.isEmpty || sendingComment)
             .accessibilityIdentifier("task-comment-send")
         }
@@ -705,7 +712,7 @@ struct DeliverTaskSheet: View {
                 Section {
                     ForEach(files) { file in
                         HStack {
-                            Image(systemName: file.mime.hasPrefix("image/") ? "photo" : "doc").foregroundStyle(ArtaColor.accent)
+                            Image(systemName: file.mime.hasPrefix("image/") ? "photo" : "doc").foregroundStyle(tasksInk)
                             Text(file.name).lineLimit(1)
                             Spacer()
                             Text(fileSize(Int64(file.data.count))).font(.caption).foregroundStyle(ArtaColor.muted)
@@ -738,7 +745,7 @@ struct DeliverTaskSheet: View {
                     .listRowBackground(ArtaColor.bgElev)
                 }
             }
-            .tint(ArtaColor.accent)
+            .tint(tasksInk)
             .scrollContentBackground(.hidden)
             .background(ArtaColor.bg)
             .navigationTitle("Entregar tarea")

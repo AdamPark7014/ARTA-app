@@ -191,7 +191,7 @@ struct ArtaBadge: View {
     }
 }
 
-/// La cara de un botón redondo de 40 (el toque mide 44): blanco con filo a 3:1, o relleno del color del módulo.
+/// La cara de un botón redondo de 40 (el toque mide 44): relleno tonal suave (ronda 5, sin contorno), o relleno del color del módulo.
 struct ArtaRoundLabel: View {
     let systemImage: String
     var fill: Color? = nil
@@ -203,8 +203,7 @@ struct ArtaRoundLabel: View {
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(glyph ?? ArtaColor.text)
             .frame(width: 40, height: 40)
-            .background(Circle().fill(fill ?? ArtaColor.bgElev))
-            .overlay(Circle().strokeBorder(fill == nil ? ArtaColor.lineStrong : Color.clear, lineWidth: 1))
+            .background(Circle().fill(fill ?? ArtaColor.surface2))
             .overlay(alignment: .topTrailing) {
                 if badge > 0 { ArtaBadge(count: badge).offset(x: 5, y: -4) }
             }
@@ -253,8 +252,7 @@ struct ModuleCapsuleButton: View {
                 .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 36)
-                .background(Capsule().fill(filled ? module.fill : ArtaColor.bgElev))
-                .overlay(Capsule().strokeBorder(filled ? Color.clear : ArtaColor.lineStrong, lineWidth: 1))
+                .background(Capsule().fill(filled ? module.fill : ArtaColor.surface2))
                 .padding(.vertical, 4)
                 .contentShape(Rectangle())
         }
@@ -262,7 +260,41 @@ struct ModuleCapsuleButton: View {
     }
 }
 
-/// Chip de filtro: seleccionado, relleno del color del módulo; los demás, blancos con filo.
+/// Botón principal a todo el ancho en el color del módulo (el naranja de Tareas en su detalle), con su texto legible.
+struct ModulePrimaryButtonStyle: ButtonStyle {
+    let module: ModuleStyle
+    var fullWidth = true
+    var compact = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        ModulePrimaryBody(configuration: configuration, module: module, fullWidth: fullWidth, compact: compact)
+    }
+}
+
+private struct ModulePrimaryBody: View {
+    let configuration: ButtonStyleConfiguration
+    let module: ModuleStyle
+    let fullWidth: Bool
+    let compact: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        configuration.label
+            .font(.system(compact ? .footnote : .subheadline).weight(.semibold))
+            .foregroundStyle(isEnabled ? module.onFill : ArtaColor.tertiary)
+            .lineLimit(1)
+            .padding(.horizontal, compact ? 14 : 18)
+            .padding(.vertical, compact ? 8 : 13)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .background(Capsule().fill(isEnabled ? module.fill : ArtaColor.surface2))
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Chip de filtro: seleccionado, relleno del color del módulo; los demás, con relleno tonal suave (sin contorno).
 struct ArtaChip: View {
     let title: String
     let isOn: Bool
@@ -290,8 +322,7 @@ struct ArtaChip: View {
             .fixedSize()
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .background(Capsule().fill(isOn ? module.fill : ArtaColor.bgElev))
-            .overlay(Capsule().strokeBorder(isOn ? Color.clear : ArtaColor.lineStrong, lineWidth: 1))
+            .background(Capsule().fill(isOn ? module.fill : ArtaColor.surface2))
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
@@ -443,6 +474,67 @@ struct ArtaTag: View {
             .background(background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .lineLimit(1)
             .fixedSize()
+    }
+}
+
+// MARK: - Metadatos con separador «·»
+
+struct MetaTag: Identifiable {
+    let text: String
+    let tone: ArtaTagTone
+
+    var id: String { text }
+}
+
+/// Etiquetas (roja «Vence hoy 23:00», gris con la fecha…) y, después, los demás metadatos de una fila separados por «·»
+/// («Sin evento · Sin avance»). El separador va pegado a sus dos vecinos con espacios duros: al partir el renglón nunca
+/// queda un «·» huérfano ni al final ni al principio (ronda 5, 05-12-2026). Si todo no cabe en un renglón, las
+/// etiquetas van arriba y los metadatos debajo.
+struct TaskMetaLine: View {
+    let tags: [MetaTag]
+    let parts: [String]
+
+    private var joined: String {
+        parts
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\u{00A0}·\u{00A0}")
+    }
+
+    private var tagRow: some View {
+        HStack(spacing: 6) {
+            ForEach(tags) { tag in
+                ArtaTag(text: tag.text, tone: tag.tone)
+            }
+        }
+    }
+
+    private func plain(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(ArtaColor.muted)
+            .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder
+    var body: some View {
+        let text = joined
+        if tags.isEmpty {
+            if !text.isEmpty { plain(text).lineLimit(2) }
+        } else if text.isEmpty {
+            tagRow
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    tagRow
+                    plain(text).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    tagRow
+                    plain(text).lineLimit(2)
+                }
+            }
+        }
     }
 }
 

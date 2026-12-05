@@ -267,7 +267,6 @@ struct NoticeCardRow: View {
     let item: NotificationDto
     let now: Date
     let onOpen: () -> Void
-    let onMarkRead: () -> Void
 
     private var module: ModuleStyle { NoticeWeb.module(for: item) }
     private var channel: NoticeChannel { NoticeChannel.of(item.type) }
@@ -285,14 +284,14 @@ struct NoticeCardRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
+                        Text(NoticeKinds.cleanDetail(item.title))
                             .font(.system(size: 15, weight: item.isRead ? .medium : .semibold))
                             .foregroundStyle(ArtaColor.text)
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         if let text = item.body, !text.isEmpty {
-                            Text(plainText(text))
+                            Text(NoticeKinds.cleanDetail(plainText(text)))
                                 .font(.system(size: 13.5))
                                 .foregroundStyle(ArtaColor.muted)
                                 .lineLimit(3)
@@ -321,24 +320,12 @@ struct NoticeCardRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(item.isRead ? "" : "Sin leer")
-                if verb != nil || !item.isRead {
+                // Solo los botones con verbo (Autorizar, Aprobar, Abrir tarea, Pagar…) y «Ver». Marcar como leído es el ícono
+                // de arriba o el menú contextual (ronda 5, 05-12-2026: sin «Leído» en cada fila).
+                if let verb {
                     HStack(spacing: 8) {
-                        if let verb {
-                            ModuleCapsuleButton(title: verb, module: module, action: onOpen)
-                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
-                        }
-                        if !item.isRead {
-                            Button(action: onMarkRead) {
-                                Text("Leído")
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundStyle(ArtaColor.muted)
-                                    .padding(.horizontal, 8)
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Marcar como leído")
-                        }
+                        ModuleCapsuleButton(title: verb, module: module, action: onOpen)
+                        ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
                     }
                 }
             }

@@ -177,7 +177,7 @@ struct InicioView: View {
     }
 
     /// Lo que espera una decisión: cada orden, anticipo o entrega por aprobar y cada tarea que vence hoy o ya venció.
-    private var waitingCount: Int { approvalItems.count + dueTasks.count }
+    private var waitingCount: Int { turnRows.count }
 
     /// «Viernes 4 de diciembre · 3 cosas esperan tu decisión».
     private var greetingSubtitle: String {
@@ -213,11 +213,36 @@ struct InicioView: View {
 
     // MARK: Te toca a ti
 
+    /// Una fila de la tarjeta: un pendiente de decisión, una tarea que vence o un renglón resumen de la web.
+    private enum TurnRow: Identifiable {
+        case approval(ApprovalItem)
+        case due(ArtaTask)
+        case extra(HomeTurn)
+
+        var id: String {
+            switch self {
+            case .approval(let item): return "a-" + item.id
+            case .due(let task): return "d-" + task.id
+            case .extra(let turn): return "x-" + turn.id
+            }
+        }
+    }
+
+    /// Todo lo que cuenta la tarjeta (ronda 5, 05-12-2026): el subtítulo «N cosas esperan tu decisión» y «Ver todo (N)»
+    /// salen de esta misma lista; la tarjeta enseña las 3 primeras.
+    private var turnRows: [TurnRow] {
+        let approvals: [TurnRow] = approvalItems.map { TurnRow.approval($0) }
+        let due: [TurnRow] = dueTasks.map { TurnRow.due($0) }
+        let extras: [TurnRow] = extraTurns.map { TurnRow.extra($0) }
+        return approvals + due + extras
+    }
+
+    private static let maxTurnRows = 3
+
     private var turnsCard: some View {
-        let items = approvalItems
-        let due = Array(dueTasks.prefix(2))
-        let extras = extraTurns
-        let empty = items.isEmpty && due.isEmpty && extras.isEmpty
+        let all = turnRows
+        let shown = Array(all.prefix(Self.maxTurnRows))
+        let hasApprovals = !approvalItems.isEmpty
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: ArtaSpace.s) {
                 Text("Te toca a ti")
@@ -225,11 +250,15 @@ struct InicioView: View {
                     .foregroundStyle(ArtaColor.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: ArtaSpace.s)
-                if !items.isEmpty {
+                if hasApprovals || all.count > Self.maxTurnRows {
                     Button {
-                        router.open(AppRoute.approvals())
+                        if hasApprovals {
+                            router.open(AppRoute.approvals())
+                        } else {
+                            router.openTasks(filter: .open)
+                        }
                     } label: {
-                        Text("Ver todo")
+                        Text(all.count > Self.maxTurnRows ? "Ver todo (\(all.count))" : "Ver todo")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(ArtaColor.accent)
                             .frame(minHeight: 44)
@@ -240,8 +269,8 @@ struct InicioView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 6)
-            if empty {
+            .padding(.top, 2)
+            if all.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nada espera tu visto bueno.")
                         .font(.system(size: 16, weight: .semibold))
@@ -255,45 +284,45 @@ struct InicioView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 16)
             }
-            ForEach(items) { item in
+            ForEach(shown) { row in
                 ArtaDivider(leading: 16)
-                turnRow(item)
-            }
-            ForEach(due) { task in
-                ArtaDivider(leading: 16)
-                dueRow(task)
-            }
-            ForEach(extras) { turn in
-                ArtaDivider(leading: 16)
-                extraRow(turn)
+                rowView(row)
             }
         }
         .moduleCard()
         .accessibilityIdentifier("inicio-approvals-card")
     }
 
+    @ViewBuilder
+    private func rowView(_ row: TurnRow) -> some View {
+        switch row {
+        case .approval(let item): turnRow(item)
+        case .due(let task): dueRow(task)
+        case .extra(let turn): extraRow(turn)
+        }
+    }
+
     /// Un pendiente con sus botones en la misma tarjeta: «Autorizar» / «Aprobar» en cápsula del color del tipo y «Ver».
+    /// Compacto (ronda 5): título y subtítulo de una línea, botones de 36 pt con toque de 44.
     private func turnRow(_ item: ApprovalItem) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 router.open(item.route)
             } label: {
-                HStack(alignment: .top, spacing: 12) {
-                    ModuleGlyph(symbol: item.symbol, module: item.module, size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .center, spacing: 12) {
+                    ModuleGlyph(symbol: item.symbol, module: item.module, size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
                         Text(item.title)
-                            .font(.system(size: 15.5, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(ArtaColor.text)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         if !item.detail.isEmpty {
                             Text(item.detail)
                                 .font(.system(size: 13))
                                 .foregroundStyle(ArtaColor.muted)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -318,12 +347,13 @@ struct InicioView: View {
                 ModuleCapsuleButton(title: "Ver", module: item.module, filled: false) { view(item) }
                     .accessibilityIdentifier("inicio-view-\(item.id)")
             }
-            // Alineados con el texto (ícono de 40 + 12).
-            .padding(.leading, 52)
-            .padding(.top, 6)
+            // Alineados con el texto (ícono de 36 + 12).
+            .padding(.leading, 48)
+            .padding(.top, 2)
+            .padding(.bottom, -4)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
     }
 
     /// «Ver»: la orden de compra se abre en su detalle de solo lectura; lo demás, donde se resuelve.
@@ -340,40 +370,34 @@ struct InicioView: View {
         Button {
             router.open(AppRoute.task(task.id))
         } label: {
-            HStack(alignment: .top, spacing: 12) {
-                ModuleGlyph(symbol: "checkmark.square", module: ModuleTint.style(for: "/tasks"), size: 40)
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 12) {
+                ModuleGlyph(symbol: "checkmark.square", module: ModuleTint.style(for: "/tasks"), size: 36)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(task.title)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(ArtaColor.text)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    FlowLayout(spacing: 6) {
-                        if let due = MDate.dueText(task.dueAt) {
-                            ArtaTag(text: capFirst(due), tone: .danger)
-                        }
-                        if let name = task.event?.name?.moduleTrimmed, !name.isEmpty {
-                            Text(name)
-                                .font(.system(size: 13))
-                                .foregroundStyle(ArtaColor.muted)
-                        }
-                    }
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    TaskMetaLine(
+                        tags: MDate.dueText(task.dueAt).map { [MetaTag(text: capFirst($0), tone: .danger)] } ?? [],
+                        parts: [task.event?.name?.moduleTrimmed ?? ""]
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.99))
         .accessibilityIdentifier("inicio-turn-task-\(task.id)")
     }
 
-    /// Lo que la web cuenta aparte y aquí no tiene un renglón propio (OC sin comprobante, fuera de día de cobro,
-    /// formatos por autorizar): un renglón con su cuenta, que se toca para resolverlo.
+    /// Lo que la web cuenta aparte y aquí no tiene un renglón propio: las OC pagadas sin comprobante y los formatos por
+    /// autorizar. Las OC por autorizar, por pagar sin comprobante y fuera de día de cobro YA tienen su fila (una por orden):
+    /// no se repiten como resumen (ronda 5: la misma OC salía dos veces).
     private var extraTurns: [HomeTurn] {
-        let keep: Set<String> = ["po-no_proof", "po-off_pay_day", "po-paid_no_proof", "formats"]
+        let keep: Set<String> = ["po-paid_no_proof", "formats"]
         return turns.filter { keep.contains($0.id) }
     }
 
@@ -381,21 +405,19 @@ struct InicioView: View {
         let module = ModuleTint.style(for: turn.id == "formats" ? "/events" : "/purchase-orders")
         return Button(action: turn.open) {
             HStack(alignment: .center, spacing: 12) {
-                ModuleGlyph(symbol: turn.id == "formats" ? "list.clipboard" : "doc.text", module: module, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
+                ModuleGlyph(symbol: turn.id == "formats" ? "list.clipboard" : "doc.text", module: module, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
                     Text((turn.count.map { "\($0) " } ?? "") + turn.title)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(ArtaColor.text)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     if let sub = turn.sub {
                         Text(sub)
                             .font(.system(size: 13))
                             .foregroundStyle(ArtaColor.muted)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -404,7 +426,7 @@ struct InicioView: View {
                     .foregroundStyle(ArtaColor.tertiary)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.99))

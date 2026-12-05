@@ -3,10 +3,12 @@ import SwiftUI
 
 /// Avisos de una parte de la lista («Hoy», «Ayer», «Antes»).
 struct NoticeSection: Identifiable {
-    let group: NoticeGroup
+    /// «Hoy», «Ayer» o la fecha corta («Lun 30 nov»).
+    let title: String
+    let day: Date
     let items: [NotificationDto]
 
-    var id: String { group.rawValue }
+    var id: String { String(Int(day.timeIntervalSince1970)) }
 }
 
 /// Bandeja de avisos con dos paginaciones: «Todos» recorre `GET notifications` y «Sin leer» /
@@ -98,11 +100,26 @@ final class NotificationsModel: ObservableObject {
         }
     }
 
+    /// Un bloque por día (ronda 5, 05-12-2026): «Hoy», «Ayer» y las fechas de antes, como la maqueta. En «Por atender», dentro de
+    /// cada día van en el mismo orden que «Te toca a ti» de Inicio.
     var sections: [NoticeSection] {
-        let byGroup = Dictionary(grouping: visible) { NoticeKinds.group($0.createdAt) }
-        return NoticeGroup.allCases.compactMap { group in
-            guard let rows = byGroup[group], !rows.isEmpty else { return nil }
-            return NoticeSection(group: group, items: rows)
+        let cal = Calendar.current
+        let byDay = Dictionary(grouping: visible) { row -> Date in
+            cal.startOfDay(for: parseDate(row.createdAt) ?? Date.distantPast)
+        }
+        let action = filter == .action
+        return byDay.keys.sorted(by: >).map { day -> NoticeSection in
+            var rows: [NotificationDto] = byDay[day] ?? []
+            if action {
+                rows = rows.enumerated()
+                    .sorted { a, b in
+                        let ra = NoticeKinds.turnOrder(a.element.type)
+                        let rb = NoticeKinds.turnOrder(b.element.type)
+                        return ra == rb ? a.offset < b.offset : ra < rb
+                    }
+                    .map { $0.element }
+            }
+            return NoticeSection(title: NoticeKinds.dayTitle(day), day: day, items: rows)
         }
     }
 
@@ -524,7 +541,7 @@ struct NotificationsView: View {
     /// «Hoy», «Ayer», «Antes»: etiqueta legible (≥ 4.5:1 también en Auditorio) y una tarjeta con sus avisos.
     private func sectionCard(_ section: NoticeSection) -> some View {
         VStack(alignment: .leading, spacing: ArtaSpace.s) {
-            Text(section.group.rawValue)
+            Text(section.title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(ArtaColor.muted)
                 .padding(.horizontal, 4)
@@ -534,7 +551,7 @@ struct NotificationsView: View {
                     if item.id != section.items.first?.id {
                         ArtaDivider(leading: 58)
                     }
-                    NoticeCardRow(item: item, now: now, onOpen: { open(item) }, onMarkRead: { model.markRead(item) })
+                    NoticeCardRow(item: item, now: now, onOpen: { open(item) })
                         .contextMenu {
                             if !item.isRead {
                                 Button {

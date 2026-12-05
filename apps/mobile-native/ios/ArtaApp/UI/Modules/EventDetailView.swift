@@ -340,7 +340,8 @@ struct EventDetailView: View {
                         .foregroundStyle(ArtaColor.text)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
-                        .overlay(Capsule().stroke(ArtaColor.lineStrong, lineWidth: 1))
+                        // Relleno tonal suave en vez del contorno gris (ronda 5, 05-12-2026).
+                        .background(Capsule().fill(ArtaColor.surface2))
                         .accessibilityIdentifier("event-open-boletera")
                 } content: {
                     Text(URL(string: boletera)?.host?.replacingOccurrences(of: "www.", with: "") ?? boletera)

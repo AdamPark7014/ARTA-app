@@ -153,6 +153,40 @@ enum NoticeKinds {
         return when == "ahora" || when.hasPrefix("hace ") ? "\(verb) \(when)" : "\(verb) el \(when)"
     }
 
+    /// Ronda 5 (05-12-2026): el detalle de un aviso sin «·» sueltos ni vacíos («A · · B ·» → «A · B»), con el separador
+    /// pegado a sus vecinos para que no quede huérfano al partir el renglón.
+    static func cleanDetail(_ text: String) -> String {
+        let pieces = text
+            .components(separatedBy: "·")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        return pieces.joined(separator: "\u{00A0}·\u{00A0}")
+    }
+
+    /// Qué tan arriba va un aviso de «Por atender»: el mismo orden de «Te toca a ti» en Inicio (órdenes, anticipos,
+    /// entregas por aprobar y, al final, tareas y lo demás).
+    static func turnOrder(_ type: String?) -> Int {
+        let t = (type ?? "").lowercased()
+        if t.hasPrefix("po.") { return 0 }
+        if t.hasPrefix("advance.") { return 1 }
+        if t == "task.submitted" || t.hasPrefix("checklist.") { return 2 }
+        if t.hasPrefix("task.") { return 3 }
+        return 4
+    }
+
+    private static let weekdayDayMonth: DateFormatter = formatter("EEE d MMM")
+
+    /// Título de la sección de un día: «Hoy», «Ayer» o la fecha corta («Lun 30 nov»); sin fecha legible, «Antes».
+    static func dayTitle(_ day: Date, now: Date = Date()) -> String {
+        let cal = Calendar.current
+        if day < Date(timeIntervalSince1970: 946_684_800) { return "Antes" }
+        let diff = cal.dateComponents([.day], from: cal.startOfDay(for: day), to: cal.startOfDay(for: now)).day ?? 0
+        if diff <= 0 { return "Hoy" }
+        if diff == 1 { return "Ayer" }
+        let text = weekdayDayMonth.string(from: day).replacingOccurrences(of: ".", with: "")
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
     /// «Hoy», «Ayer» o «Antes».
     static func group(_ iso: String, now: Date = Date()) -> NoticeGroup {
         guard let date = parseDate(iso) else { return .earlier }

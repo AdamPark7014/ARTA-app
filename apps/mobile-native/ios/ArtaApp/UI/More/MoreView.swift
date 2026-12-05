@@ -18,6 +18,8 @@ struct MoreView: View {
     @State private var busy = false
     @State private var openingSafari = false
     @State private var legalPage: SafariPage?
+    /// Órdenes que te tocan (por autorizar o por pagar): la misma cuenta que la insignia de Inicio.
+    @State private var orderBadge = 0
 
     init(user: UserDto, chatUnread: Int = 0) {
         self.user = user
@@ -27,7 +29,13 @@ struct MoreView: View {
 
     private var sections: [WebModuleSection] {
         // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
-        WebModule.todoSections(WebModule.visible(for: access, entity: activeEntity.current.rawValue))
+        let grouped = WebModule.todoSections(WebModule.visible(for: access, entity: activeEntity.current.rawValue))
+        // Ronda 5 (05-12-2026): con 8 módulos o menos, una sola tarjeta «Módulos» (sin secciones de uno o dos mosaicos).
+        let total = grouped.reduce(0) { $0 + $1.modules.count }
+        if total <= 8 && grouped.count > 1 {
+            return [WebModuleSection(group: "Módulos", modules: grouped.flatMap(\.modules))]
+        }
+        return grouped
     }
 
     var body: some View {
@@ -40,15 +48,10 @@ struct MoreView: View {
                 if activeEntity.isHybrid {
                     VStack(alignment: .leading, spacing: ArtaSpace.s) {
                         sectionLabel("Entidad")
-                        Picker("Entidad", selection: entitySelection) {
-                            ForEach(ArtaEntity.allCases) { entity in
-                                Text(entity.shortName).tag(entity)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(ArtaSpace.m)
-                        .moduleCard()
-                        .accessibilityIdentifier("more-entity-picker")
+                        entityPicker
+                            .padding(ArtaSpace.m)
+                            .moduleCard()
+                            .accessibilityIdentifier("more-entity-picker")
                         Text("Atajo: doble toque en la pestaña Inicio.")
                             .font(.footnote)
                             .foregroundStyle(ArtaColor.muted)
@@ -61,7 +64,7 @@ struct MoreView: View {
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: ArtaSpace.s) {
                         sectionLabel(section.group)
-                        ModuleLauncherGrid(modules: section.modules, chatUnread: chatUnread)
+                        ModuleLauncherGrid(modules: section.modules, chatUnread: chatUnread, badges: ["/purchase-orders": orderBadge])
                             .padding(.vertical, 14)
                             .padding(.horizontal, 8)
                             .moduleCard()
@@ -103,12 +106,37 @@ struct MoreView: View {
         .task(id: tabActive) {
             guard tabActive else { return }
             await loadAccess()
+            await loadOrderBadge()
         }
-        .refreshable { await loadAccess() }
+        .refreshable {
+            await loadAccess()
+            await loadOrderBadge()
+        }
     }
 
-    private var entitySelection: Binding<ArtaEntity> {
-        Binding(get: { activeEntity.current }, set: { activeEntity.select($0) })
+    /// Segmentado de la entidad (ronda 5, 05-12-2026): el elegido, relleno del azul del sistema con su texto legible.
+    private var entityPicker: some View {
+        HStack(spacing: 0) {
+            ForEach(ArtaEntity.allCases) { entity in
+                let on = entity == activeEntity.current
+                Button {
+                    Haptics.selection()
+                    activeEntity.select(entity)
+                } label: {
+                    Text(entity.shortName)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(on ? ArtaColor.onAccent : ArtaColor.text)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background(Capsule().fill(on ? ArtaColor.accent : Color.clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("more-entity-\(entity.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(ArtaColor.surface2))
     }
 
     private func sectionLabel(_ title: String) -> some View {
@@ -248,38 +276,37 @@ struct MoreView: View {
             .disabled(busy)
             .accessibilityIdentifier("more-logout")
 
-            // Eliminar la cuenta en su propia sección, lejos de «Cerrar sesión» (revisión 05-12-2026: estaban pegados).
-            VStack(spacing: ArtaSpace.s) {
-                // Eliminación de cuenta (guideline 5.1.1(v)): se pide desde la app
-                // y se completa en la web, porque las cuentas las crea quien
-                // administra la organización. En Safari y no en hoja: ahí la
-                // persona puede tener ya su sesión del panel.
-                Button(role: .destructive) {
-                    confirmDeleteAccount = true
-                } label: {
-                    Text("Eliminar mi cuenta")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(ArtaColor.danger)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .moduleCard()
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(ArtaPressStyle(scale: 0.99))
-                .disabled(busy)
-                .accessibilityIdentifier("more-delete-account")
-                .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
-                    Button("Continuar en la web", role: .destructive) { openURL(ArtaAppMeta.eliminarCuentaURL) }
-                    Button("Cancelar", role: .cancel) {}
-                } message: {
-                    // Baja = cuenta desactivada; lo que creó se queda en la organización (regla de Adam, 07-10-2026).
-                    Text("La baja de tu cuenta se solicita en la web de ARTA: tu acceso se desactiva y lo que creaste se queda en tu equipo. Se abrirá en tu navegador.")
-                }
-                Text("ARTA \(ArtaAppMeta.versionLabel)")
-                    .font(.footnote)
-                    .foregroundStyle(ArtaColor.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("more-version")
+            Text("ARTA \(ArtaAppMeta.versionLabel)")
+                .font(.footnote)
+                .foregroundStyle(ArtaColor.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, ArtaSpace.xs)
+                .accessibilityIdentifier("more-version")
+
+            // Eliminar la cuenta, separado y al final (ronda 5, 05-12-2026), lejos de «Cerrar sesión».
+            // Eliminación de cuenta (guideline 5.1.1(v)): se pide desde la app
+            // y se completa en la web, porque las cuentas las crea quien
+            // administra la organización. En Safari y no en hoja: ahí la
+            // persona puede tener ya su sesión del panel.
+            Button(role: .destructive) {
+                confirmDeleteAccount = true
+            } label: {
+                Text("Eliminar mi cuenta")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(ArtaColor.danger)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(ArtaPressStyle(scale: 0.99))
+            .disabled(busy)
+            .padding(.top, ArtaSpace.xl)
+            .accessibilityIdentifier("more-delete-account")
+            .confirmationDialog("¿Eliminar tu cuenta?", isPresented: $confirmDeleteAccount, titleVisibility: .visible) {
+                Button("Continuar en la web", role: .destructive) { openURL(ArtaAppMeta.eliminarCuentaURL) }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                // Baja = cuenta desactivada; lo que creó se queda en la organización (regla de Adam, 07-10-2026).
+                Text("La baja de tu cuenta se solicita en la web de ARTA: tu acceso se desactiva y lo que creaste se queda en tu equipo. Se abrirá en tu navegador.")
             }
         }
         .padding(.top, ArtaSpace.xs)
@@ -324,6 +351,22 @@ struct MoreView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
+    }
+
+    /// La cuenta de Inicio: por autorizar si autorizas, por pagar si marcas pagado; solo la entidad activa y eventos abiertos.
+    private func loadOrderBadge() async {
+        guard let me = try? await ModulesProfileStore.shared.load(expectedUserId: user.id),
+              let entity = me.activeEventEntity,
+              me.authorizesPO(entity: entity) || me.canMarkPaid,
+              let rows = try? await ApiClient.shared.purchaseOrders(entity: entity) else {
+            orderBadge = 0
+            return
+        }
+        let authorizes = me.authorizesPO(entity: entity)
+        orderBadge = rows.filter { row in
+            guard !row.isEventClosed else { return false }
+            return (row.isPending && authorizes) || (row.isAwaitingPayment && me.canMarkPaid)
+        }.count
     }
 
     /// `UserDto` no trae permisos extra ni entidades; `/auth/me` sí.

@@ -139,7 +139,38 @@ struct TasksView: View {
                     searchOpen = true
                 }
             }
+            filterMenu
         }
+    }
+
+    /// Los demás filtros (Pendientes, Vencidas, Por aprobar, Bloqueadas, Hechas, Todas) van en un menú, no en una fila de
+    /// chips (ronda 5, 05-12-2026): en el iPhone arriba solo quedan el segmentado y el campo rápido.
+    private var filterMenu: some View {
+        Menu {
+            ForEach(Filter.allCases) { f in
+                Button {
+                    withAnimation(.snappy(duration: 0.22)) { filter = f }
+                    Haptics.selection()
+                } label: {
+                    let n = count(f)
+                    let title = n > 0 ? "\(f.title) (\(n))" : f.title
+                    if f == filter {
+                        Label(title, systemImage: "checkmark")
+                    } else {
+                        Text(title)
+                    }
+                }
+                .accessibilityIdentifier("tasks-filter-\(f.rawValue)")
+            }
+        } label: {
+            ArtaRoundLabel(
+                systemImage: filter == .open ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill",
+                fill: filter == .open ? nil : module.fill,
+                glyph: filter == .open ? nil : module.onFill
+            )
+        }
+        .accessibilityLabel(filter == .open ? "Filtrar tareas" : "Filtrar tareas, ahora \(filter.title)")
+        .accessibilityIdentifier("tasks-filter-menu")
     }
 
     @ViewBuilder
@@ -159,7 +190,17 @@ struct TasksView: View {
         if searchOpen || !query.isEmpty {
             ArtaSearchField(prompt: "Buscar tarea o persona", text: $query, autofocus: true)
         }
-        filterChips
+        if filter != .open {
+            // El filtro elegido en el menú, con salida a «Pendientes».
+            HStack {
+                ArtaChip(title: "\(filter.title) ✕", isOn: true, module: module) {
+                    withAnimation(.snappy(duration: 0.22)) { filter = .open }
+                }
+                .accessibilityLabel("Quitar el filtro \(filter.title)")
+                .accessibilityIdentifier("tasks-filter-clear")
+                Spacer(minLength: 0)
+            }
+        }
     }
 
     /// «Nueva tarea: escribe qué hay que hacer», el campo de arriba de la web; abre el formulario.
@@ -192,21 +233,6 @@ struct TasksView: View {
         .accessibilityIdentifier("tasks-quick-add")
     }
 
-    /// Los demás filtros (Pendientes, Vencidas, Por aprobar…) en una fila desplazable con desvanecido al borde.
-    private var filterChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Filter.allCases) { f in
-                    chip(f)
-                }
-            }
-            .padding(.horizontal, ArtaLayout.gutter)
-        }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .artaHorizontalEdgeFade(ArtaLayout.gutter)
-        .padding(.horizontal, -ArtaLayout.gutter)
-    }
-
     private func count(_ f: Filter) -> Int {
         switch f {
         case .open: return tasks.filter { !$0.isDone }.count
@@ -216,21 +242,6 @@ struct TasksView: View {
         case .done: return tasks.filter { $0.isDone }.count
         case .all: return tasks.count
         }
-    }
-
-    /// Chip del filtro: el elegido, relleno del color del módulo; la cuenta de vencidas, en rojo.
-    private func chip(_ f: Filter) -> some View {
-        let n = count(f)
-        return ArtaChip(
-            title: f.title,
-            isOn: f == filter,
-            module: module,
-            count: n > 0 ? "\(n)" : nil,
-            countColor: f == .overdue ? ArtaColor.danger : nil
-        ) {
-            withAnimation(.snappy(duration: 0.22)) { filter = f }
-        }
-        .accessibilityIdentifier("tasks-filter-\(f.rawValue)")
     }
 
     // MARK: Lista
@@ -528,9 +539,7 @@ struct TaskListRow: View {
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                FlowLayout(spacing: 6) {
-                    meta
-                }
+                TaskMetaLine(tags: metaTags, parts: metaParts)
                 if !task.isDone, let note = task.rejectionNote, !note.isEmpty {
                     Text("Corrección: \(note)")
                         .font(.system(size: 13))
@@ -570,36 +579,38 @@ struct TaskListRow: View {
         }
     }
 
-    @ViewBuilder
-    private var meta: some View {
+    /// Estado dicho en una etiqueta: hecha, entregada (espera visto bueno), bloqueada, roja si vence hoy o ya venció,
+    /// o gris con la fecha. Pidieron cambios y similares, ámbar.
+    private var metaTags: [MetaTag] { Self.tags(for: task) }
+
+    /// Las etiquetas de estado y vencimiento de una tarea: las mismas en la lista, en Inicio y en su detalle.
+    static func tags(for task: ArtaTask) -> [MetaTag] {
+        let bucket = DueBucket.of(task)
+        var out: [MetaTag] = []
         if task.isDone {
-            ArtaTag(text: "Hecha", tone: .neutral)
+            out.append(MetaTag(text: "Hecha", tone: .neutral))
         } else if task.isPendingApproval {
-            ArtaTag(text: "Entregada · espera visto bueno", tone: .warn)
-            if let day = Self.day(task.dueAt) {
-                Text(day).font(.system(size: 13)).foregroundStyle(ArtaColor.muted)
-            }
+            out.append(MetaTag(text: "Entregada · espera visto bueno", tone: .warn))
         } else if task.status == "BLOCKED" {
-            ArtaTag(text: "Bloqueada", tone: .warn)
+            out.append(MetaTag(text: "Bloqueada", tone: .warn))
         } else if let due = MDate.dueText(task.dueAt), bucket == .overdue || bucket == .today {
-            ArtaTag(text: capFirst(due), tone: .danger)
-        } else if let day = Self.day(task.dueAt) {
-            ArtaTag(text: day, tone: .neutral)
+            out.append(MetaTag(text: capFirst(due), tone: .danger))
         } else {
-            ArtaTag(text: "Sin fecha", tone: .neutral)
+            out.append(MetaTag(text: day(task.dueAt) ?? "Sin fecha", tone: .neutral))
         }
-        if showEvent {
-            Text(task.event?.name?.moduleTrimmed.nonEmpty ?? "Sin evento")
-                .font(.system(size: 13))
-                .foregroundStyle(ArtaColor.muted)
+        if !task.isDone, let state = TaskInfo.webState(task), !state.plain, state.label != "Por aprobar", state.label != "Bloqueada" {
+            out.append(MetaTag(text: state.label, tone: state.tone == .warn ? .warn : .neutral))
         }
-        if !task.isDone, let state = TaskInfo.webState(task), !(task.isPendingApproval && state.label == "Por aprobar"), state.label != "Bloqueada" {
-            if state.plain {
-                Text(state.label).font(.system(size: 13)).foregroundStyle(ArtaColor.muted)
-            } else {
-                ArtaTag(text: state.label, tone: state.tone == .warn ? .warn : .neutral)
-            }
-        }
+        return out
+    }
+
+    /// Lo demás, separado por «·»: la fecha de una entrega, el evento («Sin evento») y el estado normal («Sin avance»).
+    private var metaParts: [String] {
+        var out: [String] = []
+        if task.isPendingApproval, let day = Self.day(task.dueAt) { out.append(day) }
+        if showEvent { out.append(task.event?.name?.nonEmpty ?? "Sin evento") }
+        if !task.isDone, let state = TaskInfo.webState(task), state.plain { out.append(state.label) }
+        return out
     }
 
     /// «lun 7 dic».
