@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.theme.ConceptIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -203,7 +204,7 @@ fun TasksScreen(nav: ModuleNav) {
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
-    val today = LocalDate.now()
+    val today = todayInArta()
     val entity = LocalActiveEntity.current
 
     LaunchedEffect(Unit) {
@@ -424,7 +425,7 @@ internal fun TaskRow(
     task: TaskDto,
     showAssignees: Boolean,
     onClick: () -> Unit,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate = todayInArta(),
     showEvent: Boolean = true,
     modifier: Modifier = Modifier,
 ) {

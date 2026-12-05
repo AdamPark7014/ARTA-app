@@ -2,6 +2,7 @@ package com.artaproducciones.ops.demo
 
 import android.content.Context
 import android.util.Log
+import com.artaproducciones.ops.ui.common.ArtaZone
 import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
@@ -251,7 +252,9 @@ internal class DemoStore(private val context: Context) {
         o.keys().asSequence().associateWith { o.getString(it) }
     }
 
-    private val zone: ZoneId by lazy { ZoneId.systemDefault() }
+    // La zona de ARTA y no la del teléfono: el demo se mueve de fecha en el mismo día que ven las pantallas de eventos y tareas
+    // (R6, defecto 1), así que se ve igual con el emulador en cualquier zona.
+    private val zone: ZoneId = ArtaZone
 
     private val dayOffset: Long by lazy {
         val recorded = DemoClock.latest(

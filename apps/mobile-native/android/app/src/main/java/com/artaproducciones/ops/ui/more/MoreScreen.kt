@@ -120,9 +120,13 @@ import com.artaproducciones.ops.data.api.WebSessionBridge
 import com.artaproducciones.ops.demo.DemoMode
 import com.artaproducciones.ops.push.PushRegistration
 import com.artaproducciones.ops.ui.chat.ModerationText
+import com.artaproducciones.ops.ui.common.ArtaZone
 import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.common.EntitySelector
 import com.artaproducciones.ops.ui.common.LegalLinks
+import com.artaproducciones.ops.ui.common.dateTimeShort
+import com.artaproducciones.ops.ui.common.timeShort
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.demo.DEMO_WEB_DETAIL
 import com.artaproducciones.ops.ui.demo.DEMO_WEB_TITLE
 import com.artaproducciones.ops.ui.modules.ModuleNav
@@ -390,14 +394,11 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
             poBadge = a?.toAuthorize(p)?.size ?: 0
         }
     }
-    // Con 8 módulos o menos, una sola tarjeta «Módulos»: sin secciones medio vacías (ronda 5).
+    // R6 (defecto 6): siempre en tres grupos con su encabezado (Dinero, Eventos, Equipo y sitio), con todo a la vista y cuatro
+    // por renglón, como la maqueta. La tarjeta única «Módulos» de la ronda 5 dejaba a «Carpetas» huérfano en una segunda fila.
     val todoGroups = remember(modules) {
-        val tiles = modules.filter { !it.hidden && !isInTabBar(it) }
-        if (tiles.size <= 8) {
-            if (tiles.isEmpty()) emptyList() else listOf("Módulos" to tiles)
-        } else {
-            tiles.groupBy(::todoGroupOf).toList().sortedBy { (g, _) -> TODO_GROUP_ORDER.indexOf(g) }
-        }
+        modules.filter { !it.hidden && !isInTabBar(it) }
+            .groupBy(::todoGroupOf).toList().sortedBy { (g, _) -> TODO_GROUP_ORDER.indexOf(g) }
     }
     Column(Modifier.fillMaxSize()) {
     ArtaTopBar("Todo")
@@ -405,7 +406,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     LazyColumn(Modifier.weight(1f).fadingEdges(listState, start = 20.dp, end = 28.dp), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         item(key = "profile") { ProfileHeader(user, onClick = { nav.openProfile(user.id) }) }
 
-        // Solo híbridos: un segmentado con el elegido en azul. La entidad se ve en un solo lugar (la píldora de Inicio).
+        // Solo híbridos: un segmentado neutro con palomita (R6: nada de azul primario en una pantalla neutra).
         if (ActiveEntity.isHybrid) {
             item(key = "h-entity") { SectionLabel("Entidad") }
             item(key = "entity") { EntitySelector(Modifier.padding(horizontal = 16.dp)) }
@@ -452,7 +453,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
                     icon = Icons.Outlined.NotificationsActive,
                     label = "Ajustes de avisos",
                     tile = SysRed,
-                    supporting = if (PushRegistration.available) "Qué te llega, horario silencioso y permiso" else "Esta compilación no tiene Firebase: no llegarán avisos push",
+                    supporting = if (PushRegistration.available) "Qué te llega, horario silencioso y permisos" else "Esta compilación no tiene Firebase: no llegarán avisos push",
                     onClick = { nav.openNotificationPrefs() },
                 )
                 MoreRow(
@@ -621,7 +622,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
         val options = listOf(
             "1 hora" to now.plusHours(1),
             "8 horas" to now.plusHours(8),
-            "Hasta mañana 8:00" to tomorrow8,
+            "Hasta mañana 08:00" to tomorrow8,
         )
         AlertDialog(
             onDismissRequest = { dndDialog = false },
@@ -937,11 +938,13 @@ private fun parseDnd(raw: String?): OffsetDateTime? =
 
 private fun dndLabel(until: OffsetDateTime?): String {
     if (until == null) return "Apagado"
-    val local = until.atZoneSameInstant(ZoneId.systemDefault())
-    val time = local.format(DateTimeFormatter.ofPattern("H:mm"))
+    // 24 h y la zona de ARTA, como todo lo demás (R6, defecto 15).
+    val local = until.atZoneSameInstant(ArtaZone)
+    val time = timeShort(local)
+    val today = todayInArta()
     return when (local.toLocalDate()) {
-        LocalDate.now() -> "Activo hasta hoy $time"
-        LocalDate.now().plusDays(1) -> "Activo hasta mañana $time"
-        else -> "Activo hasta el " + local.format(DateTimeFormatter.ofPattern("d MMM H:mm", Locale.forLanguageTag("es-MX")))
+        today -> "Activo hasta hoy $time"
+        today.plusDays(1) -> "Activo hasta mañana $time"
+        else -> "Activo hasta " + dateTimeShort(local, today)
     }
 }

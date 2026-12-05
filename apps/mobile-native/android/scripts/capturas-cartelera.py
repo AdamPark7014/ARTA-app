@@ -3,7 +3,10 @@
 Capturas de la entrada y la cartelera en Android, para mirarlas antes de subir a la tienda.
 
 Corre en el emulador de `android-capturas.yml`: sin cuenta ni contraseña, abre la app, entra a la
-cartelera pública (datos reales de producción) y al detalle de un show.
+cartelera pública (datos reales de producción) y al detalle de un show. Luego recorre la app con datos de muestra.
+
+El emulador queda en America/Mexico_City con la hora a las 09:41 y la barra de estado en modo demo de SystemUI
+(09:41, batería 100, sin avisos), para que las capturas se vean como la maqueta y no dependan de la hora del flujo.
 """
 import os
 import re
@@ -68,16 +71,37 @@ def por_texto(parte):
 
 
 adb('install', '-r', APK)
-# Hora de México, como el equipo y la web (el emulador arranca en UTC y las horas salían corridas).
-# Zona donde ahora sea cerca de la 1 de la tarde: las capturas se ven de día aunque el flujo corra de noche (revisión
-# 05-12-2026). El demo mueve sus fechas a «ahora». `Etc/GMT±N` va con el signo al revés (POSIX).
+# Zona y hora del emulador (R6, defectos 1 y 13). Las capturas de ARTA se leen con la hora de México, como el equipo y la
+# web: el emulador arranca en UTC y las horas salían corridas (jue 10 dic 09:30 en vez de mié 9 dic 20:30). Ya no se
+# inventa una zona `Etc/GMT±N`: es America/Mexico_City de verdad (el flujo también la pasa con `-timezone` al emulador).
 import datetime as _dt
-_off = 13 - _dt.datetime.utcnow().hour
-if _off > 14: _off -= 24
-if _off < -12: _off += 24
-ZONA = f'Etc/GMT-{_off}' if _off >= 0 else f'Etc/GMT+{-_off}'
+from zoneinfo import ZoneInfo
+
+ZONA = 'America/Mexico_City'
+adb('root', check=False)
+adb('wait-for-device', check=False)
+time.sleep(2)
+shell('settings', 'put', 'global', 'auto_time_zone', '0', check=False)
+shell('settings', 'put', 'global', 'auto_time', '0', check=False)
 shell('service', 'call', 'alarm', '3', 's16', ZONA, check=False)
 shell('setprop', 'persist.sys.timezone', ZONA, check=False)
+# Hora fija a media mañana en México (09:41, la de la barra de estado de la maqueta): así «vence hoy 23:00» sigue por venir
+# aunque el flujo corra de noche, y el reloj de la app coincide con el de la barra. Mismo día de México, solo la hora.
+_mx = _dt.datetime.now(ZoneInfo(ZONA)).replace(hour=9, minute=41, second=0, microsecond=0)
+_utc = _mx.astimezone(_dt.timezone.utc)
+shell('date', '-u', _utc.strftime('%m%d%H%M%Y.%S'), check=False)
+print('emulador:', shell('date', '+%Z %H:%M', check=False).strip(), '| zona', shell('getprop', 'persist.sys.timezone', check=False).strip(), flush=True)
+
+# Barra de estado limpia (modo demo de SystemUI): 09:41, batería llena y sin cargar, wifi completo, sin avisos.
+shell('settings', 'put', 'global', 'sysui_demo_allowed', '1', check=False)
+for _orden, *_extras in (
+    ('enter',),
+    ('clock', '-e', 'hhmm', '0941'),
+    ('battery', '-e', 'level', '100', '-e', 'plugged', 'false'),
+    ('network', '-e', 'wifi', 'show', '-e', 'level', '4', '-e', 'mobile', 'hide'),
+    ('notifications', '-e', 'visible', 'false'),
+):
+    shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', _orden, *_extras, check=False)
 shell('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
 shell('am', 'start', '-n', f'{APP}/.MainActivity')
 

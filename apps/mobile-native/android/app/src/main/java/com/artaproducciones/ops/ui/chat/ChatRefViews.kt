@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -86,7 +87,10 @@ import com.artaproducciones.ops.ui.modules.firstName
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.modules.stampLabel
 import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.ArtaTile
+import com.artaproducciones.ops.ui.theme.TagTone
+import com.artaproducciones.ops.ui.theme.asText
 import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.solid
@@ -128,12 +132,25 @@ private fun actionLabel(action: String): String? = when (action) {
     else -> null
 }
 
-/** Relleno = te toca actuar; contorno = solo informa. El rojo, solo si de verdad venció. */
-private fun pillTone(tone: String?): Tone = when (tone) {
-    ChatRefs.TONE_ACTION -> Tone.Action
-    ChatRefs.TONE_LATE -> Tone.Danger
-    ChatRefs.TONE_DONE -> Tone.Ok
-    else -> Tone.Info
+/**
+ * El estado de una referencia con el componente único de etiquetas (R6, defecto 11): «Por autorizar» es siempre la misma
+ * etiqueta ámbar (`#FFF4E5` / `#9A4A00`) en Eventos, Chat, Avisos y Evento; rojo solo si de verdad venció.
+ */
+private fun pillTone(tone: String?): TagTone = when (tone) {
+    ChatRefs.TONE_ACTION -> TagTone.Warn
+    ChatRefs.TONE_LATE -> TagTone.Late
+    else -> TagTone.Neutral
+}
+
+/** Cómo se llama lo mencionado: siempre con la palabra completa («Orden de compra», nunca «OC»; R6, defecto 17). */
+private fun refKindLabel(kind: String): String = when (kind) {
+    "po" -> "Orden de compra"
+    "task" -> "Tarea"
+    "event" -> "Evento"
+    "format" -> "Formato"
+    "doc" -> "Documento"
+    "advance" -> "Anticipo"
+    else -> "Enlace"
 }
 
 /** Debajo del mensaje: hasta tres tarjetas y lo demás con «Ver N más». Sin acceso no hay tarjeta, solo el chip. */
@@ -179,21 +196,28 @@ private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -
     val hasLink = !r.href.isNullOrBlank()
     val t = LocalArtaTokens.current
     val accent = refColor(r.kind)
-    val shape = RoundedCornerShape(10.dp)
+    // R6: una sola tarjeta dentro de la burbuja: fondo suave, esquinas de 12 y franja de 4 recortada a la forma (no sobresale).
+    val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier
             .fillMaxWidth()
+            .widthIn(min = 230.dp)
             .clip(shape)
-            .background(if (t.isDark) t.fill else Color(0xFFF6F5F2))
+            .background(if (t.isDark) t.fill else Color(0xFFF3F4F6))
             .then(if (hasLink) Modifier.clickable(role = Role.Button, onClickLabel = "Abrir", onClick = onOpen) else Modifier)
-            .drawBehind { drawRect(accent, size = Size(3.dp.toPx(), size.height)) }
-            .padding(start = 13.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+            .drawBehind { drawRect(accent, size = Size(4.dp.toPx(), size.height)) }
+            .padding(start = 14.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             ArtaIconTile(refIcon(r.kind), accent, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    refKindLabel(r.kind),
+                    style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                    color = accent.asText(),
+                )
                 Text(
                     r.title?.takeIf { it.isNotBlank() } ?: r.label,
                     style = TextStyle(fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold),
@@ -205,7 +229,7 @@ private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -
                 val amount = r.amount?.takeIf { it.isNotBlank() }
                 if (status != null || amount != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        status?.let { StatusPill(it, pillTone(r.tone), Modifier.align(Alignment.CenterVertically)) }
+                        status?.let { ArtaTag(it, pillTone(r.tone), Modifier.align(Alignment.CenterVertically)) }
                         amount?.let {
                             Text(
                                 it,

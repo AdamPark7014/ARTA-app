@@ -94,6 +94,21 @@ object ChatRefs {
     /** Debajo del mensaje: solo lo que esta persona puede abrir. */
     fun cards(refs: List<ChatRefDto>): List<ChatRefDto> = refs.filter { it.canOpen == true && it.missing != true }
 
+    /**
+     * El texto del mensaje sin los `@Etiqueta` de las referencias que ya se muestran como tarjeta (R6, defecto 4): la tarjeta dentro
+     * de la burbuja dice lo mismo y el token «OC …» se leía como un botón gris repetido. Si el token cerraba la frase («…para
+     * autorización: @OC X»), también se van los signos que quedaron colgando.
+     */
+    fun withoutCardTokens(body: String, refs: List<ChatRefDto>): String {
+        var out = body
+        for (r in cards(refs)) {
+            if (r.label.isBlank()) continue
+            out = out.replace("@" + r.label, "")
+        }
+        if (out == body) return body
+        return out.replace(Regex("[ \t]{2,}"), " ").trim().trimEnd(':', ';', ',', '-').trim()
+    }
+
     /** Lo elegido en el selector que sigue escrito en el texto al enviar. */
     fun inText(text: String, picked: Collection<ChatRefDto>): List<ChatRefDto> =
         picked.filter { it.label.isNotBlank() && text.contains("@" + it.label) }.distinctBy { it.key }.take(MAX_PER_MESSAGE)

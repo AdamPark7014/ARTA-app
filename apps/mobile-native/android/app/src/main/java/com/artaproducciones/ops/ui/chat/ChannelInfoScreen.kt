@@ -71,7 +71,10 @@ import com.artaproducciones.ops.data.api.MembersBody
 import com.artaproducciones.ops.data.api.MuteBody
 import com.artaproducciones.ops.data.api.UpdateChannelBody
 import com.artaproducciones.ops.data.api.userMessage
+import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.dateTimeShort
 import com.artaproducciones.ops.ui.common.parseInstant
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.common.plainText
 import com.artaproducciones.ops.ui.modules.DetailTopBar
 import com.artaproducciones.ops.ui.theme.ArtaColors
@@ -87,13 +90,11 @@ import java.util.Locale
 /** Canales de toda la organización: no se salen, no se archivan, no se renombran. */
 fun isDefaultChannel(slug: String?) = slug == "general" || slug == "anuncios"
 
-private val UNTIL = DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("es-MX"))
-
 fun muteStatus(muted: Boolean, mutedUntil: String?): String {
     if (!muted) return "Notificaciones activas"
     val until = parseInstant(mutedUntil) ?: return "Silenciado"
     return if (Duration.between(Instant.now(), until).toDays() > 365) "Silenciado siempre"
-    else "Silenciado hasta " + UNTIL.format(until.atZone(ZoneId.systemDefault()))
+    else "Silenciado hasta " + dateTimeShort(until.atZone(ArtaZone), todayInArta())
 }
 
 private enum class EditField(val label: String, val max: Int) { NAME("Nombre", 80), TOPIC("Tema", 250), DESCRIPTION("Descripción", 1000) }

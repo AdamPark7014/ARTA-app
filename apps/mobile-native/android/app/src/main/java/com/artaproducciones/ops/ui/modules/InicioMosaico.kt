@@ -59,7 +59,6 @@ import com.artaproducciones.ops.ui.theme.asText
 import com.artaproducciones.ops.ui.theme.solid
 import java.time.LocalDate
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 
 /*
  * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): Inicio abre con el saludo, luego «Te toca a ti» con cada
@@ -73,11 +72,6 @@ internal fun greeting(now: ZonedDateTime): String = when {
     now.hour < 19 -> "Buenas tardes"
     else -> "Buenas noches"
 }
-
-private val DATE_LONG = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES_MX)
-
-/** «Viernes 4 de diciembre». */
-internal fun dateLong(now: ZonedDateTime): String = DATE_LONG.format(now).replaceFirstChar { it.titlecase(ES_MX) }
 
 /** «3 cosas esperan tu decisión», «1 cosa espera tu decisión» o «Todo al día». */
 internal fun waitingText(n: Int): String = when (n) {
@@ -127,7 +121,8 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         add(
             TurnRow(
                 key = "review-${t.id}", icon = ConceptIcon.Tarea, tint = ModuleTint.Tareas,
-                title = "Entrega · ${t.title}", detail = joinDetail(who, t.event?.name),
+                // R6 (defecto 8): el título es el dato (la tarea), el tipo va en el subtítulo.
+                title = t.title, detail = joinDetail("Entrega", who, t.event?.name),
                 onClick = { nav.openTask(t.id) }, primary = "Revisar",
             ),
         )
@@ -137,8 +132,9 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         add(
             TurnRow(
                 key = "po-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
-                title = "Orden de compra · ${r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro)}",
-                detail = joinDetail(r.eventName, r.createdBy?.let(::shortWho)?.let { "la pidió $it" }),
+                // R6: título = proveedor (nunca recortado por el importe); «Orden de compra» al subtítulo.
+                title = r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro),
+                detail = joinDetail("Orden de compra", r.eventName, r.createdBy?.let(::shortWho)?.let { "la pidió $it" }),
                 amount = moneyShort(r.amount),
                 onClick = { nav.openApproval(poId = r.id) },
                 primary = "Autorizar",
@@ -165,8 +161,8 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         add(
             TurnRow(
                 key = "pay-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
-                title = "Orden de compra · ${r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro)}",
-                detail = joinDetail(r.eventName, "por pagar"),
+                title = r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro),
+                detail = joinDetail("Orden de compra", r.eventName, "por pagar"),
                 amount = moneyShort(r.amount),
                 onClick = { nav.openApproval(poId = r.id) },
                 // Fuera de la ventana de pagos no hay nada que hacer todavía: la fila solo informa.
@@ -198,7 +194,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
  */
 internal fun extraTurnsOf(o: OverviewDto?, p: ModulesPerms, hasMyOverdue: Boolean, nav: ModuleNav): List<Turn> = buildList {
     o?.poStates?.firstOrNull { it.key == "paid_no_proof" }?.takeIf { it.count > 0 && p.canMarkPaid }?.let { st ->
-        add(Turn("po-paid_no_proof", "OC por comprobar", st.count, moneyShort(st.amount) + "; pagadas, falta subir el comprobante") { nav.openApprovals() })
+        add(Turn("po-paid_no_proof", "Órdenes por comprobar", st.count, moneyShort(st.amount) + "; pagadas, falta subir el comprobante") { nav.openApprovals() })
     }
     val k = o?.kpis
     if (k != null && p.approvesMoney && k.pendingAuthorized > 0) {
@@ -214,6 +210,9 @@ internal fun extraTurnsOf(o: OverviewDto?, p: ModulesPerms, hasMyOverdue: Boolea
     }
 }
 
+/** Azul de los enlaces («Ver todo (N)»): 6.4:1 sobre blanco (el azul de Inicio daba 4.51:1; R6, defecto 24). */
+private val LinkBlue = Color(0xFF0B57D0)
+
 /** Filas visibles antes de «Ver todo (N)»: la tarjeta es compacta para que el evento que sigue quede a la vista. */
 private const val TURNS_SHOWN = 3
 
@@ -222,10 +221,9 @@ private const val TURNS_SHOWN = 3
  * alineado arriba a la derecha, los botones debajo y «Ver todo (N)» hacia Avisos › Por atender cuando hay más.
  */
 @Composable
-internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeAll: () -> Unit, onSeeTasks: () -> Unit) {
+internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, total: Int, onSeeAll: () -> Unit, onSeeTasks: () -> Unit) {
     val shown = rows.take(TURNS_SHOWN)
     val extraShown = extras.take((TURNS_SHOWN - shown.size).coerceAtLeast(0))
-    val total = rows.size + extras.size
     FlatCard(Modifier.padding(horizontal = 16.dp)) {
         Text(
             "Te toca a ti",
@@ -263,13 +261,28 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeAll: () -> 
             ) {
                 ArtaIconTile(r.icon, r.tint, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        r.title,
-                        color = ArtaColors.Text,
-                        style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // R6 (defecto 8): el importe vive en la línea del título y el subtítulo usa todo el ancho (hasta 2 renglones),
+                    // así el proveedor nunca se recorta por culpa del monto.
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            r.title,
+                            color = ArtaColors.Text,
+                            style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        r.amount?.let {
+                            Text(
+                                it,
+                                color = ArtaColors.Text,
+                                style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+                                maxLines = 1,
+                                modifier = Modifier.widthIn(min = 72.dp),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            )
+                        }
+                    }
                     if (r.tag != null || r.detail != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             r.tag?.let { (text, tone) -> ArtaTag(text, tone) }
@@ -278,21 +291,13 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeAll: () -> 
                                     it,
                                     color = ArtaColors.Muted,
                                     style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                             }
                         }
                     }
-                }
-                r.amount?.let {
-                    Text(
-                        it,
-                        color = ArtaColors.Text,
-                        style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
-                        maxLines = 1,
-                    )
                 }
             }
             if (r.primary != null) {
@@ -337,11 +342,11 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeAll: () -> 
             ) {
                 Text(
                     "Ver todo ($total)",
-                    color = ModuleTint.Inicio.asText(),
+                    color = LinkBlue.asText(),
                     style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
                     modifier = Modifier.weight(1f),
                 )
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = ModuleTint.Inicio.asText())
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = LinkBlue.asText())
             }
         }
     }

@@ -1,5 +1,9 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.dateLong
+import com.artaproducciones.ops.ui.common.todayInArta
+import com.artaproducciones.ops.ui.common.nowInArta
+import com.artaproducciones.ops.ui.common.ArtaZone
 import com.artaproducciones.ops.ui.more.LauncherGrid
 import com.artaproducciones.ops.ui.more.inicioLauncherFor
 
@@ -58,6 +62,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.ActiveEntity
+import com.artaproducciones.ops.data.NoticeFeed
+import com.artaproducciones.ops.data.NoticeKinds
+import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.BizEntity
 import com.artaproducciones.ops.data.api.AdvanceDto
 import com.artaproducciones.ops.data.api.EventSummaryDto
@@ -93,6 +100,11 @@ internal class InicioData(
     val firstError: String?,
     /** El resumen del Inicio web (`analytics/overview`); null sin operación de eventos o si falló. */
     val overview: OverviewDto? = null,
+    /**
+     * R6 (defecto 3): cuántos avisos «Por atender» hay (la misma cuenta del chip de Avisos, [NoticeKinds.waitingCount]). Es la
+     * única cifra de «N cosas esperan tu decisión» y de «Ver todo (N)»; null si no se pudo leer (entonces se cuentan las filas).
+     */
+    val noticeWaiting: Int? = null,
 )
 
 /**
@@ -109,7 +121,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
     var data by remember { mutableStateOf(ModulesStore.inicio) }
     var refreshing by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    val today = LocalDate.now()
+    val today = todayInArta()
     val entity = LocalActiveEntity.current
     var dataEntity by remember { mutableStateOf(entity) }
 
@@ -134,10 +146,14 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                     }
                 }
                 val overview = async { runCatching { if (ops == null) null else ModulesClient.api.overview(ops) } }
+                // Los avisos sin leer: de aquí sale la cifra única de pendientes (la misma de Avisos › Por atender).
+                val notices = async { runCatching { ApiClient.api.notifications(take = NoticeKinds.PAGE_SIZE, entity = active, unread = "1") } }
                 val t = tasks.await()
                 val a = approvals.await()
                 val e = events.await()
                 val o = overview.await()
+                val n = notices.await()
+                n.getOrNull()?.let { page -> ModulesStore.noticeFeeds[true] = NoticeFeed().withFirstPage(page, NoticeKinds.PAGE_SIZE) }
                 t.getOrNull()?.let { ModulesStore.taskLists["mine"] = it }
                 InicioData(
                     myTasks = t.getOrNull() ?: data?.myTasks,
@@ -145,13 +161,14 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                     events = e.getOrNull() ?: data?.events,
                     firstError = listOf(t, a, e).firstNotNullOfOrNull { it.exceptionOrNull() }?.userMessage(),
                     overview = o.getOrNull() ?: data?.overview,
+                    noticeWaiting = n.getOrNull()?.let { NoticeKinds.waitingCount(it) } ?: data?.noticeWaiting,
                 )
             }
             ModulesStore.inicio = data
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            data = InicioData(data?.myTasks, data?.approvals, data?.events, e.userMessage(), data?.overview)
+            data = InicioData(data?.myTasks, data?.approvals, data?.events, e.userMessage(), data?.overview, data?.noticeWaiting)
         } finally {
             refreshing = false
         }
@@ -160,11 +177,12 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
     val p = perms
     val d = data
     val hasContent = d != null && (d.myTasks != null || d.events != null || d.approvals != null)
-    val now = ZonedDateTime.now()
+    val now = nowInArta()
     // Lo que espera tu decisión, en filas por elemento (más los renglones agregados del resumen web que no cubren).
     val turnRows = if (p != null && d != null) turnRowsOf(d.approvals, p, d.myTasks, today, nav) else emptyList()
     val extraTurns = if (p != null && d != null) extraTurnsOf(d.overview, p, hasMyOverdue = turnRows.any { it.key.startsWith("task-") && it.tag?.second == com.artaproducciones.ops.ui.theme.TagTone.Late }, nav = nav) else emptyList()
-    val waiting = turnRows.size + extraTurns.size
+    // Una sola cifra: la de Avisos › Por atender; si no hay avisos a la mano, las filas de la tarjeta.
+    val waiting = d?.noticeWaiting ?: (turnRows.size + extraTurns.size)
 
     Column(Modifier.fillMaxSize()) {
         ArtaTopBar(
@@ -195,7 +213,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                     Greeting(
                         title = "${greeting(now)}, ${firstName(user.fullName)}",
                         // Con los datos a la vista, también cuántas cosas esperan; mientras carga, solo el día.
-                        subtitle = dateLong(now) + if (hasContent && p != null) " · ${waitingText(waiting)}" else "",
+                        subtitle = dateLong(now.toLocalDate()) + if (hasContent && p != null) "\n${waitingText(waiting)}" else "",
                     )
                 }
                 item(key = "location") { LocationNotice() }
@@ -215,6 +233,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                                 TurnsCard(
                                     rows = turnRows,
                                     extras = extraTurns,
+                                    total = waiting,
                                     // «Ver todo (N)»: Avisos › Por atender junta todo lo que espera tu decisión.
                                     onSeeAll = openNotices,
                                     onSeeTasks = { nav.openTasks("abiertas") },
@@ -329,8 +348,8 @@ private fun InicioSkeleton() {
 
 internal val ACTIONABLE = setOf("OPEN", "IN_PROGRESS", "BLOCKED")
 
-private fun EventSummaryDto.startLocal(zone: ZoneId = ZoneId.systemDefault()): ZonedDateTime? = parseIso(startsAt)?.atZone(zone)
-private fun EventSummaryDto.endLocal(zone: ZoneId = ZoneId.systemDefault()): ZonedDateTime? = parseIso(endsAt)?.atZone(zone)
+private fun EventSummaryDto.startLocal(zone: ZoneId = ArtaZone): ZonedDateTime? = parseIso(startsAt)?.atZone(zone)
+private fun EventSummaryDto.endLocal(zone: ZoneId = ArtaZone): ZonedDateTime? = parseIso(endsAt)?.atZone(zone)
 
 /** Eventos vivos que tocan [day] (los de varios días cuentan todos sus días). */
 private fun eventsOn(events: List<EventSummaryDto>?, day: LocalDate): List<EventSummaryDto> =
@@ -399,7 +418,7 @@ internal fun momentsOf(events: List<EventSummaryDto>, tasks: List<TaskDto>, toda
 
 @Composable
 private fun TodayPanel(events: List<EventSummaryDto>, tasks: List<TaskDto>, today: LocalDate, onOpenEvent: (String) -> Unit, onOpenTask: (String) -> Unit) {
-    val moments = remember(events, tasks, today) { momentsOf(events, tasks, today, ZonedDateTime.now()) }
+    val moments = remember(events, tasks, today) { momentsOf(events, tasks, today, nowInArta()) }
     FlatCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)) {
             PanelHeader("Hoy", if (events.size == 1) events.first().name else plural(events.size, "evento", "eventos"))

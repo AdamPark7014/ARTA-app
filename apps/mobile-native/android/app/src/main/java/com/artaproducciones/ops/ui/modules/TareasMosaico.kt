@@ -29,7 +29,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.TaskDto
+import com.artaproducciones.ops.ui.common.ArtaZone
 import com.artaproducciones.ops.ui.common.Avatar
+import com.artaproducciones.ops.ui.common.dateShort
+import com.artaproducciones.ops.ui.common.daysUntil
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
@@ -41,10 +44,9 @@ import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TagTone
 import com.artaproducciones.ops.ui.theme.tinted
+import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 
 /*
  * Revisión 05-12-2026 (maqueta de Android aprobada por Adam): las tareas como en la maqueta. Cada tarea en una fila con
@@ -54,8 +56,6 @@ import java.time.temporal.ChronoUnit
  */
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm", ES_MX)
-private val MONTHS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
-private val WEEKDAYS = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
 /** Los rótulos de grupo de la maqueta: «Hoy» (no «Para hoy»), «Esta semana»… */
 internal fun taskBucketLabel(b: DueBucket): String = when (b) {
@@ -63,13 +63,12 @@ internal fun taskBucketLabel(b: DueBucket): String = when (b) {
     else -> b.label
 }
 
-/** «lun 7 dic» (con año si es de otro). */
-private fun taskDayLabel(d: LocalDate, today: LocalDate): String =
-    "${WEEKDAYS[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}" + if (d.year != today.year) " ${d.year}" else ""
+/** «lun 7 dic» (con año si es de otro): el formato corto único. */
+private fun taskDayLabel(d: LocalDate, today: LocalDate): String = dateShort(d, today)
 
-/** La hora del vencimiento si trae una («23:00»); null si es solo el día. */
+/** La hora del vencimiento si trae una («23:00», en la zona de los eventos); null si es solo el día. */
 private fun taskDueTime(iso: String?): String? =
-    if (dueHasTime(iso)) parseIso(iso)?.atZone(ZoneId.systemDefault())?.let { HM.format(it) } else null
+    if (dueHasTime(iso)) dueInstant(iso)?.atZone(ArtaZone)?.let { HM.format(it) } else null
 
 /** Lo que dice la fila de una tarea: etiquetas en palabras y el texto llano que va junto (fecha o evento). */
 internal class TaskLine(val tags: List<Pair<String, TagTone>>, val plain: String)
@@ -80,22 +79,23 @@ internal class TaskLine(val tags: List<Pair<String, TagTone>>, val plain: String
  * («sáb 5 dic», con la hora si la trae: «sáb 5 dic 10:00») para todas las filas. [canReview]: quien ve la tarea es quien da el
  * visto bueno (entonces «Por aprobar»; para los demás, «Entregada»).
  */
-internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean): TaskLine {
+internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean, now: Instant = Instant.now()): TaskLine {
     val where = t.event?.name?.takeIf { it.isNotBlank() } ?: t.module?.takeIf { it.isNotBlank() } ?: "Sin evento"
     if (t.status == "DONE") return TaskLine(listOf("Hecha" to TagTone.Neutral), where)
     val due = dueDate(t.dueAt)
-    val diff = due?.let { ChronoUnit.DAYS.between(today, it) }
+    val diff = due?.let { daysUntil(it, today) }
     val time = taskDueTime(t.dueAt)
     val dateText = due?.let { taskDayLabel(it, today) + (time?.let { h -> " $h" } ?: "") }
     val late: Pair<String, TagTone>? = when {
         due == null || diff == null -> null
         diff < -1 -> "Venció hace ${-diff} días" to TagTone.Late
         diff == -1L -> "Venció ayer" to TagTone.Late
-        diff == 0L -> ("Vence hoy" + (time?.let { " $it" } ?: "")) to TagTone.Late
+        // R6: lo de hoy cuya hora ya pasó se dice vencido («Venció hoy 12:00»), no «Vence hoy».
+        diff == 0L -> ((if (dueTimePassed(t.dueAt, now)) "Venció hoy" else "Vence hoy") + (time?.let { " $it" } ?: "")) to TagTone.Late
         else -> null
     }
     val state: Pair<String, TagTone>? = when {
-        t.status == "PENDING_APPROVAL" -> (if (canReview) "Por aprobar" else "Entregada") to TagTone.Warn
+        t.status == "PENDING_APPROVAL" -> (if (canReview) "Por aprobar" else "Entregada · espera visto bueno") to TagTone.Warn
         t.status == "BLOCKED" -> "Bloqueada" to TagTone.Warn
         !t.rejectionNote.isNullOrBlank() && t.status == "OPEN" -> "Pidieron cambios" to TagTone.Warn
         t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> "Sin responsable" to TagTone.Warn

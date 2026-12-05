@@ -1,6 +1,8 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.data.api.EventChecklistRef
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -10,12 +12,13 @@ import java.time.LocalDate
 fun checklistAssignmentLine(
     ownerName: String?,
     dueAtIso: String?,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate = todayInArta(),
+    now: Instant = Instant.now(),
 ): String {
     val who = ownerName?.trim()?.takeIf { it.isNotEmpty() }?.let { "Lo debe $it" } ?: "Sin responsable"
-    val due = dueAtIso?.let { dueLabel(it, today) }?.replaceFirstChar { it.lowercase() }
+    val due = dueAtIso?.let { dueLabel(it, today, now) }?.replaceFirstChar { it.lowercase() }
     return if (due.isNullOrBlank()) who else "$who · $due"
 }
 
-fun EventChecklistRef.assignmentLine(today: LocalDate = LocalDate.now()): String =
-    checklistAssignmentLine(owner?.fullName, dueAt, today)
+fun EventChecklistRef.assignmentLine(today: LocalDate = todayInArta(), now: Instant = Instant.now()): String =
+    checklistAssignmentLine(owner?.fullName, dueAt, today, now)

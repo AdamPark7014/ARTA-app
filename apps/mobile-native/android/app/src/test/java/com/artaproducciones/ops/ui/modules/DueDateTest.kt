@@ -46,12 +46,17 @@ class DueDateTest {
     @Test
     fun bucketsFollowTheLocalDay() {
         val task = TaskDto(id = "t", dueAt = "2026-11-08T01:00:00.000Z")
-        assertEquals(DueBucket.TODAY, task.bucket(today, puebla))
-        // En UTC ya es el día siguiente; como en la web, mañana cae en «Esta semana».
-        assertEquals(DueBucket.WEEK, task.bucket(today, ZoneOffset.UTC))
-        assertEquals(DueBucket.OVERDUE, task.bucket(LocalDate.of(2026, 11, 8), puebla))
-        assertEquals(DueBucket.DONE, task.copy(status = "DONE").bucket(today, puebla))
-        assertEquals(DueBucket.NONE, task.copy(dueAt = null).bucket(today, puebla))
+        val ahora = noon.toInstant()
+        assertEquals(DueBucket.TODAY, task.bucket(today, puebla, ahora))
+        // En UTC ya es el día siguiente; como en la web, mañana cae en «Próximos 7 días».
+        assertEquals(DueBucket.WEEK, task.bucket(today, ZoneOffset.UTC, ahora))
+        assertEquals(DueBucket.OVERDUE, task.bucket(LocalDate.of(2026, 11, 8), puebla, ahora))
+        assertEquals(DueBucket.DONE, task.copy(status = "DONE").bucket(today, puebla, ahora))
+        assertEquals(DueBucket.NONE, task.copy(dueAt = null).bucket(today, puebla, ahora))
+        // Vence hoy a las 19:00 y ya son las 20:00: ya venció (R6, defecto 9), aunque el día sea el mismo.
+        assertEquals(DueBucket.OVERDUE, task.bucket(today, puebla, ZonedDateTime.of(2026, 11, 7, 20, 0, 0, 0, puebla).toInstant()))
+        // Sin hora (solo el día) no hay hora que haya pasado.
+        assertEquals(DueBucket.TODAY, task.copy(dueAt = "2026-11-07").bucket(today, puebla, ZonedDateTime.of(2026, 11, 7, 23, 0, 0, 0, puebla).toInstant()))
     }
 
     /** La línea de tiempo de Inicio: lo sin hora primero y luego por hora local, eventos y tareas mezclados. */

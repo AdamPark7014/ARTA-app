@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,7 @@ import com.artaproducciones.ops.ui.theme.ArtaIconTile
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.asText
+import com.artaproducciones.ops.ui.theme.tinted
 import java.time.Instant
 import java.util.Locale
 
@@ -204,8 +206,15 @@ internal fun NoticeCard(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(t.surface)
-                .semantics { if (unread) customActions = listOf(CustomAccessibilityAction("Marcar como leído") { onMarkRead(); true }) },
+                // Sin leer se distingue también sin el color: fondo apenas teñido, título en negrita y «Sin leer» para el lector
+                // de pantalla (R6, defecto 24: el punto solo se diferenciaba por color).
+                .background(if (unread) tint.tinted(0.06f) else t.surface)
+                .semantics {
+                    if (unread) {
+                        stateDescription = "Sin leer"
+                        customActions = listOf(CustomAccessibilityAction("Marcar como leído") { onMarkRead(); true })
+                    }
+                },
         ) {
             if (divider) ArtaDivider()
             Box {

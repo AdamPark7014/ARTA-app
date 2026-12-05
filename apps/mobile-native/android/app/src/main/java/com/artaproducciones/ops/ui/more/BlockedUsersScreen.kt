@@ -47,7 +47,10 @@ import com.artaproducciones.ops.ui.chat.ErrorState
 import com.artaproducciones.ops.ui.chat.ListSkeleton
 import com.artaproducciones.ops.ui.chat.ModerationText
 import com.artaproducciones.ops.ui.chat.Space
+import com.artaproducciones.ops.ui.common.ArtaZone
 import com.artaproducciones.ops.ui.common.Avatar
+import com.artaproducciones.ops.ui.common.dateShort
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.common.parseInstant
 import com.artaproducciones.ops.ui.modules.DetailTopBar
 import com.artaproducciones.ops.ui.theme.ArtaColors
@@ -57,7 +60,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val BLOCKED_DATE = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-MX"))
 
 /** «Más › Usuarios bloqueados»: `GET /chat/blocks` con «Desbloquear» por persona. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,7 +146,7 @@ private fun displayName(u: BlockedUser): String = u.name.ifBlank { "Usuario" }
 @Composable
 private fun BlockedRow(u: BlockedUser, busy: Boolean, onUnblock: () -> Unit) {
     val since = remember(u.blockedAt) {
-        parseInstant(u.blockedAt)?.let { "Bloqueado el " + BLOCKED_DATE.format(it.atZone(ZoneId.systemDefault())) }
+        parseInstant(u.blockedAt)?.let { "Bloqueado el " + dateShort(it.atZone(ArtaZone).toLocalDate(), todayInArta()) }
     }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.L, vertical = Space.M),

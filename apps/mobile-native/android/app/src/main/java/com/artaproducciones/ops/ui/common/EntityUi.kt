@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,44 +60,18 @@ fun entitySwitchedMessage(entity: BizEntity): String = "Ahora en ${entity.short}
  */
 @Composable
 fun EntityChip(modifier: Modifier = Modifier) {
+    // R6 (defecto 21): la maqueta solo trae lupa y campana. El cambio de entidad solo se ofrece a quien tiene más de una (a los
+    // demás la marca de la barra ya dice dónde están), como `AssistChip` con ícono de entidad (no un punto azul arbitrario).
+    if (!ActiveEntity.isHybrid) return
     val entity = LocalActiveEntity.current
-    val t = LocalArtaTokens.current
-    val hybrid = ActiveEntity.isHybrid
     val haptics = rememberHaptics()
-    val shape = t.controlShape
-    // Igual que la píldora de iOS (`EntityChip`): relleno gris neutro, punto azul y texto del sistema.
-    val fg = t.text
-    // Para un híbrido es un botón: el recuadro de toque llega a 48 dp, el dibujo sigue siendo la píldora.
-    val base = modifier
-        .then(if (hybrid) Modifier.minimumInteractiveComponentSize() else Modifier)
-        .clip(shape)
-        .background(t.fill)
-    val clickable = if (hybrid) {
-        base.clickable(onClickLabel = "Cambiar a ${entity.other.short}", role = Role.Button) {
-            if (toggleEntity() != null) haptics.confirm()
-        }
-    } else {
-        base
-    }
-    Row(
-        clickable.padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Dot(SystemBlueChip, 6)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            entity.short,
-            color = fg,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (hybrid) {
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(13.dp))
-        }
-    }
+    androidx.compose.material3.AssistChip(
+        onClick = { if (toggleEntity() != null) haptics.confirm() },
+        label = { Text(entity.short, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Outlined.Business, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        trailingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp)) },
+        modifier = modifier.semantics { onClick(label = "Cambiar a ${entity.other.short}", action = null) },
+    )
 }
 
 /**

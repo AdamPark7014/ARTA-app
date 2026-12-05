@@ -27,6 +27,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.artaproducciones.ops.ui.common.ArtaZone
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -48,17 +50,30 @@ class RedisenoRulesTest {
 
     @Test
     fun aTaskDueTodayCarriesARedTagWithItsHour() {
-        val line = taskLine(TaskDto(id = "t", title = "Rider", dueAt = due, assignees = someone), dueDay, canReview = false)
+        // 10:00 en México del mismo día: la hora (12:00) todavía no llega.
+        val antes = Instant.parse("2026-12-04T16:00:00Z")
+        val line = taskLine(TaskDto(id = "t", title = "Rider", dueAt = due, assignees = someone), dueDay, canReview = false, now = antes)
         val (text, tone) = line.tags.first()
         assertEquals(TagTone.Late, tone)
-        assertTrue(text, Regex("Vence hoy \\d\\d:\\d\\d").matches(text))
+        assertEquals("Vence hoy 12:00", text)
+    }
+
+    /** R6, defecto 9: una tarea de hoy cuya hora ya pasó se dice vencida, no «Vence hoy». */
+    @Test
+    fun aTaskDueTodayWhoseHourPassedIsVencida() {
+        val despues = Instant.parse("2026-12-04T19:45:00Z") // 13:45 en México
+        val t = TaskDto(id = "t", title = "Rider", dueAt = due, assignees = someone)
+        assertEquals("Venció hoy 12:00", taskLine(t, dueDay, canReview = false, now = despues).tags.first().first)
+        assertEquals(DueBucket.OVERDUE, t.bucket(dueDay, ArtaZone, despues))
+        assertEquals("Venció hoy", dueLabel(due, dueDay, despues))
+        assertEquals("Vence hoy", dueLabel(due, dueDay, Instant.parse("2026-12-04T16:00:00Z")))
     }
 
     @Test
     fun aDeliveredTaskIsEntregadaAndTheDateGoesPlain() {
         val t = TaskDto(id = "t", title = "Plano", status = "PENDING_APPROVAL", dueAt = "2026-12-05", assignees = someone, event = null)
         val mine = taskLine(t, LocalDate.of(2026, 12, 1), canReview = false)
-        assertEquals("Entregada" to TagTone.Warn, mine.tags.first())
+        assertEquals("Entregada · espera visto bueno" to TagTone.Warn, mine.tags.first())
         assertTrue(mine.plain, mine.plain.startsWith("sáb 5 dic"))
         // Quien la aprueba ve «Por aprobar».
         assertEquals("Por aprobar", taskLine(t, LocalDate.of(2026, 12, 1), canReview = true).tags.first().first)
@@ -93,7 +108,7 @@ class RedisenoRulesTest {
     @Test
     fun todayIsCalledHoyNotParaHoy() {
         assertEquals("Hoy", taskBucketLabel(DueBucket.TODAY))
-        assertEquals("Esta semana", taskBucketLabel(DueBucket.WEEK))
+        assertEquals("Próximos 7 días", taskBucketLabel(DueBucket.WEEK))
     }
 
     // ─── Eventos: póster, formatos y fecha en una línea ─────────────────────

@@ -172,6 +172,7 @@ import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.solid
+import com.artaproducciones.ops.ui.common.assignPersonTones
 import com.artaproducciones.ops.ui.common.personColor
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.TABULAR
@@ -445,6 +446,8 @@ fun ConversationScreen(
 
     // Lista invertida: índice 0 = mensaje más nuevo, así el teclado y lo nuevo quedan abajo.
     val rows = remember(messages, state.firstUnreadId) { buildRows(messages, parentId, state.firstUnreadId) }
+    // Un color por persona que no se repite entre quienes escriben aquí (R6, defecto 10).
+    val tones = remember(messages) { assignPersonTones(messages.map { it.author.id to it.author.fullName }) }
     val newest = messages.lastOrNull()
     var unseen by remember { mutableIntStateOf(0) }
     var positioned by rememberSaveable { mutableStateOf(false) }
@@ -683,7 +686,8 @@ fun ConversationScreen(
                         state = listState,
                         reverseLayout = true,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = Space.S, vertical = Space.S),
+                        // Arriba un poco más de aire: la píldora del día no debe tocar la barra (R6, defecto 25).
+                        contentPadding = PaddingValues(start = Space.S, end = Space.S, top = 16.dp, bottom = Space.S),
                     ) {
                         if (state.loadingNewer) {
                             item(key = "newer") { LoadingRow() }
@@ -716,6 +720,7 @@ fun ConversationScreen(
                                         m = m,
                                         mine = mine,
                                         showAuthor = row.showAuthor && !isDirect,
+                                        authorTone = tones[m.author.id],
                                         ticks = ticks,
                                         receiptLabel = receiptLabel,
                                         myId = vm.myId,
@@ -1128,6 +1133,7 @@ private fun MessageBubble(
     m: ChatMessage,
     mine: Boolean,
     showAuthor: Boolean,
+    authorTone: Color?,
     ticks: Ticks,
     receiptLabel: String?,
     myId: String,
@@ -1225,7 +1231,7 @@ private fun MessageBubble(
                 verticalAlignment = Alignment.Top,
             ) {
                 if (!mine) {
-                    if (showAuthor) Avatar(m.author.fullName, size = 32.dp) else Spacer(Modifier.width(32.dp))
+                    if (showAuthor) Avatar(m.author.fullName, size = 32.dp, tone = authorTone) else Spacer(Modifier.width(32.dp))
                     Spacer(Modifier.width(6.dp))
                 }
                 Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -1252,21 +1258,13 @@ private fun MessageBubble(
                     ) {
                         // Dentro de mi burbuja todo toma los tokens de la burbuja (texto blanco sobre tinta en ARTA).
                         CompositionLocalProvider(LocalArtaTokens provides if (mine) tokens.inMine() else tokens) {
-                            BubbleContent(m, mine, showAuthor, ticks, refs, onOpenRef, onOpenAttachment, onJumpTo)
+                            BubbleContent(m, mine, showAuthor, authorTone, ticks, refs, refBusy, onOpenRef, onRefAction, onOpenAttachment, onJumpTo)
                         }
                     }
-                    if (refs.isNotEmpty() && !m.deleted) {
-                        RefCards(
-                            refs = refs,
-                            busyKey = refBusy,
-                            onOpen = onOpenRef,
-                            onAction = onRefAction,
-                            modifier = Modifier.widthIn(max = maxWidth).padding(top = Space.XS),
-                        )
-                    }
                     if (m.reactions.isNotEmpty() && !m.deleted) {
+                        // R6 (defecto 4): las reacciones van 8 dp debajo de la burbuja, nunca encima de la tarjeta.
                         FlowRow(
-                            Modifier.widthIn(max = maxWidth).offset(y = (-4).dp).padding(horizontal = Space.S),
+                            Modifier.widthIn(max = maxWidth).padding(top = 8.dp, start = Space.S, end = Space.S),
                             horizontalArrangement = Arrangement.spacedBy(Space.XS),
                             verticalArrangement = Arrangement.spacedBy(Space.XS),
                         ) {
@@ -1332,16 +1330,19 @@ private fun BubbleContent(
     m: ChatMessage,
     mine: Boolean,
     showAuthor: Boolean,
+    authorTone: Color?,
     ticks: Ticks,
     refs: List<ChatRefDto>,
+    refBusy: String?,
     onOpenRef: (ChatRefDto) -> Unit,
+    onRefAction: (ChatRefDto, String) -> Unit,
     onOpenAttachment: (ChatAttachment) -> Unit,
     onJumpTo: (String) -> Unit,
 ) {
     Column(Modifier.padding(horizontal = Space.M, vertical = Space.S)) {
         if (showAuthor && !mine) {
             // Cada persona con su color (el mismo de su foto), como en la maqueta.
-            Text(m.author.fullName, color = personColor(m.author.fullName), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp))
+            Text(m.author.fullName, color = authorTone ?: personColor(m.author.fullName), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp))
         }
         if (m.pinnedAt != null || m.saved) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
@@ -1371,11 +1372,22 @@ private fun BubbleContent(
         m.replyTo?.let { r -> QuotedBlock(r) { onJumpTo(r.id) } }
         m.attachment?.let { a -> AttachmentView(a, mine) { onOpenAttachment(a) } }
         if (m.attachment == null) firstUrl(m.body)?.let { LinkPreviewCard(it) }
-        if (m.body.isNotBlank()) {
-            MarkdownText(m.body, refs = refs, onRef = onOpenRef, meta = { MetaRow(m, ticks) })
-        } else {
-            Box(Modifier.align(Alignment.End)) { MetaRow(m, ticks) }
+        // R6 (defecto 4): lo mencionado con acceso va como UNA tarjeta dentro de la burbuja y su `@Etiqueta` sale del texto.
+        val hasCards = ChatRefs.cards(refs).isNotEmpty()
+        val shownBody = if (hasCards) ChatRefs.withoutCardTokens(m.body, refs) else m.body
+        if (shownBody.isNotBlank()) {
+            MarkdownText(shownBody, refs = refs, onRef = onOpenRef, meta = if (hasCards) null else ({ MetaRow(m, ticks) }))
         }
+        if (hasCards) {
+            RefCards(
+                refs = refs,
+                busyKey = refBusy,
+                onOpen = onOpenRef,
+                onAction = onRefAction,
+                modifier = Modifier.padding(top = if (shownBody.isNotBlank()) 6.dp else 0.dp),
+            )
+        }
+        if (shownBody.isBlank() || hasCards) Box(Modifier.align(Alignment.End).padding(top = 2.dp)) { MetaRow(m, ticks) }
     }
 }
 

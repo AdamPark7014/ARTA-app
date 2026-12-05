@@ -1,5 +1,7 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.daysUntil
+import com.artaproducciones.ops.ui.common.todayInArta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,16 +98,16 @@ internal fun EventSummaryDto.occursOn(day: LocalDate): Boolean {
     return !day.isBefore(start) && !day.isAfter(end)
 }
 
-/** «Esta semana»: ya empezó y sigue, o empieza en los próximos 7 días. */
+/** «Próximos 7 días» (R6, defecto 23; antes «Esta semana»): ya empezó y sigue, o empieza en los próximos 7 días. */
 private fun EventSummaryDto.isThisWeek(today: LocalDate): Boolean {
     val start = startDay() ?: return false
     val end = endDay() ?: start
     if (end.isBefore(today)) return false
-    return ChronoUnit.DAYS.between(today, start) <= 7
+    return daysUntil(start, today) <= 7
 }
 
 /**
- * Eventos con la barra superior de Material 3, chips con palomita (Próximos / Pasados / Todos), secciones «Esta semana» y
+ * Eventos con la barra superior de Material 3, chips con palomita (Próximos / Pasados / Todos), secciones «Próximos 7 días» y
  * «Después», póster en cada evento y el botón flotante «Nuevo evento» (revisión 05-12-2026, maqueta aprobada).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,9 +125,9 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
     var overview by remember { mutableStateOf<Map<String, OverviewEventDto>>(emptyMap()) }
     var ordersByEvent by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var month by remember { mutableStateOf(YearMonth.now()) }
-    var selected by remember { mutableStateOf(LocalDate.now()) }
+    var selected by remember { mutableStateOf(todayInArta()) }
     var notes by remember { mutableStateOf<List<CalendarNoteDto>>(emptyList()) }
-    val today = LocalDate.now()
+    val today = todayInArta()
     val entity = LocalActiveEntity.current
 
     LoadEventPosters()
@@ -188,13 +190,13 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                     it.venue.orEmpty().lowercase().contains(n) || it.city.orEmpty().lowercase().contains(n)
             }
     }
-    // «2 próximos · 1 esta semana»: cuenta sobre todos los eventos, no sobre lo filtrado.
+    // «2 próximos · 1 en 7 días»: cuenta sobre todos los eventos, no sobre lo filtrado.
     val upcomingCount = remember(events) { events.orEmpty().count { !it.isPast(today) } }
     val weekCount = remember(events) { events.orEmpty().count { !it.isPast(today) && it.isThisWeek(today) } }
     val subtitle = when {
         events == null -> null
         upcomingCount == 0 -> "Sin eventos próximos"
-        weekCount > 0 -> "${if (upcomingCount == 1) "1 próximo" else "$upcomingCount próximos"} · $weekCount esta semana"
+        weekCount > 0 -> "${if (upcomingCount == 1) "1 próximo" else "$upcomingCount próximos"} · $weekCount en 7 días"
         else -> if (upcomingCount == 1) "1 próximo" else "$upcomingCount próximos"
     }
     val canCreate = perms?.let { it.opsEntity != null && it.has("event.create") } == true
@@ -321,7 +323,7 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                                 val week = upcoming.filter { it.isThisWeek(today) }
                                 val later = upcoming.filter { !it.isThisWeek(today) }
                                 if (week.isNotEmpty()) {
-                                    item(key = "h-week") { ArtaSectionLabel("Esta semana") }
+                                    item(key = "h-week") { ArtaSectionLabel("Próximos 7 días") }
                                     item(key = "g-week") { EventsGroupCard(week, overview, ordersByEvent, showFormats = true, onOpen = open) }
                                 }
                                 if (later.isNotEmpty()) {
@@ -382,7 +384,7 @@ private fun MonthView(
     onSelect: (LocalDate) -> Unit,
     onOpen: (EventSummaryDto) -> Unit,
 ) {
-    val today = LocalDate.now()
+    val today = todayInArta()
     val notesByDay = remember(notes) { notes.groupBy { it.date } }
     val dayEvents = remember(events, selected) { events.filter { it.occursOn(selected) }.sortedBy { it.startsAt ?: "" } }
     val dayNotes = notesByDay[selected.toString()].orEmpty()

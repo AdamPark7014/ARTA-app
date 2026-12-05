@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -197,9 +198,9 @@ fun LoginScreen() {
                 )
                 Spacer(Modifier.height(if (compact) 14.dp else 22.dp))
 
-                ArtaCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ArtaCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (challengeId == null) {
-                        Heading("Inicia sesión", "Con la misma cuenta del panel web.")
+                        Heading("Entra a tu cuenta", "Con la misma cuenta del panel web.")
                         // Campos de Material 3 con su etiqueta flotante adentro (ya no un rótulo aparte encima).
                         OutlinedTextField(
                             value = email,
@@ -293,8 +294,10 @@ fun LoginScreen() {
                 }
 
                 Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
-                FilledTonalButton(
+                // R6 (defecto 18): botones con borde de 3:1 (el tonal `E8E8ED` sobre `F5F5F7` daba 1.12:1 y no se veía como botón).
+                OutlinedButton(
                     onClick = { showCartelera = true },
+                    border = BorderStroke(1.dp, LocalArtaTokens.current.lineStrong),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -326,9 +329,9 @@ fun LoginScreen() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                LinkText("Aviso de privacidad") { LegalLinks.open(context, LegalLinks.PRIVACY) }
+                LinkText("Aviso de privacidad", small = true) { LegalLinks.open(context, LegalLinks.PRIVACY) }
                 Text("·", color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium)
-                LinkText("Términos") { LegalLinks.open(context, LegalLinks.TERMS) }
+                LinkText("Términos", small = true) { LegalLinks.open(context, LegalLinks.TERMS) }
             }
         }
     }
@@ -378,9 +381,10 @@ private fun DemoEntry(enabled: Boolean, entering: Boolean, onExplore: () -> Unit
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // Hasta dos renglones: en un teléfono angosto el texto no cabe en uno y no debe cortarse.
-        FilledTonalButton(
+        OutlinedButton(
             onClick = onExplore,
             enabled = enabled,
+            border = BorderStroke(1.dp, LocalArtaTokens.current.lineStrong),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
@@ -390,11 +394,12 @@ private fun DemoEntry(enabled: Boolean, entering: Boolean, onExplore: () -> Unit
         }
         // Leyenda a 7:1 (color secundario), no el gris terciario que rozaba 4.5.
         Text(
-            "Sin cuenta ni conexión. Datos ficticios de una productora de ejemplo.",
+            "Sin cuenta ni conexión. Todo con datos de muestra.",
             color = ArtaColors.Muted,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
+            // 12 dp bajo el botón (R6: el ritmo de la entrada es de 16 dp y este aviso va pegado a su botón).
+            modifier = Modifier.padding(top = 10.dp),
         )
         LinkText("¿Tu organización aún no usa ARTA? Conoce cómo contratarlo", onClick = onContract)
     }
@@ -430,16 +435,17 @@ private fun fieldColors() = LocalArtaTokens.current.let { t ->
 }
 
 /**
- * El único estilo de enlace de la entrada (ronda 5): azul del sistema (4.8:1 sobre el papel), subrayado fino y objetivo de
- * 48 dp. «¿Olvidaste tu contraseña?», cómo contratarlo, «Usar otra cuenta», privacidad y términos lo comparten.
+ * El único estilo de enlace de la entrada (R6, defecto 18): `TextButton` de Material 3, sin subrayado (M3 no subraya), azul
+ * `#0B57D0` (6.4:1 sobre el papel) y objetivo de 48 dp. «¿Olvidaste tu contraseña?», cómo contratarlo, «Usar otra cuenta»,
+ * privacidad y términos lo comparten; lo legal va en `labelMedium` ([small]).
  */
 @Composable
-private fun LinkText(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun LinkText(text: String, modifier: Modifier = Modifier, small: Boolean = false, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         Text(
             text,
-            color = LocalArtaTokens.current.accent,
-            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
+            color = if (LocalArtaTokens.current.isDark) LocalArtaTokens.current.accent else Color(0xFF0B57D0),
+            style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
         )

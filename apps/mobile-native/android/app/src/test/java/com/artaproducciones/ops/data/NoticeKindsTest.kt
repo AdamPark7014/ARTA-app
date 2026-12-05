@@ -70,7 +70,7 @@ class NoticeKindsTest {
         assertEquals("hace 5 min", NoticeKinds.age("2026-11-01T17:55:00Z", now, puebla))
         assertEquals("hace 59 min", NoticeKinds.age("2026-11-01T17:01:00Z", now, puebla))
         assertEquals("hace 3 h", NoticeKinds.age("2026-11-01T15:00:00Z", now, puebla))
-        assertTrue(NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla).startsWith("20 "))
+        assertEquals("mar 20 oct", NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla))
         assertFalse(NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla).contains("."))
         assertTrue(NoticeKinds.age("2025-10-20T15:00:00Z", now, puebla).endsWith("2025"))
         assertEquals("", NoticeKinds.age(null, now, puebla))
@@ -233,6 +233,19 @@ class NoticeKindsTest {
         assertEquals("Nadie lo ha visto", NoticeKinds.sentSummary(emptyList()))
     }
 
+    /** R6, defecto 3: Inicio y el chip «Por atender» de Avisos cuentan lo mismo, con la misma función. */
+    @Test
+    fun waitingCountIsUnreadThatAsksForSomething() {
+        val items = listOf(
+            notice("a", type = "po.requested"),
+            notice("b", type = "task.submitted"),
+            notice("c", type = "task.done"),
+            notice("d", type = "po.requested", readAt = "2026-11-01T17:30:00Z"),
+        )
+        assertEquals(2, NoticeKinds.waitingCount(items))
+        assertEquals(0, NoticeKinds.waitingCount(emptyList()))
+    }
+
     @Test
     fun eachPersonSaysWhenSheSawIt() {
         fun status(seenAt: String? = null, readAt: String? = null) = NoticeKinds.recipientStatus(person(seenAt, readAt), now, puebla)
@@ -241,7 +254,7 @@ class NoticeKindsTest {
         assertEquals("Visto hace 5 min", status(readAt = "2026-11-01T17:55:00Z"))
         assertEquals("Visto hace 5 min", status(seenAt = "2026-11-01T17:55:00Z", readAt = "2026-11-01T17:58:00Z"))
         assertEquals("Visto ahora", status(seenAt = "2026-11-01T17:59:50Z"))
-        assertTrue(status(seenAt = "2026-10-20T15:00:00Z").startsWith("Visto el 20 "))
+        assertEquals("Visto el mar 20 oct", status(seenAt = "2026-10-20T15:00:00Z"))
         assertEquals("Visto", status(seenAt = "no es fecha"))
         assertEquals("Mandado hace 3 h", NoticeKinds.sentAge("2026-11-01T15:00:00Z", now, puebla))
         assertEquals("Mandado", NoticeKinds.sentAge(null, now, puebla))

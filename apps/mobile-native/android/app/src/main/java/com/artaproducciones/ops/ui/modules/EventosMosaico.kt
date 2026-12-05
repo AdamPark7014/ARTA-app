@@ -23,6 +23,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.OverviewEventDto
+import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.dateShort
+import com.artaproducciones.ops.ui.common.daysUntil
+import com.artaproducciones.ops.ui.common.inDaysLabel
+import com.artaproducciones.ops.ui.common.timeShort
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.ArtaProgressBar
@@ -36,8 +42,6 @@ import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TagTone
 import com.artaproducciones.ops.ui.theme.asText
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 /*
@@ -46,13 +50,13 @@ import kotlin.math.roundToInt
  * Reemplaza al mosaico de tinta («lead») y a las filas con la fecha en cuadro del rediseño anterior.
  */
 
-private val WEEKDAYS = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 private val MONTHS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
 /** «mié 9 dic · 20:30»; de varios días, «13 – 14 dic · 20:30»; con otro año, el año al final de la fecha. */
-internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = LocalDate.now()): String {
-    val s = parseIso(startsAt)?.atZone(ZoneId.systemDefault()) ?: return "Sin fecha"
-    val e = parseIso(endsAt)?.atZone(ZoneId.systemDefault())
+internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = todayInArta()): String {
+    // R6: la hora y el día de un evento son los de su lugar (ArtaZone), no los del teléfono.
+    val s = parseIso(startsAt)?.atZone(ArtaZone) ?: return "Sin fecha"
+    val e = parseIso(endsAt)?.atZone(ArtaZone)
     val sd = s.toLocalDate()
     val ed = e?.toLocalDate()
     val multi = ed != null && ed.isAfter(sd)
@@ -62,9 +66,9 @@ internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = L
         val from = if (sameMonth) "${sd.dayOfMonth}" else "${sd.dayOfMonth} ${MONTHS[sd.monthValue - 1]}"
         "$from – ${ed.dayOfMonth} ${MONTHS[ed.monthValue - 1]}" + if (year) " ${ed.year}" else ""
     } else {
-        "${WEEKDAYS[sd.dayOfWeek.value - 1]} ${sd.dayOfMonth} ${MONTHS[sd.monthValue - 1]}" + if (year) " ${sd.year}" else ""
+        dateShort(sd, if (year) today else null)
     }
-    val time = "%02d:%02d".format(s.hour, s.minute)
+    val time = timeShort(s)
     return if (time == "00:00") date else "$date · $time"
 }
 
@@ -76,15 +80,13 @@ internal fun eventPlaceText(e: EventSummaryDto): String {
 }
 
 /** «Sigue · en 5 días», «Sigue · hoy», «Sigue · mañana» o «En curso». */
-internal fun eventLeadLabel(startsAt: String?, endsAt: String?, today: LocalDate = LocalDate.now()): String {
+internal fun eventLeadLabel(startsAt: String?, endsAt: String?, today: LocalDate = todayInArta()): String {
     val sd = localDateOf(startsAt) ?: return "Sigue"
     val ed = localDateOf(endsAt) ?: sd
-    val days = ChronoUnit.DAYS.between(today, sd)
+    val days = daysUntil(sd, today)
     return when {
         days < 0 && !ed.isBefore(today) -> "En curso"
-        days == 0L -> "Sigue · hoy"
-        days == 1L -> "Sigue · mañana"
-        days > 1 -> "Sigue · en $days días"
+        days >= 0 -> "Sigue · " + inDaysLabel(days).replaceFirstChar { it.lowercase() }
         else -> "Pasó"
     }
 }

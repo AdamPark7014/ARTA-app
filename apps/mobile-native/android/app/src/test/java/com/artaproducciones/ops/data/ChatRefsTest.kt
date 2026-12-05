@@ -23,6 +23,28 @@ class ChatRefsTest {
     private fun msg(id: String, vararg refs: ChatRefDto) =
         ChatMessage(id = id, channelId = "c", createdAt = "2026-11-01T12:00:00Z", author = ChatAuthor("a", "Ana"), refs = refs.toList())
 
+    // ─── La tarjeta dentro de la burbuja no repite el token del texto (R6, defecto 4) ─────
+
+    private fun openable(label: String) = ChatRefDto(kind = "po", id = "p1", label = label, canOpen = true)
+
+    @Test
+    fun theCardTokenLeavesTheBubbleText() {
+        val refs = listOf(openable("OC Sonido Quetzal Pro"))
+        assertEquals(
+            "Mateo, esta orden quedó lista para autorización",
+            ChatRefs.withoutCardTokens("Mateo, esta orden quedó lista para autorización: @OC Sonido Quetzal Pro", refs),
+        )
+        assertEquals("", ChatRefs.withoutCardTokens("@OC Sonido Quetzal Pro", refs))
+        assertEquals("Va antes y después", ChatRefs.withoutCardTokens("Va antes @OC Sonido Quetzal Pro y después", refs))
+    }
+
+    @Test
+    fun aRefTheReaderCannotOpenKeepsItsToken() {
+        val closed = ChatRefDto(kind = "po", id = "p1", label = "OC Privada", canOpen = false)
+        assertEquals("Mira @OC Privada", ChatRefs.withoutCardTokens("Mira @OC Privada", listOf(closed)))
+        assertEquals("sin tokens", ChatRefs.withoutCardTokens("sin tokens", listOf(openable("OC Sonido"))))
+    }
+
     // ─── Decodificar: el API de producción todavía no manda nada de esto ─────
 
     @Test

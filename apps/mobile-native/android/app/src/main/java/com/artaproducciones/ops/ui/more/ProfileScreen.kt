@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.more
 
+import com.artaproducciones.ops.ui.common.todayInArta
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -187,7 +188,7 @@ fun ProfileScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(coverHeight)
-                            .background(Brush.linearGradient(listOf(lerp(tone, Color.Black, 0.15f), lerp(tone, Color.Black, 0.45f))))
+                            .background(Brush.linearGradient(listOf(lerp(tone, Color.Black, 0.40f), lerp(tone, Color.Black, 0.72f))))
                             .drawBehind {
                                 drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.85f, size.height * 0.2f), radius = size.width * 0.45f))
                             },
@@ -251,8 +252,9 @@ fun ProfileScreen(
                         val tel = p.phone?.takeIf { it.isNotBlank() }
                         val mailTo = p.email?.takeIf { it.isNotBlank() }
                         Action(Icons.Outlined.ChatBubbleOutline, if (opening) "Abriendo…" else "Mensaje", Modifier.weight(1f), onClick = ::message)
-                        Action(Icons.Outlined.Phone, "Llamar", Modifier.weight(1f), enabled = tel != null) { tel?.let(::dial) }
-                        Action(Icons.Outlined.Mail, "Correo", Modifier.weight(1f), enabled = mailTo != null) { mailTo?.let(::mail) }
+                        // Sin dato, el atajo lo dice («Sin teléfono»): un «Llamar» gris sin explicación parece roto (R6, defecto 12).
+                        Action(Icons.Outlined.Phone, if (tel != null) "Llamar" else "Sin teléfono", Modifier.weight(1f), enabled = tel != null) { tel?.let(::dial) }
+                        Action(Icons.Outlined.Mail, if (mailTo != null) "Correo" else "Sin correo", Modifier.weight(1f), enabled = mailTo != null) { mailTo?.let(::mail) }
                     }
                 }
 
@@ -263,7 +265,7 @@ fun ProfileScreen(
                     add(Triple(if (s.overdueTasks == 1) "Vencida" else "Vencidas", s.overdueTasks.toString(), s.overdueTasks > 0))
                     add(Triple("Hechas en 30 días", s.doneTasks30.toString(), false))
                     if (s.authorizedThisMonth > 0 || (s.authorizedAmountThisMonth ?: 0.0) > 0.0) {
-                        add(Triple("Autorizó este mes", s.authorizedAmountThisMonth?.let { money(it) } ?: "${s.authorizedThisMonth} OC", false))
+                        add(Triple("Autorizó este mes", s.authorizedAmountThisMonth?.let { money(it) } ?: "${s.authorizedThisMonth} órdenes", false))
                     }
                 }
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -278,7 +280,7 @@ fun ProfileScreen(
                 p.pending?.let { pending ->
                     // «Lo que le toca»: lo más próximo a vencer primero; lo que no tiene fecha, al final.
                     val ordered = pending.sortedWith(compareBy({ dueDate(it.dueAt) ?: LocalDate.MAX }, { it.dueAt ?: "" }, { it.title }))
-                    val today = LocalDate.now()
+                    val today = todayInArta()
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         FlatCard {
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -325,13 +327,13 @@ fun ProfileScreen(
                     }
                 }
 
-                GroupLabel("Contacto")
                 val facts = buildList<Triple<String, String, (() -> Unit)?>> {
                     p.email?.takeIf { it.isNotBlank() }?.let { m -> add(Triple("Correo", m, { mail(m) })) }
                     p.phone?.takeIf { it.isNotBlank() }?.let { tel -> add(Triple("Teléfono", tel, { dial(tel) })) }
-                    add(Triple("Puesto", p.roleLabel ?: p.title ?: "—", null))
+                    // El puesto ya sale bajo el nombre: aquí no se repite (R6, defecto 12).
                 }
-                Group {
+                if (facts.isNotEmpty()) GroupLabel("Contacto")
+                if (facts.isNotEmpty()) Group {
                     facts.forEachIndexed { i, (label, value, onClick) ->
                         if (i > 0) ArtaDivider()
                         Column(

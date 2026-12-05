@@ -20,6 +20,28 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Turno claude-code — 05-12-2026 (noche): Android ronda 6 (revisor 6.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r6\REVISION-ANDROID-R6.md`)
+
+- **Causa raíz 1:** las horas de eventos y vencimientos usaban `ZoneId.systemDefault()`. Ahora existe `ArtaZone`
+  (America/Mexico_City) en `ui/common/Format.kt` con `todayInArta()`, `nowInArta()`, `daysUntil()`/`inDaysLabel()` (un solo
+  «En N días») y los dos formatos de fecha (`dateLong` «miércoles 9 de diciembre de 2026», `dateShort` «mié 9 dic», con hora
+  `dateTimeShort`) y `timeShort` en 24 h. Los nombres de mes y día van en arreglos fijos, no en datos de idioma de la JVM.
+  El modo demo (`DemoStore`) también mueve sus fechas con `ArtaZone`.
+- **Datos:** Inicio y Avisos cuentan «Por atender» con la misma función (`NoticeKinds.waitingCount`); una tarea de hoy cuya hora
+  ya pasó es «Venció hoy HH:mm» y cae en Vencidas; «Esta semana» → «Próximos 7 días».
+- **Pantallas:** tarjeta de OC única dentro de la burbuja (`withoutCardTokens`), color por persona sin repetir
+  (`assignPersonTones`), acento verde azulado en todo el Chat (`ModuleAccentScope`), «Por autorizar» con un solo `ArtaTag`,
+  detalle del evento en morado con `SecondaryTabRow`, Todo con selector neutro y tres grupos, títulos de Inicio sin recorte,
+  perfil sin «Puesto» repetido y con «Sin teléfono», Cartelera 4:5 con `Crop`/`TopCenter` y sin doble encabezado, entrada con
+  botones con borde y enlaces sin subrayar, avisos sin leer con «Sin leer» para el lector de pantalla y fondo teñido.
+- **Capturas:** `scripts/capturas-cartelera.py` deja el emulador en America/Mexico_City a las 09:41 y activa el modo demo de
+  SystemUI (09:41, batería 100, sin avisos); `android-capturas.yml` arranca el emulador con `-timezone America/Mexico_City`.
+- **Pruebas:** 224 unitarias de Android en verde (nuevas: `FormatRulesTest`, `waitingCount`, `withoutCardTokens`, vencida por hora).
+- **Pendiente (fixtures, dueño: el agente de iOS):** pósters y formatos 3/8 y 1/8 en eventos, tercer evento, rol con todos los
+  módulos en `auth__me.json`, 6 tareas y 6 chats (DM de Mateo con «Tú: …✓✓»), perfil con tareas abiertas y correo de la productora,
+  aviso «Orden autorizada: …», un solo Daniel Boaventura. El título «Tombocho · Edición Especial» de la Cartelera sale de los
+  datos del sitio (la app no tiene campo de artista).
+
 ## Turno claude-code — 04-12-2026 (tarde): app nativa en Android e iOS, ícono 3D
 
 - **Android** (compila; unit verdes con `PersonToneTest`): `ui/common/Format.kt` `toneFor`/`personColor` (mismo cálculo

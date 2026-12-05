@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -42,13 +44,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.EventChecklistRef
 import com.artaproducciones.ops.data.api.EventDetailDto
+import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.dateLong
+import com.artaproducciones.ops.ui.common.daysUntil
+import com.artaproducciones.ops.ui.theme.ArtaActionButton
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.EventPosters
+import com.artaproducciones.ops.ui.theme.ArtaTag
+import com.artaproducciones.ops.ui.theme.LocalArtaTokens
+import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.TABULAR
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
-import java.util.Locale
+import com.artaproducciones.ops.ui.theme.TagTone
+import com.artaproducciones.ops.ui.theme.asText
+import com.artaproducciones.ops.ui.theme.solid
+import com.artaproducciones.ops.ui.theme.tinted
 
 /*
  * Resumen del evento homologado con la web (`events/[id]/page.tsx`, `EventOverviewPanel`, `next-steps.ts`,
@@ -61,15 +70,16 @@ import java.util.Locale
 private val EvInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
 private val EvInkMuted = Color(0xFFB7B7BC)
 private val EvInkLine = Color(0x29FFFFFF)
-private val MX = ZoneId.of("America/Mexico_City")
-private val EV_DAY = DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", Locale.forLanguageTag("es-MX"))
-
-/** «mar, 8 de dic de 2026» (`eventDateLabel` de la web, sin puntos de abreviatura). */
+/**
+ * «miércoles 9 de diciembre de 2026»: el formato largo único de la app (R6, defecto 16; antes «mié, 9 de dic de 2026»), en la
+ * zona del evento ([ArtaZone]).
+ */
 internal fun eventDateWeb(iso: String?): String? =
-    parseIso(iso)?.atZone(MX)?.let { EV_DAY.format(it).replace(".", "") }
+    parseIso(iso)?.atZone(ArtaZone)?.let { dateLong(it.toLocalDate()) }
 
+/** Días del hoy de la zona de los eventos al día del evento: la misma cuenta del encabezado y de Inicio ([daysUntil]). */
 private fun daysToEvent(iso: String?): Long? =
-    parseIso(iso)?.atZone(MX)?.toLocalDate()?.let { ChronoUnit.DAYS.between(LocalDate.now(MX), it) }
+    parseIso(iso)?.atZone(ArtaZone)?.toLocalDate()?.let { daysUntil(it) }
 
 private fun plural(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
@@ -168,78 +178,97 @@ internal fun eventNextSteps(
         if (todo.isNotEmpty() && review.isNotEmpty() && seesFormats) {
             add(NextExtra(plural(review.size, "formato espera autorización", "formatos esperan autorización"), "Ver") { openFormats("revision") })
         }
-        val poPending = ev.purchaseOrders.count { it.status == "PENDING_AUTH" }
-        if (poPending > 0 && canAuthorizePo) {
-            add(NextExtra(plural(poPending, "orden espera tu autorización", "órdenes esperan tu autorización"), "Revisar", openOrders))
-        }
+        // R6 (defecto 5): la orden por autorizar ya la dice el mosaico «Órdenes de compra» de abajo (con su botón «Autorizar»);
+        // aquí no se repite.
         val overdue = ev.tasks.count { it.status != "DONE" && it.isOverdue() }
         if (overdue > 0 && seesTasks) add(NextExtra(plural(overdue, "tarea vencida", "tareas vencidas"), "Ver", openTasks))
     }.take(3)
     return NextSteps(headline, detail, label, action, extras)
 }
 
-/** Encabezado de la web: el nombre a 28 y debajo cuándo, qué día y el horario. */
+/**
+ * Cabecera del detalle (R6, defecto 5): el evento con la identidad de su módulo. Si hay póster, va de fondo con un velo;
+ * si no, el degradado morado de Eventos (`6A1B9A` → `8E24AA`). El título va encima en blanco (≥ 6:1 sobre el morado), y
+ * debajo «En 4 días · miércoles 9 de diciembre de 2026» y el horario.
+ */
 @Composable
 internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
-    val parts = listOfNotNull(eventDateWeb(ev.startsAt), ev.schedule?.trim()?.takeIf { it.isNotEmpty() })
-    // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
-    val tail = parts.joinToString(" · ") { it.replace(' ', ' ') }
+    androidx.compose.runtime.LaunchedEffect(Unit) { EventPosters.ensureLoaded() }
+    val poster = EventPosters.urlFor(ev.name)
+    val day = eventDateWeb(ev.startsAt)
+    val schedule = ev.schedule?.trim()?.takeIf { it.isNotEmpty() }
     val until = if (closed) "" else daysUntilLabel(ev.startsAt).takeIf { !it.startsWith("Hace") && it != "Ayer" }.orEmpty()
-    val text = ArtaColors.Text
-    val muted = ArtaColors.Muted
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            ev.name,
-            style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
-            color = text,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            buildAnnotatedString {
-                if (until.isNotEmpty()) {
-                    withStyle(SpanStyle(color = text, fontWeight = FontWeight.Medium)) { append(until) }
-                    if (tail.isNotEmpty()) withStyle(SpanStyle(color = muted)) { append(" · ") }
-                }
-                withStyle(SpanStyle(color = muted)) { append(tail) }
-            },
-            style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR),
-        )
-        if (closed) Text("Evento cerrado: solo lectura.", color = muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
+    // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
+    val dateLine = listOfNotNull(until.takeIf { it.isNotEmpty() }, day).joinToString(" · ") { it.replace(' ', ' ') }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.linearGradient(listOf(ModuleTint.EventosDeep, ModuleTint.Eventos))),
+    ) {
+        if (poster != null) {
+            coil.compose.AsyncImage(
+                model = poster,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0xCC1B0A22)))))
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                ev.name,
+                style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (dateLine.isNotEmpty()) {
+                Text(dateLine, color = Color.White, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR))
+            }
+            if (schedule != null) {
+                Text(schedule, color = Color(0xFFF1E4F5), style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR))
+            }
+            if (closed) Text("Evento cerrado: solo lectura.", color = Color(0xFFF1E4F5), style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
+        }
     }
 }
 
-/** Barra de grupos de la web: un riel gris con el grupo puesto en blanco. */
+/**
+ * Barra de grupos del evento (R6, defecto 5): `SecondaryTabRow` de Material 3 con el indicador morado de Eventos (antes una
+ * píldora gris hecha a mano). Resumen | Producción | Dinero | Venta.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun EventGroupBar(groups: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(ArtaColors.Surface2)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    val index = groups.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val purple = ModuleTint.Eventos
+    androidx.compose.material3.SecondaryTabRow(
+        selectedTabIndex = index,
+        containerColor = Color.Transparent,
+        contentColor = purple.asText(),
+        indicator = {
+            androidx.compose.material3.TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(index), color = purple.solid())
+        },
+        divider = { androidx.compose.material3.HorizontalDivider(color = ArtaColors.Line) },
+        modifier = Modifier.padding(top = 4.dp),
     ) {
-        groups.forEach { (key, label) ->
-            val on = key == selected
-            val bg = if (on) Modifier.shadow(1.dp, RoundedCornerShape(10.dp)).background(ArtaColors.BgElev, RoundedCornerShape(10.dp)) else Modifier
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .then(bg)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Tab) { onSelect(key) }
-                    .semantics { this.selected = on },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = TextStyle(fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
-                    color = if (on) ArtaColors.Text else ArtaColors.Muted,
-                    maxLines = 1,
-                )
-            }
+        groups.forEachIndexed { i, (key, label) ->
+            androidx.compose.material3.Tab(
+                selected = i == index,
+                onClick = { onSelect(key) },
+                selectedContentColor = purple.asText(),
+                unselectedContentColor = ArtaColors.Muted,
+                text = {
+                    Text(
+                        label,
+                        style = TextStyle(fontSize = 15.sp, fontWeight = if (i == index) FontWeight.SemiBold else FontWeight.Medium),
+                        maxLines = 1,
+                    )
+                },
+            )
         }
     }
 }
@@ -256,7 +285,7 @@ internal fun EventSubTabs(items: List<Triple<String, Int, Boolean>>, onClick: (I
                 Modifier
                     .heightIn(min = 44.dp)
                     .clip(CircleShape)
-                    .then(if (on) Modifier.background(ArtaColors.BgElev) else Modifier)
+                    .then(if (on) Modifier.background(ModuleTint.Eventos.tinted(0.14f)) else Modifier)
                     .clickable(role = Role.Tab) { onClick(i) }
                     .semantics { selected = on }
                     .padding(horizontal = 16.dp),
@@ -266,7 +295,7 @@ internal fun EventSubTabs(items: List<Triple<String, Int, Boolean>>, onClick: (I
                 Text(
                     label,
                     style = TextStyle(fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                    color = if (on) ArtaColors.Text else ArtaColors.Muted,
+                    color = if (on) ModuleTint.Eventos.asText() else ArtaColors.Muted,
                     maxLines = 1,
                 )
                 if (count > 0) {
@@ -282,45 +311,47 @@ internal fun EventSubTabs(items: List<Triple<String, Int, Boolean>>, onClick: (I
     }
 }
 
-/** El mosaico de tinta «Lo siguiente» (`NextStepsStrip`). */
+/**
+ * «Lo siguiente» (R6, defecto 5): tarjeta tonal clara del morado de Eventos (`F3E5F5`; en oscuro, un velo del morado) en vez de
+ * la losa negra: es un estado vacío o un recordatorio, no lo más pesado de la pantalla. La acción es un `FilledTonalButton`
+ * morado.
+ */
 @Composable
 internal fun EventNextInk(steps: NextSteps, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(EvInk).padding(16.dp)) {
-        Text("Lo siguiente", color = EvInkMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
+    val t = LocalArtaTokens.current
+    val purple = ModuleTint.Eventos
+    val card = if (t.isDark) purple.copy(alpha = 0.18f) else Color(0xFFF3E5F5)
+    val strong = if (t.isDark) Color.White else Color(0xFF2B0B33)
+    val soft = if (t.isDark) Color(0xFFD9C7DF) else Color(0xFF55345E)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).padding(16.dp)) {
+        Text("Lo siguiente", color = purple.asText(), style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold))
         Text(
             steps.headline,
-            color = Color.White,
+            color = strong,
             style = TextStyle(fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold),
             modifier = Modifier.padding(top = 4.dp).semantics { heading() },
         )
         steps.detail?.takeIf { it.isNotBlank() }?.let {
-            Text(it, color = EvInkMuted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp), modifier = Modifier.padding(top = 8.dp))
+            Text(it, color = soft, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp), modifier = Modifier.padding(top = 8.dp))
         }
         if (steps.actionLabel != null && steps.action != null) {
-            Box(
-                Modifier
-                    .padding(top = 16.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .clickable(role = Role.Button, onClick = steps.action),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(steps.actionLabel, color = EvInk, style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
-            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = steps.action,
+                modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp),
+                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
+                    containerColor = if (t.isDark) purple.copy(alpha = 0.40f) else Color(0xFFE1BEE7),
+                    contentColor = if (t.isDark) Color.White else Color(0xFF4A148C),
+                ),
+            ) { Text(steps.actionLabel, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)) }
         }
         if (steps.extras.isNotEmpty()) {
-            Column(Modifier.padding(top = 16.dp)) {
+            Column(Modifier.padding(top = 12.dp)) {
                 steps.extras.forEach { x ->
-                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(EvInkLine))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(soft.copy(alpha = 0.35f)))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(x.label, color = Color.White, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp), modifier = Modifier.weight(1f))
-                        Box(
-                            Modifier.widthIn(min = 44.dp).heightIn(min = 44.dp).clickable(role = Role.Button, onClick = x.onClick),
-                            contentAlignment = Alignment.CenterEnd,
-                        ) {
-                            Text(x.cta, color = Color.White, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))
+                        Text(x.label, color = strong, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp), modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = x.onClick) {
+                            Text(x.cta, color = purple.asText(), style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
                         }
                     }
                 }
@@ -329,9 +360,21 @@ internal fun EventNextInk(steps: NextSteps, modifier: Modifier = Modifier) {
     }
 }
 
-/** Mosaico blanco de cifra de la web (`Tile`). */
+/**
+ * Mosaico blanco de cifra de la web (`Tile`). R6 (defecto 11): lo que espera autorización lleva la etiqueta única «Por
+ * autorizar» ([ArtaTag] ámbar) y, si quien lo ve puede decidir, un botón «Autorizar» en el color de Órdenes (magenta).
+ */
 @Composable
-internal fun EventWebTile(label: String, value: String?, sub: String, warn: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EventWebTile(
+    label: String,
+    value: String?,
+    sub: String,
+    warn: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
@@ -340,16 +383,18 @@ internal fun EventWebTile(label: String, value: String?, sub: String, warn: Bool
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (warn) Box(Modifier.size(7.dp).clip(CircleShape).background(ArtaColors.Warn))
-            Text(label, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Text(label, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (warn) ArtaTag("Por autorizar", TagTone.Warn)
         Text(
             value ?: "—",
             color = if (value == null) ArtaColors.Muted else ArtaColors.Text,
             style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
         )
         Text(sub, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR), maxLines = 2)
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(4.dp))
+            ArtaActionButton(actionLabel, onClick = onAction, color = ModuleTint.Ordenes)
+        }
     }
 }
 

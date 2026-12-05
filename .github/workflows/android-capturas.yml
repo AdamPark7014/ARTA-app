@@ -2,6 +2,8 @@ name: Android · capturas de la entrada, la cartelera y las pestañas
 
 # Para mirar la app antes de subirla a Play, sin emulador local. Sin cuenta ni secretos: la entrada y
 # la cartelera pública traen datos reales de producción. Se lanza a mano; las capturas quedan como artefacto.
+# Emulador en America/Mexico_City real (`-timezone`) y, en el script, la hora fija de las 09:41 y la barra de estado limpia
+# (modo demo de SystemUI: 09:41, batería 100, sin avisos), como la maqueta.
 on:
   workflow_dispatch:
 
@@ -36,7 +38,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -timezone America/Mexico_City
           disable-animations: false
           working-directory: apps/mobile-native/android
           script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas"

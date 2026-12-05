@@ -114,6 +114,7 @@ import com.artaproducciones.ops.ui.notifications.NotificationsScreen
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.EntitySwitchBanner
 import com.artaproducciones.ops.ui.theme.ArtaIcons
+import com.artaproducciones.ops.ui.theme.ModuleAccentScope
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import androidx.compose.ui.graphics.compositeOver
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
@@ -607,37 +608,45 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             route = "chat/buscar?q={q}",
             arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
-            ChatSearchScreen(
-                onBack = { nav.popBackStack() },
-                openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") },
-                initialQuery = entry.arguments?.getString("q").orEmpty(),
-            )
+            ModuleAccentScope(ModuleTint.Chat) {
+                ChatSearchScreen(
+                    onBack = { nav.popBackStack() },
+                    openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") },
+                    initialQuery = entry.arguments?.getString("q").orEmpty(),
+                )
+            }
         }
         composable("chat/guardados") {
-            SavedMessagesScreen(onBack = { nav.popBackStack() }, openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") })
+            ModuleAccentScope(ModuleTint.Chat) {
+                SavedMessagesScreen(onBack = { nav.popBackStack() }, openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") })
+            }
         }
         composable("chat/nueva") {
-            NewConversationScreen(
-                onBack = { nav.popBackStack() },
-                openChat = { id ->
-                    nav.popBackStack()
-                    nav.navigate("chat/$id")
-                },
-            )
+            ModuleAccentScope(ModuleTint.Chat) {
+                NewConversationScreen(
+                    onBack = { nav.popBackStack() },
+                    openChat = { id ->
+                        nav.popBackStack()
+                        nav.navigate("chat/$id")
+                    },
+                )
+            }
         }
         composable(
             route = "chat/{channelId}/info",
             arguments = listOf(navArgument("channelId") { type = NavType.StringType }),
         ) { entry ->
-            ChannelInfoScreen(
-                channelId = entry.arguments?.getString("channelId").orEmpty(),
-                onBack = { nav.popBackStack() },
-                openChat = { id -> nav.navigate("chat/$id") },
-                openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") },
-                openThread = { c, root -> nav.navigate("thread/$c/$root") },
-                openEvent = moduleNav::openEvent,
-                onLeft = { nav.popBackStack("home", inclusive = false) },
-            )
+            ModuleAccentScope(ModuleTint.Chat) {
+                ChannelInfoScreen(
+                    channelId = entry.arguments?.getString("channelId").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    openChat = { id -> nav.navigate("chat/$id") },
+                    openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") },
+                    openThread = { c, root -> nav.navigate("thread/$c/$root") },
+                    openEvent = moduleNav::openEvent,
+                    onLeft = { nav.popBackStack("home", inclusive = false) },
+                )
+            }
         }
         composable(
             route = "chat/{channelId}?msg={msg}",
@@ -647,15 +656,17 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             ),
         ) { entry ->
             val channelId = entry.arguments?.getString("channelId").orEmpty()
-            ConversationScreen(
-                channelId = channelId,
-                parentId = null,
-                focusMessageId = entry.arguments?.getString("msg"),
-                onBack = { nav.popBackStack() },
-                openThread = { rootId -> nav.navigate("thread/$channelId/$rootId") },
-                openChat = { id -> nav.navigate("chat/$id") },
-                openLink = { href -> moduleNav.openWeb(href) },
-            )
+            ModuleAccentScope(ModuleTint.Chat) {
+                ConversationScreen(
+                    channelId = channelId,
+                    parentId = null,
+                    focusMessageId = entry.arguments?.getString("msg"),
+                    onBack = { nav.popBackStack() },
+                    openThread = { rootId -> nav.navigate("thread/$channelId/$rootId") },
+                    openChat = { id -> nav.navigate("chat/$id") },
+                    openLink = { href -> moduleNav.openWeb(href) },
+                )
+            }
         }
         composable(
             route = "thread/{channelId}/{rootId}",
@@ -664,15 +675,17 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 navArgument("rootId") { type = NavType.StringType },
             ),
         ) { entry ->
-            ConversationScreen(
-                channelId = entry.arguments?.getString("channelId").orEmpty(),
-                parentId = entry.arguments?.getString("rootId"),
-                focusMessageId = null,
-                onBack = { nav.popBackStack() },
-                openThread = {},
-                openChat = { id -> nav.navigate("chat/$id") },
-                openLink = { href -> moduleNav.openWeb(href) },
-            )
+            ModuleAccentScope(ModuleTint.Chat) {
+                ConversationScreen(
+                    channelId = entry.arguments?.getString("channelId").orEmpty(),
+                    parentId = entry.arguments?.getString("rootId"),
+                    focusMessageId = null,
+                    onBack = { nav.popBackStack() },
+                    openThread = {},
+                    openChat = { id -> nav.navigate("chat/$id") },
+                    openLink = { href -> moduleNav.openWeb(href) },
+                )
+            }
         }
     }
 }

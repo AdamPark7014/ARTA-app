@@ -97,12 +97,16 @@ import com.artaproducciones.ops.ui.theme.Tone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.dateShort
+import com.artaproducciones.ops.ui.common.daysUntil
+import com.artaproducciones.ops.ui.common.inDaysLabel
+import com.artaproducciones.ops.ui.common.todayInArta
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 internal val ES_MX: Locale = Locale("es", "MX")
@@ -213,8 +217,9 @@ enum class DueBucket(val label: String) {
     // Los mismos grupos y palabras que la web (`BUCKET_LABEL`): mañana cae en «Esta semana».
     OVERDUE("Vencidas"),
     TODAY("Para hoy"),
-    TOMORROW("Esta semana"),
-    WEEK("Esta semana"),
+    // R6 (05-12-2026): «Esta semana» agrupaba el jueves y el martes de la semana siguiente; son los próximos 7 días.
+    TOMORROW("Próximos 7 días"),
+    WEEK("Próximos 7 días"),
     LATER("Más adelante"),
     NONE("Sin fecha"),
     DONE("Hechas"),
@@ -226,7 +231,7 @@ enum class DueBucket(val label: String) {
  * ([dueHasTime]) cuenta el día local, como `MDate.dueDay` en iOS: las 19:00 de Puebla son `…T01:00Z`
  * del día siguiente y siguen siendo hoy.
  */
-fun dueDate(iso: String?, zone: ZoneId = ZoneId.systemDefault()): LocalDate? {
+fun dueDate(iso: String?, zone: ZoneId = ArtaZone): LocalDate? {
     if (iso == null || iso.length < 10) return null
     if (dueHasTime(iso)) {
         val instant = parseIso(iso) ?: runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull()
@@ -245,10 +250,22 @@ fun dueHasTime(iso: String?): Boolean {
     return !dateOnly
 }
 
-fun TaskDto.bucket(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): DueBucket {
+/** El instante exacto de un vencimiento con hora (acepta `Z` y desfase); null si es solo el día. */
+fun dueInstant(iso: String?): Instant? =
+    if (dueHasTime(iso)) parseIso(iso) ?: runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull() else null
+
+/** ¿Ya pasó la hora del vencimiento? Solo con hora: un vencimiento de solo el día vence al terminar el día. */
+fun dueTimePassed(iso: String?, now: Instant = Instant.now()): Boolean = dueInstant(iso)?.isBefore(now) == true
+
+/**
+ * Grupo de una tarea. R6 (defecto 9): una tarea de hoy cuya hora ya pasó está vencida, no «Para hoy»; así «2 vencen hoy» nunca
+ * cuenta una que ya venció.
+ */
+fun TaskDto.bucket(today: LocalDate = todayInArta(), zone: ZoneId = ArtaZone, now: Instant = Instant.now()): DueBucket {
     if (status == "DONE") return DueBucket.DONE
     val d = dueDate(dueAt, zone) ?: return DueBucket.NONE
-    val diff = ChronoUnit.DAYS.between(today, d)
+    val diff = daysUntil(d, today)
+    if (diff == 0L && dueTimePassed(dueAt, now)) return DueBucket.OVERDUE
     return when {
         diff < 0 -> DueBucket.OVERDUE
         diff == 0L -> DueBucket.TODAY
@@ -257,27 +274,24 @@ fun TaskDto.bucket(today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.sys
     }
 }
 
-fun TaskDto.isOverdue(today: LocalDate = LocalDate.now()): Boolean = bucket(today) == DueBucket.OVERDUE
+fun TaskDto.isOverdue(today: LocalDate = todayInArta()): Boolean = bucket(today) == DueBucket.OVERDUE
 
-private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", ES_MX)
-private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", ES_MX)
-private val WEEKDAY_DAY_MONTH = DateTimeFormatter.ofPattern("EEE d MMM", ES_MX)
 private val HM = DateTimeFormatter.ofPattern("HH:mm", ES_MX)
 private val MONTH_YEAR = DateTimeFormatter.ofPattern("LLLL yyyy", ES_MX)
 
 private fun clean(s: String) = s.replace(".", "")
 
-fun shortDate(d: LocalDate, today: LocalDate = LocalDate.now()): String =
-    clean(if (d.year == today.year) DAY_MONTH.format(d) else DAY_MONTH_YEAR.format(d))
+/** «mié 9 dic» (con año si es de otro): el formato corto único de la app (R6, defecto 16). */
+fun shortDate(d: LocalDate, today: LocalDate = todayInArta()): String = dateShort(d, today)
 
 fun monthYearLabel(d: LocalDate): String = MONTH_YEAR.format(d).replaceFirstChar { it.titlecase(ES_MX) }
 
 /** «Vence hoy», «Vence mañana», «Vence en 3 días», «Venció hace 2 días», «Vence el 12 oct». */
-fun dueLabel(iso: String?, today: LocalDate = LocalDate.now()): String {
+fun dueLabel(iso: String?, today: LocalDate = todayInArta(), now: Instant = Instant.now()): String {
     val d = dueDate(iso) ?: return "Sin fecha"
-    val diff = ChronoUnit.DAYS.between(today, d)
+    val diff = daysUntil(d, today)
     return when {
-        diff == 0L -> "Vence hoy"
+        diff == 0L -> if (dueTimePassed(iso, now)) "Venció hoy" else "Vence hoy"
         diff == 1L -> "Vence mañana"
         diff == -1L -> "Venció ayer"
         diff < -1 -> "Venció hace ${-diff} días"
@@ -288,13 +302,14 @@ fun dueLabel(iso: String?, today: LocalDate = LocalDate.now()): String {
 
 fun parseIso(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
-fun localDateOf(iso: String?): LocalDate? = parseIso(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+/** Día de un instante de evento, en la zona de los eventos (no la del teléfono). */
+fun localDateOf(iso: String?): LocalDate? = parseIso(iso)?.atZone(ArtaZone)?.toLocalDate()
 
-/** «hoy 16:00», «ayer 09:12», «12 oct 18:30». */
+/** «hoy 16:00», «ayer 09:12», «mié 9 dic 18:30». Marca de cuándo pasó algo: sigue la zona del aparato, como los mensajes. */
 fun stampLabel(iso: String?): String {
     val instant = parseIso(iso) ?: return ""
     val zdt = instant.atZone(ZoneId.systemDefault())
-    val today = LocalDate.now()
+    val today = LocalDate.now(zdt.zone)
     val day = when (zdt.toLocalDate()) {
         today -> "hoy"
         today.minusDays(1) -> "ayer"
@@ -303,24 +318,17 @@ fun stampLabel(iso: String?): String {
     return "$day ${HM.format(zdt)}"
 }
 
-/** «Hoy», «Mañana», «En 5 días», «Hace 3 días». */
-fun daysUntilLabel(iso: String?): String {
+/** «Hoy», «Mañana», «En 4 días», «Hace 3 días»: cuenta en la zona de los eventos con el helper único [inDaysLabel]. */
+fun daysUntilLabel(iso: String?, today: LocalDate = todayInArta()): String {
     val d = localDateOf(iso) ?: return ""
-    val diff = ChronoUnit.DAYS.between(LocalDate.now(), d)
-    return when {
-        diff == 0L -> "Hoy"
-        diff == 1L -> "Mañana"
-        diff == -1L -> "Ayer"
-        diff > 1 -> "En $diff días"
-        else -> "Hace ${-diff} días"
-    }
+    return inDaysLabel(daysUntil(d, today))
 }
 
-/** Fecha de un show: «Hoy 20:00», «Mañana 21:00», «Sáb 12 oct · 20:00», «12 – 14 oct». */
+/** Fecha de un show: «Hoy 20:00», «Mañana 21:00», «sáb 12 oct · 20:00», «12 – 14 oct». Zona de los eventos. */
 fun eventWhenLabel(startIso: String?, endIso: String?): String {
-    val start = parseIso(startIso)?.atZone(ZoneId.systemDefault()) ?: return "Sin fecha"
-    val end = parseIso(endIso)?.atZone(ZoneId.systemDefault())
-    val today = LocalDate.now()
+    val start = parseIso(startIso)?.atZone(ArtaZone) ?: return "Sin fecha"
+    val end = parseIso(endIso)?.atZone(ArtaZone)
+    val today = todayInArta()
     val sd = start.toLocalDate()
     if (end != null && end.toLocalDate() != sd) {
         val ed = end.toLocalDate()
@@ -331,8 +339,7 @@ fun eventWhenLabel(startIso: String?, endIso: String?): String {
     val day = when (sd) {
         today -> "Hoy"
         today.plusDays(1) -> "Mañana"
-        else -> clean(WEEKDAY_DAY_MONTH.format(sd)).replaceFirstChar { it.titlecase(ES_MX) } +
-            if (sd.year != today.year) " ${sd.year}" else ""
+        else -> dateShort(sd, today)
     }
     return if (time.isEmpty()) day else if (sd == today || sd == today.plusDays(1)) "$day $time" else "$day · $time"
 }

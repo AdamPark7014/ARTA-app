@@ -64,7 +64,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -100,16 +99,24 @@ private val INK = Color(0xFF0C0C0D)
 /** `/uploads/x.jpg` → dirección completa del mismo host. */
 private fun posterUrl(path: String?): String? = path?.let { ApiClient.resolveUrl(it) }
 
-/** Póster de un show. Sin póster, la marca sobre tinta: nunca un hueco. */
+/**
+ * Póster de un show. Sin póster, la marca sobre tinta: nunca un hueco. En el detalle va entero (ancho completo); en la lista y
+ * en el muro va en un contenedor 4:5 con `Crop` anclado arriba, igual para todos (R6, defecto 14: antes unos llevaban bandas
+ * desenfocadas y otros recorte).
+ */
 @Composable
-private fun ShowPoster(show: PublicShowDto, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.FillWidth) {
+private fun ShowPoster(
+    show: PublicShowDto,
+    modifier: Modifier = Modifier,
+    scale: ContentScale = ContentScale.FillWidth,
+    alignment: Alignment = Alignment.Center,
+) {
     val url = posterUrl(show.coverUrl)
     if (url != null) {
-        AsyncImage(model = url, contentDescription = "Póster de ${show.title}", modifier = modifier, contentScale = scale)
+        AsyncImage(model = url, contentDescription = "Póster de ${show.title}", modifier = modifier, contentScale = scale, alignment = alignment)
     } else {
         Box(
-            modifier
-                .aspectRatio(0.72f)
+            (if (scale == ContentScale.FillWidth) modifier.aspectRatio(0.72f) else modifier)
                 .background(Brush.linearGradient(listOf(Color(0xFF2B2623), INK))),
             contentAlignment = Alignment.Center,
         ) {
@@ -200,10 +207,10 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
                 d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArtaColors.Muted) }
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = bottom + 24.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = bottom + 24.dp),
                     verticalArrangement = Arrangement.spacedBy(22.dp),
                 ) {
-                    item(key = "t") { Box(Modifier.padding(horizontal = 16.dp)) { BigTitle("Lo que viene.") } }
+                    // Sin titular propio: la barra «Cartelera» ya dice dónde estás (R6, defecto 14: doble encabezado).
                     if (d.upcoming.isEmpty()) {
                         item(key = "vacio") {
                             Text(
@@ -222,17 +229,20 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
                         }
                     }
                     if (d.past.isNotEmpty()) {
-                        item(key = "t2") { Box(Modifier.padding(horizontal = 16.dp, vertical = 0.dp).padding(top = 10.dp)) { BigTitle("Ya pasaron por aquí.") } }
+                        item(key = "t2") { Box(Modifier.padding(horizontal = 16.dp, vertical = 0.dp).padding(top = 10.dp)) { SectionTitle("Ya pasaron por aquí") } }
                         item(key = "muro") {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(d.past, key = { it.id }) { show ->
-                                    ShowPoster(
-                                        show,
+                                    Box(
                                         Modifier
                                             .width(150.dp)
+                                            .aspectRatio(0.8f)
                                             .clip(RoundedCornerShape(12.dp))
+                                            .background(INK)
                                             .clickable { selected = show },
-                                    )
+                                    ) {
+                                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter)
+                                    }
                                 }
                             }
                         }
@@ -262,6 +272,20 @@ private fun CarteleraBar(title: String, onBack: () -> Unit, scroll: TopAppBarScr
     )
 }
 
+/** Rótulo de sección dentro de la lista (más pequeño que el titular de un show). */
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        color = ArtaColors.Text,
+        fontFamily = InterTight,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
 @Composable
 private fun BigTitle(text: String) {
     Text(
@@ -288,17 +312,7 @@ private fun ShowTile(show: PublicShowDto, onOpen: () -> Unit) {
                 .background(INK),
             contentAlignment = Alignment.Center,
         ) {
-            posterUrl(show.coverUrl)?.let { url ->
-                // `blur` solo funciona en Android 12 en adelante; antes queda el póster tenue, también se lee.
-                AsyncImage(
-                    model = url,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.55f,
-                    modifier = Modifier.matchParentSize().blur(24.dp),
-                )
-            }
-            ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit)
+            ShowPoster(show, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter)
         }
         Text(
             listOfNotNull(CarteleraRules.dayMonth(show), CarteleraRules.timeLabel(show)).joinToString(" · "),
@@ -462,7 +476,10 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
                         .semantics { contentDescription = show.title },
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    ShowPoster(show, Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)))
+                    // Misma proporción 4:5 y mismo recorte que la lista de la Cartelera.
+                    Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(INK)) {
+                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter)
+                    }
                     Text(
                         CarteleraRules.dayMonth(show).orEmpty(),
                         color = ArtaColors.Muted,

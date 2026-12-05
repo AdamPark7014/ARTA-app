@@ -129,7 +129,8 @@ data class ArtaTokens(
             onAccent = Color(0xFFFFFFFF),
             accentSoft = Color(0x1A006AD6),
             danger = Color(0xFFD70015),
-            ok = Color(0xFF248A3D),
+            // R6 (defecto 24): «En línea» a 5.4:1 sobre blanco (con #248A3D eran 4.40:1).
+            ok = Color(0xFF1E7A34),
             warn = Color(0xFFC93400),
             // Mis burbujas en verde claro (#D8F5EA, maqueta de Android aprobada 05-12-2026); el texto sigue oscuro.
             mine = Color(0xFFD8F5EA),

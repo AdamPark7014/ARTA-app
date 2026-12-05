@@ -1,6 +1,8 @@
 package com.artaproducciones.ops.ui.cartelera
 
 import com.artaproducciones.ops.data.api.PublicShowDto
+import com.artaproducciones.ops.ui.common.dateLong
+import com.artaproducciones.ops.ui.common.dateShort
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -20,6 +22,8 @@ object CarteleraRules {
         "pospuesto" to "Pospuesto",
         "cancelado" to "Cancelado",
     )
+
+    private val TIME = Regex("^([0-9]{2}):([0-9]{2})$")
 
     fun today(): LocalDate = LocalDate.now(MX)
 
@@ -51,23 +55,16 @@ object CarteleraRules {
         }
     }
 
-    /** «4 de noviembre», con el año solo si no es este. */
-    fun dayMonth(show: PublicShowDto, today: LocalDate = today()): String? {
-        val day = date(show) ?: return null
-        val pattern = if (day.year == today.year) "d 'de' MMMM" else "d 'de' MMMM 'de' yyyy"
-        return day.format(DateTimeFormatter.ofPattern(pattern, ES))
-    }
+    /** «mié 4 nov», con el año solo si no es este: el formato corto único de la app (R6, defecto 16). */
+    fun dayMonth(show: PublicShowDto, today: LocalDate = today()): String? = date(show)?.let { dateShort(it, today) }
 
-    fun longDate(show: PublicShowDto): String? = date(show)
-        ?.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM 'de' yyyy", ES))
-        ?.replaceFirstChar { it.titlecase(ES) }
+    /** «miércoles 4 de noviembre de 2026»: el formato largo único. */
+    fun longDate(show: PublicShowDto): String? = date(show)?.let { dateLong(it) }
 
-    /** 21:30 → 9:30 p. m. */
+    /** 21:30 → «21:30»: siempre en 24 horas, como el resto de la app (R6, defecto 15; antes «9:30 p. m.»). */
     fun timeLabel(show: PublicShowDto): String? {
-        val match = Regex("""^(\d{2}):(\d{2})$""").find(show.eventTime.orEmpty()) ?: return null
-        val hours = match.groupValues[1].toInt()
-        val twelve = if (hours % 12 == 0) 12 else hours % 12
-        return "$twelve:${match.groupValues[2]} ${if (hours < 12) "a. m." else "p. m."}"
+        val match = TIME.find(show.eventTime.orEmpty()) ?: return null
+        return match.groupValues[1] + ":" + match.groupValues[2]
     }
 
     fun place(show: PublicShowDto): String? =

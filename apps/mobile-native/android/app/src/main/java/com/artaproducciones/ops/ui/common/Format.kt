@@ -23,15 +23,62 @@ import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val ES = Locale("es", "MX")
 private val HM = DateTimeFormatter.ofPattern("HH:mm", ES)
-private val SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM/yy", ES)
-private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES)
 private val WEEKDAYS_SHORT = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
+private val WEEKDAYS_LONG = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+private val MONTHS_SHORT = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+private val MONTHS_LONG = listOf(
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+/**
+ * Zona de los eventos y vencimientos (revisión R6, 05-12-2026): un evento ocurre en un lugar, no donde esté el teléfono. La
+ * producción es de Puebla (hora del centro de México), así que toda hora y todo día de un evento o de un vencimiento se pintan
+ * y se cuentan en esta zona; antes cada pantalla usaba `ZoneId.systemDefault()` y la misma función decía 20:30 en un lado y
+ * 09:30 en otro. Las horas de los mensajes sí siguen la zona del aparato.
+ */
+val ArtaZone: ZoneId = ZoneId.of("America/Mexico_City")
+
+/** Hoy en la zona de los eventos. */
+fun todayInArta(): LocalDate = LocalDate.now(ArtaZone)
+
+/** Ahora en la zona de los eventos. */
+fun nowInArta(): ZonedDateTime = ZonedDateTime.now(ArtaZone)
+
+/**
+ * Los dos únicos formatos de fecha de la app (R6, defecto 16). Largo: «miércoles 9 de diciembre de 2026». Corto: «mié 9 dic»
+ * (con el año al final si no es el actual) y, con hora, «mié 9 dic · 20:30». Sin coma tras el día y sin puntos en la abreviatura.
+ */
+fun dateLong(d: LocalDate): String =
+    "${WEEKDAYS_LONG[d.dayOfWeek.value - 1]} ${d.dayOfMonth} de ${MONTHS_LONG[d.monthValue - 1]} de ${d.year}"
+
+fun dateShort(d: LocalDate, today: LocalDate? = null): String =
+    "${WEEKDAYS_SHORT[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${MONTHS_SHORT[d.monthValue - 1]}" +
+        if (today != null && d.year != today.year) " ${d.year}" else ""
+
+/** «20:30», siempre en 24 horas (R6, defecto 15). */
+fun timeShort(z: ZonedDateTime): String = "%02d:%02d".format(z.hour, z.minute)
+
+/** «mié 9 dic · 20:30». */
+fun dateTimeShort(z: ZonedDateTime, today: LocalDate? = null): String = dateShort(z.toLocalDate(), today) + " · " + timeShort(z)
+
+/** Días enteros que faltan de [today] a [target] (negativo si ya pasó). La única cuenta de días de la app. */
+fun daysUntil(target: LocalDate, today: LocalDate = todayInArta()): Long = ChronoUnit.DAYS.between(today, target)
+
+/** «Hoy», «Mañana», «En 4 días», «Ayer», «Hace 3 días»: el único rótulo de distancia en días (Inicio y detalle del evento). */
+fun inDaysLabel(days: Long): String = when {
+    days == 0L -> "Hoy"
+    days == 1L -> "Mañana"
+    days == -1L -> "Ayer"
+    days > 1 -> "En $days días"
+    else -> "Hace ${-days} días"
+}
 
 fun parseInstant(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
@@ -46,7 +93,8 @@ fun relativeTime(iso: String?): String {
         days == 1L -> "Ayer"
         // «mié», no «Miércoles» (ronda 5): el día abreviado como en el resto de la app.
         days < 7L -> WEEKDAYS_SHORT[date.dayOfWeek.value - 1]
-        else -> SHORT_DATE.format(date)
+        // R6: un solo formato corto («mié 9 dic»), no «09/12/26».
+        else -> dateShort(date, LocalDate.now(zone))
     }
 }
 
@@ -60,7 +108,8 @@ fun dayLabel(date: LocalDate): String {
     return when (date) {
         today -> "Hoy"
         today.minusDays(1) -> "Ayer"
-        else -> LONG_DATE.format(date).replaceFirstChar { it.titlecase(ES) }
+        // R6: un solo formato corto de fecha en toda la app («mié 9 dic»).
+        else -> dateShort(date, today)
     }
 }
 
@@ -111,15 +160,37 @@ private val PERSON_TONES = listOf(0xAF52DE, 0x007AFF, 0xFF2D55, 0xFF9500, 0x34C7
 
 fun personColor(name: String): Color = PERSON_TONES[toneFor(name)]
 
+/**
+ * Un color por persona dentro de una conversación, sin repetir (R6, defecto 10: Lucía y Valeria caían en el mismo verde y en un
+ * grupo no se distinguían). Cada quien parte de su tono estable ([toneFor]); si ya lo tiene otra persona de la conversación,
+ * toma el siguiente libre. Se asigna en orden de id, así no cambia según qué mensajes estén cargados. Con más de 8 personas
+ * los tonos se reciclan. Los 8 tonos dan al menos 4.5:1 sobre blanco.
+ */
+fun assignPersonTones(people: List<Pair<String, String>>): Map<String, Color> {
+    val used = mutableSetOf<Int>()
+    val out = mutableMapOf<String, Color>()
+    for ((id, name) in people.distinctBy { it.first }.sortedBy { it.first }) {
+        var tone = toneFor(name)
+        var tries = 0
+        while (tone in used && tries < PERSON_TONES.size) {
+            tone = (tone + 1) % PERSON_TONES.size
+            tries++
+        }
+        used += tone
+        out[id] = PERSON_TONES[tone]
+    }
+    return out
+}
+
 /** Foto de color por persona (Adam, 04-12-2026: «el chat como WhatsApp»); el canal conserva su «#» sobre gris. */
 @Composable
-fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier, channel: Boolean = false) {
+fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier, channel: Boolean = false, tone: Color? = null) {
     val t = LocalArtaTokens.current
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (channel) SolidColor(t.fill) else SolidColor(personColor(name))),
+            .background(if (channel) SolidColor(t.fill) else SolidColor(tone ?: personColor(name))),
         contentAlignment = Alignment.Center,
     ) {
         Text(

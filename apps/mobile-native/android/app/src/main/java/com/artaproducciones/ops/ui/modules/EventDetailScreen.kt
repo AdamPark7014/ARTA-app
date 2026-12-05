@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.theme.ConceptIcon
 import android.content.Context
 import android.content.Intent
@@ -284,7 +285,8 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                 when (phase) {
                     ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
                     ListPhase.Loading -> SkeletonList(4)
-                    ListPhase.Ready -> if (ev != null && p != null) LazyColumn(Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset())) {
+                    ListPhase.Ready -> if (ev != null && p != null) // Sin degradado propio arriba (R6, defecto 19): la barra M3 ya cambia de tono al desplazar.
+                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset())) {
                         // Siempre el mismo número de renglones antes del encabezado (el título de la barra los cuenta).
                         item { error?.let { msg -> InlineError(msg) { tick++ } } }
                         item { EventWebHeader(ev, closed) }
@@ -338,7 +340,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 item(key = "mencionado") { RefBacklinksSection("event", eventId, onOpen = { nav.openWeb(it) }) }
                             }
                             NativeTab.TASKS -> {
-                                val today = LocalDate.now()
+                                val today = todayInArta()
                                 val ref = TaskEventRef(ev.id, ev.name, ev.status, ev.entity)
                                 val open = ev.tasks.filter { it.status != "DONE" }.sortedBy { it.dueAt ?: "9999" }
                                 val done = ev.tasks.filter { it.status == "DONE" }
@@ -648,14 +650,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                     )
                 }
                 if (seesPo) {
+                    val canAuthorize = p.canAuthorizePoFor(entity)
                     EventWebTile(
-                        "Órdenes por autorizar", if (orders.isEmpty()) null else "$pending",
+                        "Órdenes de compra", if (orders.isEmpty()) null else "$pending",
                         when {
                             orders.isEmpty() -> "Sin órdenes todavía"
                             toPay > 0 -> "${money(toPay)} autorizado por pagar"
                             else -> "de ${orders.size} en el evento"
                         },
                         warn = pending > 0, onClick = { openWeb("ocs", "Órdenes de compra") }, modifier = m,
+                        actionLabel = if (pending > 0 && canAuthorize && !closed) "Autorizar" else null,
+                        onAction = { openWeb("ocs", "Órdenes de compra") },
                     )
                 }
             }
@@ -693,15 +698,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     item(key = "facts") {
         val facts = buildList {
             ev.artist?.takeIf { it.isNotBlank() && it != ev.name }?.let { add("Artista" to it) }
-            add("Fecha del evento" to (eventDateWeb(ev.startsAt) ?: "—"))
-            add("Horario" to (ev.schedule?.trim()?.takeIf { it.isNotEmpty() } ?: "—"))
+            // R6 (defecto 19): la fecha y el horario ya los dice la cabecera; no se repiten aquí.
             add("Funciones" to (ev.functions?.toString() ?: "—"))
             add("Recinto" to (listOfNotNull(ev.venue?.takeIf { it.isNotBlank() }, ev.city?.takeIf { it.isNotBlank() }).joinToString(", ").ifEmpty { "—" }))
             add("Promotor" to (ev.promoter?.trim()?.takeIf { it.isNotEmpty() } ?: "—"))
+            // La descripción con su etiqueta y el mismo divisor que los demás renglones.
+            ev.description?.trim()?.takeIf { it.isNotEmpty() }?.let { add("Descripción" to it) }
         }
         EventWebSurface("Datos del evento") {
             EventFactsList(facts)
-            ev.description?.trim()?.takeIf { it.isNotEmpty() }?.let { Text(it, fontSize = 17.sp, lineHeight = 22.sp, color = ArtaColors.Text, modifier = Modifier.padding(top = 8.dp)) }
         }
     }
     // La venta en línea se abre aparte: algunas boleteras no se dejan embeber (igual que la web).

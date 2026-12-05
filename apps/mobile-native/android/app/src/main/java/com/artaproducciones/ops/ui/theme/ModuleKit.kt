@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -97,6 +98,9 @@ object ModuleTint {
     val Calendario: Color get() = moduleColor("/calendar")
     val Ubicacion: Color get() = moduleColor("/ubicacion")
     val Carpetas: Color get() = moduleColor("/folders")
+
+    /** El morado de Eventos en su extremo oscuro (cabecera del detalle del evento: degradado `6A1B9A` → `8E24AA`). */
+    val EventosDeep = Color(0xFF6A1B9A)
 
     /** «Todo» no es un módulo: grafito neutro (la píldora de la barra sale gris). */
     val Todo = Color(0xFF3C4043)
@@ -143,6 +147,26 @@ fun Color.asTextOn(background: Color, min: Float = 4.5f): Color {
 @Composable
 @ReadOnlyComposable
 fun Color.asText(): Color = asTextOn(LocalArtaTokens.current.surface)
+
+/**
+ * Dentro de un módulo el «acento» de la entidad (azul en ARTA, plata en Auditorio) cede su lugar al color del módulo (R6,
+ * defecto 10): en el Chat, «Mensajes nuevos», «Fijado», «1 respuesta ›» y los controles dejan de ir en azul y toman el verde
+ * azulado de Chat. Los colores salen con contraste de texto sobre la superficie ([asText]).
+ */
+@Composable
+fun ModuleAccentScope(color: Color, content: @Composable () -> Unit) {
+    val t = LocalArtaTokens.current
+    val text = color.asText()
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalArtaTokens provides t.copy(
+            accent = text,
+            accentBrush = androidx.compose.ui.graphics.SolidColor(text),
+            onAccent = if (t.isDark) Color.Black else Color.White,
+            accentSoft = color.copy(alpha = 0.14f),
+        ),
+        content = content,
+    )
+}
 
 /** Velo del color del módulo sobre [over] (por omisión la superficie): chip elegido, píldora de la barra, buscador. */
 @Composable
@@ -471,18 +495,7 @@ object EventPosters {
     fun urlFor(eventName: String): String? = byName[key(eventName)]
 }
 
-private class PosterPalette(val from: Color, val to: Color, val ink: Color)
-
-private val POSTER_PALETTES = listOf(
-    PosterPalette(Color(0xFF5B2C0E), Color(0xFF1A0F08), Color(0xFFF6D8A8)),
-    PosterPalette(Color(0xFF0F3A2A), Color(0xFF06140F), Color(0xFFBFE8CF)),
-    PosterPalette(Color(0xFF1D2B5B), Color(0xFF090D1D), Color(0xFFC5D0FF)),
-    PosterPalette(Color(0xFF4A1B5C), Color(0xFF17061E), Color(0xFFE8C8F5)),
-    PosterPalette(Color(0xFF5C1B2E), Color(0xFF1E060C), Color(0xFFF5C8D2)),
-    PosterPalette(Color(0xFF1B4A5C), Color(0xFF061A1E), Color(0xFFC8E6F5)),
-)
-
-/** Póster vertical del evento: la imagen si existe y, si no, un bloque de color con el nombre abajo a la izquierda. */
+/** Póster vertical del evento: la imagen si existe y, si no, un bloque morado con un calendario (el nombre ya va al lado). */
 @Composable
 fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, height: Dp = 76.dp) {
     val url = EventPosters.urlFor(name)
@@ -496,22 +509,16 @@ fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, 
         )
         return
     }
-    val palette = POSTER_PALETTES[(name.sumOf { it.code } % POSTER_PALETTES.size)]
+    // Sin póster (R6, defecto 7): bloque morado de Eventos con su ícono de calendario, sin repetir el título que ya está al lado.
     Box(
         modifier
             .size(width, height)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(palette.from, palette.to))),
-        contentAlignment = Alignment.BottomStart,
+            .semantics { contentDescription = "Evento sin póster: $name" }
+            .background(Brush.linearGradient(listOf(ModuleTint.EventosDeep, ModuleTint.Eventos))),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            name,
-            color = palette.ink,
-            style = TextStyle(fontSize = if (width >= 70.dp) 11.sp else 10.sp, lineHeight = if (width >= 70.dp) 13.sp else 12.sp, fontWeight = FontWeight.Bold),
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 7.dp, end = 5.dp, bottom = 7.dp),
-        )
+        Icon(ArtaIcons.CalendarLine, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(width * 0.46f))
     }
 }
 
@@ -588,12 +595,12 @@ object ArtaIcons {
 // ─── Segmentado (entidad en «Todo») ─────────────────────────────────────────
 
 /**
- * Segmentado de Material 3 con el elegido en azul (ronda 5: la entidad vive en un solo lugar visible, la píldora de Inicio,
- * y en «Todo» se cambia con este segmentado). Texto blanco sobre el azul pleno (≥ 4.5:1).
+ * Segmentado de Material 3, neutro (R6, defecto 6): el elegido va en el contenedor gris del sistema con palomita y texto
+ * normal (antes relleno en azul primario en una pantalla que debe ser neutra). Un solo componente para elegir entre opciones.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArtaSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, color: Color = ModuleTint.Inicio) {
+fun ArtaSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val t = LocalArtaTokens.current
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, label ->
@@ -601,11 +608,11 @@ fun ArtaSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit,
                 selected = i == selected,
                 onClick = { onSelect(i) },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
-                icon = {},
+                icon = { SegmentedButtonDefaults.Icon(active = i == selected) },
                 colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = color.solid(),
-                    activeContentColor = Color.White,
-                    activeBorderColor = color.solid(),
+                    activeContainerColor = t.fill,
+                    activeContentColor = t.text,
+                    activeBorderColor = t.lineStrong,
                     inactiveContainerColor = Color.Transparent,
                     inactiveContentColor = t.text,
                     inactiveBorderColor = t.lineStrong,

@@ -69,6 +69,7 @@ import com.artaproducciones.ops.data.api.ChannelSummary
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.data.realtime.ChatBlocks
 import com.artaproducciones.ops.data.realtime.RealtimeClient
+import com.artaproducciones.ops.ui.common.dateShort
 import com.artaproducciones.ops.ui.common.messageTime
 import com.artaproducciones.ops.ui.common.parseInstant
 import com.artaproducciones.ops.ui.common.plainText
@@ -122,7 +123,7 @@ fun dndLabel(untilIso: String?): String? {
     val until = parseInstant(untilIso)?.takeIf { it.isAfter(Instant.now()) } ?: return null
     val zone = ZoneId.systemDefault()
     val day = until.atZone(zone).toLocalDate()
-    val prefix = if (day == LocalDate.now(zone)) "hoy" else if (day == LocalDate.now(zone).plusDays(1)) "mañana" else day.toString()
+    val prefix = if (day == LocalDate.now(zone)) "hoy" else if (day == LocalDate.now(zone).plusDays(1)) "mañana" else dateShort(day, LocalDate.now(zone))
     return "No molestar hasta $prefix a las ${messageTime(untilIso)}"
 }
 
@@ -132,7 +133,7 @@ private fun dndOptions(): List<Pair<String, Instant?>> {
     return listOf(
         "Por 1 hora" to now.plus(1, ChronoUnit.HOURS),
         "Por 8 horas" to now.plus(8, ChronoUnit.HOURS),
-        "Hasta mañana (8:00)" to tomorrow,
+        "Hasta mañana (08:00)" to tomorrow,
     )
 }
 

@@ -4,6 +4,7 @@ import com.artaproducciones.ops.data.api.NotificationDto
 import com.artaproducciones.ops.data.api.NotificationPrefsDto
 import com.artaproducciones.ops.data.api.SentRecipientDto
 import java.time.Instant
+import com.artaproducciones.ops.ui.common.dateShort
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -76,8 +77,6 @@ object NoticeKinds {
     const val PAGE_SIZE = 30
 
     private val ES_MX: Locale = Locale.forLanguageTag("es-MX")
-    private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMM", ES_MX)
-    private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMM yyyy", ES_MX)
 
     private val APPROVAL_TYPES = setOf(
         "advance.requested",
@@ -115,6 +114,9 @@ object NoticeKinds {
         }
     }
 
+    /** Cuántos de [items] están «Por atender»: sin leer y que esperan algo de quien los lee. La cifra única de Inicio y Avisos. */
+    fun waitingCount(items: List<NotificationDto>): Int = items.count { it.readAt == null && needsAction(it.type) }
+
     /** ¿Espera algo de quien lo lee? En la lista va con el ícono lleno y entra a «Por atender». */
     fun needsAction(type: String?): Boolean {
         val t = type.orEmpty().lowercase(Locale.ROOT)
@@ -135,8 +137,8 @@ object NoticeKinds {
         val hours = (minutes / 60.0).roundToLong()
         if (hours < 24) return "hace $hours h"
         val date = at.atZone(zone).toLocalDate()
-        val sameYear = date.year == now.atZone(zone).year
-        return (if (sameYear) DAY_MONTH else DAY_MONTH_YEAR).format(date).replace(".", "")
+        // R6: el formato corto único («mar 20 oct»; con el año si es de otro).
+        return dateShort(date, now.atZone(zone).toLocalDate())
     }
 
     /** Días de calendario, no 24 horas: lo de anoche es «Ayer» aunque haya sido hace 3 horas. */

@@ -406,7 +406,7 @@ fun NotificationsScreen(
             )
             // «Por atender 3» y «Sin leer 4» siempre con su cifra. «Por atender» se cuenta de lo no leído que ya cargó
             // (la lista de «Sin leer» o la de «Todos»).
-            val waitingCount = (feeds[true] ?: feeds[false])?.items.orEmpty().count { it.readAt == null && NoticeKinds.needsAction(it.type) }
+            val waitingCount = NoticeKinds.waitingCount((feeds[true] ?: feeds[false])?.items.orEmpty())
             ChipRow(Modifier.padding(bottom = 8.dp)) {
                 items(listOf(NoticeFilter.ACTION, NoticeFilter.UNREAD, NoticeFilter.ALL, NoticeFilter.SENT)) { f ->
                     val label = when {
