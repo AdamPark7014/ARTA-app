@@ -62,6 +62,7 @@
 - **No hecho (y por qué):** tile «Ubicación» (es dato sensible solo de dirección general, no se abre con permisos extra: hace falta otro rol
   demo, decisión de producto); defecto 11 (controles propios): los `Toggle` ya son nativos, la barra flotante y el segmentado son propios
   (color de módulo) y el deslizar para volver se mantiene con `SwipeBackEnabler`; lámina de 12 celdas (la arma el revisor, no el flujo).
+- **Formatos del detalle vs. resumen (nota de Android):** los fixtures ya coinciden en los hechos: el detalle de Noche de Boleros trae 8 formatos con 3 listos (SEALED, APPROVED, APPROVED) y `eventHealth` dice `checklistsDone 3` de `checklistCount 8` (`avgProgress 38` = 3/8). El «55 %» de Android es el promedio de `progressPct` del detalle (55,6) y no un hecho distinto; iOS ya muestra «3 de 8 · 5 por terminar» (`EventDetailView.swift`). El cambio que falta está en el código de Android (`EventDetailScreen.kt`, mosaico Formatos: valor `"$ready de ${checklists.size}"`, no `"$avg %"`); no se tocó.
 - **Verificación:** `ios-build` verde tras cada bloque; `ios-screenshots` y revisión de capturas en el informe de entrega.
 - **Pendiente:** calificación del revisor sobre las capturas nuevas; no se tocó Android (otro agente).
 
