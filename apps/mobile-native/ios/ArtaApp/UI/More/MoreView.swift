@@ -44,19 +44,11 @@ struct MoreView: View {
                 ArtaScreenHeader("Todo", module: ModuleTint.style(tab: .mas))
                 profileCard
 
-                // Solo híbridos (docs/entidades-arta-auditorio.md). Al cambiar, la app se rehace en la otra entidad.
+                // Solo híbridos (docs/entidades-arta-auditorio.md). Ronda 6: una fila «Productora» con menú (antes «Entidad» con
+                // un segmentado azul dentro de otra tarjeta y una nota de desarrollador). Al cambiar, la app se rehace.
                 if activeEntity.isHybrid {
-                    VStack(alignment: .leading, spacing: ArtaSpace.s) {
-                        sectionLabel("Entidad")
-                        entityPicker
-                            .padding(ArtaSpace.m)
-                            .moduleCard()
-                            .accessibilityIdentifier("more-entity-picker")
-                        Text("Atajo: doble toque en la pestaña Inicio.")
-                            .font(.footnote)
-                            .foregroundStyle(ArtaColor.muted)
-                            .padding(.horizontal, 4)
-                    }
+                    entityRow
+                        .moduleCard()
                 }
 
                 // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción»): cada módulo a
@@ -114,34 +106,46 @@ struct MoreView: View {
         }
     }
 
-    /// Segmentado de la entidad (ronda 5, 05-12-2026): el elegido, relleno del azul del sistema con su texto legible.
-    private var entityPicker: some View {
-        HStack(spacing: 0) {
+    /// Fila «Productora» con menú: ARTA o Auditorio, con palomita en la activa. Área de toque de 52 pt.
+    private var entityRow: some View {
+        Menu {
             ForEach(ArtaEntity.allCases) { entity in
-                let on = entity == activeEntity.current
                 Button {
                     Haptics.selection()
                     activeEntity.select(entity)
                 } label: {
-                    Text(entity.shortName)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(on ? ArtaColor.onAccent : ArtaColor.text)
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(Capsule().fill(on ? ArtaColor.accent : Color.clear))
-                        .contentShape(Rectangle())
+                    if entity == activeEntity.current {
+                        Label(entity.shortName, systemImage: "checkmark")
+                    } else {
+                        Text(entity.shortName)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("more-entity-\(entity.rawValue)")
             }
+        } label: {
+            HStack(spacing: 12) {
+                Text("Productora")
+                    .font(.arta(16))
+                    .foregroundStyle(ArtaColor.text)
+                Spacer(minLength: 8)
+                Text(activeEntity.current.shortName)
+                    .font(.arta(16))
+                    .foregroundStyle(ArtaColor.muted)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ArtaColor.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
         }
-        .padding(3)
-        .background(Capsule().fill(ArtaColor.surface2))
+        .accessibilityHint("Cambia de productora")
+        .accessibilityIdentifier("more-entity-picker")
     }
 
     private func sectionLabel(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.arta(13, .semibold))
             .foregroundStyle(ArtaColor.muted)
             .padding(.horizontal, 4)
             .padding(.top, ArtaSpace.xs)
@@ -157,12 +161,12 @@ struct MoreView: View {
                 Avatar(name: user.name, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.name)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.arta(16, .semibold))
                         .foregroundStyle(ArtaColor.text)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(profileLine)
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -266,7 +270,7 @@ struct MoreView: View {
                 confirmLogout = true
             } label: {
                 Text(busy ? "Cerrando sesión…" : "Cerrar sesión")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.arta(16, .semibold))
                     .foregroundStyle(ArtaColor.danger)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .moduleCard()
@@ -292,7 +296,7 @@ struct MoreView: View {
                 confirmDeleteAccount = true
             } label: {
                 Text("Eliminar mi cuenta")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.arta(15, .medium))
                     .foregroundStyle(ArtaColor.danger)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
@@ -327,7 +331,7 @@ struct MoreView: View {
         HStack(spacing: 12) {
             ModuleGlyph(symbol: symbol, module: ModuleStyle(base: tint), size: 30)
             Text(title)
-                .font(.system(size: 16))
+                .font(.arta(16, .regular))
                 .foregroundStyle(ArtaColor.text)
             Spacer(minLength: ArtaSpace.s)
             if busy {
@@ -580,16 +584,18 @@ struct WebModule: Identifiable, Hashable {
             let rb = first.firstIndex(of: b.element.path) ?? first.count
             return ra == rb ? a.offset < b.offset : ra < rb
         }.map(\.element)
-        return Array(ordered.prefix(8))
+        // Ronda 6: una sola fila de 4 (la segunda quedaba a medias bajo la barra de pestañas); el resto, en «Todo».
+        return Array(ordered.prefix(4))
     }
 
     /// «Todo» (maqueta aprobada 05-12-2026): sin lo que ya está en la barra y agrupado como Dinero / Eventos / Equipo y
     /// sitio; Admin y las vistas de portafolio se quedan al final como estaban.
     static func todoSections(_ sections: [WebModuleSection]) -> [WebModuleSection] {
         let regroup: [String: String] = [
-            "/finanzas": "Dinero", "/purchase-orders": "Dinero",
+            "/finanzas": "Dinero", "/purchase-orders": "Dinero", "/advances": "Dinero",
             "/calendar": "Eventos", "/events/new": "Eventos", "/events?scope=past": "Eventos",
             "/campaigns": "Eventos", "/ticketing": "Eventos", "/folders": "Eventos",
+            "/checklists": "Eventos", "/hospitality": "Eventos",
             "/ubicacion": "Equipo y sitio", "/studio": "Equipo y sitio", "/site": "Equipo y sitio", "/security": "Equipo y sitio",
         ]
         let rank = ["Dinero", "Eventos", "Equipo y sitio", "Admin", portfolioGroup]
@@ -789,7 +795,7 @@ struct ModuleLauncherGrid: View {
                     if n > 0 { ArtaBadge(count: n).offset(x: 8, y: -6) }
                 }
             Text(Self.shortLabel[module.label] ?? module.label)
-                .font(.system(size: 12, weight: .medium))
+                .font(.arta(12, .medium))
                 .foregroundStyle(ArtaColor.text)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)

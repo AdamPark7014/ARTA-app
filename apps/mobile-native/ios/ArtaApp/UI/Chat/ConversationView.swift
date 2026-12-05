@@ -359,7 +359,11 @@ struct ConversationView: View {
         guard let ch = model.channel else { return "" }
         if ch.isDirect { return isPeerOnline ? "en línea" : (ch.peer?.title ?? "Mensaje directo") }
         // «Trío Luna de Plata» en vez de un título cortado; el tema genérico sobra.
-        if let context = channelName?.context { return context }
+        if let context = channelName?.context {
+            // «Trío Luna de Plata · 4 personas» (ronda 6, como la maqueta).
+            if let n = ch.memberCount, n > 1 { return "\(context) · \(n) personas" }
+            return context
+        }
         if let topic = ch.topic, !topic.isEmpty { return topic }
         var parts: [String] = []
         if let n = ch.memberCount, n > 0 { parts.append(n == 1 ? "1 miembro" : "\(n) miembros") }
@@ -1448,7 +1452,7 @@ struct MessageBubble: View {
             if showName && showAuthor && !mine {
                 // Revisión 05-12-2026 (maqueta aprobada): el nombre de cada persona en su color.
                 Text(message.author.fullName)
-                    .font(.system(size: 12.5, weight: .bold))
+                    .font(.arta(12.5, .bold))
                     .foregroundStyle(PersonTone.ink(for: message.author.fullName))
             }
             if message.pinnedAt != nil && !message.isDeleted {
@@ -1520,7 +1524,8 @@ struct MessageBubble: View {
         } else if message.failed {
             Image(systemName: "exclamationmark.circle.fill").foregroundStyle(ArtaColor.danger)
         } else if read {
-            Text("✓✓").foregroundStyle(ArtaColor.read).accessibilityLabel("Leído")
+            // Verde azulado del Chat (ronda 6; antes el azul de acento).
+            Text("✓✓").foregroundStyle(ModuleTint.style(tab: .chats).ink).accessibilityLabel("Leído")
         } else {
             Text("✓").accessibilityLabel("Enviado")
         }

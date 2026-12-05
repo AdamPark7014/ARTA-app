@@ -79,7 +79,7 @@ enum CarteleraRules {
     }
 
     /// Días que faltan. Hoy = 0; ya pasó = negativo.
-    static func daysUntil(_ show: PublicShow, now: Date = Date()) -> Int? {
+    static func daysUntil(_ show: PublicShow, now: Date = artaNow()) -> Int? {
         guard let target = date(of: show) else { return nil }
         var local = Calendar(identifier: .gregorian)
         local.timeZone = mexico
@@ -89,11 +89,11 @@ enum CarteleraRules {
         return utcCalendar.dateComponents([.day], from: from, to: to).day
     }
 
-    static func isPast(_ show: PublicShow, now: Date = Date()) -> Bool {
+    static func isPast(_ show: PublicShow, now: Date = artaNow()) -> Bool {
         (daysUntil(show, now: now) ?? 0) < 0
     }
 
-    static func countdown(_ show: PublicShow, now: Date = Date()) -> String? {
+    static func countdown(_ show: PublicShow, now: Date = artaNow()) -> String? {
         guard let days = daysUntil(show, now: now), days >= 0 else { return nil }
         if days == 0 { return "Es hoy" }
         if days == 1 { return "Es mañana" }
@@ -101,7 +101,7 @@ enum CarteleraRules {
     }
 
     /// «4 de noviembre», con el año solo si no es este.
-    static func dayMonth(_ show: PublicShow, now: Date = Date()) -> String? {
+    static func dayMonth(_ show: PublicShow, now: Date = artaNow()) -> String? {
         guard let target = date(of: show) else { return nil }
         let sameYear = utcCalendar.component(.year, from: target) == utcCalendar.component(.year, from: now)
         return formatter(sameYear ? "d 'de' MMMM" : "d 'de' MMMM 'de' yyyy").string(from: target)
@@ -112,12 +112,11 @@ enum CarteleraRules {
         return formatter("EEEE d 'de' MMMM 'de' yyyy").string(from: target).capitalizedFirst
     }
 
-    /// 21:30 → 9:30 p. m.
+    /// 20:30 → «20:30» (24 h como el resto de la app; antes «8:30 p. m.», ronda 6).
     static func timeLabel(_ show: PublicShow) -> String? {
         let parts = (show.eventTime ?? "").split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2 else { return nil }
-        let twelve = parts[0] % 12 == 0 ? 12 : parts[0] % 12
-        return String(format: "%d:%02d\u{00a0}%@", twelve, parts[1], parts[0] < 12 ? "a.\u{00a0}m." : "p.\u{00a0}m.")
+        return String(format: "%02d:%02d", parts[0], parts[1])
     }
 
     static func place(of show: PublicShow) -> String? {

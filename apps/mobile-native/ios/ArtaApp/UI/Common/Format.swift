@@ -16,6 +16,7 @@ private let isoPlain: ISO8601DateFormatter = {
 
 private func formatter(_ pattern: String) -> DateFormatter {
     let f = DateFormatter()
+    f.timeZone = ArtaClock.zone
     f.locale = esMX
     f.dateFormat = pattern
     return f
@@ -31,32 +32,32 @@ func parseDate(_ iso: String?) -> Date? {
     return isoFractional.date(from: iso) ?? isoPlain.date(from: iso)
 }
 
-func isoNow() -> String { isoFractional.string(from: Date()) }
+func isoNow() -> String { isoFractional.string(from: artaNow()) }
 
 private func capitalizedFirst(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
 /// Hora de la lista de chats, como WhatsApp: hoy «14:05», ayer «Ayer», esta semana el día, luego la fecha.
 func relativeTime(_ iso: String?) -> String {
     guard let date = parseDate(iso) else { return "" }
-    let cal = Calendar.current
-    let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: Date())).day ?? 0
+    let cal = ArtaClock.calendar
+    let days = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: artaNow())).day ?? 0
     switch days {
     case ...0: return hm.string(from: date)
     case 1: return "Ayer"
-    case 2..<7: return capitalizedFirst(weekday.string(from: date))
+    // «jueves» en minúscula, como en la lista de Mensajes de iOS (ronda 6: «Jueves» con mayúscula se veía fuera de lugar).
+    case 2..<7: return weekday.string(from: date)
     default: return shortDate.string(from: date)
     }
 }
 
 func messageTime(_ iso: String?) -> String { parseDate(iso).map { hm.string(from: $0) } ?? "" }
 
-func dayKey(_ iso: String?) -> Date? { parseDate(iso).map { Calendar.current.startOfDay(for: $0) } }
+func dayKey(_ iso: String?) -> Date? { parseDate(iso).map { ArtaClock.calendar.startOfDay(for: $0) } }
 
 /// Separador de día en la conversación.
 func dayLabel(_ day: Date) -> String {
-    let cal = Calendar.current
-    if cal.isDateInToday(day) { return "Hoy" }
-    if cal.isDateInYesterday(day) { return "Ayer" }
+    if ArtaClock.isToday(day) { return "Hoy" }
+    if ArtaClock.isYesterday(day) { return "Ayer" }
     return capitalizedFirst(longDate.string(from: day))
 }
 

@@ -14,8 +14,8 @@ enum HomeInk {
 }
 
 enum HomeText {
-    static func greeting(_ now: Date = Date()) -> String {
-        let h = Calendar.current.component(.hour, from: now)
+    static func greeting(_ now: Date = artaNow()) -> String {
+        let h = ArtaClock.calendar.component(.hour, from: now)
         if h < 12 { return "Buenos días" }
         if h < 19 { return "Buenas tardes" }
         return "Buenas noches"
@@ -23,19 +23,20 @@ enum HomeText {
 
     private static func format(_ pattern: String, _ date: Date) -> String {
         let f = DateFormatter()
+        f.timeZone = ArtaClock.zone
         f.locale = Locale(identifier: "es_MX")
         f.dateFormat = pattern
         return f.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 
-    static func longDate(_ now: Date = Date()) -> String {
+    static func longDate(_ now: Date = artaNow()) -> String {
         let s = format("EEEE d 'de' MMMM", now)
         return s.prefix(1).uppercased() + s.dropFirst()
     }
 
     /// «Hoy a las 20:30», «Esta noche a las 21:00», «Mañana a las 18:00» o «Lun 7 dic, 02:30», como la web.
-    static func when(_ start: Date, now: Date = Date()) -> String {
-        let cal = Calendar.current
+    static func when(_ start: Date, now: Date = artaNow()) -> String {
+        let cal = ArtaClock.calendar
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: start)).day ?? 0
         let hm = format("HH:mm", start)
         if days <= 0 { return (cal.component(.hour, from: now) >= 17 ? "Esta noche" : "Hoy") + " a las \(hm)" }
@@ -44,8 +45,8 @@ enum HomeText {
         return wd.prefix(1).uppercased() + wd.dropFirst() + " " + format("d MMM", start) + ", " + hm
     }
 
-    static func daysUntil(_ start: Date, now: Date = Date()) -> Int {
-        let cal = Calendar.current
+    static func daysUntil(_ start: Date, now: Date = artaNow()) -> Int {
+        let cal = ArtaClock.calendar
         return cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: start)).day ?? 0
     }
 
@@ -64,26 +65,26 @@ struct HomeHero: View {
     let onOpen: (String) -> Void
 
     var body: some View {
-        let now = Date()
+        let now = artaNow()
         VStack(alignment: .leading, spacing: 0) {
             Text(firstName.isEmpty ? HomeText.greeting(now) : "\(HomeText.greeting(now)), \(firstName)")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.arta(20, .semibold))
                 .foregroundStyle(.white)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("inicio-greeting")
             Text(HomeText.longDate(now))
-                .font(.system(size: 15))
+                .font(.arta(15, .regular))
                 .foregroundStyle(HomeInk.muted)
             Spacer().frame(height: 16)
             if let show, let start = parseDate(show.startsAt) {
                 Text(HomeText.when(start, now: now))
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.arta(28, .semibold))
                     .tracking(-0.6)
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text(show.name ?? "")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.arta(20, .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer().frame(height: 16)
@@ -96,7 +97,7 @@ struct HomeHero: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text("\(Int(pct.rounded())) %")
                         }
-                        .font(.system(size: 15))
+                        .font(.arta(15, .regular))
                         .foregroundStyle(HomeInk.muted)
                         HomeBar(fraction: pct / 100, track: HomeInk.track, fill: .white)
                     }
@@ -105,10 +106,10 @@ struct HomeHero: View {
                 }
             } else {
                 Text(emptyTitle)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.arta(20, .semibold))
                     .foregroundStyle(.white)
                 Text(emptyText)
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(HomeInk.muted)
                 if let emptyAction {
                     Spacer().frame(height: 16)
@@ -125,7 +126,7 @@ struct HomeHero: View {
     private func pill(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.arta(15, .semibold))
                 .foregroundStyle(HomeInk.ink)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
@@ -253,21 +254,21 @@ struct HomeTurnsCard: View {
         HomeTile {
             HStack {
                 Text("Te toca a ti")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.arta(20, .semibold))
                     .foregroundStyle(ArtaColor.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text(waiting > 0 ? "\(waiting) \(waiting == 1 ? "pendiente" : "pendientes")" : (turns.isEmpty ? "Al día" : ""))
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
             }
             .padding(.bottom, 8)
             if turns.isEmpty {
                 Text("Nada espera tu visto bueno.")
-                    .font(.system(size: 17))
+                    .font(.arta(17, .regular))
                     .foregroundStyle(ArtaColor.text)
                 Text("Las órdenes, formatos y tareas que te toquen aparecen aquí.")
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
             } else {
                 ForEach(Array(turns.enumerated()), id: \.element.id) { i, t in
@@ -275,17 +276,17 @@ struct HomeTurnsCard: View {
                     Button(action: t.open) {
                         HStack(spacing: 0) {
                             Text(t.count.map(String.init) ?? "")
-                                .font(.system(size: 28, weight: .medium))
+                                .font(.arta(28, .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(ArtaColor.text)
                                 .frame(minWidth: 48, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.title)
-                                    .font(.system(size: 17, weight: .medium))
+                                    .font(.arta(17, .medium))
                                     .foregroundStyle(ArtaColor.text)
                                 if let sub = t.sub {
                                     Text(sub)
-                                        .font(.system(size: 15))
+                                        .font(.arta(15, .regular))
                                         .foregroundStyle(ArtaColor.muted)
                                 }
                             }
@@ -320,29 +321,29 @@ struct HomeCommittedCard: View {
         Button(action: open) {
             HomeTile {
                 Text("Comprometido sin pagar")
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
                 Text(HomeText.money(total))
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.arta(28, .semibold))
                     .tracking(-0.6)
                     .monospacedDigit()
                     .foregroundStyle(ArtaColor.text)
                 if bars.isEmpty {
                     Text("Nada por autorizar ni por pagar.")
-                        .font(.system(size: 15))
+                        .font(.arta(15, .regular))
                         .foregroundStyle(ArtaColor.muted)
                 }
                 ForEach(bars, id: \.key) { b in
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
                         Text(HomeTurns.barLabel[b.key] ?? b.key)
-                            .font(.system(size: 15))
+                            .font(.arta(15, .regular))
                             .foregroundStyle(ArtaColor.text)
                         Text((b.count ?? 0) == 1 ? "1 orden" : "\(b.count ?? 0) órdenes")
-                            .font(.system(size: 13))
+                            .font(.arta(13, .regular))
                             .foregroundStyle(ArtaColor.tertiary)
                         Spacer()
                         Text(HomeText.money(b.amount?.value ?? 0))
-                            .font(.system(size: 15))
+                            .font(.arta(15, .regular))
                             .monospacedDigit()
                             .foregroundStyle(ArtaColor.text)
                     }

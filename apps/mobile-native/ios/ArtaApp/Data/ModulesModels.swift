@@ -285,6 +285,8 @@ struct ArtaEvent: Codable, Equatable, Hashable, Identifiable {
     var schedule: String?
     var functions: Int?
     var updatedAt: String?
+    /// Solo el modo de muestra la trae (`fixtures/posters/…` dentro del bundle). El API real no manda imagen de evento.
+    var posterUrl: String?
 }
 
 struct EventChecklistRef: Codable, Equatable, Identifiable {
@@ -297,7 +299,7 @@ struct EventChecklistRef: Codable, Equatable, Identifiable {
     var dueAt: String?
 
     /// «Lo debe Ana · vence hoy» (paridad web).
-    func assignmentLine(now: Date = Date()) -> String {
+    func assignmentLine(now: Date = artaNow()) -> String {
         let who: String = {
             if let name = owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
                 return "Lo debe \(name)"
@@ -356,6 +358,8 @@ struct ArtaEventDetail: Codable, Equatable, Identifiable {
     var files: [EventFileRef]?
     /// Liga de la boletera en línea (solo `https://`). Falta en el API viejo.
     var boleteraUrl: String?
+    /// Póster de la demo (ver `ArtaEvent.posterUrl`).
+    var posterUrl: String?
 
     var isClosed: Bool { status == "CLOSED" || status == "CANCELLED" }
 }
@@ -585,5 +589,7 @@ struct HomeOverview: Decodable {
         var checklistCount: Int?
         /// Formatos listos (sellados o autorizados): «Formatos 3 de 8». Falta en el API viejo.
         var checklistsDone: Int?
+        /// Póster de la demo (ver `ArtaEvent.posterUrl`).
+        var posterUrl: String?
     }
 }

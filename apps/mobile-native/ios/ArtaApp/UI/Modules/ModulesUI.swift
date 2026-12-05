@@ -461,6 +461,7 @@ enum MDate {
 
     private static func formatter(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
+        f.timeZone = ArtaClock.zone
         f.locale = esMX
         f.dateFormat = pattern
         return f
@@ -478,6 +479,7 @@ enum MDate {
     /// `AAAA-MM-DD` en la zona del teléfono (días del calendario, fechas de vencimiento).
     private static let ymd: DateFormatter = {
         let f = DateFormatter()
+        f.timeZone = ArtaClock.zone
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
@@ -490,8 +492,8 @@ enum MDate {
     static func fromYMD(_ s: String) -> Date? { ymd.date(from: String(s.prefix(10))) }
 
     static func daysFromToday(_ date: Date) -> Int {
-        let cal = Calendar.current
-        return cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: date)).day ?? 0
+        let cal = ArtaClock.calendar
+        return cal.dateComponents([.day], from: cal.startOfDay(for: artaNow()), to: cal.startOfDay(for: date)).day ?? 0
     }
 
     /// La web guarda los vencimientos de `<input type=date>` como medianoche UTC:
@@ -504,7 +506,7 @@ enum MDate {
     static func dueDay(_ iso: String?) -> Date? {
         guard let iso, iso.count >= 10 else { return nil }
         if isDateOnly(iso) { return fromYMD(iso) }
-        if let date = parseDate(iso) { return Calendar.current.startOfDay(for: date) }
+        if let date = parseDate(iso) { return ArtaClock.calendar.startOfDay(for: date) }
         return fromYMD(iso)
     }
 
@@ -549,7 +551,7 @@ enum MDate {
         }
         let time = hm.string(from: start)
         if time != "00:00" { text += " · " + time }
-        if let end = parseDate(endsAt), !Calendar.current.isDate(end, inSameDayAs: start) {
+        if let end = parseDate(endsAt), !ArtaClock.calendar.isDate(end, inSameDayAs: start) {
             text += " – " + dayMonth.string(from: end)
         }
         return text
@@ -577,14 +579,14 @@ enum MDate {
         return dayMonthYear.string(from: day).replacingOccurrences(of: ".", with: "")
     }
 
-    static func todayTitle() -> String { capitalized(longDay.string(from: Date())) }
+    static func todayTitle() -> String { capitalized(longDay.string(from: artaNow())) }
     /// «21:30» (horas tabulares de la línea de tiempo).
     static func timeText(_ date: Date) -> String { hm.string(from: date) }
     /// «16 oct».
     static func dayMonthText(_ date: Date) -> String { dayMonth.string(from: date).replacingOccurrences(of: ".", with: "") }
     static func monthTitle(_ date: Date) -> String { capitalized(monthYear.string(from: date)) }
     static func longDayTitle(_ date: Date) -> String { capitalized(longDay.string(from: date)) }
-    static func dayNumber(_ date: Date) -> String { String(Calendar.current.component(.day, from: date)) }
+    static func dayNumber(_ date: Date) -> String { String(ArtaClock.calendar.component(.day, from: date)) }
     static func shortMonth(_ date: Date) -> String {
         dayMonth.string(from: date).split(separator: " ").last.map(String.init)?.replacingOccurrences(of: ".", with: "") ?? ""
     }
@@ -613,7 +615,7 @@ enum Money {
 enum EntityInfo {
     static func label(_ entity: String?) -> String {
         switch entity ?? "" {
-        case "ARTA": return "Arta"
+        case "ARTA": return "ARTA"
         case "EXPLANADA": return "Auditorio"
         default: return entity ?? ""
         }
@@ -695,7 +697,7 @@ enum TaskInfo {
 
 /// Grupos por vencimiento (la web agrupa igual, con «Mañana» aparte en la app).
 enum DueBucket: Int, CaseIterable {
-    case overdue, today, tomorrow, week, later, someday, done
+    case overdue, today, tomorrow, week, nextWeek, later, someday, done
 
     var title: String {
         switch self {
@@ -704,19 +706,25 @@ enum DueBucket: Int, CaseIterable {
         case .today: return "Para hoy"
         case .tomorrow: return "Esta semana"
         case .week: return "Esta semana"
+        case .nextWeek: return "Próxima semana"
         case .later: return "Más adelante"
         case .someday: return "Sin fecha"
         case .done: return "Hechas"
         }
     }
 
+    /// Ronda 6 (05-12-2026): semanas de calendario (lunes a domingo), no «los próximos 7 días»: un sábado,
+    /// «Esta semana» solo trae el domingo y lo del lunes en adelante cae en «Próxima semana».
     static func of(_ task: ArtaTask) -> DueBucket {
         if task.isDone { return .done }
         guard let day = MDate.dueDay(task.dueAt) else { return .someday }
         let n = MDate.daysFromToday(day)
         if n < 0 { return .overdue }
         if n == 0 { return .today }
-        if n <= 7 { return .week }
+        let weekday = ArtaClock.calendar.component(.weekday, from: artaNow())   // 1 = domingo … 7 = sábado
+        let daysToSunday = (8 - weekday) % 7
+        if n <= daysToSunday { return .week }
+        if n <= daysToSunday + 7 { return .nextWeek }
         return .later
     }
 }

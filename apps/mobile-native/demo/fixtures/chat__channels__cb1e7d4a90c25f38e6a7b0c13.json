@@ -1,0 +1,38 @@
+{
+ "id": "cb1e7d4a90c25f38e6a7b0c13",
+ "kind": "DIRECT",
+ "slug": null,
+ "name": "Mateo Ríos Calderón",
+ "topic": "Mensaje directo",
+ "description": null,
+ "eventId": null,
+ "peer": {
+  "id": "c7c0ae50aaa46fda9060d0947",
+  "fullName": "Mateo Ríos Calderón",
+  "title": "Coordinación técnica"
+ },
+ "isGroupDm": false,
+ "postingRestricted": false,
+ "canPost": true,
+ "canManage": false,
+ "muted": false,
+ "mutedUntil": null,
+ "lastReadAt": "2026-12-01T18:12:00.000Z",
+ "memberCount": 2,
+ "members": [
+  {
+   "id": "c7c0ae50aaa46fda9060d0947",
+   "fullName": "Mateo Ríos Calderón",
+   "title": "Coordinación técnica",
+   "role": "member",
+   "lastReadAt": "2026-12-05T14:20:00.000Z"
+  },
+  {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "title": "Coordinación de producción",
+   "role": "member",
+   "lastReadAt": "2026-12-01T18:12:00.000Z"
+  }
+ ]
+}

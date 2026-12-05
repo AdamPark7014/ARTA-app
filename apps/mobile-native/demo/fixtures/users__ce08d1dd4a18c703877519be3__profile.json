@@ -1,0 +1,23 @@
+{
+ "id": "ce08d1dd4a18c703877519be3",
+ "fullName": "Valeria Ortega Luna",
+ "title": "Convenios y patrocinios",
+ "email": "valeria@arta.demo",
+ "phone": "+52 222 555 0165",
+ "roleKey": "logistica",
+ "roleLabel": null,
+ "entities": [
+  "ARTA",
+  "EXPLANADA"
+ ],
+ "active": true,
+ "createdAt": "2024-08-05T12:00:00.000Z",
+ "stats": {
+  "openTasks": 2,
+  "overdueTasks": 0,
+  "doneTasks30": 5,
+  "authorizedThisMonth": 0,
+  "authorizedAmountThisMonth": null
+ },
+ "pending": []
+}

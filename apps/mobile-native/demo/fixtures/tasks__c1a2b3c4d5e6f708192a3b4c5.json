@@ -1,0 +1,85 @@
+{
+ "id": "c1a2b3c4d5e6f708192a3b4c5",
+ "eventId": "c3a7d51e90b24f68c1e0a5d72",
+ "organizationId": "org_arta_store_review",
+ "assigneeId": "c56ea4d06e6e4b57237532cd4",
+ "createdById": "cff66a001f339cdbbe0796ce0",
+ "title": "Confirmar la sala de prensa",
+ "module": null,
+ "detail": "Sala para 40 personas, con pantalla y sonido, en la oficina de ARTA.",
+ "status": "OPEN",
+ "dueAt": "2026-12-05T00:00:00.000Z",
+ "seenAt": "2026-12-04T18:00:00.000Z",
+ "submittedAt": null,
+ "completionNote": null,
+ "approvedById": null,
+ "approvedAt": null,
+ "rejectedById": null,
+ "rejectedAt": null,
+ "rejectionNote": null,
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "assignee": {
+  "id": "c56ea4d06e6e4b57237532cd4",
+  "fullName": "Lucía Méndez Arriaga",
+  "email": "lucia@arta.demo"
+ },
+ "coAssignees": [],
+ "createdBy": {
+  "id": "cff66a001f339cdbbe0796ce0",
+  "fullName": "Daniela Reyes Montes"
+ },
+ "approvedBy": null,
+ "rejectedBy": null,
+ "event": {
+  "id": "c3a7d51e90b24f68c1e0a5d72",
+  "name": "Rueda de prensa de la temporada",
+  "entity": "ARTA",
+  "status": "ACTIVE"
+ },
+ "evidences": [],
+ "activities": [
+  {
+   "id": "c1a2b3c4d5e6aa00000001",
+   "taskId": "c1a2b3c4d5e6f708192a3b4c5",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "created",
+   "detail": "Confirmar la sala de prensa",
+   "metaJson": {
+    "eventId": "c3a7d51e90b24f68c1e0a5d72",
+    "assigneeId": "c56ea4d06e6e4b57237532cd4",
+    "assigneeIds": [
+     "c56ea4d06e6e4b57237532cd4"
+    ]
+   },
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  },
+  {
+   "id": "c1a2b3c4d5e6aa00000002",
+   "taskId": "c1a2b3c4d5e6f708192a3b4c5",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "assigned",
+   "detail": "Lucía Méndez Arriaga",
+   "metaJson": null,
+   "createdAt": "2026-12-02T16:01:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  }
+ ],
+ "assigneeIds": [
+  "c56ea4d06e6e4b57237532cd4"
+ ],
+ "assignees": [
+  {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga",
+   "email": "lucia@arta.demo"
+  }
+ ]
+}

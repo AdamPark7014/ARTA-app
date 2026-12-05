@@ -53,7 +53,7 @@ struct ProfileView: View {
 
     private var isSelf: Bool { userId == meId }
     private static let link = Color(hex: 0x006AD6)
-    private static let entityLabel = ["ARTA": "Arta", "EXPLANADA": "Auditorio"]
+    private static let entityLabel = ["ARTA": "ARTA", "EXPLANADA": "Auditorio"]
 
     var body: some View {
         Group {
@@ -86,29 +86,13 @@ struct ProfileView: View {
         // Sin el desvanecido de arriba (`artaTabBarScrim` lo trae): la portada llega hasta la barra de estado. Abajo, el de siempre.
         .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
         .overlay(alignment: .bottom) { ArtaBottomScrim() }
-        // El nombre ya va en la pantalla: la barra queda sin título (revisión 05-12-2026). Ronda 5: barra transparente sobre la
-        // portada, con el «atrás» blanco y la hora clara.
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
+        // Ronda 6 (05-12-2026): sin barra de navegación (el «atrás» del sistema salía como una píldora ovalada con aro de enfoque
+        // en iOS 26) y con la barra de estado clara sobre la portada: el reloj negro sobre color medía 2.7:1. Los colores de la app
+        // no dependen del esquema del sistema, así que oscuro solo cambia la barra de estado y los controles del sistema.
+        .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(Color.black.opacity(0.3)))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Atrás")
-            }
-        }
+        .preferredColorScheme(.dark)
+        .overlay(alignment: .topLeading) { backButton }
         .background(SwipeBackEnabler())
         .task {
             presence.refresh()
@@ -134,21 +118,50 @@ struct ProfileView: View {
         return top > 0 ? top : 54
     }
 
-    /// Portada a sangre bajo la barra de estado, en degradado limpio del tono de la persona (el de su foto en el chat), con un
-    /// brillo arriba a la derecha.
+    /// Círculo de 44 pt, blanco al 90 % con sombra suave, igual sobre la portada de cualquier color.
+    private var backButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color(hex: 0x1C1C1E))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.white.opacity(0.9)))
+                .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 2)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .accessibilityLabel("Atrás")
+        .accessibilityIdentifier("profile-back")
+        .padding(.leading, 12)
+        .padding(.top, 4)
+    }
+
+    /// Color de la persona; para quien usa la app, el morado de la marca (no el café de su tono).
+    private func personColor(_ name: String) -> Color {
+        isSelf ? Self.brandPurple : PersonTone.color(for: name)
+    }
+
+    private static let brandPurple = Color(hex: 0x6B3F9E)
+
+    /// Portada a sangre bajo la barra de estado: degradado lineal del 100 % al 78 % del color de la persona (sin viñeta ni
+    /// brillo) y, arriba, un velo negro del 35 % a 0 en 110 pt para que la hora y las señales claras se lean.
     private func cover(_ name: String) -> some View {
-        ZStack {
+        let base = personColor(name)
+        return ZStack(alignment: .top) {
             LinearGradient(
-                colors: PersonTone.coverColors(for: name),
+                colors: [base, base.darkened(0.22)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
-            RadialGradient(
-                colors: [Color.white.opacity(0.16), Color.clear],
-                center: .topTrailing,
-                startRadius: 0,
-                endRadius: 220
+            LinearGradient(
+                colors: [Color.black.opacity(0.35), Color.black.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
             )
+            .frame(height: 110)
         }
         .frame(height: Self.statusInset + 150)
         .accessibilityHidden(true)
@@ -156,34 +169,34 @@ struct ProfileView: View {
 
     @ViewBuilder
     private func content(_ p: ProfileDto) -> some View {
-        let tone = PersonTone.color(for: p.fullName)
+        let tone = personColor(p.fullName)
         ScrollView {
             VStack(spacing: 0) {
                 cover(p.fullName)
                 // Iniciales grandes, montadas sobre el borde de la portada.
                 Text(initials(of: p.fullName))
-                    .font(.system(size: 32, weight: .bold))
+                    .font(.arta(32, .bold))
                     .foregroundStyle(Color.white)
                     .frame(width: 92, height: 92)
                     .background(Circle().fill(tone))
-                    .overlay(Circle().strokeBorder(ArtaColor.bg, lineWidth: 4))
+                    .overlay(Circle().strokeBorder(ArtaTheme.isLight ? Color.white : ArtaColor.bg, lineWidth: 4))
+                    .shadow(color: Color.black.opacity(0.2), radius: 8, x: 0, y: 3)
                     .padding(.top, -46)
                     .accessibilityHidden(true)
 
                 VStack(spacing: 4) {
                     Text(p.fullName)
-                        .font(.system(size: 25, weight: .bold))
+                        .font(.arta(25, .bold))
                         .tracking(-0.4)
                         .foregroundStyle(ArtaColor.text)
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                     Text(subtitle(p))
-                        .font(.system(size: 14.5))
+                        .font(.arta(14.5, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .multilineTextAlignment(.center)
                     FlowLayout(spacing: 6) {
                         ForEach(p.entities, id: \.self) { chip(Self.entityLabel[$0] ?? $0) }
-                        if let title = p.title, !title.isEmpty, let role = p.roleLabel, role != title { chip(role) }
                         if !p.active { chip("Sin acceso", color: ArtaColor.danger) }
                         if !isSelf && presence.isOnline(userId) { onlineChip }
                     }
@@ -202,32 +215,34 @@ struct ProfileView: View {
                     .padding(.vertical, 6)
 
                 if let pending = p.pending {
-                    pendingCard(pending)
+                    pendingCard(pending, openCount: p.stats.openTasks)
                         .padding(.horizontal, ArtaLayout.gutter)
                         .padding(.vertical, 6)
                 }
 
-                groupLabel("Contacto")
-                group {
-                    let facts = contactFacts(p)
-                    ForEach(Array(facts.enumerated()), id: \.offset) { i, fact in
-                        if i > 0 { ArtaDivider(leading: 16) }
-                        Button {
-                            if let url = fact.url { openURL(url) }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(fact.label).font(.system(size: 13)).foregroundStyle(ArtaColor.muted)
-                                Text(fact.value).font(.system(size: 17)).foregroundStyle(fact.url == nil ? ArtaColor.text : Self.link)
+                let facts = contactFacts(p)
+                if !facts.isEmpty {
+                    groupLabel("Contacto")
+                    group {
+                        ForEach(Array(facts.enumerated()), id: \.offset) { i, fact in
+                            if i > 0 { ArtaDivider(leading: 16) }
+                            Button {
+                                if let url = fact.url { openURL(url) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(fact.label).font(.arta(13, .regular)).foregroundStyle(ArtaColor.muted)
+                                    Text(fact.value).font(.arta(17, .regular)).foregroundStyle(fact.url == nil ? ArtaColor.text : Self.link)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                            .padding(.horizontal, 16)
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .disabled(fact.url == nil)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(fact.url == nil)
                     }
                 }
-                .padding(.bottom, 32)
+                Color.clear.frame(height: 32)
             }
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -274,9 +289,14 @@ struct ProfileView: View {
             Haptics.tap()
             run()
         } label: {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 20, weight: .medium))
-                Text(label).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            // Caja de 28 × 28 para el ícono (el del aviso con punto es más alto) y 6 pt de separación: las etiquetas de todas
+            // las tarjetas quedan en el mismo renglón (ronda 6).
+            VStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .medium))
+                    .symbolRenderingMode(.monochrome)
+                    .frame(width: 28, height: 28)
+                Text(label).font(.arta(13, .semibold)).lineLimit(1)
             }
             .foregroundStyle(Self.link)
             .frame(maxWidth: .infinity, minHeight: 64)
@@ -295,7 +315,7 @@ struct ProfileView: View {
     private func statItems(_ s: ProfileDto.Stats) -> [StatItem] {
         var list = [
             StatItem(label: "Tareas abiertas", value: "\(s.openTasks)", alert: false),
-            StatItem(label: "Vencidas", value: "\(s.overdueTasks)", alert: s.overdueTasks > 0),
+            StatItem(label: s.overdueTasks == 1 ? "Vencida" : "Vencidas", value: "\(s.overdueTasks)", alert: s.overdueTasks > 0),
             StatItem(label: "Hechas en 30 días", value: "\(s.doneTasks30)", alert: false),
         ]
         if s.authorizedThisMonth > 0 || (s.authorizedAmountThisMonth ?? 0) > 0 {
@@ -312,19 +332,19 @@ struct ProfileView: View {
             ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.value)
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.arta(22, .bold))
                         .monospacedDigit()
                         .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(item.label)
-                        .font(.system(size: 12.5))
+                        .font(.arta(12.5, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                // Misma altura en todas (ronda 5): la cifra arriba, la etiqueta debajo siempre en el mismo renglón.
-                .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+                // Misma altura en todas, por contenido (ronda 6: 72 pt; con 84 la mitad de la tarjeta quedaba vacía).
+                .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -333,85 +353,63 @@ struct ProfileView: View {
         }
     }
 
-    /// «Lo que le toca», lo más próximo a vencer primero (lo que ya venció arriba; sin fecha, al final).
-    private func pendingCard(_ pending: [ProfileDto.Pending]) -> some View {
+    /// Cuántas filas de «Lo que le toca» caben sin empujar lo demás: las de quien usa la app, todas (hasta 4); las de otra persona, 3.
+    private var pendingLimit: Int { isSelf ? 4 : 3 }
+
+    /// «Lo que le toca», lo más próximo a vencer primero (lo que ya venció arriba; sin fecha, al final), con la misma fila de
+    /// Tareas (ronda 6: «vence hoy 23:00» en rojo, «Entregada · espera visto bueno» en ámbar, la fecha en gris).
+    private func pendingCard(_ pending: [ProfileDto.Pending], openCount: Int) -> some View {
         let sorted = pending.sorted { (MDate.dueDay($0.dueAt) ?? .distantFuture) < (MDate.dueDay($1.dueAt) ?? .distantFuture) }
+        let shown = Array(sorted.prefix(pendingLimit))
+        let more = max(openCount - shown.count, 0)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(isSelf ? "Lo que te toca" : "Lo que le toca")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.arta(18, .bold))
                     .foregroundStyle(ArtaColor.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                if isSelf {
+                if isSelf || more > 0 {
                     Button {
                         router.select(.tareas)
                     } label: {
-                        Text("Ver todas")
-                            .font(.system(size: 14, weight: .semibold))
+                        Text(more > 0 ? "Ver todas (\(openCount))" : "Ver todas")
+                            .font(.arta(14, .semibold))
                             .foregroundStyle(Self.link)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("profile-pending-all")
                 }
             }
             .padding(.horizontal, 16)
             .padding(.top, 6)
-            if sorted.isEmpty {
+            if shown.isEmpty {
                 Text("Nada pendiente. Todo al día.")
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
                     .padding(.bottom, 16)
             }
-            ForEach(sorted) { t in
+            ForEach(shown) { t in
                 ArtaDivider(leading: 16)
-                pendingRow(t)
+                Button {
+                    router.open(.task(t.id))
+                } label: {
+                    TaskListRow(task: Self.task(from: t))
+                }
+                .buttonStyle(ArtaPressStyle(scale: 0.99))
             }
         }
         .moduleCard()
     }
 
-    private func pendingRow(_ t: ProfileDto.Pending) -> some View {
-        let overdue = MDate.dueDay(t.dueAt).map { MDate.daysFromToday($0) < 0 } ?? false
-        return Button {
-            router.open(.task(t.id))
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Circle()
-                    .strokeBorder(ArtaColor.lineStrong, lineWidth: 2)
-                    .frame(width: 24, height: 24)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t.title)
-                        .font(.system(size: 15.5, weight: .semibold))
-                        .foregroundStyle(ArtaColor.text)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    TaskMetaLine(
-                        tags: [pendingTag(t, overdue: overdue)],
-                        parts: [t.event?.name ?? ""]
-                    )
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(ArtaPressStyle(scale: 0.99))
-    }
-
-    /// «Venció ayer» en rojo; si no, la fecha en gris («lun 7 dic»), igual que en Tareas.
-    private func pendingTag(_ t: ProfileDto.Pending, overdue: Bool) -> MetaTag {
-        if overdue, let due = MDate.dueText(t.dueAt) { return MetaTag(text: capFirst(due), tone: .danger) }
-        let day = MDate.dayShort(t.dueAt)
-        return MetaTag(text: day.isEmpty ? "Sin fecha" : day, tone: .neutral)
+    /// La fila de Tareas pide una tarea completa; del perfil solo llegan estos campos.
+    private static func task(from t: ProfileDto.Pending) -> ArtaTask {
+        ArtaTask(id: t.id, title: t.title, status: t.status ?? "OPEN", dueAt: t.dueAt, event: t.event)
     }
 
     private struct Fact {
@@ -426,13 +424,12 @@ struct ProfileView: View {
         if let phone = p.phone, !phone.isEmpty {
             list.append(Fact(label: "Teléfono", value: phone, url: URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" })))
         }
-        list.append(Fact(label: "Puesto", value: p.roleLabel ?? p.title ?? "—", url: nil))
         return list
     }
 
     private func chip(_ text: String, color: Color = ArtaColor.muted) -> some View {
         Text(text)
-            .font(.system(size: 12.5, weight: .semibold))
+            .font(.arta(12.5, .semibold))
             .foregroundStyle(color)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -446,7 +443,7 @@ struct ProfileView: View {
             Circle().fill(ArtaColor.online).frame(width: 7, height: 7)
             Text("En línea")
         }
-        .font(.system(size: 12.5, weight: .semibold))
+        .font(.arta(12.5, .semibold))
         .foregroundStyle(ArtaTheme.isLight ? Color(hex: 0x1B7332) : ArtaColor.ok)
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
@@ -456,7 +453,7 @@ struct ProfileView: View {
 
     private func groupLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.arta(13, .semibold))
             .foregroundStyle(ArtaColor.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, ArtaLayout.gutter + 4)
@@ -469,6 +466,16 @@ struct ProfileView: View {
         VStack(spacing: 0) { content() }
             .moduleCard()
             .padding(.horizontal, ArtaLayout.gutter)
+    }
+}
+
+private extension Color {
+    /// El mismo color con `amount` (0 a 1) de negro mezclado (`Color.mix` es de iOS 18).
+    func darkened(_ amount: Double) -> Color {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let k = 1 - amount
+        return Color(red: Double(r) * k, green: Double(g) * k, blue: Double(b) * k)
     }
 }
 

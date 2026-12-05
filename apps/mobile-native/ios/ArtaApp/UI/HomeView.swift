@@ -350,6 +350,9 @@ struct ArtaFloatingTabBar: View {
         }
         .padding(.horizontal, 6)
         .frame(height: Self.height)
+        // La barra no crece más allá de «xxxLarge» (permitido por HIG): con letra de accesibilidad las cinco etiquetas
+        // no caben; el resto de la pantalla sí crece (ronda 6).
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(Capsule().fill(ArtaTheme.isLight ? Color.white.opacity(0.96) : Color(hex: 0x2A2A2D, opacity: 0.96)))
         .overlay(Capsule().strokeBorder(ArtaTheme.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.10), lineWidth: 0.5))
         // Sombra corta y suave (ronda 5, 05-12-2026): antes se leía como una mancha gris grande bajo la barra.
@@ -372,7 +375,7 @@ struct ArtaFloatingTabBar: View {
                         if unread > 0 { ArtaBadge(count: unread).offset(x: 12, y: -6) }
                     }
                 Text(item.title)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.arta(10.5, .semibold))
                     .lineLimit(1)
             }
             .foregroundStyle(on ? module.ink : ArtaColor.tertiary)

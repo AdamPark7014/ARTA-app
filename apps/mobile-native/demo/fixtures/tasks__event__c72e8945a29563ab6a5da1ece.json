@@ -9,8 +9,8 @@
   "module": null,
   "detail": "Dos camionetas para 12 personas, del hotel al recinto, ambos días del festival.",
   "status": "IN_PROGRESS",
-  "dueAt": "2026-10-07T20:00:00.000Z",
-  "seenAt": "2026-10-05T01:08:44.291Z",
+  "dueAt": "2026-12-08T18:00:00.000Z",
+  "seenAt": "2026-12-05T15:41:03.828Z",
   "submittedAt": null,
   "completionNote": null,
   "approvedById": null,
@@ -18,12 +18,12 @@
   "rejectedById": null,
   "rejectedAt": null,
   "rejectionNote": null,
-  "createdAt": "2026-10-03T21:08:40.463Z",
-  "updatedAt": "2026-10-05T01:08:44.292Z",
+  "createdAt": "2026-12-04T11:41:00.000Z",
+  "updatedAt": "2026-12-05T15:41:03.829Z",
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor",
-   "email": "revision.tiendas@artaproducciones.com"
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
   },
   "coAssignees": [],
   "createdBy": {
@@ -53,7 +53,7 @@
       "cff66a001f339cdbbe0796ce0"
      ]
     },
-    "createdAt": "2026-10-03T21:08:40.463Z",
+    "createdAt": "2026-12-04T11:41:00.000Z",
     "actor": {
      "id": "c56ea4d06e6e4b57237532cd4",
      "fullName": "Lucía Méndez Arriaga"
@@ -64,9 +64,9 @@
     "taskId": "c0ff94239b1abee4e0e69e430",
     "actorId": "c56ea4d06e6e4b57237532cd4",
     "action": "assigned",
-    "detail": "Demo Revisor",
+    "detail": "Daniela Reyes Montes",
     "metaJson": null,
-    "createdAt": "2026-10-03T21:08:41.463Z",
+    "createdAt": "2026-12-04T11:41:01.000Z",
     "actor": {
      "id": "c56ea4d06e6e4b57237532cd4",
      "fullName": "Lucía Méndez Arriaga"
@@ -82,10 +82,10 @@
      "to": "IN_PROGRESS",
      "from": "OPEN"
     },
-    "createdAt": "2026-10-04T20:08:40.463Z",
+    "createdAt": "2026-12-05T10:41:00.000Z",
     "actor": {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes"
     }
    }
   ],
@@ -95,8 +95,8 @@
   "assignees": [
    {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor",
-    "email": "revision.tiendas@artaproducciones.com"
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
    }
   ]
  }

@@ -1,8 +1,8 @@
 {
  "user": {
   "id": "cff66a001f339cdbbe0796ce0",
-  "email": "revision.tiendas@artaproducciones.com",
-  "fullName": "Demo Revisor",
+  "email": "daniela@arta.demo",
+  "fullName": "Daniela Reyes Montes",
   "title": "Coordinación de producción",
   "roleKey": "enlace_gobierno",
   "entities": [
@@ -10,7 +10,8 @@
    "EXPLANADA"
   ],
   "permissions": [
-   "po.authorize"
+   "po.authorize",
+   "finanzas.view"
   ],
   "organizationId": "org_arta_store_review"
  }

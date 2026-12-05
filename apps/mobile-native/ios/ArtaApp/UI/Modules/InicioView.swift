@@ -37,6 +37,7 @@ struct InicioView: View {
     @State private var showSearch = false
     /// Para volver a contar al regresar a la pantalla (se aprobó algo, se cerró una tarea).
     @State private var lastLoadedAt = Date.distantPast
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 32
     @ScaledMetric(relativeTo: .title) private var figureSize: CGFloat = 28
 
@@ -163,7 +164,6 @@ struct InicioView: View {
         HStack(spacing: ArtaSpace.s) {
             brandMark
             Spacer(minLength: 12)
-            EntityChip()
             ArtaRoundButton(systemImage: "magnifyingglass", label: "Buscar", identifier: "inicio-search") {
                 showSearch = true
             }
@@ -202,7 +202,7 @@ struct InicioView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("inicio-greeting")
             Text(greetingSubtitle)
-                .font(.system(size: 15))
+                .font(.arta(15, .regular))
                 .foregroundStyle(ArtaColor.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -246,7 +246,7 @@ struct InicioView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: ArtaSpace.s) {
                 Text("Te toca a ti")
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.arta(18, .bold))
                     .foregroundStyle(ArtaColor.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: ArtaSpace.s)
@@ -259,7 +259,7 @@ struct InicioView: View {
                         }
                     } label: {
                         Text(all.count > Self.maxTurnRows ? "Ver todo (\(all.count))" : "Ver todo")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.arta(14, .semibold))
                             .foregroundStyle(ArtaColor.accent)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -273,10 +273,10 @@ struct InicioView: View {
             if all.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nada espera tu visto bueno.")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.arta(16, .semibold))
                         .foregroundStyle(ArtaColor.text)
                     Text("Las órdenes, formatos y tareas que te toquen aparecen aquí.")
-                        .font(.system(size: 14))
+                        .font(.arta(14, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -303,57 +303,75 @@ struct InicioView: View {
     }
 
     /// Un pendiente con sus botones en la misma tarjeta: «Autorizar» / «Aprobar» en cápsula del color del tipo y «Ver».
-    /// Compacto (ronda 5): título y subtítulo de una línea, botones de 36 pt con toque de 44.
+    /// Ronda 6 (05-12-2026): título y subtítulo hasta DOS renglones y el monto en su propia columna (antes el monto le
+    /// quitaba ancho al título y salía «Orden de compra · Sonido Quet…»); con letra de accesibilidad el monto baja
+    /// debajo del texto y los dos botones se apilan. Cada botón tiene área de toque de 44 pt.
     private func turnRow(_ item: ApprovalItem) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 0) {
             Button {
                 router.open(item.route)
             } label: {
-                HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: stacked ? .top : .center, spacing: 12) {
                     ModuleGlyph(symbol: item.symbol, module: item.module, size: 36)
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.arta(15, .semibold))
                             .foregroundStyle(ArtaColor.text)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                            .lineLimit(stacked ? 4 : 2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         if !item.detail.isEmpty {
                             Text(item.detail)
-                                .font(.system(size: 13))
+                                .font(.arta(13))
                                 .foregroundStyle(ArtaColor.muted)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
+                                .lineLimit(stacked ? 4 : 2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if stacked, let amount = item.amount {
+                            amountText(amount).padding(.top, 2)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .layoutPriority(1)
-                    if let amount = item.amount {
-                        Text(amount)
-                            .font(.system(size: 15, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(ArtaColor.text)
-                            .lineLimit(1)
-                            .fixedSize()
+                    if !stacked, let amount = item.amount {
+                        amountText(amount)
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(ArtaPressStyle(scale: 0.99))
-            HStack(spacing: 8) {
-                if let verb = item.verb {
-                    ModuleCapsuleButton(title: verb, module: item.module) { router.open(item.route) }
-                        .accessibilityIdentifier("inicio-approve-\(item.id)")
-                }
-                ModuleCapsuleButton(title: "Ver", module: item.module, filled: false) { view(item) }
-                    .accessibilityIdentifier("inicio-view-\(item.id)")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { turnButtons(item) }
+                VStack(alignment: .leading, spacing: 0) { turnButtons(item) }
             }
             // Alineados con el texto (ícono de 36 + 12).
             .padding(.leading, 48)
-            .padding(.top, 2)
-            .padding(.bottom, -4)
+            .padding(.top, 0)
+            .padding(.bottom, -6)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    private func amountText(_ amount: String) -> some View {
+        Text(amount)
+            .font(.arta(15, .semibold))
+            .monospacedDigit()
+            .foregroundStyle(ArtaColor.text)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private func turnButtons(_ item: ApprovalItem) -> some View {
+        if let verb = item.verb {
+            ModuleCapsuleButton(title: verb, module: item.module) { router.open(item.route) }
+                .accessibilityIdentifier("inicio-approve-\(item.id)")
+        }
+        ModuleCapsuleButton(title: "Ver", module: item.module, filled: false) { view(item) }
+            .accessibilityIdentifier("inicio-view-\(item.id)")
     }
 
     /// «Ver»: la orden de compra se abre en su detalle de solo lectura; lo demás, donde se resuelve.
@@ -374,10 +392,11 @@ struct InicioView: View {
                 ModuleGlyph(symbol: "checkmark.square", module: ModuleTint.style(for: "/tasks"), size: 36)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(task.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.arta(15, .semibold))
                         .foregroundStyle(ArtaColor.text)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     TaskMetaLine(
                         tags: MDate.dueText(task.dueAt).map { [MetaTag(text: capFirst($0), tone: .danger)] } ?? [],
                         parts: [task.event?.name?.moduleTrimmed ?? ""]
@@ -408,13 +427,13 @@ struct InicioView: View {
                 ModuleGlyph(symbol: turn.id == "formats" ? "list.clipboard" : "doc.text", module: module, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
                     Text((turn.count.map { "\($0) " } ?? "") + turn.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.arta(15, .semibold))
                         .foregroundStyle(ArtaColor.text)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     if let sub = turn.sub {
                         Text(sub)
-                            .font(.system(size: 13))
+                            .font(.arta(13, .regular))
                             .foregroundStyle(ArtaColor.muted)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -443,6 +462,7 @@ struct InicioView: View {
         let formats: Int?
         let progress: Double?
         let done: Int?
+        let posterUrl: String?
     }
 
     /// El que sigue: el mismo del mosaico de la web (`analytics/overview`) o, sin él, el próximo de la lista de eventos.
@@ -458,7 +478,8 @@ struct InicioView: View {
             line: EventWebText.shortLine(event),
             formats: health?.checklistCount,
             progress: health?.avgProgress?.value,
-            done: health?.checklistsDone
+            done: health?.checklistsDone,
+            posterUrl: event.posterUrl ?? health?.posterUrl
         )
     }
 
@@ -476,19 +497,19 @@ struct InicioView: View {
             router.open(AppRoute.event(show.id))
         } label: {
             HStack(spacing: 12) {
-                EventPoster(name: show.name, width: 74, height: 98)
+                EventPoster(name: show.name, width: 74, height: 98, imagePath: show.posterUrl)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Self.sigueText(show))
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.arta(12.5, .semibold))
                         .foregroundStyle(ModuleTint.style(for: "/events").ink)
                     Text(show.name)
-                        .font(.system(size: 19, weight: .bold))
+                        .font(.arta(19, .bold))
                         .foregroundStyle(ArtaColor.text)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(show.line)
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .monospacedDigit()
                         .foregroundStyle(ArtaColor.muted)
                         .lineLimit(2)
@@ -510,7 +531,7 @@ struct InicioView: View {
 
     private var heroShow: HomeOverview.OverviewEvent? {
         guard profile?.activeEventEntity != nil, let overview else { return nil }
-        let cutoff = Date().addingTimeInterval(-4 * 3600)
+        let cutoff = artaNow().addingTimeInterval(-4 * 3600)
         return ((overview.upcoming ?? []) + (overview.eventHealth ?? []))
             .first { parseDate($0.startsAt).map { $0 >= cutoff } ?? false }
     }
@@ -565,7 +586,7 @@ struct InicioView: View {
                 .accessibilityLabel("Arta Producciones")
         } else {
             Text("EXPLANADA")
-                .font(.system(size: 20, weight: .bold))
+                .font(.arta(20, .bold))
                 .tracking(1.2)
                 .foregroundStyle(ArtaColor.text)
                 .accessibilityLabel("Auditorio Explanada")
@@ -587,10 +608,10 @@ struct InicioView: View {
     /// «Hola, **José Luis**»: ligero con el nombre en 600.
     private var greetingText: AttributedString {
         var hello = AttributedString(firstName.isEmpty ? "Hola" : "Hola, ")
-        hello.font = ArtaFont.display(greetingSize, weight: .semibold)
+        hello.font = Font.system(size: greetingSize, weight: .semibold)
         guard !firstName.isEmpty else { return hello }
         var name = AttributedString(firstName)
-        name.font = ArtaFont.display(greetingSize, weight: .semibold)
+        name.font = Font.system(size: greetingSize, weight: .semibold)
         return hello + name
     }
 
@@ -644,7 +665,7 @@ struct InicioView: View {
                 openCalendar()
             }
         }
-        let now = Date()
+        let now = artaNow()
         let end = parseDate(event.endsAt) ?? start
         let days = MDate.daysFromToday(start)
         let value: String
@@ -680,7 +701,7 @@ struct InicioView: View {
             VStack(alignment: .leading, spacing: 6) {
                 CapLabel(label)
                 Text(value)
-                    .font(ArtaFont.figure(figureSize))
+                    .font(.system(size: figureSize, weight: .semibold).monospacedDigit())
                     .tracking(-0.8)
                     .foregroundStyle(quiet ? AnyShapeStyle(ArtaColor.muted) : (silver ? ArtaColor.figureStyle : AnyShapeStyle(ArtaColor.text)))
                     .lineLimit(1)
@@ -731,7 +752,7 @@ struct InicioView: View {
     private var timeline: [TimelineItem] {
         let events = todayEvents
         guard !events.isEmpty else { return [] }
-        let now = Date()
+        let now = artaNow()
         var items: [TimelineItem] = []
         for event in events {
             guard let start = parseDate(event.startsAt) else { continue }
@@ -1108,7 +1129,7 @@ struct InicioView: View {
     // MARK: Datos
 
     private var nextEvent: ArtaEvent? {
-        let now = Date()
+        let now = artaNow()
         return activeEvents
             .filter { event in
                 guard let start = parseDate(event.startsAt) else { return false }
@@ -1256,12 +1277,12 @@ struct InicioSearchSheet: View {
                     ArtaSearchField(prompt: "Buscar eventos y tareas", text: $query, autofocus: true)
                     if query.moduleTrimmed.isEmpty {
                         Text("Escribe el nombre de un evento, de un artista, de un recinto o de una tarea.")
-                            .font(.system(size: 15))
+                            .font(.arta(15, .regular))
                             .foregroundStyle(ArtaColor.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if eventResults.isEmpty && taskResults.isEmpty {
                         Text("Nada coincide con «\(query.moduleTrimmed)».")
-                            .font(.system(size: 15))
+                            .font(.arta(15, .regular))
                             .foregroundStyle(ArtaColor.muted)
                     }
                     if !eventResults.isEmpty {
@@ -1308,7 +1329,7 @@ struct InicioSearchSheet: View {
     private func resultSection<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: ArtaSpace.s) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.arta(13, .semibold))
                 .foregroundStyle(ArtaColor.muted)
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)
@@ -1323,12 +1344,12 @@ struct InicioSearchSheet: View {
                 ModuleGlyph(symbol: symbol, module: module, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(.arta(15.5, .semibold))
                         .foregroundStyle(ArtaColor.text)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text(detail)
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)

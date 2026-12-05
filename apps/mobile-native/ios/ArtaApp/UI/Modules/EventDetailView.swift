@@ -270,7 +270,7 @@ struct EventDetailView: View {
                 EventWebSurface(title: behind.isEmpty ? "Formatos" : "Formatos más atrasados") {
                     if sees(.formats, event) {
                         Button("Ver los \(checklists.count)") { openWeb(event, tab: "checklists", label: "Formatos") }
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.arta(15, .semibold))
                             .foregroundStyle(ArtaColor.text)
                             .frame(minHeight: 44)
                     }
@@ -285,18 +285,18 @@ struct EventDetailView: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(alignment: .firstTextBaseline) {
                                         Text(EventSheetText.shortTitle(checklist.title, max: 64))
-                                            .font(.system(size: 16, weight: .semibold))
+                                            .font(.arta(16, .semibold))
                                             .foregroundStyle(ArtaColor.text)
                                             .lineLimit(2)
                                             .multilineTextAlignment(.leading)
                                         Spacer(minLength: 8)
                                         Text("\(Int(checklist.progressPct ?? 0)) %")
-                                            .font(.system(size: 13, weight: .semibold))
+                                            .font(.arta(13, .semibold))
                                             .monospacedDigit()
                                             .foregroundStyle(ArtaColor.muted)
                                     }
                                     Text(checklist.assignmentLine())
-                                        .font(.system(size: 13))
+                                        .font(.arta(13, .regular))
                                         .foregroundStyle(ArtaColor.muted)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
@@ -313,10 +313,10 @@ struct EventDetailView: View {
 
             EventWebSurface(title: "Notas") {
                 if let notes = event.notes?.moduleTrimmed, !notes.isEmpty {
-                    Text(notes).font(.system(size: 17)).foregroundStyle(ArtaColor.text).textSelection(.enabled)
+                    Text(notes).font(.arta(17, .regular)).foregroundStyle(ArtaColor.text).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("Sin notas del equipo.").font(.system(size: 15)).foregroundStyle(ArtaColor.muted)
+                    Text("Sin notas del equipo.").font(.arta(15, .regular)).foregroundStyle(ArtaColor.muted)
                 }
             }
 
@@ -324,7 +324,7 @@ struct EventDetailView: View {
                 EventFactsList(facts: facts)
                 if let description = event.description?.moduleTrimmed, !description.isEmpty {
                     Text(description)
-                        .font(.system(size: 17))
+                        .font(.arta(17, .regular))
                         .foregroundStyle(ArtaColor.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -336,7 +336,7 @@ struct EventDetailView: View {
             if let boletera = event.boleteraUrl?.moduleTrimmed, !boletera.isEmpty {
                 EventWebSurface(title: "Venta en línea") {
                     Button("Abrir aparte") { openExternal(boletera) }
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.arta(15, .semibold))
                         .foregroundStyle(ArtaColor.text)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
@@ -345,7 +345,7 @@ struct EventDetailView: View {
                         .accessibilityIdentifier("event-open-boletera")
                 } content: {
                     Text(URL(string: boletera)?.host?.replacingOccurrences(of: "www.", with: "") ?? boletera)
-                        .font(.system(size: 15))
+                        .font(.arta(15, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .lineLimit(1)
                 }

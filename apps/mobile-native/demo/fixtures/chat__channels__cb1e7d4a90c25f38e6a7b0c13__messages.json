@@ -1,0 +1,69 @@
+{
+ "messages": [
+  {
+   "id": "cdemo00000000000000000007",
+   "channelId": "cb1e7d4a90c25f38e6a7b0c13",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "¿Ya tienes el segundo proveedor de audio?",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-01T18:02:00.000Z",
+   "author": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "title": "Coordinación de producción"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cdemo00000000000000000008",
+   "channelId": "cb1e7d4a90c25f38e6a7b0c13",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Sí, déjame ordenarlo y te lo mando.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-01T18:10:00.000Z",
+   "author": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón",
+    "title": "Coordinación técnica"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cdemo00000000000000000009",
+   "channelId": "cb1e7d4a90c25f38e6a7b0c13",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Te dejo la cotización del segundo proveedor.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-05T14:14:00.000Z",
+   "author": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón",
+    "title": "Coordinación técnica"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  }
+ ],
+ "hasMore": false,
+ "hasNewer": false
+}

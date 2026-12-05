@@ -25,7 +25,17 @@ struct ModuleStyle {
     var onFill: Color { ArtaTheme.isLight ? Color.white : Color(hex: 0x0A0A0B) }
 
     var ink: Color {
-        ArtaTheme.isLight ? ModuleTint.mix(base, 0x000000, 0.12) : ModuleTint.mix(base, 0xFFFFFF, 0.45)
+        // Ronda 6 (defecto 19): el verde azulado, el azul y el naranja de las pestañas seleccionadas quedaban en 4.3–4.6:1
+        // sobre su pastilla suave; estos tonos más hondos pasan 4.5:1 con margen.
+        if ArtaTheme.isLight {
+            switch base {
+            case 0x00897B: return Color(hex: 0x00695C)
+            case 0x1A73E8: return Color(hex: 0x1458B8)
+            case 0xC2510A: return Color(hex: 0x9A3F06)
+            default: return ModuleTint.mix(base, 0x000000, 0.12)
+            }
+        }
+        return ModuleTint.mix(base, 0xFFFFFF, 0.45)
     }
 
     var soft: Color { Color(hex: base, opacity: ArtaTheme.isLight ? 0.12 : 0.24) }
@@ -139,7 +149,8 @@ struct ArtaScreenHeader<Trailing: View>: View {
                 Spacer(minLength: 0)
                 trailing
             }
-            .frame(minHeight: 44)
+            // Sin botones a la derecha (Todo) la franja no ocupa 44 pt de aire vacío sobre el título (ronda 6).
+            .frame(minHeight: Trailing.self == EmptyView.self ? 8 : 44)
             Capsule()
                 .fill(module.color)
                 .frame(width: 44, height: 4)
@@ -156,7 +167,7 @@ struct ArtaScreenHeader<Trailing: View>: View {
                 .accessibilityIdentifier(titleIdentifier ?? "")
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
@@ -180,7 +191,7 @@ struct ArtaBadge: View {
 
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
-            .font(.system(size: 11, weight: .bold))
+            .font(.arta(11, .bold))
             .monospacedDigit()
             .foregroundStyle(Color.white)
             .padding(.horizontal, 5)
@@ -191,7 +202,7 @@ struct ArtaBadge: View {
     }
 }
 
-/// La cara de un botón redondo de 40 (el toque mide 44): relleno tonal suave (ronda 5, sin contorno), o relleno del color del módulo.
+/// La cara de un botón redondo de 44: relleno tonal suave (ronda 5, sin contorno), o relleno del color del módulo.
 struct ArtaRoundLabel: View {
     let systemImage: String
     var fill: Color? = nil
@@ -202,12 +213,12 @@ struct ArtaRoundLabel: View {
         Image(systemName: systemImage)
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(glyph ?? ArtaColor.text)
-            .frame(width: 40, height: 40)
+            // Ronda 6 (05-12-2026): el círculo mide 44 pt (HIG), no 40 con el toque de 44 por fuera.
+            .frame(width: 44, height: 44)
             .background(Circle().fill(fill ?? ArtaColor.surface2))
             .overlay(alignment: .topTrailing) {
                 if badge > 0 { ArtaBadge(count: badge).offset(x: 5, y: -4) }
             }
-            .frame(width: 44, height: 44)
             .contentShape(Rectangle())
     }
 }
@@ -247,13 +258,14 @@ struct ModuleCapsuleButton: View {
             action()
         } label: {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.arta(14, .semibold))
                 .foregroundStyle(filled ? module.onFill : ArtaColor.text)
                 .lineLimit(1)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 36)
                 .background(Capsule().fill(filled ? module.fill : ArtaColor.surface2))
-                .padding(.vertical, 4)
+                // Aspecto compacto (36 pt), área de toque de 44 pt (HIG; ronda 6).
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.96))
@@ -316,7 +328,7 @@ struct ArtaChip: View {
                         .foregroundStyle(isOn ? module.onFill : (countColor ?? ArtaColor.muted))
                 }
             }
-            .font(.system(size: 14, weight: .semibold))
+            .font(.arta(14, .semibold))
             .foregroundStyle(isOn ? module.onFill : ArtaColor.text)
             .lineLimit(1)
             .fixedSize()
@@ -376,7 +388,7 @@ struct ArtaSegmented<Option: Hashable>: View {
             withAnimation(.snappy(duration: 0.2)) { selection = option }
         } label: {
             Text(title(option))
-                .font(.system(size: 14, weight: .semibold))
+                .font(.arta(14, .semibold))
                 .foregroundStyle(on ? ArtaColor.text : ArtaColor.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -411,7 +423,7 @@ struct ArtaSearchField: View {
                 .foregroundStyle(ArtaColor.tertiary)
                 .accessibilityHidden(true)
             TextField("", text: $text, prompt: Text(prompt).foregroundColor(ArtaColor.tertiary))
-                .font(.system(size: 16))
+                .font(.arta(16, .regular))
                 .foregroundStyle(ArtaColor.text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -467,7 +479,7 @@ struct ArtaTag: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.arta(12, .semibold))
             .foregroundStyle(foreground)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
@@ -511,7 +523,7 @@ struct TaskMetaLine: View {
 
     private func plain(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 13))
+            .font(.arta(13, .regular))
             .foregroundStyle(ArtaColor.muted)
             .multilineTextAlignment(.leading)
     }
@@ -541,7 +553,8 @@ struct TaskMetaLine: View {
 // MARK: - Póster y avance de un evento
 
 /// Póster del evento. El API de eventos no manda imagen: queda un bloque de color con el nombre (el color sale del
-/// nombre, siempre el mismo para el mismo evento). Si algún día llega `imagePath`, se enseña la imagen.
+/// nombre, siempre el mismo para el mismo evento). Si llega `imagePath` se enseña la imagen: en la demo, un JPEG de
+/// `fixtures/posters` (ronda 6: pósters reales de los tres eventos de muestra).
 struct EventPoster: View {
     let name: String
     var width: CGFloat = 58
@@ -567,9 +580,18 @@ struct EventPoster: View {
     var body: some View {
         Group {
             if let imagePath, !imagePath.isEmpty {
-                ShowPosterImage(path: imagePath)
-                    .frame(width: width, height: height)
-                    .clipped()
+                if let local = DemoPosters.image(imagePath) {
+                    // Póster de la demo: JPEG del bundle (`fixtures/posters`), recortado a 3:4 sin deformarlo.
+                    Image(uiImage: local)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: width, height: height)
+                        .clipped()
+                } else {
+                    ShowPosterImage(path: imagePath)
+                        .frame(width: width, height: height)
+                        .clipped()
+                }
             } else {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(
@@ -627,7 +649,7 @@ struct EventFormatsLine: View {
                 .frame(height: 6)
                 .accessibilityHidden(true)
                 Text(label)
-                    .font(.system(size: 12.5))
+                    .font(.arta(12.5, .regular))
                     .monospacedDigit()
                     .foregroundStyle(ArtaColor.muted)
                     .lineLimit(1)
@@ -635,7 +657,7 @@ struct EventFormatsLine: View {
             }
         } else {
             Text("Sin formatos todavía")
-                .font(.system(size: 12.5))
+                .font(.arta(12.5, .regular))
                 .foregroundStyle(ArtaColor.muted)
         }
     }
@@ -682,5 +704,22 @@ struct ArtaSkeletonRows: View {
         case .poster:
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ArtaColor.surface2).frame(width: 58, height: 76)
         }
+    }
+}
+
+/// Pósters de los eventos de la demo: JPEG dentro de la carpeta `fixtures/posters` del bundle (la misma carpeta que
+/// lee Android como asset). Una ruta que no empieza con `fixtures/` no es de la demo y se pide por red como siempre.
+enum DemoPosters {
+    private static let lock = NSLock()
+    private static var cache: [String: UIImage] = [:]
+
+    static func image(_ path: String) -> UIImage? {
+        guard path.hasPrefix("fixtures/"), let root = Bundle.main.resourceURL else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = cache[path] { return cached }
+        guard let image = UIImage(contentsOfFile: root.appendingPathComponent(path).path) else { return nil }
+        cache[path] = image
+        return image
     }
 }

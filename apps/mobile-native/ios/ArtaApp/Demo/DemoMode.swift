@@ -128,19 +128,25 @@ enum DemoFixtures {
     }
 }
 
-/// Las fixtures traen fechas absolutas del día en que se grabaron (la cuenta se
-/// resiembra justo antes: tareas que vencen «hoy», mensajes de hace minutos,
-/// eventos de la semana). Para que las capturas se vean igual cualquier otro día,
-/// todas las fechas se mueven los días enteros que separan aquel día de hoy
-/// (calendario local: la hora del reloj se conserva).
+/// El reloj del modo de muestra (ronda 6, 05-12-2026): UN solo «hoy», congelado, para que Inicio, Avisos, Chat y Tareas
+/// cuenten la misma historia en cualquier día y a cualquier hora: sábado 5 de diciembre de 2026, 09:41 en
+/// America/Mexico_City (15:41 UTC). Las fixtures están escritas en ese mundo (la hora de México que dicen las capturas
+/// sale directo de la hora UTC del archivo); la única corrección es de semanas enteras (la fecha real de hoy menos
+/// ese sábado), así el día de la semana y la hora de cada cosa se conservan y la demo no queda años atrás.
 enum DemoClock {
-    static let dayOffset: Int = {
-        guard let recorded = DemoClock.recordingDate() else { return 0 }
-        let cal = Calendar.current
-        let from = cal.startOfDay(for: recorded)
-        let to = cal.startOfDay(for: Date())
-        return cal.dateComponents([.day], from: from, to: to).day ?? 0
+    /// Sáb 5 dic 2026 09:41 (hora de México).
+    static let baseNow = Date(timeIntervalSince1970: 1_796_485_260)
+
+    private static let week: TimeInterval = 7 * 86_400
+
+    /// Semanas enteras entre el sábado de las fixtures y hoy (nunca negativas).
+    static let weekOffset: Int = {
+        let elapsed = Date().timeIntervalSince(baseNow)
+        return elapsed <= 0 ? 0 : Int((elapsed / week).rounded(.down))
     }()
+
+    /// «Ahora» de la demo: congelado a las 09:41 del sábado (más las semanas enteras).
+    static var now: Date { baseNow.addingTimeInterval(TimeInterval(weekOffset) * week) }
 
     /// `2026-10-05T01:08:40.463Z` (con o sin fracción de segundo).
     private static let isoPattern = try? NSRegularExpression(
@@ -179,39 +185,19 @@ enum DemoClock {
         return f
     }()
 
-    private static func parse(_ iso: String) -> Date? {
-        fractional.date(from: iso) ?? plain.date(from: iso)
-    }
-
-    /// Lo más reciente de avisos y chats: la grabación se hace minutos después de sembrar.
-    private static func recordingDate() -> Date? {
-        var latest: Date?
-        let sources: [(key: String, field: String)] = [("notifications", "createdAt"), ("chat/channels", "lastMessageAt")]
-        for source in sources {
-            guard let data = DemoFixtures.data(forKey: source.key) else { continue }
-            let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
-            for item in list {
-                guard let raw = item[source.field] as? String, let date = parse(raw) else { continue }
-                if let current = latest, current >= date { continue }
-                latest = date
-            }
-        }
-        return latest
-    }
-
-    /// Mueve todas las fechas del cuerpo `dayOffset` días. Sin desfase, no toca nada.
+    /// Mueve todas las fechas del cuerpo las semanas enteras que haya (casi siempre cero: no toca nada).
     static func shift(_ data: Data) -> Data {
-        let days = dayOffset
-        guard days != 0, let text = String(data: data, encoding: .utf8) else { return data }
+        let weeks = weekOffset
+        guard weeks != 0, let text = String(data: data, encoding: .utf8) else { return data }
+        let seconds = TimeInterval(weeks) * week
         var out = replace(isoPattern, in: text) { iso in
             let formatter = iso.contains(".") ? DemoClock.fractional : DemoClock.plain
-            guard let date = formatter.date(from: iso),
-                  let moved = Calendar.current.date(byAdding: .day, value: days, to: date) else { return nil }
-            return formatter.string(from: moved)
+            guard let date = formatter.date(from: iso) else { return nil }
+            return formatter.string(from: date.addingTimeInterval(seconds))
         }
         out = replace(dayPattern, in: out) { day in
             guard let date = DemoClock.dayFormatter.date(from: day),
-                  let moved = DemoClock.utc.date(byAdding: .day, value: days, to: date) else { return nil }
+                  let moved = DemoClock.utc.date(byAdding: .day, value: weeks * 7, to: date) else { return nil }
             return DemoClock.dayFormatter.string(from: moved)
         }
         return Data(out.utf8)

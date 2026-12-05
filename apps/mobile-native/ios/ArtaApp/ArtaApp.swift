@@ -9,9 +9,17 @@ struct ArtaApp: App {
     @StateObject private var activeEntity = ActiveEntity.shared
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Ronda 6: la zona de México antes que cualquier formateador (días, horas y «en 4 días» iguales en todo teléfono).
+        ArtaClock.configure()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                // Crece con el tamaño de letra del sistema hasta «accesibilidad 3»: más allá las filas de acciones
+                // ya no caben en un teléfono y no mejora la lectura (ronda 6).
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .environmentObject(session)
                 .environmentObject(router)
                 .environmentObject(activeEntity)

@@ -20,6 +20,36 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Turno claude-code — 05-12-2026 (10:15 México / 16:15 UTC): iOS ronda 6 (revisor 6.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r6\REVISION-IOS-R6.md`)
+
+- **Un solo «hoy» congelado:** sáb 5-dic-2026 09:41 America/Mexico_City (15:41Z). `UI/Common/ArtaClock.swift` (nuevo) trae `artaNow()`
+  (reloj de demo si el modo demo está activo, `Date()` si no), `ArtaClock.zone/calendar` (lunes primero), `isToday/isYesterday` y los
+  formateadores de fecha y hora en 24 h (`stamp`). `DemoClock` solo corre semanas enteras (`weekOffset`). Lo que mide intervalos
+  (indicador de escribiendo, doble toque en Inicio, cachés) sigue con `Date()` real; con el reloj congelado se quedaría quieto.
+- **Mundo de demo coherente (fixtures compartidos con Android, dueño esta ronda: iOS):** yo = Daniela Reyes Montes
+  (`daniela@arta.demo`, rol `enlace_gobierno`, ahora con `finanzas.view` para que Todo muestre Finanzas/Órdenes/Anticipos); evento
+  principal «Noche de Boleros» mié 9-dic 20:30–23:30 («en 4 días», formatos 3 de 8), «Festival Sabores del Valle» sáb 12-dic (1 de 8),
+  «Rueda de prensa» mar 15-dic (sin formatos) y «Eco de Volcanes» (EXPLANADA) vie 18-dic; pósters reales
+  (`fixtures/posters/{boleros,festival,rueda}.jpg`, hechos con `C:\dev\tools\genera.py`); 4 tareas mías y 2 pedidas; 6 chats (DM de Mateo
+  con «Tú: …»), 8 avisos (4 sin leer), perfiles de Lucía, Mateo, Valeria y el mío con cifras y tareas reales; correos `@arta.demo`.
+  Regla de conteo: N = 4 decisiones (OC Sonido autorizar, Banquetes pagar, anticipo de Valeria, rider de hoy) = Avisos «Por atender»
+  4 = campana 4 = «Ver todo (4)»; insignia de Chat = 3 chats con mensajes sin leer.
+- **iOS:** Dynamic Type de verdad (`Font.arta` con `relativeTo:`, `@ScaledMetric`, `ViewThatFits`; barra de pestañas con tope), botones
+  de 44 pt (`ArtaRoundLabel`, cápsulas de módulo), héroe del evento sin recortes, «3 de 8» en una sola forma, Todo con «Productora» como
+  menú y sin la nota de desarrollador, Inicio con una sola fila de 4 módulos completa, perfil con barra oculta + botón atrás
+  circular propio + barra de estado clara (`preferredColorScheme(.dark)`) + fondo oscuro de la portada, perfil de otra persona completo
+  (cifras, tareas abiertas, correo, «Sin teléfono»), pie de la entrada dentro del área segura, textos sin «Demo», «example.com»,
+  «Entidad» ni «Atajo…», OC una sola vez en la burbuja con «por autorizar» en ámbar, menciones con color.
+- **Capturas:** `StoreScreenshotsUITests` reescrito (cierres `llegada` que esperan la pantalla de verdad y comparan hash para que
+  05-aprobaciones ya no sea igual a 01; Eventos con pestaña «Eventos» y póster; xxl/ax con su aviso correcto); `ios-screenshots.yml`
+  deja el simulador con `simctl status_bar` 9:41, batería 100 % sin cargar y la zona de México.
+- **Título «Tombocho · Edición Especial» de Cartelera:** viene del API en vivo (dato de producción), no de un fixture; no se toca aquí.
+- **Verificación:** revisión fría de compilación (sin bloqueantes; no hay Mac local, compila `ios-build.yml`); CI `ios-build` y
+  `ios-screenshots` lanzados al cerrar (ids en el informe de entrega).
+- **Pendiente:** juzgar las capturas nuevas del CI (calificación del revisor); Lucía y Valeria comparten el tono verde (hash del
+  nombre %8), no se renombró por los tests de Android; confirmar que `preferredColorScheme(.dark)` del perfil no deja la ventana en
+  oscuro al volver.
+
 ## Turno claude-code — 05-12-2026 (noche): Android ronda 6 (revisor 6.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r6\REVISION-ANDROID-R6.md`)
 
 - **Causa raíz 1:** las horas de eventos y vencimientos usaban `ZoneId.systemDefault()`. Ahora existe `ArtaZone`

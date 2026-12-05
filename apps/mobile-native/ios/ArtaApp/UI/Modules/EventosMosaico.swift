@@ -21,14 +21,14 @@ enum EventWebText {
     private static var cal: Calendar {
         var c = Calendar(identifier: .gregorian)
         c.locale = Locale(identifier: "es_MX")
-        c.timeZone = .current
+        c.timeZone = ArtaClock.zone
         return c
     }
 
     private static func cap(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
     /// «lun 7 dic · en 5 días», «13 – 14 dic · en 11 días».
-    static func eventWhen(_ e: ArtaEvent, now: Date = Date()) -> String {
+    static func eventWhen(_ e: ArtaEvent, now: Date = artaNow()) -> String {
         guard let s = parseDate(e.startsAt) else { return "" }
         let c = cal
         let en = parseDate(e.endsAt)
@@ -57,7 +57,7 @@ enum EventWebText {
     }
 
     /// «Hoy, 21:00», «Mañana, 20:30», «Lun 7 dic, en 5 días», «Cancelado, era el jue 17 dic».
-    static func when(_ e: ArtaEvent, now: Date = Date()) -> String {
+    static func when(_ e: ArtaEvent, now: Date = artaNow()) -> String {
         guard let s = parseDate(e.startsAt) else { return "Sin fecha" }
         let c = cal
         let days = c.dateComponents([.day], from: c.startOfDay(for: now), to: c.startOfDay(for: s)).day ?? 0
@@ -74,14 +74,17 @@ enum EventWebText {
 
     /// Revisión 05-12-2026 (maqueta aprobada): «mié 9 dic · 20:30 · Foro Jardín Quetzal», la misma línea en Inicio y Eventos.
     /// Sin hora (medianoche) no la repite; sin lugar, tampoco.
-    static func shortLine(_ e: ArtaEvent, now: Date = Date()) -> String {
+    static func shortLine(_ e: ArtaEvent, now: Date = artaNow()) -> String {
         guard let s = parseDate(e.startsAt) else { return "Sin fecha" }
         let c = cal
         let base = eventWhen(e, now: now)
         var parts: [String] = [base.components(separatedBy: " · ").first ?? base]
         let time = String(format: "%02d:%02d", c.component(.hour, from: s), c.component(.minute, from: s))
         if time != "00:00" { parts.append(time) }
-        let where_ = place(e)
+        // Ronda 6: solo el recinto (o la ciudad si no hay recinto); la ciudad completa va en el detalle.
+        let venue = e.venue?.trimmingCharacters(in: .whitespaces) ?? ""
+        let city = (e.city ?? "").split(separator: ",").first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? ""
+        let where_ = venue.isEmpty ? city : venue
         if !where_.isEmpty { parts.append(where_) }
         return parts.joined(separator: " · ")
     }
@@ -96,7 +99,7 @@ enum EventWebText {
     static func pct(_ v: Double) -> String { "\(Int(min(100, max(0, v)).rounded())) %" }
 
     /// Pasado = cerrado/cancelado o con fecha (fin o inicio) anterior a hoy (`isPastEvent`).
-    static func isPast(_ e: ArtaEvent, now: Date = Date()) -> Bool {
+    static func isPast(_ e: ArtaEvent, now: Date = artaNow()) -> Bool {
         if e.status == "CLOSED" || e.status == "CANCELLED" { return true }
         guard let s = parseDate(e.startsAt) else { return false }
         return (parseDate(e.endsAt) ?? s) < cal.startOfDay(for: now)
@@ -115,10 +118,10 @@ struct EventsLeadCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(EventWebText.when(event))
-                .font(.system(size: 15, weight: .medium))
+                .font(.arta(15, .medium))
                 .foregroundStyle(EventsInk.muted)
             Text(event.name)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.arta(20, .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(2)
                 .padding(.top, 4)
@@ -126,7 +129,7 @@ struct EventsLeadCard: View {
             let place = EventWebText.place(event)
             if !place.isEmpty {
                 Text(place)
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(EventsInk.muted)
                     .padding(.top, 4)
             }
@@ -134,12 +137,12 @@ struct EventsLeadCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Avance de formatos")
-                            .font(.system(size: 15))
+                            .font(.arta(15, .regular))
                             .foregroundStyle(EventsInk.muted)
                         Spacer(minLength: 8)
                         if let progress {
                             Text(EventWebText.pct(progress))
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.arta(15, .semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(.white)
                         }
@@ -157,7 +160,7 @@ struct EventsLeadCard: View {
                 }
                 Button(action: onOpen) {
                     Text("Abrir evento")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.arta(15, .semibold))
                         .foregroundStyle(EventsInk.ink)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 44)
@@ -186,7 +189,7 @@ struct EventsListTile: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.arta(15, .semibold))
                     .foregroundStyle(EventsInk.secondary)
                     .padding(.top, 12)
                     .accessibilityAddTraits(.isHeader)
@@ -194,7 +197,7 @@ struct EventsListTile: View {
             ForEach(Array(groups.enumerated()), id: \.offset) { gi, group in
                 if let gt = group.title {
                     Text(gt)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.arta(13, .semibold))
                         .foregroundStyle(EventsInk.secondary)
                         .padding(.top, 12)
                 }
@@ -220,14 +223,14 @@ struct EventsListTile: View {
             VStack(spacing: 0) {
                 if let start = parseDate(e.startsAt) {
                     Text(EventWebText.day(start))
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.arta(16, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(ArtaColor.text)
                     Text(EventWebText.monthShort(start))
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .foregroundStyle(EventsInk.secondary)
                 } else {
-                    Text("—").font(.system(size: 13)).foregroundStyle(EventsInk.secondary)
+                    Text("—").font(.arta(13, .regular)).foregroundStyle(EventsInk.secondary)
                 }
             }
             .frame(width: 40, height: 40)
@@ -236,12 +239,12 @@ struct EventsListTile: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(e.name)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.arta(16, .semibold))
                     .foregroundStyle(ArtaColor.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text(EventWebText.when(e))
-                    .font(.system(size: 13))
+                    .font(.arta(13, .regular))
                     .monospacedDigit()
                     .foregroundStyle(ArtaColor.text)
                     .lineLimit(1)
@@ -249,7 +252,7 @@ struct EventsListTile: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let progress {
                 Text(EventWebText.pct(progress))
-                    .font(.system(size: 13))
+                    .font(.arta(13, .regular))
                     .monospacedDigit()
                     .foregroundStyle(EventsInk.secondary)
             }

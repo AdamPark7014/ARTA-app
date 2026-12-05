@@ -4,34 +4,34 @@
  "organizationId": "org_arta_store_review",
  "assigneeId": "c7c0ae50aaa46fda9060d0947",
  "createdById": "cff66a001f339cdbbe0796ce0",
- "title": "Reservar hospedaje para el trío",
+ "title": "Confirmar el recinto y el acceso de proveedores",
  "module": null,
- "detail": "Cuatro habitaciones, dos noches, cerca del recinto.",
+ "detail": "Horario de carga y descarga, y acceso de proveedores por la calle lateral.",
  "status": "DONE",
- "dueAt": "2026-10-04T00:00:00.000Z",
- "seenAt": "2026-10-02T01:08:40.463Z",
- "submittedAt": "2026-10-03T23:08:40.463Z",
- "completionNote": "Reservadas 4 habitaciones en el hotel sede.",
+ "dueAt": "2026-12-04T00:00:00.000Z",
+ "seenAt": "2026-12-02T15:41:00.000Z",
+ "submittedAt": "2026-12-03T22:30:00.000Z",
+ "completionNote": "Recinto confirmado; los proveedores entran por la calle lateral.",
  "approvedById": "cff66a001f339cdbbe0796ce0",
- "approvedAt": "2026-10-04T01:08:40.463Z",
+ "approvedAt": "2026-12-03T23:00:00.000Z",
  "rejectedById": null,
  "rejectedAt": null,
  "rejectionNote": null,
- "createdAt": "2026-10-02T01:08:40.463Z",
- "updatedAt": "2026-10-05T01:08:42.061Z",
+ "createdAt": "2026-12-02T15:41:00.000Z",
+ "updatedAt": "2026-12-05T15:41:01.598Z",
  "assignee": {
   "id": "c7c0ae50aaa46fda9060d0947",
   "fullName": "Mateo Ríos Calderón",
-  "email": "mateo.rios@example.com"
+  "email": "mateo@arta.demo"
  },
  "coAssignees": [],
  "createdBy": {
   "id": "cff66a001f339cdbbe0796ce0",
-  "fullName": "Demo Revisor"
+  "fullName": "Daniela Reyes Montes"
  },
  "approvedBy": {
   "id": "cff66a001f339cdbbe0796ce0",
-  "fullName": "Demo Revisor"
+  "fullName": "Daniela Reyes Montes"
  },
  "rejectedBy": null,
  "event": {
@@ -47,7 +47,7 @@
    "taskId": "c40c99ec13d86f7ea7b453962",
    "actorId": "cff66a001f339cdbbe0796ce0",
    "action": "created",
-   "detail": "Reservar hospedaje para el trío",
+   "detail": "Confirmar el recinto y el acceso de proveedores",
    "metaJson": {
     "eventId": "cbf9b2784b0797342c1629b09",
     "assigneeId": "c7c0ae50aaa46fda9060d0947",
@@ -55,10 +55,10 @@
      "c7c0ae50aaa46fda9060d0947"
     ]
    },
-   "createdAt": "2026-10-02T01:08:40.463Z",
+   "createdAt": "2026-12-02T15:41:00.000Z",
    "actor": {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
+    "fullName": "Daniela Reyes Montes"
    }
   },
   {
@@ -68,10 +68,10 @@
    "action": "assigned",
    "detail": "Mateo Ríos Calderón",
    "metaJson": null,
-   "createdAt": "2026-10-02T01:08:41.463Z",
+   "createdAt": "2026-12-02T15:41:01.000Z",
    "actor": {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
+    "fullName": "Daniela Reyes Montes"
    }
   },
   {
@@ -79,12 +79,12 @@
    "taskId": "c40c99ec13d86f7ea7b453962",
    "actorId": "c7c0ae50aaa46fda9060d0947",
    "action": "submitted",
-   "detail": "Reservadas 4 habitaciones en el hotel sede.",
+   "detail": "Recinto confirmado; los proveedores entran por la calle lateral.",
    "metaJson": {
     "status": "PENDING_APPROVAL",
     "evidenceCount": 0
    },
-   "createdAt": "2026-10-03T23:08:40.463Z",
+   "createdAt": "2026-12-04T13:41:00.000Z",
    "actor": {
     "id": "c7c0ae50aaa46fda9060d0947",
     "fullName": "Mateo Ríos Calderón"
@@ -99,10 +99,10 @@
    "metaJson": {
     "status": "DONE"
    },
-   "createdAt": "2026-10-04T01:08:40.463Z",
+   "createdAt": "2026-12-04T15:41:00.000Z",
    "actor": {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
+    "fullName": "Daniela Reyes Montes"
    }
   }
  ],
@@ -113,7 +113,7 @@
   {
    "id": "c7c0ae50aaa46fda9060d0947",
    "fullName": "Mateo Ríos Calderón",
-   "email": "mateo.rios@example.com"
+   "email": "mateo@arta.demo"
   }
  ]
 }

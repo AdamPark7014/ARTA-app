@@ -1,0 +1,36 @@
+{
+ "id": "c7c0ae50aaa46fda9060d0947",
+ "fullName": "Mateo Ríos Calderón",
+ "title": "Coordinación técnica",
+ "email": "mateo@arta.demo",
+ "phone": "+52 222 555 0188",
+ "roleKey": "logistica",
+ "roleLabel": null,
+ "entities": [
+  "ARTA",
+  "EXPLANADA"
+ ],
+ "active": true,
+ "createdAt": "2024-02-12T12:00:00.000Z",
+ "stats": {
+  "openTasks": 3,
+  "overdueTasks": 0,
+  "doneTasks30": 8,
+  "authorizedThisMonth": 0,
+  "authorizedAmountThisMonth": null
+ },
+ "pending": [
+  {
+   "id": "ced2acc3fbe422e89ea322ed0",
+   "title": "Cerrar la lista de medios para la rueda de prensa",
+   "status": "IN_PROGRESS",
+   "dueAt": "2026-12-12T00:00:00.000Z",
+   "event": {
+    "id": "c3a7d51e90b24f68c1e0a5d72",
+    "name": "Rueda de prensa de la temporada",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  }
+ ]
+}

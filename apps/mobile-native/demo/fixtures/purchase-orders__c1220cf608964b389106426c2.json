@@ -12,10 +12,10 @@
  "withIva": false,
  "createdById": "c7c0ae50aaa46fda9060d0947",
  "authorizedById": "cff66a001f339cdbbe0796ce0",
- "authorizedAt": "2026-10-03T23:08:40.463Z",
+ "authorizedAt": "2026-12-04T23:30:00.000Z",
  "paidAt": null,
- "createdAt": "2026-10-03T01:08:40.463Z",
- "updatedAt": "2026-10-05T01:08:41.955Z",
+ "createdAt": "2026-12-03T15:00:00.000Z",
+ "updatedAt": "2026-12-04T23:30:00.000Z",
  "event": {
   "id": "c72e8945a29563ab6a5da1ece",
   "name": "Festival Sabores del Valle",
@@ -26,7 +26,7 @@
   "fullName": "Mateo Ríos Calderón"
  },
  "authorizedBy": {
-  "fullName": "Demo Revisor"
+  "fullName": "Daniela Reyes Montes"
  },
  "lines": [
   {

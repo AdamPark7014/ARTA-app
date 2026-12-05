@@ -1,0 +1,85 @@
+{
+ "id": "c5e6f708192a3b4c5d6e7f809",
+ "eventId": "c72e8945a29563ab6a5da1ece",
+ "organizationId": "org_arta_store_review",
+ "assigneeId": "c56ea4d06e6e4b57237532cd4",
+ "createdById": "cff66a001f339cdbbe0796ce0",
+ "title": "Confirmar a los expositores del festival",
+ "module": null,
+ "detail": "Faltan 6 de los 30 expositores por confirmar su lugar.",
+ "status": "OPEN",
+ "dueAt": "2026-12-11T18:00:00.000Z",
+ "seenAt": "2026-12-04T18:00:00.000Z",
+ "submittedAt": null,
+ "completionNote": null,
+ "approvedById": null,
+ "approvedAt": null,
+ "rejectedById": null,
+ "rejectedAt": null,
+ "rejectionNote": null,
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "assignee": {
+  "id": "c56ea4d06e6e4b57237532cd4",
+  "fullName": "Lucía Méndez Arriaga",
+  "email": "lucia@arta.demo"
+ },
+ "coAssignees": [],
+ "createdBy": {
+  "id": "cff66a001f339cdbbe0796ce0",
+  "fullName": "Daniela Reyes Montes"
+ },
+ "approvedBy": null,
+ "rejectedBy": null,
+ "event": {
+  "id": "c72e8945a29563ab6a5da1ece",
+  "name": "Festival Sabores del Valle",
+  "entity": "ARTA",
+  "status": "ACTIVE"
+ },
+ "evidences": [],
+ "activities": [
+  {
+   "id": "c5e6f708192aaa00000001",
+   "taskId": "c5e6f708192a3b4c5d6e7f809",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "created",
+   "detail": "Confirmar a los expositores del festival",
+   "metaJson": {
+    "eventId": "c72e8945a29563ab6a5da1ece",
+    "assigneeId": "c56ea4d06e6e4b57237532cd4",
+    "assigneeIds": [
+     "c56ea4d06e6e4b57237532cd4"
+    ]
+   },
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  },
+  {
+   "id": "c5e6f708192aaa00000002",
+   "taskId": "c5e6f708192a3b4c5d6e7f809",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "assigned",
+   "detail": "Lucía Méndez Arriaga",
+   "metaJson": null,
+   "createdAt": "2026-12-02T16:01:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  }
+ ],
+ "assigneeIds": [
+  "c56ea4d06e6e4b57237532cd4"
+ ],
+ "assignees": [
+  {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga",
+   "email": "lucia@arta.demo"
+  }
+ ]
+}

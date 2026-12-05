@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 
 /// Capturas de la ficha de App Store con el simulador de iPhone (6.9").
@@ -8,16 +9,20 @@ import XCTest
 /// `simctl status_bar` desde `.github/workflows/ios-screenshots.yml`.
 ///
 /// Recorrido y nombres de los adjuntos (`NN-nombre`, lifetime `.keepAlways`):
-///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  07-avisos  08-todo  09-perfil
-/// Las capturas de tienda son de Arta (tema claro). Después, para revisar el tema oscuro, el
-/// chip de Inicio cambia a Auditorio (la cuenta demo es híbrida) y se adjuntan capturas de
-/// revisión `auditorio-*` (sin prefijo `NN-`: van a `debug/` del artefacto de logs, no a la tienda).
-/// («06-eventos» es el hub del primer evento de la semana que lista Inicio: la app no
-/// tiene lista nativa de eventos en la navegación).
+///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  06b-evento-detalle  07-avisos
+///   08-todo  09-perfil  10-perfil-otro
+/// Ronda 6 (05-12-2026): «05-aprobaciones» son los Avisos en «Por atender» (con Autorizar, Aprobar y Pagar), no Inicio otra
+/// vez; «06-eventos» es la pestaña Eventos con sus pósters (con Eventos encendida en la barra) y «06b-evento-detalle» el
+/// detalle abierto desde esa lista. Cada captura espera un elemento propio de su pantalla: si no aparece, no se numera como
+/// de tienda (queda `dbg-NN-…-no-coincide`) y al final se prueba que ningún par de capturas tenga el mismo contenido.
+/// El reloj y la zona de la demo son fijos (sáb 5 dic 2026, 09:41, America/Mexico_City): ya no hace falta fijar `TZ`.
+/// Las capturas de tienda son de Arta (tema claro). Después, para revisar el tema oscuro, Todo → Productora cambia a
+/// Auditorio (la cuenta demo es híbrida) y se adjuntan capturas de revisión `auditorio-*` (sin prefijo `NN-`: van a
+/// `debug/` del artefacto de logs, no a la tienda).
 /// Para revisar cortes también se adjuntan (a `debug/`, nunca a la tienda): `arta-*` (detalle
 /// de tarea, hojas, finales de pantalla contra la barra de pestañas, Más, info del canal),
-/// `auditorio-*`, `xxl-*` (relanzando con letra grande, Dynamic Type XXL) y `login-*`
-/// (relanzando sin modo demo).
+/// `auditorio-*`, `xxl-*` (relanzando con letra grande, Dynamic Type XXL), `ax2-*` y `ax3-*` (tamaños de accesibilidad
+/// AX2 y AX3) y `login-*` (relanzando sin modo demo).
 ///
 /// Identificadores que pone la app:
 ///   tab-inicio  tab-eventos  tab-tareas  tab-chats  tab-mas         (HomeView, pestañas)
@@ -27,7 +32,7 @@ import XCTest
 ///   inicio-greeting                                                 (InicioMosaico)
 ///   task-row-<id>  tasks-filter-<filtro>                            (TasksView)
 ///   approval-order-<id>                                             (ApprovalsView)
-///   inicio-entity-chip  entity-notice                               (ActiveEntity)
+///   more-entity-picker  entity-notice                               (MoreView, ActiveEntity)
 ///   notice-filter-<filtro>  notice-row-<id>  notice-prefs           (NotificationsView)
 ///   event-module-<clave>                                            (EventDetailView)
 ///   location-accept  location-later  location-privacy               (LocationConsentSheet)
@@ -56,6 +61,8 @@ final class StoreScreenshotsUITests: XCTestCase {
     private var capturadas: [String] = []
     private var omitidas: [String] = []
     private var revisiones: [String] = []
+    /// Huella (SHA-256 del PNG) de cada captura de tienda, para detectar dos capturas iguales.
+    private var huellas: [String: String] = [:]
 
     /// Botones que aceptan una alerta del sistema (no se espera ninguna: el demo no pide permisos).
     private static let botonesPermitir = [
@@ -103,21 +110,9 @@ final class StoreScreenshotsUITests: XCTestCase {
         ]
         // Equivale a `-ArtaDemo YES`.
         app.launchEnvironment["ARTA_DEMO"] = "1"
-        // Las capturas se ven de día aunque el flujo corra de noche (revisión 05-12-2026: a las 23:00 «vence hoy 23:00»
-        // salía ya vencido y el saludo decía «Buenas noches»). El demo mueve sus fechas a «ahora», así que basta una zona
-        // donde sean cerca de la 1 de la tarde.
-        app.launchEnvironment["TZ"] = Self.zonaDeMediodia()
+        // Ronda 6: nada de `TZ`. El demo congela su reloj en sáb 5 dic 2026, 09:41 (America/Mexico_City) y la app fija esa
+        // zona al arrancar, así que las capturas dicen lo mismo a cualquier hora y en cualquier zona del runner.
         app.launch()
-    }
-
-    /// `Etc/GMT±N` (signo al revés, por convención POSIX) donde ahora son entre las 12 y las 14.
-    static func zonaDeMediodia() -> String {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC") ?? .current
-        var offset = 13 - utc.component(.hour, from: Date())
-        if offset > 14 { offset -= 24 }
-        if offset < -12 { offset += 24 }
-        return offset >= 0 ? "Etc/GMT-\(offset)" : "Etc/GMT+\(-offset)"
     }
 
     // MARK: - Test
@@ -143,7 +138,7 @@ final class StoreScreenshotsUITests: XCTestCase {
         // 1. Inicio: el mosaico de tinta con el show que sigue, «Te toca a ti» y lo comprometido (como la web).
         _ = buscar([porId("inicio-greeting"), porId("inicio-approvals-card"), app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(1.5)
-        capturar(1, "inicio")
+        capturar(1, "inicio", llegada: { self.porId("inicio-greeting").exists || self.porId("inicio-approvals-card").exists })
         adjuntarJerarquia("dbg-inicio")
 
         // 2 y 3. Chats y el canal del evento.
@@ -152,7 +147,7 @@ final class StoreScreenshotsUITests: XCTestCase {
                 omitir("chats: la lista no mostró conversaciones a tiempo")
             }
             pausa(1.0)
-            capturar(2, "chats")
+            capturar(2, "chats", llegada: { self.porId("chat-chip-all").exists })
             adjuntarJerarquia("dbg-chats")
 
             let tituloChats = tituloActual()
@@ -163,10 +158,10 @@ final class StoreScreenshotsUITests: XCTestCase {
                 porPrefijo("chat-row-"),
                 app.cells.firstMatch
             ]
-            if abrir(canalDelEvento, desde: tituloChats) {
+            if abrir(canalDelEvento, desde: tituloChats, llegada: { !self.porId("chat-chip-all").exists }) {
                 // Mensajes cargados: la conversación ya no muestra indicador.
                 pausa(1.5)
-                capturar(3, "chat-evento")
+                capturar(3, "chat-evento", llegada: { !self.porId("chat-chip-all").exists })
                 volver(a: tituloChats, pestana: .chats)
             } else {
                 omitir("chat-evento: no se pudo abrir el canal del evento ni otro canal")
@@ -178,58 +173,56 @@ final class StoreScreenshotsUITests: XCTestCase {
 
         // 4. Tareas.
         if irAPestana(.tareas) {
+            _ = buscar([porPrefijo("task-row-")], timeout: 10)
             pausa(1.5)
-            capturar(4, "tareas")
+            capturar(4, "tareas", llegada: { self.porPrefijo("task-row-").exists })
         } else {
             omitir("tareas: no se encontró la pestaña")
         }
 
-        // 5 y 6. Desde Inicio: Aprobaciones y el hub del evento.
-        if irAPestana(.inicio) {
-            asegurarRaiz(.inicio, titulo: "Inicio")
-            let aprobaciones = [
-                porId("inicio-approvals"),
-                porId("inicio-approvals-card"),
-                app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Aprobaciones")).firstMatch
-            ]
-            if abrir(aprobaciones, desde: "Inicio") {
-                pausa(1.5)
-                capturar(5, "aprobaciones")
-                volver(a: "Inicio", pestana: .inicio)
-            } else {
-                omitir("aprobaciones: no se encontró el acceso en Inicio")
-                adjuntarJerarquia("dbg-sin-aprobaciones")
-            }
-
-            asegurarRaiz(.inicio, titulo: "Inicio")
-            if abrir([porPrefijo("inicio-event-")], desde: "Inicio") {
-                pausa(1.5)
-                capturar(6, "eventos")
-                volver(a: "Inicio", pestana: .inicio)
-            } else {
-                omitir("eventos: Inicio no listó ningún evento de la semana")
-                adjuntarJerarquia("dbg-sin-eventos")
-            }
+        // 5. Avisos en «Por atender»: lo que te toca decidir, con Autorizar, Aprobar y Pagar (ronda 6: antes era Inicio otra vez).
+        if irAPestana(.avisos), buscar([porId("notice-filter-action")], timeout: 10) != nil {
+            tocarSiExiste([porId("notice-filter-action")], timeout: 4)
+            _ = buscar([porPrefijo("notice-row-")], timeout: 8)
+            pausa(1.0)
+            capturar(5, "aprobaciones", llegada: { self.porPrefijo("notice-row-").exists && self.porId("notice-filter-action").exists })
+            // 7. Los mismos Avisos, en «Todos».
+            tocarSiExiste([porId("notice-filter-all")], timeout: 4)
+            _ = buscar([porPrefijo("notice-row-")], timeout: 8)
+            pausa(1.0)
+            capturar(7, "avisos", llegada: { self.porPrefijo("notice-row-").exists && self.porId("notice-filter-all").exists })
         } else {
-            omitir("aprobaciones / eventos: no se encontró la pestaña Inicio")
+            omitir("aprobaciones / avisos: no se pudo abrir Avisos desde Inicio")
+            adjuntarJerarquia("dbg-sin-avisos")
         }
 
-        // 7. Avisos.
-        if irAPestana(.avisos) {
-            _ = buscar([app.cells.firstMatch, app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "anticipo")).firstMatch], timeout: 10)
-            pausa(1.0)
-            capturar(7, "avisos")
+        // 6 y 6b. Eventos: la pestaña con sus pósters y, desde esa lista, el detalle del primer evento.
+        if irAPestana(.eventos) {
+            _ = buscar([porPrefijo("events-row-")], timeout: 15)
+            pausa(2.0)
+            capturar(6, "eventos", llegada: { self.porPrefijo("events-row-").exists })
+            adjuntarJerarquia("dbg-eventos")
+            let tituloEventos = tituloActual()
+            if abrir([porPrefijo("events-row-")], desde: tituloEventos, llegada: { self.porId("event-module-overview").exists }) {
+                pausa(1.5)
+                capturar(6, "evento-detalle", sufijo: "b", llegada: { self.porId("event-module-overview").exists })
+                volver(a: tituloEventos, pestana: .eventos)
+            } else {
+                omitir("evento-detalle: no se abrió el primer evento de la lista de Eventos")
+                adjuntarJerarquia("dbg-sin-evento-detalle")
+            }
         } else {
-            omitir("avisos: no se encontró la pestaña")
+            omitir("eventos: no se encontró la pestaña Eventos")
         }
 
         // 8 y 9. «Todo» (cada módulo a un toque, con su color) y el perfil propio (04-12-2026).
         if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
             pausa(1.5)
-            capturar(8, "todo")
+            capturar(8, "todo", llegada: { self.porId("more-profile").exists })
             if tocarSiExiste([porId("more-profile")], timeout: 6) {
+                _ = buscar([porId("profile-back")], timeout: 10)
                 pausa(2.0)
-                capturar(9, "perfil")
+                capturar(9, "perfil", llegada: { self.porId("profile-back").exists })
                 volver(a: "Todo", pestana: .mas)
             } else {
                 omitir("perfil: no se encontró el acceso en Todo")
@@ -242,28 +235,45 @@ final class StoreScreenshotsUITests: XCTestCase {
         app.terminate()
         app.launchEnvironment["ARTA_DEMO_OPEN"] = "/perfil/c56ea4d06e6e4b57237532cd4"
         app.launch()
-        pausa(6.0)
-        capturar(10, "perfil-otro")
+        _ = buscar([porId("profile-back")], timeout: 40)
+        pausa(5.0)
+        capturar(10, "perfil-otro", llegada: { self.porId("profile-back").exists })
         app.launchEnvironment["ARTA_DEMO_OPEN"] = nil
         app.terminate()
         app.launch()
         _ = buscar(elementosDePestana(.inicio), timeout: 40)
         pausa(2.0)
 
-        // 10. Más pantallas de Arta para revisar cortes (no son capturas de tienda: van a debug/).
+        // Más pantallas de Arta para revisar cortes (no son capturas de tienda: van a debug/).
         recorrerArtaExtra()
 
-        // 9. Tema oscuro: Auditorio (revisión visual, no son capturas de tienda).
+        // Tema oscuro: Auditorio (revisión visual, no son capturas de tienda).
         recorrerAuditorio()
 
+        comprobarCapturasDistintas()
         adjuntarResumen()
         XCTAssertFalse(capturadas.isEmpty, "No se pudo hacer ni una sola captura")
 
-        // 10. Relanzando la app: letra grande (Dynamic Type XXL), la hoja de ubicación y la pantalla de entrada.
-        recorrerLetraGrande()
+        // Relanzando la app: letra grande (XXL y tamaños de accesibilidad), la hoja de ubicación y la pantalla de entrada.
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryXXL", prefijo: "xxl", completo: true)
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityL", prefijo: "ax2", completo: true)
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXL", prefijo: "ax3", completo: false)
         capturarHojaDeUbicacion()
         capturarLogin()
         adjuntarResumen()
+    }
+
+    /// Ningún par de capturas de tienda puede tener el mismo contenido (ronda 6: `05-aprobaciones` salió byte a byte igual a
+    /// `01-inicio`). Un duplicado casi siempre es una navegación que no ocurrió.
+    private func comprobarCapturasDistintas() {
+        var porHash: [String: [String]] = [:]
+        for (etiqueta, huella) in huellas { porHash[huella, default: []].append(etiqueta) }
+        let repetidas = porHash.values.filter { $0.count > 1 }
+        for grupo in repetidas {
+            let nombres = grupo.sorted().joined(separator: " = ")
+            omitir("CAPTURAS IDÉNTICAS: \(nombres)")
+            XCTFail("Capturas idénticas: \(nombres)")
+        }
     }
 
     private func adjuntarResumen() {
@@ -309,7 +319,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             // El final de Inicio contra la barra de pestañas.
             deslizarArriba(4)
             revisar("arta-11-inicio-abajo")
-            subirAlInicio(porId("inicio-entity-chip"))
+            subirAlInicio(porId("inicio-greeting"))
 
             // Hoja de nueva tarea.
             if tocarSiExiste([porId("inicio-new-task")], timeout: 6) {
@@ -320,7 +330,7 @@ final class StoreScreenshotsUITests: XCTestCase {
 
             // Aprobaciones y el detalle de la orden de compra.
             asegurarRaiz(.inicio, titulo: "Inicio")
-            if abrir([porId("inicio-approvals"), porId("inicio-approvals-card")], desde: "Inicio") {
+            if abrir([porId("inicio-approvals"), porId("inicio-approvals-card")], desde: "Inicio", llegada: { self.porPrefijo("approval-order-").exists }) {
                 pausa(1.2)
                 if tocarSiExiste([porPrefijo("approval-order-")], timeout: 6) {
                     pausa(1.8)
@@ -334,7 +344,7 @@ final class StoreScreenshotsUITests: XCTestCase {
 
             // Evento: el final de la ficha y su pestaña de tareas.
             asegurarRaiz(.inicio, titulo: "Inicio")
-            if abrir([porPrefijo("inicio-event-")], desde: "Inicio") {
+            if abrir([porPrefijo("inicio-event-")], desde: "Inicio", llegada: { self.porId("event-module-overview").exists }) {
                 pausa(1.5)
                 subirFilaDeModulos()
                 revisar("arta-24-evento-arriba")
@@ -402,36 +412,52 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     // MARK: - Letra grande y entrada (relanzan la app)
 
-    /// Dynamic Type XXL: lo que antes se cortaba con «…» debe acomodarse en más renglones.
-    private func recorrerLetraGrande() {
+    /// Dynamic Type: lo que antes se cortaba con «…» debe acomodarse en más renglones y todo el cuerpo debe crecer, no solo
+    /// el título (ronda 6). `categoria` es el nombre de UIKit (`UICTContentSizeCategoryXXL`, `…AccessibilityL`, `…AccessibilityXL`)
+    /// y `prefijo` el de las capturas de revisión (`xxl-`, `ax2-`, `ax3-`). Con `completo` también Tareas, Chat y Avisos.
+    private func recorrerLetraGrande(categoria: String, prefijo: String, completo: Bool) {
         app.terminate()
         app.launchArguments = [
             "-ArtaDemo", "YES",
             "-AppleLanguages", "(es-MX)",
             "-AppleLocale", "es_MX",
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"
+            "-UIPreferredContentSizeCategoryName", categoria
         ]
         app.launch()
         guard buscar(elementosDePestana(.inicio), timeout: 40) != nil else {
-            omitir("letra grande: la app no llegó a las pestañas")
+            omitir("letra grande \(prefijo): la app no llegó a las pestañas")
             return
         }
         _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
         pausa(1.5)
-        revisar("xxl-01-inicio")
+        revisar("\(prefijo)-01-inicio")
         deslizarArriba(3)
-        revisar("xxl-02-inicio-medio")
+        revisar("\(prefijo)-02-inicio-medio")
+        guard completo else { return }
         if irAPestana(.tareas) {
             pausa(1.5)
-            revisar("xxl-03-tareas")
+            revisar("\(prefijo)-03-tareas")
         }
         if irAPestana(.chats) {
             pausa(1.2)
-            revisar("xxl-04-chats")
+            revisar("\(prefijo)-04-chats")
         }
-        if irAPestana(.avisos) {
+        // La campana vive en la raíz de Inicio: se sube hasta que se pueda tocar y se espera a que Avisos de verdad se vea
+        // (ronda 6: `xxl-05-avisos` salió con la lista de Chat porque el toque no navegó).
+        if irAPestana(.inicio) {
+            subirAlInicio(porId("tab-avisos"))
+            tocarSiExiste([porId("tab-avisos")], timeout: 6)
+            if buscar([porId("notice-filter-all"), porId("notice-filter-action")], timeout: 10) != nil {
+                pausa(1.2)
+                revisar("\(prefijo)-05-avisos")
+            } else {
+                omitir("letra grande \(prefijo): no se abrieron los Avisos")
+                adjuntarJerarquia("dbg-\(prefijo)-sin-avisos")
+            }
+        }
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
             pausa(1.2)
-            revisar("xxl-05-avisos")
+            revisar("\(prefijo)-06-todo")
         }
     }
 
@@ -490,7 +516,7 @@ final class StoreScreenshotsUITests: XCTestCase {
     private func capturarLogin() {
         app.terminate()
         app.launchArguments = ["-ArtaDemo", "NO", "-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"]
-        app.launchEnvironment = ["TZ": "America/Mexico_City"]
+        app.launchEnvironment = [:]
         app.launch()
         if let correo = buscar([porId("login-email")], timeout: 30) {
             pausa(1.0)
@@ -575,33 +601,37 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     // MARK: - Auditorio (tema oscuro)
 
+    /// Cambia de productora desde Todo → Productora (el chip de Inicio se quitó en la ronda 6). `true` si el menú existía.
+    private func cambiarProductora(a nombre: String) -> Bool {
+        guard tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6),
+              buscar([porId("more-entity-picker")], timeout: 8) != nil else { return false }
+        tocarSiExiste([porId("more-entity-picker")], timeout: 4)
+        pausa(0.6)
+        guard let opcion = buscar([app.buttons[nombre], app.menuItems[nombre]], timeout: 4) else {
+            adjuntarJerarquia("dbg-menu-productora")
+            return false
+        }
+        opcion.tap()
+        // El aviso «Ahora en Auditorio» dura 1,6 s.
+        pausa(0.5)
+        adjuntarCapturaDebug("auditorio-00-aviso")
+        pausa(1.5)
+        return true
+    }
+
     private func recorrerAuditorio() {
         guard irAPestana(.inicio) else {
             omitir("auditorio: no se encontró la pestaña Inicio")
             return
         }
         asegurarRaiz(.inicio, titulo: "Inicio")
-        let chip = porId("inicio-entity-chip")
-        guard buscar([chip], timeout: 8) != nil else {
-            omitir("auditorio: no apareció el chip de entidad en Inicio")
-            adjuntarJerarquia("dbg-sin-chip")
+        guard cambiarProductora(a: "Auditorio") else {
+            omitir("auditorio: Todo → Productora no ofreció el cambio")
+            adjuntarJerarquia("dbg-sin-cambio")
             return
         }
-        // Inicio quedó desplazado hacia abajo (aprobaciones, eventos): el chip está arriba.
-        subirAlInicio(chip)
-        if chip.isHittable {
-            chip.tap()
-        } else {
-            // Atajo de la app: doble toque en la pestaña Inicio.
-            // La barra de pestañas es propia desde el 05-12-2026: el botón se busca por identificador, no por `tabBars`.
-            porId(Pestana.inicio.id).doubleTap()
-        }
-        // El aviso «Ahora en Auditorio» dura 1,6 s.
-        pausa(0.5)
-        adjuntarCapturaDebug("auditorio-00-aviso")
-        guard esperarEntidad("Auditorio", chip: chip) else {
-            omitir("auditorio: el cambio de entidad no ocurrió")
-            adjuntarJerarquia("dbg-sin-cambio")
+        guard irAPestana(.inicio) else {
+            omitir("auditorio: no se volvió a Inicio tras el cambio")
             return
         }
         _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 20)
@@ -661,8 +691,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             asegurarRaiz(.inicio, titulo: "Inicio")
             deslizarArriba(4)
             revisar("auditorio-09-inicio-abajo")
-            subirAlInicio(chip)
-            if abrir([porId("inicio-approvals"), porId("inicio-approvals-card")], desde: "Inicio") {
+            subirAlInicio(porId("inicio-greeting"))
+            if abrir([porId("inicio-approvals"), porId("inicio-approvals-card")], desde: "Inicio", llegada: { self.porPrefijo("approval-order-").exists }) {
                 pausa(1.5)
                 revisar("auditorio-10-aprobaciones")
                 volver(a: "Inicio", pestana: .inicio)
@@ -670,14 +700,10 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
 
         // De regreso a Arta, como estaba.
-        if irAPestana(.inicio) {
-            asegurarRaiz(.inicio, titulo: "Inicio")
-            if buscar([chip], timeout: 6) != nil {
-                subirAlInicio(chip)
-                if chip.isHittable { chip.tap() }
-                pausa(2.0)
-            }
+        if !cambiarProductora(a: "ARTA") {
+            omitir("auditorio: no se pudo volver a ARTA desde Todo → Productora")
         }
+        _ = irAPestana(.inicio)
     }
 
     /// Desliza hacia abajo (el contenido sube) hasta que el elemento de arriba se pueda tocar.
@@ -690,24 +716,26 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
     }
 
-    /// El chip de Inicio dice la marca de la entidad activa («Auditorio Explanada»).
-    private func esperarEntidad(_ nombre: String, chip: XCUIElement) -> Bool {
-        let limite = Date().addingTimeInterval(10)
-        while Date() < limite {
-            if chip.exists && chip.label.contains(nombre) { return true }
-            pausa(0.4)
-        }
-        return false
-    }
-
     // MARK: - Captura
 
-    /// Captura de pantalla completa `NN-nombre`, adjunta al resultado.
-    private func capturar(_ numero: Int, _ nombre: String) {
+    /// Captura de pantalla completa `NN-nombre`, adjunta al resultado. `llegada` dice qué debe verse para que sea la
+    /// pantalla que promete el nombre (ronda 6): si no aparece en 8 s, la captura no se numera como de tienda y queda como
+    /// `dbg-NN-nombre-no-coincide` para poder mirarla.
+    private func capturar(_ numero: Int, _ nombre: String, sufijo: String = "", llegada: (() -> Bool)? = nil) {
         despejarAlertas()
         esperarSinCarga()
-        let prefijo = numero < 10 ? "0\(numero)" : "\(numero)"
+        let prefijo = (numero < 10 ? "0\(numero)" : "\(numero)") + sufijo
         let etiqueta = "\(prefijo)-\(nombre)"
+        if let llegada {
+            let limite = Date().addingTimeInterval(8)
+            while !llegada() && Date() < limite { pausa(0.3) }
+            if !llegada() {
+                omitir("\(etiqueta): no se vio lo propio de la pantalla; la captura queda en debug como no-coincide")
+                adjuntarJerarquia("dbg-\(etiqueta)")
+                adjuntarCapturaDebug("dbg-\(etiqueta)-no-coincide")
+                return
+            }
+        }
         let pantalla = XCUIScreen.main.screenshot()
 
         let adjunto = XCTAttachment(screenshot: pantalla)
@@ -715,6 +743,8 @@ final class StoreScreenshotsUITests: XCTestCase {
         adjunto.lifetime = .keepAlways
         add(adjunto)
         guardarEnDisco(pantalla, etiqueta)
+        let huella = SHA256.hash(data: pantalla.pngRepresentation).map { String(format: "%02x", $0) }.joined()
+        huellas[etiqueta] = huella
         capturadas.append(etiqueta)
     }
 
@@ -800,12 +830,18 @@ final class StoreScreenshotsUITests: XCTestCase {
         pausa(0.8)
     }
 
-    /// Toca el primer candidato que exista y devuelve `true` solo si la pantalla cambió.
-    private func abrir(_ candidatos: [XCUIElement], desde titulo: String) -> Bool {
+    /// Toca el primer candidato que exista y devuelve `true` solo si la pantalla cambió. Sin barra de navegación (muchas
+    /// pantallas la ocultan) el título no sirve: `llegada` dice qué debe verse en la pantalla nueva (ronda 6: antes un
+    /// título vacío antes y después daba por buena una navegación que no ocurrió).
+    private func abrir(_ candidatos: [XCUIElement], desde titulo: String, llegada: (() -> Bool)? = nil) -> Bool {
         guard tocarSiExiste(candidatos, timeout: 10) else { return false }
         let limite = Date().addingTimeInterval(6)
         while Date() < limite {
-            if tituloActual() != titulo { return true }
+            if let llegada {
+                if llegada() { return true }
+            } else if tituloActual() != titulo {
+                return true
+            }
             pausa(0.3)
         }
         return false
@@ -815,13 +851,14 @@ final class StoreScreenshotsUITests: XCTestCase {
     /// o, al final, tocar otra vez la pestaña (la app vuelve a la raíz).
     private func volver(a tituloRaiz: String, pestana: Pestana) {
         for intento in 0..<4 {
-            if tituloActual() == tituloRaiz { return }
+            if tituloActual() == tituloRaiz && !porId("profile-back").exists { return }
             despejarAlertas()
             switch intento {
             case 0, 2:
-                // El «atrás» del sistema; si no se reconoce, el primer botón de la barra.
+                // El «atrás» del sistema; si no se reconoce, el primer botón de la barra. El perfil trae el suyo (círculo de 44 pt).
                 let barra = app.navigationBars.firstMatch
                 let candidatos = [
+                    porId("profile-back"),
                     barra.buttons.matching(identifier: "BackButton").firstMatch,
                     barra.buttons.matching(NSPredicate(format: "label == %@", tituloRaiz)).firstMatch,
                     barra.buttons.firstMatch

@@ -190,7 +190,7 @@ final class ChatListModel: ObservableObject {
 
     // MARK: No molestar
 
-    var dndActive: Bool { (dndUntil ?? .distantPast) > Date() }
+    var dndActive: Bool { (dndUntil ?? .distantPast) > artaNow() }
 
     func loadPrefs() async {
         guard let prefs = try? await ApiClient.shared.chatPrefs() else { return }
@@ -212,8 +212,8 @@ final class ChatListModel: ObservableObject {
     }
 
     static func tomorrowMorning() -> Date {
-        let cal = Calendar.current
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: Date()) ?? Date().addingTimeInterval(86_400)
+        let cal = ArtaClock.calendar
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: artaNow()) ?? artaNow().addingTimeInterval(86_400)
         return cal.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow) ?? tomorrow
     }
 }
@@ -301,8 +301,8 @@ struct ChatListView: View {
                     if model.dndActive {
                         Button { model.setDnd(nil) } label: { Label("Desactivar", systemImage: "bell") }
                     }
-                    Button("1 hora") { model.setDnd(Date().addingTimeInterval(3_600)) }
-                    Button("8 horas") { model.setDnd(Date().addingTimeInterval(8 * 3_600)) }
+                    Button("1 hora") { model.setDnd(artaNow().addingTimeInterval(3_600)) }
+                    Button("8 horas") { model.setDnd(artaNow().addingTimeInterval(8 * 3_600)) }
                     Button("Hasta mañana a las 8:00") { model.setDnd(ChatListModel.tomorrowMorning()) }
                 }
             } label: {
@@ -472,8 +472,8 @@ struct ChatListView: View {
 
     private var dndText: String {
         guard let until = model.dndUntil else { return "No molestar activado" }
-        let sameDay = Calendar.current.isDateInToday(until)
-        return "No molestar hasta " + until.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened)
+        let sameDay = ArtaClock.isToday(until)
+        return "No molestar hasta " + ArtaClock.stamp(until, omitDay: sameDay)
     }
 
     // MARK: Búsqueda
@@ -573,7 +573,7 @@ private struct ChannelRow: View {
                 }
                 HStack(alignment: .top, spacing: 8) {
                     preview
-                        .font(.system(size: 14))
+                        .font(.arta(14, .regular))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -583,7 +583,7 @@ private struct ChannelRow: View {
                     }
                     if channel.unread > 0 {
                         Text(channel.unread > 99 ? "99+" : "\(channel.unread)")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.arta(12, .bold))
                             .monospacedDigit()
                             .foregroundStyle(channel.isMuted ? Color.white : module.onFill)
                             .padding(.horizontal, 6)

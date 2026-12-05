@@ -348,7 +348,7 @@ struct ChannelInfoView: View {
 
     private func muteLabel(_ ch: ChannelDetail) -> String {
         guard let until = parseDate(ch.mutedUntil) else { return "Silenciado" }
-        return "Silenciado hasta " + until.formatted(date: .abbreviated, time: .shortened)
+        return "Silenciado hasta " + ArtaClock.stamp(until)
     }
 
     private var pinsSection: some View {

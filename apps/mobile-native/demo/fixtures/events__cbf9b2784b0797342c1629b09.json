@@ -7,8 +7,8 @@
  "promoter": "Promotora Angelópolis",
  "venue": "Foro Jardín Quetzal",
  "city": "San Andrés Cholula, Puebla",
- "startsAt": "2026-10-10T02:30:00.000Z",
- "endsAt": "2026-10-10T05:30:00.000Z",
+ "startsAt": "2026-12-10T02:30:00.000Z",
+ "endsAt": "2026-12-10T05:30:00.000Z",
  "status": "ACTIVE",
  "campaignType": "NONE",
  "notes": "Prueba de sonido a las 16:00. Acceso de proveedores por la calle lateral.",
@@ -16,13 +16,102 @@
  "schedule": "20:30 a 23:30",
  "functions": 1,
  "createdById": "c56ea4d06e6e4b57237532cd4",
- "createdAt": "2026-10-02T01:08:40.463Z",
- "updatedAt": "2026-10-05T01:08:41.851Z",
+ "createdAt": "2026-12-01T16:00:00.000Z",
+ "updatedAt": "2026-12-05T14:12:00.000Z",
  "createdBy": {
   "id": "c56ea4d06e6e4b57237532cd4",
   "fullName": "Lucía Méndez Arriaga"
  },
- "checklists": [],
+ "checklists": [
+  {
+   "id": "c6e1a2b3c4d5e6f708192a3b4",
+   "title": "Ficha técnica",
+   "progressPct": 100,
+   "status": "SEALED",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-02T00:00:00.000Z"
+  },
+  {
+   "id": "c7f2b3c4d5e6f708192a3b4c5",
+   "title": "Rider técnico",
+   "progressPct": 100,
+   "status": "APPROVED",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-04T00:00:00.000Z"
+  },
+  {
+   "id": "c8a3c4d5e6f708192a3b4c5d6",
+   "title": "Plan de producción",
+   "progressPct": 100,
+   "status": "APPROVED",
+   "owner": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "dueAt": "2026-12-04T00:00:00.000Z"
+  },
+  {
+   "id": "c9b4d5e6f708192a3b4c5d6e7",
+   "title": "Seguridad",
+   "progressPct": 15,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-07T00:00:00.000Z"
+  },
+  {
+   "id": "c0c5e6f708192a3b4c5d6e7f8",
+   "title": "Protección civil",
+   "progressPct": 30,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "dueAt": "2026-12-08T00:00:00.000Z"
+  },
+  {
+   "id": "c1d6f708192a3b4c5d6e7f809",
+   "title": "Logística y montaje",
+   "progressPct": 45,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-08T18:00:00.000Z"
+  },
+  {
+   "id": "c2e7081920a3b4c5d6e7f8091",
+   "title": "Hospedaje y transporte",
+   "progressPct": 35,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna"
+   },
+   "dueAt": "2026-12-08T00:00:00.000Z"
+  },
+  {
+   "id": "c3f8192a3b4c5d6e7f809102a",
+   "title": "Comunicación y prensa",
+   "progressPct": 20,
+   "status": "DRAFT",
+   "owner": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "dueAt": "2026-12-09T00:00:00.000Z"
+  }
+ ],
  "purchaseOrders": [
   {
    "id": "c19814ce6acbddb0c891d376a",
@@ -40,8 +129,18 @@
    "authorizedById": null,
    "authorizedAt": null,
    "paidAt": null,
-   "createdAt": "2026-10-04T20:08:40.463Z",
-   "updatedAt": "2026-10-05T01:08:41.916Z",
+   "createdAt": "2026-12-05T14:10:00.000Z",
+   "updatedAt": "2026-12-05T14:12:00.000Z",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "createdBy": {
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "authorizedBy": null,
    "lines": [
     {
      "id": "c30316c2cb826fc7888c3989c",
@@ -68,11 +167,7 @@
      "total": "5000"
     }
    ],
-   "proofs": [],
-   "createdBy": {
-    "fullName": "Mateo Ríos Calderón"
-   },
-   "authorizedBy": null
+   "proofs": []
   }
  ],
  "financeRuns": [
@@ -94,217 +189,13 @@
    "sealedById": null,
    "sealedAt": null,
    "reopenReason": null,
-   "createdAt": "2026-10-05T01:08:41.865Z",
-   "updatedAt": "2026-10-05T01:08:41.865Z"
+   "createdAt": "2026-12-05T15:41:01.402Z",
+   "updatedAt": "2026-12-05T15:41:01.402Z"
   }
  ],
  "campaign": null,
  "ticketingSetups": [],
  "tasks": [
-  {
-   "id": "c40c99ec13d86f7ea7b453962",
-   "eventId": "cbf9b2784b0797342c1629b09",
-   "organizationId": "org_arta_store_review",
-   "assigneeId": "c7c0ae50aaa46fda9060d0947",
-   "createdById": "cff66a001f339cdbbe0796ce0",
-   "title": "Reservar hospedaje para el trío",
-   "module": null,
-   "detail": "Cuatro habitaciones, dos noches, cerca del recinto.",
-   "status": "DONE",
-   "dueAt": "2026-10-04T00:00:00.000Z",
-   "seenAt": "2026-10-02T01:08:40.463Z",
-   "submittedAt": "2026-10-03T23:08:40.463Z",
-   "completionNote": "Reservadas 4 habitaciones en el hotel sede.",
-   "approvedById": "cff66a001f339cdbbe0796ce0",
-   "approvedAt": "2026-10-04T01:08:40.463Z",
-   "rejectedById": null,
-   "rejectedAt": null,
-   "rejectionNote": null,
-   "createdAt": "2026-10-02T01:08:40.463Z",
-   "updatedAt": "2026-10-05T01:08:42.061Z",
-   "assignee": {
-    "id": "c7c0ae50aaa46fda9060d0947",
-    "fullName": "Mateo Ríos Calderón"
-   },
-   "coAssignees": [],
-   "createdBy": {
-    "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
-   },
-   "approvedBy": {
-    "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
-   },
-   "rejectedBy": null,
-   "evidences": [],
-   "activities": [
-    {
-     "id": "c45f731f40a980ec59e8c7bbc",
-     "taskId": "c40c99ec13d86f7ea7b453962",
-     "actorId": "cff66a001f339cdbbe0796ce0",
-     "action": "created",
-     "detail": "Reservar hospedaje para el trío",
-     "metaJson": {
-      "eventId": "cbf9b2784b0797342c1629b09",
-      "assigneeId": "c7c0ae50aaa46fda9060d0947",
-      "assigneeIds": [
-       "c7c0ae50aaa46fda9060d0947"
-      ]
-     },
-     "createdAt": "2026-10-02T01:08:40.463Z",
-     "actor": {
-      "id": "cff66a001f339cdbbe0796ce0",
-      "fullName": "Demo Revisor"
-     }
-    },
-    {
-     "id": "c876489acfb53929b23a1a73b",
-     "taskId": "c40c99ec13d86f7ea7b453962",
-     "actorId": "cff66a001f339cdbbe0796ce0",
-     "action": "assigned",
-     "detail": "Mateo Ríos Calderón",
-     "metaJson": null,
-     "createdAt": "2026-10-02T01:08:41.463Z",
-     "actor": {
-      "id": "cff66a001f339cdbbe0796ce0",
-      "fullName": "Demo Revisor"
-     }
-    },
-    {
-     "id": "c0c8b60fbde7e34d9854e6d88",
-     "taskId": "c40c99ec13d86f7ea7b453962",
-     "actorId": "c7c0ae50aaa46fda9060d0947",
-     "action": "submitted",
-     "detail": "Reservadas 4 habitaciones en el hotel sede.",
-     "metaJson": {
-      "status": "PENDING_APPROVAL",
-      "evidenceCount": 0
-     },
-     "createdAt": "2026-10-03T23:08:40.463Z",
-     "actor": {
-      "id": "c7c0ae50aaa46fda9060d0947",
-      "fullName": "Mateo Ríos Calderón"
-     }
-    },
-    {
-     "id": "c3db5a18dae21b1cd8e617770",
-     "taskId": "c40c99ec13d86f7ea7b453962",
-     "actorId": "cff66a001f339cdbbe0796ce0",
-     "action": "approved",
-     "detail": null,
-     "metaJson": {
-      "status": "DONE"
-     },
-     "createdAt": "2026-10-04T01:08:40.463Z",
-     "actor": {
-      "id": "cff66a001f339cdbbe0796ce0",
-      "fullName": "Demo Revisor"
-     }
-    }
-   ],
-   "assigneeIds": [
-    "c7c0ae50aaa46fda9060d0947"
-   ],
-   "assignees": [
-    {
-     "id": "c7c0ae50aaa46fda9060d0947",
-     "fullName": "Mateo Ríos Calderón"
-    }
-   ]
-  },
-  {
-   "id": "c3b2a1069f3d808b124c49e08",
-   "eventId": "cbf9b2784b0797342c1629b09",
-   "organizationId": "org_arta_store_review",
-   "assigneeId": "cff66a001f339cdbbe0796ce0",
-   "createdById": "c56ea4d06e6e4b57237532cd4",
-   "title": "Enviar el plano de escenario al recinto",
-   "module": null,
-   "detail": "El recinto necesita el plano con medidas y tomas de corriente antes del montaje.",
-   "status": "PENDING_APPROVAL",
-   "dueAt": "2026-10-05T18:00:00.000Z",
-   "seenAt": "2026-10-05T01:08:44.291Z",
-   "submittedAt": "2026-10-04T22:08:40.463Z",
-   "completionNote": "Plano revisado con el recinto; queda la versión final.",
-   "approvedById": null,
-   "approvedAt": null,
-   "rejectedById": null,
-   "rejectedAt": null,
-   "rejectionNote": null,
-   "createdAt": "2026-10-03T19:08:40.463Z",
-   "updatedAt": "2026-10-05T01:08:44.292Z",
-   "assignee": {
-    "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
-   },
-   "coAssignees": [],
-   "createdBy": {
-    "id": "c56ea4d06e6e4b57237532cd4",
-    "fullName": "Lucía Méndez Arriaga"
-   },
-   "approvedBy": null,
-   "rejectedBy": null,
-   "evidences": [],
-   "activities": [
-    {
-     "id": "ce4ae4b7c8301f7d56c4dce7c",
-     "taskId": "c3b2a1069f3d808b124c49e08",
-     "actorId": "c56ea4d06e6e4b57237532cd4",
-     "action": "created",
-     "detail": "Enviar el plano de escenario al recinto",
-     "metaJson": {
-      "eventId": "cbf9b2784b0797342c1629b09",
-      "assigneeId": "cff66a001f339cdbbe0796ce0",
-      "assigneeIds": [
-       "cff66a001f339cdbbe0796ce0"
-      ]
-     },
-     "createdAt": "2026-10-03T19:08:40.463Z",
-     "actor": {
-      "id": "c56ea4d06e6e4b57237532cd4",
-      "fullName": "Lucía Méndez Arriaga"
-     }
-    },
-    {
-     "id": "ccec458b58eb5d75cac6cf628",
-     "taskId": "c3b2a1069f3d808b124c49e08",
-     "actorId": "c56ea4d06e6e4b57237532cd4",
-     "action": "assigned",
-     "detail": "Demo Revisor",
-     "metaJson": null,
-     "createdAt": "2026-10-03T19:08:41.463Z",
-     "actor": {
-      "id": "c56ea4d06e6e4b57237532cd4",
-      "fullName": "Lucía Méndez Arriaga"
-     }
-    },
-    {
-     "id": "c305c27bd69ff3df6a7210bc7",
-     "taskId": "c3b2a1069f3d808b124c49e08",
-     "actorId": "cff66a001f339cdbbe0796ce0",
-     "action": "submitted",
-     "detail": "Plano revisado con el recinto; queda la versión final.",
-     "metaJson": {
-      "status": "PENDING_APPROVAL",
-      "evidenceCount": 0
-     },
-     "createdAt": "2026-10-04T22:08:40.463Z",
-     "actor": {
-      "id": "cff66a001f339cdbbe0796ce0",
-      "fullName": "Demo Revisor"
-     }
-    }
-   ],
-   "assigneeIds": [
-    "cff66a001f339cdbbe0796ce0"
-   ],
-   "assignees": [
-    {
-     "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
-    }
-   ]
-  },
   {
    "id": "cda29bbe09655a95f799bee13",
    "eventId": "cbf9b2784b0797342c1629b09",
@@ -315,8 +206,8 @@
    "module": null,
    "detail": "Pedir al manager la versión final del rider (audio y backline) y adjuntarla al evento.",
    "status": "OPEN",
-   "dueAt": "2026-10-05T05:00:00.000Z",
-   "seenAt": "2026-10-05T01:08:44.291Z",
+   "dueAt": "2026-12-06T05:00:00.000Z",
+   "seenAt": "2026-12-05T15:41:03.828Z",
    "submittedAt": null,
    "completionNote": null,
    "approvedById": null,
@@ -324,11 +215,12 @@
    "rejectedById": null,
    "rejectedAt": null,
    "rejectionNote": null,
-   "createdAt": "2026-10-04T23:03:40.463Z",
-   "updatedAt": "2026-10-05T01:08:44.292Z",
+   "createdAt": "2026-12-05T13:36:00.000Z",
+   "updatedAt": "2026-12-05T15:41:03.829Z",
    "assignee": {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
    },
    "coAssignees": [],
    "createdBy": {
@@ -337,6 +229,12 @@
    },
    "approvedBy": null,
    "rejectedBy": null,
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
    "evidences": [],
    "activities": [
     {
@@ -352,7 +250,7 @@
        "cff66a001f339cdbbe0796ce0"
       ]
      },
-     "createdAt": "2026-10-04T23:03:40.463Z",
+     "createdAt": "2026-12-05T13:36:00.000Z",
      "actor": {
       "id": "c56ea4d06e6e4b57237532cd4",
       "fullName": "Lucía Méndez Arriaga"
@@ -363,9 +261,9 @@
      "taskId": "cda29bbe09655a95f799bee13",
      "actorId": "c56ea4d06e6e4b57237532cd4",
      "action": "assigned",
-     "detail": "Demo Revisor",
+     "detail": "Daniela Reyes Montes",
      "metaJson": null,
-     "createdAt": "2026-10-04T23:03:41.463Z",
+     "createdAt": "2026-12-05T13:36:01.000Z",
      "actor": {
       "id": "c56ea4d06e6e4b57237532cd4",
       "fullName": "Lucía Méndez Arriaga"
@@ -378,12 +276,234 @@
    "assignees": [
     {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes",
+     "email": "daniela@arta.demo"
+    }
+   ]
+  },
+  {
+   "id": "c40c99ec13d86f7ea7b453962",
+   "eventId": "cbf9b2784b0797342c1629b09",
+   "organizationId": "org_arta_store_review",
+   "assigneeId": "c7c0ae50aaa46fda9060d0947",
+   "createdById": "cff66a001f339cdbbe0796ce0",
+   "title": "Confirmar el recinto y el acceso de proveedores",
+   "module": null,
+   "detail": "Horario de carga y descarga, y acceso de proveedores por la calle lateral.",
+   "status": "DONE",
+   "dueAt": "2026-12-04T00:00:00.000Z",
+   "seenAt": "2026-12-02T15:41:00.000Z",
+   "submittedAt": "2026-12-03T22:30:00.000Z",
+   "completionNote": "Recinto confirmado; los proveedores entran por la calle lateral.",
+   "approvedById": "cff66a001f339cdbbe0796ce0",
+   "approvedAt": "2026-12-03T23:00:00.000Z",
+   "rejectedById": null,
+   "rejectedAt": null,
+   "rejectionNote": null,
+   "createdAt": "2026-12-02T15:41:00.000Z",
+   "updatedAt": "2026-12-05T15:41:01.598Z",
+   "assignee": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón",
+    "email": "mateo@arta.demo"
+   },
+   "coAssignees": [],
+   "createdBy": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   },
+   "approvedBy": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   },
+   "rejectedBy": null,
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "evidences": [],
+   "activities": [
+    {
+     "id": "c45f731f40a980ec59e8c7bbc",
+     "taskId": "c40c99ec13d86f7ea7b453962",
+     "actorId": "cff66a001f339cdbbe0796ce0",
+     "action": "created",
+     "detail": "Confirmar el recinto y el acceso de proveedores",
+     "metaJson": {
+      "eventId": "cbf9b2784b0797342c1629b09",
+      "assigneeId": "c7c0ae50aaa46fda9060d0947",
+      "assigneeIds": [
+       "c7c0ae50aaa46fda9060d0947"
+      ]
+     },
+     "createdAt": "2026-12-02T15:41:00.000Z",
+     "actor": {
+      "id": "cff66a001f339cdbbe0796ce0",
+      "fullName": "Daniela Reyes Montes"
+     }
+    },
+    {
+     "id": "c876489acfb53929b23a1a73b",
+     "taskId": "c40c99ec13d86f7ea7b453962",
+     "actorId": "cff66a001f339cdbbe0796ce0",
+     "action": "assigned",
+     "detail": "Mateo Ríos Calderón",
+     "metaJson": null,
+     "createdAt": "2026-12-02T15:41:01.000Z",
+     "actor": {
+      "id": "cff66a001f339cdbbe0796ce0",
+      "fullName": "Daniela Reyes Montes"
+     }
+    },
+    {
+     "id": "c0c8b60fbde7e34d9854e6d88",
+     "taskId": "c40c99ec13d86f7ea7b453962",
+     "actorId": "c7c0ae50aaa46fda9060d0947",
+     "action": "submitted",
+     "detail": "Recinto confirmado; los proveedores entran por la calle lateral.",
+     "metaJson": {
+      "status": "PENDING_APPROVAL",
+      "evidenceCount": 0
+     },
+     "createdAt": "2026-12-04T13:41:00.000Z",
+     "actor": {
+      "id": "c7c0ae50aaa46fda9060d0947",
+      "fullName": "Mateo Ríos Calderón"
+     }
+    },
+    {
+     "id": "c3db5a18dae21b1cd8e617770",
+     "taskId": "c40c99ec13d86f7ea7b453962",
+     "actorId": "cff66a001f339cdbbe0796ce0",
+     "action": "approved",
+     "detail": null,
+     "metaJson": {
+      "status": "DONE"
+     },
+     "createdAt": "2026-12-04T15:41:00.000Z",
+     "actor": {
+      "id": "cff66a001f339cdbbe0796ce0",
+      "fullName": "Daniela Reyes Montes"
+     }
+    }
+   ],
+   "assigneeIds": [
+    "c7c0ae50aaa46fda9060d0947"
+   ],
+   "assignees": [
+    {
+     "id": "c7c0ae50aaa46fda9060d0947",
+     "fullName": "Mateo Ríos Calderón",
+     "email": "mateo@arta.demo"
+    }
+   ]
+  },
+  {
+   "id": "c3b2a1069f3d808b124c49e08",
+   "eventId": "cbf9b2784b0797342c1629b09",
+   "organizationId": "org_arta_store_review",
+   "assigneeId": "cff66a001f339cdbbe0796ce0",
+   "createdById": "c56ea4d06e6e4b57237532cd4",
+   "title": "Enviar el plano de escenario al recinto",
+   "module": null,
+   "detail": "El recinto necesita el plano con medidas y tomas de corriente antes del montaje.",
+   "status": "PENDING_APPROVAL",
+   "dueAt": "2026-12-06T18:00:00.000Z",
+   "seenAt": "2026-12-05T15:41:03.828Z",
+   "submittedAt": "2026-12-04T22:08:00.000Z",
+   "completionNote": "Plano revisado con el recinto; queda la versión final.",
+   "approvedById": null,
+   "approvedAt": null,
+   "rejectedById": null,
+   "rejectedAt": null,
+   "rejectionNote": null,
+   "createdAt": "2026-12-04T09:41:00.000Z",
+   "updatedAt": "2026-12-05T15:41:03.829Z",
+   "assignee": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
+   },
+   "coAssignees": [],
+   "createdBy": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "approvedBy": null,
+   "rejectedBy": null,
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "evidences": [],
+   "activities": [
+    {
+     "id": "ce4ae4b7c8301f7d56c4dce7c",
+     "taskId": "c3b2a1069f3d808b124c49e08",
+     "actorId": "c56ea4d06e6e4b57237532cd4",
+     "action": "created",
+     "detail": "Enviar el plano de escenario al recinto",
+     "metaJson": {
+      "eventId": "cbf9b2784b0797342c1629b09",
+      "assigneeId": "cff66a001f339cdbbe0796ce0",
+      "assigneeIds": [
+       "cff66a001f339cdbbe0796ce0"
+      ]
+     },
+     "createdAt": "2026-12-04T09:41:00.000Z",
+     "actor": {
+      "id": "c56ea4d06e6e4b57237532cd4",
+      "fullName": "Lucía Méndez Arriaga"
+     }
+    },
+    {
+     "id": "ccec458b58eb5d75cac6cf628",
+     "taskId": "c3b2a1069f3d808b124c49e08",
+     "actorId": "c56ea4d06e6e4b57237532cd4",
+     "action": "assigned",
+     "detail": "Daniela Reyes Montes",
+     "metaJson": null,
+     "createdAt": "2026-12-04T09:41:01.000Z",
+     "actor": {
+      "id": "c56ea4d06e6e4b57237532cd4",
+      "fullName": "Lucía Méndez Arriaga"
+     }
+    },
+    {
+     "id": "c305c27bd69ff3df6a7210bc7",
+     "taskId": "c3b2a1069f3d808b124c49e08",
+     "actorId": "cff66a001f339cdbbe0796ce0",
+     "action": "submitted",
+     "detail": "Plano revisado con el recinto; queda la versión final.",
+     "metaJson": {
+      "status": "PENDING_APPROVAL",
+      "evidenceCount": 0
+     },
+     "createdAt": "2026-12-05T12:41:00.000Z",
+     "actor": {
+      "id": "cff66a001f339cdbbe0796ce0",
+      "fullName": "Daniela Reyes Montes"
+     }
+    }
+   ],
+   "assigneeIds": [
+    "cff66a001f339cdbbe0796ce0"
+   ],
+   "assignees": [
+    {
+     "id": "cff66a001f339cdbbe0796ce0",
+     "fullName": "Daniela Reyes Montes",
+     "email": "daniela@arta.demo"
     }
    ]
   }
  ],
  "sponsors": [],
  "slots": [],
- "files": []
+ "files": [],
+ "posterUrl": "fixtures/posters/boleros.jpg"
 }

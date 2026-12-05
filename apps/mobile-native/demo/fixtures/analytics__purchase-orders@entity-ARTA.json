@@ -66,9 +66,9 @@
    "amount": 12800,
    "ageDays": 2,
    "createdBy": "Mateo Ríos Calderón",
-   "authorizedBy": "Demo Revisor",
-   "createdAt": "2026-10-03T01:08:40.463Z",
-   "authorizedAt": "2026-10-03T23:08:40.463Z",
+   "authorizedBy": "Daniela Reyes Montes",
+   "createdAt": "2026-12-03T15:00:00.000Z",
+   "authorizedAt": "2026-12-04T23:30:00.000Z",
    "paidAt": null
   },
   {
@@ -86,7 +86,7 @@
    "amount": 37700,
    "ageDays": 0,
    "createdBy": "Mateo Ríos Calderón",
-   "createdAt": "2026-10-04T20:08:40.463Z",
+   "createdAt": "2026-12-05T14:10:00.000Z",
    "authorizedAt": null,
    "paidAt": null
   }
@@ -107,9 +107,9 @@
    "amount": 12800,
    "ageDays": 2,
    "createdBy": "Mateo Ríos Calderón",
-   "authorizedBy": "Demo Revisor",
-   "createdAt": "2026-10-03T01:08:40.463Z",
-   "authorizedAt": "2026-10-03T23:08:40.463Z",
+   "authorizedBy": "Daniela Reyes Montes",
+   "createdAt": "2026-12-03T15:00:00.000Z",
+   "authorizedAt": "2026-12-04T23:30:00.000Z",
    "paidAt": null
   },
   {
@@ -127,7 +127,7 @@
    "amount": 37700,
    "ageDays": 0,
    "createdBy": "Mateo Ríos Calderón",
-   "createdAt": "2026-10-04T20:08:40.463Z",
+   "createdAt": "2026-12-05T14:10:00.000Z",
    "authorizedAt": null,
    "paidAt": null
   }

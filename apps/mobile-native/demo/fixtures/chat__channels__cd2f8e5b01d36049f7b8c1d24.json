@@ -1,0 +1,48 @@
+{
+ "id": "cd2f8e5b01d36049f7b8c1d24",
+ "kind": "PUBLIC",
+ "slug": "evento-festival-sabores-del-valle-ece",
+ "name": "Varios artistas · Festival Sabores del Valle",
+ "topic": "Producción del evento",
+ "description": null,
+ "eventId": "c72e8945a29563ab6a5da1ece",
+ "peer": null,
+ "isGroupDm": false,
+ "postingRestricted": false,
+ "canPost": true,
+ "canManage": false,
+ "muted": false,
+ "mutedUntil": null,
+ "lastReadAt": "2026-12-01T17:30:00.000Z",
+ "memberCount": 4,
+ "members": [
+  {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga",
+   "title": "Producción ejecutiva",
+   "role": "owner",
+   "lastReadAt": "2026-12-01T17:30:00.000Z"
+  },
+  {
+   "id": "c7c0ae50aaa46fda9060d0947",
+   "fullName": "Mateo Ríos Calderón",
+   "title": "Coordinación técnica",
+   "role": "member",
+   "lastReadAt": "2026-12-01T17:30:00.000Z"
+  },
+  {
+   "id": "ce08d1dd4a18c703877519be3",
+   "fullName": "Valeria Ortega Luna",
+   "title": "Convenios y patrocinios",
+   "role": "member",
+   "lastReadAt": "2026-12-01T17:30:00.000Z"
+  },
+  {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "title": "Coordinación de producción",
+   "role": "member",
+   "lastReadAt": "2026-12-01T17:30:00.000Z"
+  }
+ ]
+}

@@ -17,7 +17,7 @@
  "canManage": false,
  "muted": false,
  "mutedUntil": null,
- "lastReadAt": "2026-10-04T23:28:40.463Z",
+ "lastReadAt": "2026-12-04T23:06:00.000Z",
  "memberCount": 2,
  "members": [
   {
@@ -25,14 +25,14 @@
    "fullName": "Lucía Méndez Arriaga",
    "title": "Producción ejecutiva",
    "role": "member",
-   "lastReadAt": "2026-10-05T01:08:40.463Z"
+   "lastReadAt": "2026-12-04T23:30:00.000Z"
   },
   {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor",
+   "fullName": "Daniela Reyes Montes",
    "title": "Coordinación de producción",
    "role": "member",
-   "lastReadAt": "2026-10-04T23:28:40.463Z"
+   "lastReadAt": "2026-12-04T23:06:00.000Z"
   }
  ]
 }

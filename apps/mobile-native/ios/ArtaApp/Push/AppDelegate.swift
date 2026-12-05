@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        ArtaClock.configure()
         // Modo demo: también `URLSession.shared` pasa por las fixtures (solo actúa con el demo activo).
         DemoMode.bootstrap()
         // Barras de UIKit con el tema de la entidad (al arrancar, Arta: claro).

@@ -9,8 +9,8 @@
   "module": null,
   "detail": "Pedir al manager la versión final del rider (audio y backline) y adjuntarla al evento.",
   "status": "OPEN",
-  "dueAt": "2026-10-05T05:00:00.000Z",
-  "seenAt": "2026-10-05T01:08:44.291Z",
+  "dueAt": "2026-12-06T05:00:00.000Z",
+  "seenAt": "2026-12-05T15:41:03.828Z",
   "submittedAt": null,
   "completionNote": null,
   "approvedById": null,
@@ -18,12 +18,12 @@
   "rejectedById": null,
   "rejectedAt": null,
   "rejectionNote": null,
-  "createdAt": "2026-10-04T23:03:40.463Z",
-  "updatedAt": "2026-10-05T01:08:44.292Z",
+  "createdAt": "2026-12-05T13:36:00.000Z",
+  "updatedAt": "2026-12-05T15:41:03.829Z",
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor",
-   "email": "revision.tiendas@artaproducciones.com"
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
   },
   "coAssignees": [],
   "createdBy": {
@@ -53,7 +53,7 @@
       "cff66a001f339cdbbe0796ce0"
      ]
     },
-    "createdAt": "2026-10-04T23:03:40.463Z",
+    "createdAt": "2026-12-05T13:36:00.000Z",
     "actor": {
      "id": "c56ea4d06e6e4b57237532cd4",
      "fullName": "Lucía Méndez Arriaga"
@@ -64,9 +64,9 @@
     "taskId": "cda29bbe09655a95f799bee13",
     "actorId": "c56ea4d06e6e4b57237532cd4",
     "action": "assigned",
-    "detail": "Demo Revisor",
+    "detail": "Daniela Reyes Montes",
     "metaJson": null,
-    "createdAt": "2026-10-04T23:03:41.463Z",
+    "createdAt": "2026-12-05T13:36:01.000Z",
     "actor": {
      "id": "c56ea4d06e6e4b57237532cd4",
      "fullName": "Lucía Méndez Arriaga"
@@ -79,8 +79,8 @@
   "assignees": [
    {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor",
-    "email": "revision.tiendas@artaproducciones.com"
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
    }
   ]
  },
@@ -90,34 +90,34 @@
   "organizationId": "org_arta_store_review",
   "assigneeId": "c7c0ae50aaa46fda9060d0947",
   "createdById": "cff66a001f339cdbbe0796ce0",
-  "title": "Reservar hospedaje para el trío",
+  "title": "Confirmar el recinto y el acceso de proveedores",
   "module": null,
-  "detail": "Cuatro habitaciones, dos noches, cerca del recinto.",
+  "detail": "Horario de carga y descarga, y acceso de proveedores por la calle lateral.",
   "status": "DONE",
-  "dueAt": "2026-10-04T00:00:00.000Z",
-  "seenAt": "2026-10-02T01:08:40.463Z",
-  "submittedAt": "2026-10-03T23:08:40.463Z",
-  "completionNote": "Reservadas 4 habitaciones en el hotel sede.",
+  "dueAt": "2026-12-04T00:00:00.000Z",
+  "seenAt": "2026-12-02T15:41:00.000Z",
+  "submittedAt": "2026-12-03T22:30:00.000Z",
+  "completionNote": "Recinto confirmado; los proveedores entran por la calle lateral.",
   "approvedById": "cff66a001f339cdbbe0796ce0",
-  "approvedAt": "2026-10-04T01:08:40.463Z",
+  "approvedAt": "2026-12-03T23:00:00.000Z",
   "rejectedById": null,
   "rejectedAt": null,
   "rejectionNote": null,
-  "createdAt": "2026-10-02T01:08:40.463Z",
-  "updatedAt": "2026-10-05T01:08:42.061Z",
+  "createdAt": "2026-12-02T15:41:00.000Z",
+  "updatedAt": "2026-12-05T15:41:01.598Z",
   "assignee": {
    "id": "c7c0ae50aaa46fda9060d0947",
    "fullName": "Mateo Ríos Calderón",
-   "email": "mateo.rios@example.com"
+   "email": "mateo@arta.demo"
   },
   "coAssignees": [],
   "createdBy": {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor"
+   "fullName": "Daniela Reyes Montes"
   },
   "approvedBy": {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor"
+   "fullName": "Daniela Reyes Montes"
   },
   "rejectedBy": null,
   "event": {
@@ -133,7 +133,7 @@
     "taskId": "c40c99ec13d86f7ea7b453962",
     "actorId": "cff66a001f339cdbbe0796ce0",
     "action": "created",
-    "detail": "Reservar hospedaje para el trío",
+    "detail": "Confirmar el recinto y el acceso de proveedores",
     "metaJson": {
      "eventId": "cbf9b2784b0797342c1629b09",
      "assigneeId": "c7c0ae50aaa46fda9060d0947",
@@ -141,10 +141,10 @@
       "c7c0ae50aaa46fda9060d0947"
      ]
     },
-    "createdAt": "2026-10-02T01:08:40.463Z",
+    "createdAt": "2026-12-02T15:41:00.000Z",
     "actor": {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes"
     }
    },
    {
@@ -154,10 +154,10 @@
     "action": "assigned",
     "detail": "Mateo Ríos Calderón",
     "metaJson": null,
-    "createdAt": "2026-10-02T01:08:41.463Z",
+    "createdAt": "2026-12-02T15:41:01.000Z",
     "actor": {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes"
     }
    },
    {
@@ -165,12 +165,12 @@
     "taskId": "c40c99ec13d86f7ea7b453962",
     "actorId": "c7c0ae50aaa46fda9060d0947",
     "action": "submitted",
-    "detail": "Reservadas 4 habitaciones en el hotel sede.",
+    "detail": "Recinto confirmado; los proveedores entran por la calle lateral.",
     "metaJson": {
      "status": "PENDING_APPROVAL",
      "evidenceCount": 0
     },
-    "createdAt": "2026-10-03T23:08:40.463Z",
+    "createdAt": "2026-12-04T13:41:00.000Z",
     "actor": {
      "id": "c7c0ae50aaa46fda9060d0947",
      "fullName": "Mateo Ríos Calderón"
@@ -185,10 +185,10 @@
     "metaJson": {
      "status": "DONE"
     },
-    "createdAt": "2026-10-04T01:08:40.463Z",
+    "createdAt": "2026-12-04T15:41:00.000Z",
     "actor": {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes"
     }
    }
   ],
@@ -199,7 +199,7 @@
    {
     "id": "c7c0ae50aaa46fda9060d0947",
     "fullName": "Mateo Ríos Calderón",
-    "email": "mateo.rios@example.com"
+    "email": "mateo@arta.demo"
    }
   ]
  },
@@ -213,21 +213,21 @@
   "module": null,
   "detail": "El recinto necesita el plano con medidas y tomas de corriente antes del montaje.",
   "status": "PENDING_APPROVAL",
-  "dueAt": "2026-10-05T18:00:00.000Z",
-  "seenAt": "2026-10-05T01:08:44.291Z",
-  "submittedAt": "2026-10-04T22:08:40.463Z",
+  "dueAt": "2026-12-06T18:00:00.000Z",
+  "seenAt": "2026-12-05T15:41:03.828Z",
+  "submittedAt": "2026-12-04T22:08:00.000Z",
   "completionNote": "Plano revisado con el recinto; queda la versión final.",
   "approvedById": null,
   "approvedAt": null,
   "rejectedById": null,
   "rejectedAt": null,
   "rejectionNote": null,
-  "createdAt": "2026-10-03T19:08:40.463Z",
-  "updatedAt": "2026-10-05T01:08:44.292Z",
+  "createdAt": "2026-12-04T09:41:00.000Z",
+  "updatedAt": "2026-12-05T15:41:03.829Z",
   "assignee": {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor",
-   "email": "revision.tiendas@artaproducciones.com"
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
   },
   "coAssignees": [],
   "createdBy": {
@@ -257,7 +257,7 @@
       "cff66a001f339cdbbe0796ce0"
      ]
     },
-    "createdAt": "2026-10-03T19:08:40.463Z",
+    "createdAt": "2026-12-04T09:41:00.000Z",
     "actor": {
      "id": "c56ea4d06e6e4b57237532cd4",
      "fullName": "Lucía Méndez Arriaga"
@@ -268,9 +268,9 @@
     "taskId": "c3b2a1069f3d808b124c49e08",
     "actorId": "c56ea4d06e6e4b57237532cd4",
     "action": "assigned",
-    "detail": "Demo Revisor",
+    "detail": "Daniela Reyes Montes",
     "metaJson": null,
-    "createdAt": "2026-10-03T19:08:41.463Z",
+    "createdAt": "2026-12-04T09:41:01.000Z",
     "actor": {
      "id": "c56ea4d06e6e4b57237532cd4",
      "fullName": "Lucía Méndez Arriaga"
@@ -286,10 +286,10 @@
      "status": "PENDING_APPROVAL",
      "evidenceCount": 0
     },
-    "createdAt": "2026-10-04T22:08:40.463Z",
+    "createdAt": "2026-12-05T12:41:00.000Z",
     "actor": {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes"
     }
    }
   ],
@@ -299,8 +299,8 @@
   "assignees": [
    {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor",
-    "email": "revision.tiendas@artaproducciones.com"
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
    }
   ]
  }

@@ -1,0 +1,48 @@
+{
+ "messages": [
+  {
+   "id": "cdemo00000000000000000010",
+   "channelId": "cd2f8e5b01d36049f7b8c1d24",
+   "parentId": null,
+   "kind": "SYSTEM",
+   "body": "Lucía Méndez Arriaga abrió el canal del evento",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-01T16:30:00.000Z",
+   "author": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga",
+    "title": "Producción ejecutiva"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cdemo00000000000000000011",
+   "channelId": "cd2f8e5b01d36049f7b8c1d24",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Ya tenemos 24 de 30 expositores confirmados.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-01T17:00:00.000Z",
+   "author": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna",
+    "title": "Convenios y patrocinios"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  }
+ ],
+ "hasMore": false,
+ "hasNewer": false
+}

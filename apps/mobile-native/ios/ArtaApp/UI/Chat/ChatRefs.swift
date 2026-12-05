@@ -224,7 +224,7 @@ struct ChatRefCard: View {
         if !status.isEmpty || !amount.isEmpty {
             HStack(spacing: ArtaSpace.s) {
                 if !status.isEmpty {
-                    StatusPill(text: status, tone: ref.pillTone)
+                    RefStatusPill(text: status, tone: ref.pillTone)
                 }
                 if !amount.isEmpty {
                     Text(amount)
@@ -272,6 +272,34 @@ struct ChatRefCard: View {
         } else {
             button.buttonStyle(ArtaSecondaryButtonStyle(fullWidth: false, compact: true))
         }
+    }
+}
+
+/// Estado de lo arrobado, en la paleta de la maqueta (ronda 6, 05-12-2026): ámbar para lo que te toca («por autorizar»), rojo
+/// si va tarde, verde si ya quedó. El azul del acento no existe en el sistema de módulos y chocaba con el borde magenta de Órdenes.
+private struct RefStatusPill: View {
+    let text: String
+    let tone: PillTone
+
+    private var colors: (text: Color, fill: Color) {
+        let light = ArtaTheme.isLight
+        switch tone {
+        case .danger: return light ? (Color(hex: 0xB3261E), Color(hex: 0xFDECEA)) : (Color(hex: 0xFF8A80), Color(hex: 0x3B1714))
+        case .ok: return light ? (Color(hex: 0x1B6E2E), Color(hex: 0xE8F5EA)) : (Color(hex: 0x7DDC93), Color(hex: 0x14301B))
+        case .warn, .accent: return light ? (Color(hex: 0x9A4A00), Color(hex: 0xFFF4E5)) : (Color(hex: 0xFFB86B), Color(hex: 0x3A2A10))
+        default: return (ArtaColor.muted, ArtaColor.surface2)
+        }
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.arta(12, .semibold))
+            .foregroundStyle(colors.text)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(colors.fill))
+            .fixedSize()
     }
 }
 
@@ -364,7 +392,7 @@ struct CreateTaskFromMessageSheet: View {
     @State private var title = ""
     @State private var assigneeIds: [String] = []
     @State private var hasDue = false
-    @State private var dueDate = Date()
+    @State private var dueDate = artaNow()
     @State private var directory: [DirectoryPerson] = []
     @State private var saving = false
     @State private var error: String?

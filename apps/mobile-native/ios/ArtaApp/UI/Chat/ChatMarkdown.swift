@@ -106,7 +106,9 @@ enum ChatMarkdown {
         var label = AttributedString("\u{2009}" + ref.label + "\u{2009}")
         label.font = Font.body.weight(.semibold)
         label.foregroundColor = live ? ArtaColor.accent : ArtaColor.tertiary
-        label.backgroundColor = live ? ArtaColor.accentSoft : ArtaColor.inset
+        // Ronda 6: sin fondo azul en la liga viva (parecía texto seleccionado): la tarjeta de abajo es la que se ve; solo
+        // la referencia sin acceso conserva su fondo apagado.
+        if !live { label.backgroundColor = ArtaColor.inset }
         if ref.isMissing {
             label[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
         }
@@ -258,9 +260,10 @@ enum ChatMarkdown {
                 piece.backgroundColor = ArtaColor.inset
                 out += piece
             } else if found(m, 2) {
-                // Ronda 5 (05-12-2026): «@Nombre» en negrita del color del Chat, sin cápsula.
+                // Ronda 5 (05-12-2026): «@Nombre» del color del Chat, sin cápsula. Ronda 6: seminegrita (la negrita
+                // competía con el nombre del autor).
                 var piece = AttributedString("@" + ns.substring(with: m.range(at: 2)))
-                piece.font = Font.body.weight(.bold)
+                piece.font = Font.body.weight(.semibold)
                 piece.foregroundColor = ModuleTint.style(tab: .chats).ink
                 out += piece
             } else if found(m, 4) {

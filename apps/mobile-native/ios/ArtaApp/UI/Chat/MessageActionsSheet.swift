@@ -119,7 +119,7 @@ struct MessageActionsSheet: View {
                 ForEach(chatQuickReactions, id: \.self) { emoji in
                     Button { onAction(.react(emoji)) } label: {
                         Text(emoji)
-                            .font(.system(size: 24))
+                            .font(.arta(24, .regular))
                             .frame(width: 44, height: 44)
                             .background(Circle().fill(reacted(emoji) ? ArtaColor.accentSoft : ArtaColor.surface2))
                             .overlay(Circle().stroke(reacted(emoji) ? ArtaColor.accent : Color.clear, lineWidth: 1.5))

@@ -10,7 +10,7 @@ name: iOS · capturas de App Store (simulador)
 # Cómo se lanza: pestaña Actions > «iOS · capturas de App Store (simulador)» > Run workflow.
 #
 # Qué deja:
-#   - Artefacto `ios-screenshots`: 01-inicio.png … 07-avisos.png (1320x2868 o 1290x2796,
+#   - Artefacto `ios-screenshots`: 01-inicio.png … 10-perfil-otro.png, con 06b-evento-detalle.png (1320x2868 o 1290x2796,
 #     verticales, sin canal alfa) + LEEME.txt con dispositivo, runtime y Xcode.
 #   - Artefacto `ios-screenshots-logs`: logs de xcodebuild, el .xcresult y los
 #     árboles de accesibilidad (`dbg-*`) por si alguna pantalla no salió.
@@ -218,7 +218,8 @@ jobs:
           import sys
 
           IMAGEN = {".png", ".jpg", ".jpeg", ".heic"}
-          NOMBRE_TIENDA = re.compile(r"^\d{2}-[\w.-]+$")
+          # `06b-evento-detalle`: una letra opcional tras el número (ronda 6).
+          NOMBRE_TIENDA = re.compile(r"^\d{2}[a-z]?-[\w.-]+$")
           # Xcode nombra el fichero exportado <nombre>_<índice>_<UUID>.<ext>
           SUFIJO_XCODE = re.compile(r"_\d+_[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$")
 
@@ -402,12 +403,14 @@ jobs:
 
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
-          # Barra de estado de anuncio: 9:41, batería llena, cobertura y WiFi completas.
+          # Barra de estado de anuncio (ronda 6, 05-12-2026): 9:41, batería al 100 % SIN cargar (con `charged` salía el rayo
+          # verde de «cargando»), cobertura y WiFi completas.
           xcrun simctl status_bar "$UDID" override \
             --time 9:41 \
             --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 \
-            --batteryState charged --batteryLevel 100 || echo "::warning::status_bar override falló"
+            --batteryState discharging --batteryLevel 100 || echo "::warning::status_bar override falló"
+          xcrun simctl status_bar "$UDID" list || true
           # La app fija su esquema por entidad (Arta claro, Auditorio oscuro); el sistema queda en oscuro.
           xcrun simctl ui "$UDID" appearance dark || true
 
@@ -544,12 +547,12 @@ jobs:
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "Capturas idénticas entre sí:$REPES" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ ${#FILES[@]} -lt 7 ]; then
-            echo "::warning::Solo ${#FILES[@]} de las 7 capturas previstas; mira debug/ (dbg-*, resumen) en ios-screenshots-logs"
+          if [ ${#FILES[@]} -lt 11 ]; then
+            echo "::warning::Solo ${#FILES[@]} de las 11 capturas previstas; mira debug/ (dbg-*, resumen) en ios-screenshots-logs"
           fi
           {
             echo ""
-            echo "Válidas: $VALIDAS de ${#FILES[@]} (previstas: 7). Artefacto: \`ios-screenshots\`."
+            echo "Válidas: $VALIDAS de ${#FILES[@]} (previstas: 11). Artefacto: \`ios-screenshots\`."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Medidas aceptadas: $ACEPTADAS · válidas: $VALIDAS" >> "$OUT_DIR/LEEME.txt"
           echo "validas=$VALIDAS" >> "$GITHUB_OUTPUT"

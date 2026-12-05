@@ -63,7 +63,8 @@ enum ArtaColor {
     static var secondary: Color { muted }
     /// Texto terciario: etiquetas, horas, detalle de tarjetas. Los mismos que la web tras la
     /// revisión de contraste AA (`#8b8b92` daba 3.4:1 sobre blanco; `#85858e`, 4.4:1 bajo el reflector).
-    static var tertiary: Color { light ? Color(hex: 0x6E6E73) : Color(hex: 0xA8A8B0) }
+    /// Ronda 6: #636366 (antes #6E6E73, 4.15:1 sobre el buscador gris #E8E8ED); pasa 4.5:1 sobre todos los fondos claros.
+    static var tertiary: Color { light ? Color(hex: 0x636366) : Color(hex: 0xA8A8B0) }
 
     static var line: Color { light ? Color(hex: 0x000000, opacity: 0.08) : Color(hex: 0xFFFFFF, opacity: 0.08) }
     static var lineStrong: Color { light ? Color(hex: 0x000000, opacity: 0.42) : Color(hex: 0xFFFFFF, opacity: 0.44) } // 3:1 en bordes de controles (revisión 05-12-2026)
@@ -160,18 +161,46 @@ struct ArtaControlShape: InsettableShape {
 
 enum ArtaFont {
     /// Etiqueta: se lee como frase, sin mayúsculas forzadas.
-    static let cap = Font.system(size: 13, weight: .regular)
+    static let cap = Font.arta(13, .regular)
     /// Estado («Revisar», «En curso»): chico, pero en frase, como en la web y en Android.
-    static let status = Font.system(size: 12, weight: .medium)
+    static let status = Font.arta(12, .medium)
     /// Título de panel (600).
-    static let panelTitle = Font.system(size: 15, weight: .semibold)
+    static let panelTitle = Font.arta(15, .semibold)
     /// Título de pantalla y saludo.
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight)
+        .arta(size, weight)
     }
     /// Cifra de tarjeta: con peso y tabular.
     static func figure(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold).monospacedDigit()
+        Font.arta(size, .semibold).monospacedDigit()
+    }
+}
+
+extension Font {
+    /// Letra que crece con el tamaño de texto del sistema (Dynamic Type; revisión de la ronda 6, 05-12-2026: el cuerpo
+    /// no escalaba porque todo era `.system(size:)` fijo). El tamaño de diseño (el de la maqueta) elige el estilo de
+    /// texto de iOS más cercano, de modo que en el tamaño estándar se ve igual que antes y en XXL o accesibilidad
+    /// crece con él. Menos de 10 pt (insignias en círculos fijos) queda fijo.
+    static func arta(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        if size < 10 { return .system(size: size, weight: weight) }
+        return .system(ArtaTextStyle.style(for: size), design: .default, weight: weight)
+    }
+}
+
+enum ArtaTextStyle {
+    static func style(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case ..<11.5: return .caption2
+        case ..<12.8: return .caption
+        case ..<14: return .footnote
+        case ..<15.8: return .subheadline
+        case ..<16.5: return .callout
+        case ..<18.5: return .body
+        case ..<21: return .title3
+        case ..<26: return .title2
+        case ..<30: return .title
+        default: return .largeTitle
+        }
     }
 }
 
@@ -228,7 +257,7 @@ struct QuietCount: View {
 
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
-            .font(.system(size: 11, weight: .semibold))
+            .font(.arta(11, .semibold))
             .monospacedDigit()
             .foregroundStyle(ArtaColor.muted)
             .padding(.horizontal, 6)
@@ -448,7 +477,7 @@ struct CountBadge: View {
 
     var body: some View {
         Text(count > 99 ? "99+" : "\(count)")
-            .font(.system(size: 11, weight: .bold))
+            .font(.arta(11, .bold))
             .monospacedDigit()
             .foregroundStyle(muted ? ArtaColor.muted : ArtaColor.onAccent)
             .padding(.horizontal, 6)

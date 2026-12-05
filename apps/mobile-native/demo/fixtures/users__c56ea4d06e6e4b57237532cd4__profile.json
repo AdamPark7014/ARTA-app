@@ -1,0 +1,84 @@
+{
+ "id": "c56ea4d06e6e4b57237532cd4",
+ "fullName": "Lucía Méndez Arriaga",
+ "title": "Producción ejecutiva",
+ "email": "lucia@arta.demo",
+ "phone": "+52 222 555 0142",
+ "roleKey": "logistica",
+ "roleLabel": null,
+ "entities": [
+  "ARTA",
+  "EXPLANADA"
+ ],
+ "active": true,
+ "createdAt": "2023-03-01T12:00:00.000Z",
+ "stats": {
+  "openTasks": 5,
+  "overdueTasks": 1,
+  "doneTasks30": 12,
+  "authorizedThisMonth": 0,
+  "authorizedAmountThisMonth": null
+ },
+ "pending": [
+  {
+   "id": "c1a2b3c4d5e6f708192a3b4c5",
+   "title": "Confirmar la sala de prensa",
+   "status": "OPEN",
+   "dueAt": "2026-12-05T00:00:00.000Z",
+   "event": {
+    "id": "c3a7d51e90b24f68c1e0a5d72",
+    "name": "Rueda de prensa de la temporada",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "c2b3c4d5e6f708192a3b4c5d6",
+   "title": "Reservar hospedaje para el trío",
+   "status": "OPEN",
+   "dueAt": "2026-12-07T18:00:00.000Z",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "c3c4d5e6f708192a3b4c5d6e7",
+   "title": "Aprobar el cartel de la Noche de Boleros",
+   "status": "OPEN",
+   "dueAt": "2026-12-08T18:00:00.000Z",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "c4d5e6f708192a3b4c5d6e7f8",
+   "title": "Revisar el presupuesto del festival",
+   "status": "OPEN",
+   "dueAt": "2026-12-11T00:00:00.000Z",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "c5e6f708192a3b4c5d6e7f809",
+   "title": "Confirmar a los expositores del festival",
+   "status": "OPEN",
+   "dueAt": "2026-12-11T18:00:00.000Z",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  }
+ ]
+}

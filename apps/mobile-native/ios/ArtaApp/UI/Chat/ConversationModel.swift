@@ -793,7 +793,7 @@ final class ConversationModel: ObservableObject {
     func canEdit(_ m: ChatMessage) -> Bool {
         guard m.author.id == myId, m.attachment == nil, !m.pending, !m.failed, !m.isDeleted,
               let at = parseDate(m.createdAt) else { return false }
-        return Date().timeIntervalSince(at) < Self.editWindow
+        return artaNow().timeIntervalSince(at) < Self.editWindow
     }
 
     func canDelete(_ m: ChatMessage) -> Bool {

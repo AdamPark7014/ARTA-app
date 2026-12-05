@@ -60,11 +60,8 @@ struct LoginView: View {
                     demoEntry
                         .padding(.top, ArtaSpace.s)
 
-                    // Menos aire suelto antes del pie (ronda 5, 05-12-2026): este espacio ya no crece con la pantalla.
                     Spacer(minLength: ArtaSpace.m)
                         .frame(maxHeight: ArtaSpace.xl)
-                    legalLinks
-                        .padding(.bottom, ArtaSpace.s)
                 }
                 .padding(.horizontal, ArtaSpace.xxl)
                 .frame(maxWidth: 440)
@@ -74,6 +71,12 @@ struct LoginView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
+        }
+        // Ronda 6 (05-12-2026): el aviso de privacidad y los términos van en el borde inferior seguro, con 16 pt sobre el
+        // indicador de inicio (antes quedaban dentro de su zona de 34 pt).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            legalLinks
+                .padding(.bottom, ArtaSpace.l)
         }
         .artaScreenBackground()
         .fullScreenCover(isPresented: $showCartelera) {
@@ -109,7 +112,7 @@ struct LoginView: View {
                 .frame(maxWidth: 300)
                 .onAppear { drift = !reduceMotion }
                 .accessibilityLabel("ARTA")
-            Text("La experiencia del Show.")
+            Text("La experiencia del show.")
                 .font(ArtaFont.display(24, weight: .semibold))
                 .tracking(-0.3)
                 .foregroundStyle(ArtaColor.text)
@@ -280,19 +283,22 @@ struct LoginView: View {
                 .foregroundStyle(ArtaColor.tertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("¿Tu productora o recinto aún no usa ARTA?")
-                .font(.caption)
-                .foregroundStyle(ArtaColor.muted)
-                .multilineTextAlignment(.center)
-                .padding(.top, ArtaSpace.xs)
-            Link(destination: ArtaAppMeta.contratarURL) {
-                Text("Solicítala aquí")
-                    .font(Self.linkFont)
-                    .foregroundStyle(Self.linkColor)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            // «Solicítala aquí» pegado a su pregunta, en un solo bloque (ronda 6).
+            VStack(spacing: 0) {
+                Text("¿Tu productora o recinto aún no usa ARTA?")
+                    .font(.caption)
+                    .foregroundStyle(ArtaColor.muted)
+                    .multilineTextAlignment(.center)
+                Link(destination: ArtaAppMeta.contratarURL) {
+                    Text("Solicítala aquí")
+                        .font(Self.linkFont)
+                        .foregroundStyle(Self.linkColor)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("login-contratar")
             }
-            .accessibilityIdentifier("login-contratar")
+            .padding(.top, ArtaSpace.xs)
         }
         .frame(maxWidth: .infinity)
     }
@@ -325,7 +331,7 @@ struct LoginView: View {
     // MARK: Piezas
 
     /// Un solo estilo de enlace en la entrada (ronda 5, 05-12-2026): el azul del sistema, sin subrayado, la misma letra.
-    private static let linkFont = Font.system(size: 15, weight: .medium)
+    private static let linkFont = Font.arta(15, .medium)
     private static let linkColor = Color(hex: 0x006AD6)
 
     private func heading(_ title: String, detail: String) -> some View {

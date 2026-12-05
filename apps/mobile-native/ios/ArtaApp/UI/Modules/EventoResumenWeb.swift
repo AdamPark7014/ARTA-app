@@ -10,13 +10,14 @@ enum EventSheetText {
 
     private static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
+        f.timeZone = ArtaClock.zone
         f.locale = Locale(identifier: "es_MX")
         f.timeZone = mexico
-        f.dateFormat = "EEE, d 'de' MMM 'de' yyyy"
+        f.dateFormat = "EEEE d 'de' MMMM 'de' yyyy"
         return f
     }()
 
-    /// «mar, 8 de dic de 2026» (`eventDateLabel` de la web, sin puntos de abreviatura).
+    /// «miércoles 9 de diciembre de 2026» (ronda 6: fecha larga del detalle; en listas, «mié 9 dic · 20:30»).
     static func dateLabel(_ iso: String?) -> String? {
         guard let date = parseDate(iso) else { return nil }
         return dayFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
@@ -27,7 +28,7 @@ enum EventSheetText {
         guard let date = parseDate(iso) else { return nil }
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = mexico
-        return cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: date)).day
+        return cal.dateComponents([.day], from: cal.startOfDay(for: artaNow()), to: cal.startOfDay(for: date)).day
     }
 
     static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
@@ -178,6 +179,18 @@ struct EventWebHeader: View {
     }
 
     var body: some View {
+        // Ronda 6 (05-12-2026): el póster del evento junto al nombre (antes el detalle no traía arte), si el evento tiene uno.
+        HStack(alignment: .top, spacing: 14) {
+            if let poster = event.posterUrl, !poster.isEmpty {
+                EventPoster(name: event.name, width: 72, height: 96, imagePath: poster)
+                    .padding(.top, 8)
+            }
+            titleBlock
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
             // Ronda 5 (05-12-2026): encabezado del color del módulo Eventos (la misma rayita morada de la pestaña).
             Capsule()
@@ -186,19 +199,19 @@ struct EventWebHeader: View {
                 .padding(.bottom, 4)
                 .accessibilityHidden(true)
             Text(event.name)
-                .font(.system(size: 28, weight: .semibold))
+                .font(.arta(28, .semibold))
                 .tracking(-0.4)
                 .foregroundStyle(ArtaColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .accessibilityAddTraits(.isHeader)
             meta
-                .font(.system(size: 15))
+                .font(.arta(15, .regular))
                 .monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
             if event.isClosed {
                 Text("Evento cerrado: solo lectura.")
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
                     .padding(.top, 4)
             }
@@ -259,7 +272,7 @@ struct EventSubTab: View {
                 Text(label).lineLimit(1).fixedSize()
                 if count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.arta(13, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(ArtaColor.muted)
                         .padding(.horizontal, 6)
@@ -292,17 +305,17 @@ struct EventNextInk: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Lo siguiente")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.arta(13, .semibold))
                 .foregroundStyle(module.ink)
             Text(steps.headline)
-                .font(.system(size: 20, weight: .semibold))
+                .font(.arta(20, .semibold))
                 .foregroundStyle(ArtaColor.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
             if let detail = steps.detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
@@ -310,7 +323,7 @@ struct EventNextInk: View {
             if let label = steps.actionLabel, let action = steps.action {
                 Button(action: action) {
                     Text(label)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.arta(16, .semibold))
                         .foregroundStyle(module.onFill)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Capsule().fill(module.fill))
@@ -325,12 +338,12 @@ struct EventNextInk: View {
                         ArtaDivider()
                         HStack(spacing: 12) {
                             Text(x.label)
-                                .font(.system(size: 15))
+                                .font(.arta(15, .regular))
                                 .foregroundStyle(ArtaColor.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button(action: x.action) {
                                 Text(x.cta)
-                                    .font(.system(size: 15, weight: .semibold))
+                                    .font(.arta(15, .semibold))
                                     .foregroundStyle(module.ink)
                                     .frame(minWidth: 44, minHeight: 44)
                                     .contentShape(Rectangle())
@@ -372,14 +385,14 @@ struct EventWebTile: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     if warn { Circle().fill(ArtaColor.warn).frame(width: 7, height: 7) }
-                    Text(label).font(.system(size: 15)).foregroundStyle(ArtaColor.muted).lineLimit(1)
+                    Text(label).font(.arta(15, .regular)).foregroundStyle(ArtaColor.muted).lineLimit(1)
                 }
                 Text(value ?? "—")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.arta(28, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(value == nil ? ArtaColor.muted : ArtaColor.text)
                 Text(sub)
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .monospacedDigit()
                     .foregroundStyle(ArtaColor.muted)
                     .lineLimit(2)
@@ -404,7 +417,7 @@ struct EventWebSurface<Content: View, Trailing: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.arta(20, .semibold))
                     .foregroundStyle(ArtaColor.text)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
@@ -435,9 +448,9 @@ struct EventFactsList: View {
             ForEach(Array(facts.enumerated()), id: \.offset) { i, f in
                 if i > 0 { Rectangle().fill(ArtaColor.line).frame(height: 0.5) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(f.0).font(.system(size: 15)).foregroundStyle(ArtaColor.muted)
+                    Text(f.0).font(.arta(15, .regular)).foregroundStyle(ArtaColor.muted)
                     Text(f.1)
-                        .font(.system(size: 16))
+                        .font(.arta(16, .regular))
                         .monospacedDigit()
                         .foregroundStyle(ArtaColor.text)
                         .fixedSize(horizontal: false, vertical: true)

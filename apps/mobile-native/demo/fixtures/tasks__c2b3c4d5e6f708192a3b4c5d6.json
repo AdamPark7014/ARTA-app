@@ -1,0 +1,85 @@
+{
+ "id": "c2b3c4d5e6f708192a3b4c5d6",
+ "eventId": "cbf9b2784b0797342c1629b09",
+ "organizationId": "org_arta_store_review",
+ "assigneeId": "c56ea4d06e6e4b57237532cd4",
+ "createdById": "cff66a001f339cdbbe0796ce0",
+ "title": "Reservar hospedaje para el trío",
+ "module": null,
+ "detail": "Cuatro habitaciones, dos noches, cerca del recinto; el anticipo ya lo pidió Valeria.",
+ "status": "OPEN",
+ "dueAt": "2026-12-07T18:00:00.000Z",
+ "seenAt": "2026-12-04T18:00:00.000Z",
+ "submittedAt": null,
+ "completionNote": null,
+ "approvedById": null,
+ "approvedAt": null,
+ "rejectedById": null,
+ "rejectedAt": null,
+ "rejectionNote": null,
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "assignee": {
+  "id": "c56ea4d06e6e4b57237532cd4",
+  "fullName": "Lucía Méndez Arriaga",
+  "email": "lucia@arta.demo"
+ },
+ "coAssignees": [],
+ "createdBy": {
+  "id": "cff66a001f339cdbbe0796ce0",
+  "fullName": "Daniela Reyes Montes"
+ },
+ "approvedBy": null,
+ "rejectedBy": null,
+ "event": {
+  "id": "cbf9b2784b0797342c1629b09",
+  "name": "Noche de Boleros",
+  "entity": "ARTA",
+  "status": "ACTIVE"
+ },
+ "evidences": [],
+ "activities": [
+  {
+   "id": "c2b3c4d5e6f7aa00000001",
+   "taskId": "c2b3c4d5e6f708192a3b4c5d6",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "created",
+   "detail": "Reservar hospedaje para el trío",
+   "metaJson": {
+    "eventId": "cbf9b2784b0797342c1629b09",
+    "assigneeId": "c56ea4d06e6e4b57237532cd4",
+    "assigneeIds": [
+     "c56ea4d06e6e4b57237532cd4"
+    ]
+   },
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  },
+  {
+   "id": "c2b3c4d5e6f7aa00000002",
+   "taskId": "c2b3c4d5e6f708192a3b4c5d6",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "assigned",
+   "detail": "Lucía Méndez Arriaga",
+   "metaJson": null,
+   "createdAt": "2026-12-02T16:01:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  }
+ ],
+ "assigneeIds": [
+  "c56ea4d06e6e4b57237532cd4"
+ ],
+ "assignees": [
+  {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga",
+   "email": "lucia@arta.demo"
+  }
+ ]
+}

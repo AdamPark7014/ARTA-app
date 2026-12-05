@@ -37,8 +37,8 @@ struct EventsView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var refreshError: String?
-    @State private var month: Date = MonthGrid.startOfMonth(Date())
-    @State private var selectedDay: Date = MonthGrid.calendar.startOfDay(for: Date())
+    @State private var month: Date = MonthGrid.startOfMonth(artaNow())
+    @State private var selectedDay: Date = MonthGrid.calendar.startOfDay(for: artaNow())
     @State private var notes: [CalendarNote] = []
     @State private var notesError: String?
     @State private var editingNote: NoteDraft?
@@ -158,13 +158,13 @@ struct EventsView: View {
         .artaTabBarScrim(glow: false)
     }
 
-    /// «2 próximos · 1 esta semana».
+    /// «3 próximos · 2 en 7 días» (ronda 6: «esta semana» engañaba; es una ventana de 7 días, no la semana de calendario).
     private var headerSubtitle: String? {
         guard loaded else { return nil }
         let upcoming = events.filter { !EventWebText.isPast($0) && $0.status != "CANCELLED" }
         if upcoming.isEmpty { return "Sin eventos próximos" }
         let week = upcoming.filter { Self.isThisWeek($0) }.count
-        return "\(upcoming.count) \(upcoming.count == 1 ? "próximo" : "próximos") · \(week) esta semana"
+        return "\(upcoming.count) \(upcoming.count == 1 ? "próximo" : "próximos") · \(week) en 7 días"
     }
 
     private var rootHeader: some View {
@@ -260,7 +260,7 @@ struct EventsView: View {
         return MDate.daysFromToday(start) <= 7
     }
 
-    /// «Esta semana» y «Después»; en «Todos», lo que ya pasó al final; en «Pasados», los cancelados aparte.
+    /// «Próximos 7 días» y «Después»; en «Todos», lo que ya pasó al final; en «Pasados», los cancelados aparte.
     private func sections(for rows: [ArtaEvent]) -> [EventSectionData] {
         var out: [EventSectionData] = []
         if scope == .past {
@@ -273,7 +273,7 @@ struct EventsView: View {
         let week: [ArtaEvent] = rows.filter { Self.isThisWeek($0) }
         let later: [ArtaEvent] = rows.filter { !Self.isThisWeek($0) && !EventWebText.isPast($0) }
         let past: [ArtaEvent] = rows.filter { EventWebText.isPast($0) }
-        if !week.isEmpty { out.append(EventSectionData(title: "Esta semana", rows: week)) }
+        if !week.isEmpty { out.append(EventSectionData(title: "Próximos 7 días", rows: week)) }
         if !later.isEmpty { out.append(EventSectionData(title: "Después", rows: later)) }
         if !past.isEmpty { out.append(EventSectionData(title: "Pasados", rows: past)) }
         return out
@@ -283,7 +283,7 @@ struct EventsView: View {
         VStack(alignment: .leading, spacing: ArtaSpace.s) {
             if let title = section.title {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.arta(13, .semibold))
                     .foregroundStyle(ArtaColor.muted)
                     .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
@@ -312,16 +312,16 @@ struct EventsView: View {
         let showProgress = known && scope != .past && e.status != "CANCELLED" && !EventWebText.isPast(e)
         let waiting = pendingOrders[e.id] ?? 0
         return HStack(alignment: .center, spacing: 12) {
-            EventPoster(name: e.name, width: 58, height: 76)
+            EventPoster(name: e.name, width: 58, height: 76, imagePath: e.posterUrl)
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.name)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.arta(16, .semibold))
                     .foregroundStyle(ArtaColor.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(EventWebText.shortLine(e))
-                    .font(.system(size: 13))
+                    .font(.arta(13, .regular))
                     .monospacedDigit()
                     .foregroundStyle(ArtaColor.muted)
                     .lineLimit(2)
@@ -359,7 +359,7 @@ struct EventsView: View {
 
     /// El show más cercano que no se ha ido ni se canceló (`lead` de la web).
     private func leadEvent(_ rows: [ArtaEvent]) -> ArtaEvent? {
-        let today = MonthGrid.calendar.startOfDay(for: Date())
+        let today = MonthGrid.calendar.startOfDay(for: artaNow())
         return rows.first { e in
             guard e.status != "CANCELLED", let s = parseDate(e.startsAt) else { return false }
             return MonthGrid.calendar.startOfDay(for: parseDate(e.endsAt) ?? s) >= today
@@ -370,7 +370,7 @@ struct EventsView: View {
         if !query.moduleTrimmed.isEmpty { return "Nada con esa búsqueda" }
         switch scope {
         case .past: return "Aún no hay eventos pasados"
-        default: return "Aún no hay eventos en \(EntityContext.entity == .arta ? "Arta" : "el Auditorio")"
+        default: return "Aún no hay eventos en \(EntityContext.entity == .arta ? "ARTA" : "el Auditorio")"
         }
     }
 
@@ -441,8 +441,8 @@ struct EventsView: View {
             .accessibilityLabel("Mes siguiente")
             Button {
                 Haptics.tap()
-                month = MonthGrid.startOfMonth(Date())
-                selectedDay = MonthGrid.calendar.startOfDay(for: Date())
+                month = MonthGrid.startOfMonth(artaNow())
+                selectedDay = MonthGrid.calendar.startOfDay(for: artaNow())
             } label: {
                 Text("Hoy")
                     .font(.subheadline.weight(.semibold))
@@ -457,7 +457,7 @@ struct EventsView: View {
     private func dayCell(_ day: Date) -> some View {
         let cal = MonthGrid.calendar
         let inMonth = cal.isDate(day, equalTo: month, toGranularity: .month)
-        let isToday = cal.isDateInToday(day)
+        let isToday = ArtaClock.isToday(day)
         let isSelected = cal.isDate(day, inSameDayAs: selectedDay)
         let hasEvents = !events(on: day).isEmpty
         let key = MDate.ymdString(day)
@@ -583,7 +583,7 @@ struct EventsView: View {
         Haptics.tap()
         guard let next = MonthGrid.calendar.date(byAdding: .month, value: delta, to: month) else { return }
         month = MonthGrid.startOfMonth(next)
-        let today = Date()
+        let today = artaNow()
         if MonthGrid.calendar.isDate(today, equalTo: month, toGranularity: .month) {
             selectedDay = MonthGrid.calendar.startOfDay(for: today)
         } else {
@@ -693,10 +693,10 @@ struct EventRow: View {
             VStack(spacing: 0) {
                 if let startDate {
                     Text(MDate.shortMonth(startDate))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.arta(12, .medium))
                         .foregroundStyle(ArtaColor.tertiary)
                     Text(MDate.dayNumber(startDate))
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.arta(20, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(ArtaColor.text)
                 } else {
@@ -773,13 +773,7 @@ enum EventInfo {
 enum MonthGrid {
     static let weekdaySymbols = ["L", "M", "M", "J", "V", "S", "D"]
 
-    static var calendar: Calendar {
-        var cal = Calendar(identifier: .gregorian)
-        cal.locale = Locale(identifier: "es_MX")
-        cal.timeZone = .current
-        cal.firstWeekday = 2
-        return cal
-    }
+    static var calendar: Calendar { ArtaClock.calendar }
 
     static func startOfMonth(_ date: Date) -> Date {
         let cal = calendar

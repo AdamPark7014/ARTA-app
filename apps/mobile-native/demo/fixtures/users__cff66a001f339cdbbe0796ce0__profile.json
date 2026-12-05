@@ -1,0 +1,67 @@
+{
+ "id": "cff66a001f339cdbbe0796ce0",
+ "fullName": "Daniela Reyes Montes",
+ "title": "Coordinación de producción",
+ "email": "daniela@arta.demo",
+ "phone": "+52 222 555 0120",
+ "roleKey": "enlace_gobierno",
+ "roleLabel": null,
+ "entities": [
+  "ARTA",
+  "EXPLANADA"
+ ],
+ "active": true,
+ "createdAt": "2024-05-20T12:00:00.000Z",
+ "stats": {
+  "openTasks": 4,
+  "overdueTasks": 0,
+  "doneTasks30": 9,
+  "authorizedThisMonth": 0,
+  "authorizedAmountThisMonth": null
+ },
+ "pending": [
+  {
+   "id": "cda29bbe09655a95f799bee13",
+   "title": "Confirmar el rider técnico con el Trío Luna de Plata",
+   "status": "OPEN",
+   "dueAt": "2026-12-06T05:00:00.000Z",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "c3b2a1069f3d808b124c49e08",
+   "title": "Enviar el plano de escenario al recinto",
+   "status": "PENDING_APPROVAL",
+   "dueAt": "2026-12-06T18:00:00.000Z",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "c281230ffb06090ba18b6d94a",
+   "title": "Revisar los pendientes de la semana con producción",
+   "status": "OPEN",
+   "dueAt": "2026-12-07T16:00:00.000Z",
+   "event": null
+  },
+  {
+   "id": "c0ff94239b1abee4e0e69e430",
+   "title": "Cotizar transporte para el equipo técnico",
+   "status": "IN_PROGRESS",
+   "dueAt": "2026-12-08T18:00:00.000Z",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  }
+ ]
+}

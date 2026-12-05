@@ -419,7 +419,7 @@ struct EmojiPickerSheet: View {
                                     ForEach(section.emojis, id: \.self) { emoji in
                                         Button { pick(emoji) } label: {
                                             Text(emoji)
-                                                .font(.system(size: 30))
+                                                .font(.arta(30, .regular))
                                                 .frame(width: 44, height: 44)
                                         }
                                         .buttonStyle(.plain)

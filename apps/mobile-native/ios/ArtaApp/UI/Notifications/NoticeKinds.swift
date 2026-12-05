@@ -127,26 +127,27 @@ enum NoticeKinds {
 
     private static func formatter(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
+        f.timeZone = ArtaClock.zone
         f.locale = Locale(identifier: "es_MX")
         f.dateFormat = pattern
         return f
     }
 
     /// «ahora», «hace 5 min», «hace 3 h»; de días pasados, la fecha.
-    static func age(_ iso: String, now: Date = Date()) -> String {
+    static func age(_ iso: String, now: Date = artaNow()) -> String {
         guard let date = parseDate(iso) else { return "" }
         let mins = Int((now.timeIntervalSince(date) / 60).rounded())
         if mins < 1 { return "ahora" }
         if mins < 60 { return "hace \(mins) min" }
         let hours = Int((Double(mins) / 60).rounded())
         if hours < 24 { return "hace \(hours) h" }
-        let cal = Calendar.current
+        let cal = ArtaClock.calendar
         let sameYear = cal.component(.year, from: date) == cal.component(.year, from: now)
         return (sameYear ? dayMonth : dayMonthYear).string(from: date).replacingOccurrences(of: ".", with: "")
     }
 
     /// «Visto hace 5 min», «Visto ahora», «Visto el 3 nov». Sin fecha legible, solo «Visto».
-    static func stamp(_ verb: String, _ iso: String?, now: Date = Date()) -> String {
+    static func stamp(_ verb: String, _ iso: String?, now: Date = artaNow()) -> String {
         guard let iso else { return verb }
         let when = age(iso, now: now)
         if when.isEmpty { return verb }
@@ -177,8 +178,8 @@ enum NoticeKinds {
     private static let weekdayDayMonth: DateFormatter = formatter("EEE d MMM")
 
     /// Título de la sección de un día: «Hoy», «Ayer» o la fecha corta («Lun 30 nov»); sin fecha legible, «Antes».
-    static func dayTitle(_ day: Date, now: Date = Date()) -> String {
-        let cal = Calendar.current
+    static func dayTitle(_ day: Date, now: Date = artaNow()) -> String {
+        let cal = ArtaClock.calendar
         if day < Date(timeIntervalSince1970: 946_684_800) { return "Antes" }
         let diff = cal.dateComponents([.day], from: cal.startOfDay(for: day), to: cal.startOfDay(for: now)).day ?? 0
         if diff <= 0 { return "Hoy" }
@@ -188,9 +189,9 @@ enum NoticeKinds {
     }
 
     /// «Hoy», «Ayer» o «Antes».
-    static func group(_ iso: String, now: Date = Date()) -> NoticeGroup {
+    static func group(_ iso: String, now: Date = artaNow()) -> NoticeGroup {
         guard let date = parseDate(iso) else { return .earlier }
-        let cal = Calendar.current
+        let cal = ArtaClock.calendar
         let diff = cal.dateComponents([.day], from: cal.startOfDay(for: date), to: cal.startOfDay(for: now)).day ?? 0
         if diff <= 0 { return .today }
         return diff == 1 ? .yesterday : .earlier

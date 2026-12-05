@@ -216,7 +216,7 @@ struct TasksView: View {
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(module.fill))
                 Text("Nueva tarea: escribe qué hay que hacer")
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -280,11 +280,11 @@ struct TasksView: View {
         VStack(alignment: .leading, spacing: ArtaSpace.s) {
             HStack(spacing: ArtaSpace.s) {
                 Text(Self.sectionTitle(group.bucket))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.arta(13, .semibold))
                     .foregroundStyle(group.bucket == .overdue ? ArtaColor.danger : ArtaColor.muted)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(group.tasks.count)")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.arta(13, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(group.bucket == .overdue ? ArtaColor.danger : ArtaColor.muted)
                 Spacer(minLength: 0)
@@ -479,19 +479,19 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
                     .strikethrough(task.isDone, color: ArtaColor.tertiary)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.arta(16, .semibold))
                     .foregroundStyle(task.isDone ? ArtaColor.muted : ArtaColor.text)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 if let meta {
                     meta
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .monospacedDigit()
                         .lineLimit(1)
                 }
                 if !task.isDone, let note = task.rejectionNote, !note.isEmpty {
                     Text("Corrección: \(note)")
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .foregroundStyle(ArtaColor.danger)
                         .lineLimit(2)
                 }
@@ -502,7 +502,7 @@ struct TaskRow: View {
             }
             if let initials {
                 Text(initials)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.arta(12, .semibold))
                     .foregroundStyle(ArtaColor.text)
                     .frame(width: 28, height: 28)
                     .background(ArtaColor.surface2, in: Circle())
@@ -534,7 +534,7 @@ struct TaskListRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(task.title)
                     .strikethrough(task.isDone, color: ArtaColor.tertiary)
-                    .font(.system(size: 15.5, weight: .semibold))
+                    .font(.arta(15.5, .semibold))
                     .foregroundStyle(task.isDone ? ArtaColor.muted : ArtaColor.text)
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
@@ -542,7 +542,7 @@ struct TaskListRow: View {
                 TaskMetaLine(tags: metaTags, parts: metaParts)
                 if !task.isDone, let note = task.rejectionNote, !note.isEmpty {
                     Text("Corrección: \(note)")
-                        .font(.system(size: 13))
+                        .font(.arta(13, .regular))
                         .foregroundStyle(ArtaColor.danger)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -644,7 +644,7 @@ struct TaskFormSheet: View {
     @State private var assigneeIds: [String] = []
     @State private var hasDue = false
     @State private var withTime = false
-    @State private var dueDate = Date()
+    @State private var dueDate = artaNow()
     @State private var directory: [DirectoryPerson] = []
     @State private var events: [ArtaEvent] = []
     @State private var saving = false

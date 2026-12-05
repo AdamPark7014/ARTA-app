@@ -13,36 +13,36 @@
  "canManage": false,
  "muted": false,
  "mutedUntil": null,
- "lastReadAt": "2026-10-04T00:08:40.463Z",
+ "lastReadAt": "2026-12-04T23:30:00.000Z",
  "memberCount": 4,
  "members": [
   {
    "id": "c56ea4d06e6e4b57237532cd4",
    "fullName": "Lucía Méndez Arriaga",
    "title": "Producción ejecutiva",
-   "role": "member",
-   "lastReadAt": "2026-10-05T01:08:40.463Z"
+   "role": "owner",
+   "lastReadAt": "2026-12-05T14:45:00.000Z"
   },
   {
    "id": "c7c0ae50aaa46fda9060d0947",
    "fullName": "Mateo Ríos Calderón",
    "title": "Coordinación técnica",
    "role": "member",
-   "lastReadAt": "2026-10-05T01:08:40.463Z"
+   "lastReadAt": "2026-12-05T14:45:00.000Z"
   },
   {
    "id": "ce08d1dd4a18c703877519be3",
    "fullName": "Valeria Ortega Luna",
    "title": "Convenios y patrocinios",
    "role": "member",
-   "lastReadAt": "2026-10-05T01:08:40.463Z"
+   "lastReadAt": "2026-12-05T14:45:00.000Z"
   },
   {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor",
+   "fullName": "Daniela Reyes Montes",
    "title": "Coordinación de producción",
    "role": "member",
-   "lastReadAt": "2026-10-04T00:08:40.463Z"
+   "lastReadAt": "2026-12-04T23:30:00.000Z"
   }
  ]
 }

@@ -1,65 +1,5 @@
 [
  {
-  "id": "c159b2f535555db3effcb05ba",
-  "organizationId": "org_arta_store_review",
-  "entity": "EXPLANADA",
-  "name": "Eco de Volcanes · Gira 2026",
-  "artist": "Eco de Volcanes",
-  "promoter": "Producciones Sierra Norte",
-  "venue": "Auditorio Bosque Azul",
-  "city": "Puebla, Puebla",
-  "startsAt": "2026-10-31T03:00:00.000Z",
-  "endsAt": "2026-10-31T05:30:00.000Z",
-  "status": "ACTIVE",
-  "campaignType": "NONE",
-  "notes": "Rueda de prensa una semana antes en el lobby del auditorio.",
-  "description": "Concierto de rock en español; aforo de 3,500 personas.",
-  "schedule": "21:00 a 23:30",
-  "functions": 1,
-  "createdById": "c56ea4d06e6e4b57237532cd4",
-  "createdAt": "2026-10-02T01:08:40.463Z",
-  "updatedAt": "2026-10-05T01:08:41.887Z",
-  "createdBy": {
-   "id": "c56ea4d06e6e4b57237532cd4",
-   "fullName": "Lucía Méndez Arriaga"
-  },
-  "_count": {
-   "checklists": 0,
-   "purchaseOrders": 0,
-   "tasks": 1
-  }
- },
- {
-  "id": "c72e8945a29563ab6a5da1ece",
-  "organizationId": "org_arta_store_review",
-  "entity": "ARTA",
-  "name": "Festival Sabores del Valle",
-  "artist": "Varios artistas",
-  "promoter": "Arta Demo",
-  "venue": "Explanada Jardines del Alba",
-  "city": "Puebla, Puebla",
-  "startsAt": "2026-10-16T18:00:00.000Z",
-  "endsAt": "2026-10-17T04:00:00.000Z",
-  "status": "ACTIVE",
-  "campaignType": "NONE",
-  "notes": "Montaje de carpas el día anterior desde las 8:00.",
-  "description": "Festival gastronómico con escenario de música en vivo y 30 expositores.",
-  "schedule": "12:00 a 22:00",
-  "functions": 2,
-  "createdById": "c56ea4d06e6e4b57237532cd4",
-  "createdAt": "2026-10-02T01:08:40.463Z",
-  "updatedAt": "2026-10-05T01:08:41.875Z",
-  "createdBy": {
-   "id": "c56ea4d06e6e4b57237532cd4",
-   "fullName": "Lucía Méndez Arriaga"
-  },
-  "_count": {
-   "checklists": 0,
-   "purchaseOrders": 1,
-   "tasks": 1
-  }
- },
- {
   "id": "cbf9b2784b0797342c1629b09",
   "organizationId": "org_arta_store_review",
   "entity": "ARTA",
@@ -68,8 +8,8 @@
   "promoter": "Promotora Angelópolis",
   "venue": "Foro Jardín Quetzal",
   "city": "San Andrés Cholula, Puebla",
-  "startsAt": "2026-10-10T02:30:00.000Z",
-  "endsAt": "2026-10-10T05:30:00.000Z",
+  "startsAt": "2026-12-10T02:30:00.000Z",
+  "endsAt": "2026-12-10T05:30:00.000Z",
   "status": "ACTIVE",
   "campaignType": "NONE",
   "notes": "Prueba de sonido a las 16:00. Acceso de proveedores por la calle lateral.",
@@ -77,16 +17,109 @@
   "schedule": "20:30 a 23:30",
   "functions": 1,
   "createdById": "c56ea4d06e6e4b57237532cd4",
-  "createdAt": "2026-10-02T01:08:40.463Z",
-  "updatedAt": "2026-10-05T01:08:41.851Z",
+  "createdAt": "2026-12-01T16:00:00.000Z",
+  "updatedAt": "2026-12-05T14:12:00.000Z",
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "posterUrl": "fixtures/posters/boleros.jpg",
+  "_count": {
+   "checklists": 8,
+   "purchaseOrders": 1,
+   "tasks": 3
+  }
+ },
+ {
+  "id": "c72e8945a29563ab6a5da1ece",
+  "organizationId": "org_arta_store_review",
+  "entity": "ARTA",
+  "name": "Festival Sabores del Valle",
+  "artist": "Varios artistas",
+  "promoter": "ARTA Producciones",
+  "venue": "Explanada Jardines del Alba",
+  "city": "Atlixco",
+  "startsAt": "2026-12-12T18:00:00.000Z",
+  "endsAt": "2026-12-13T04:00:00.000Z",
+  "status": "ACTIVE",
+  "campaignType": "NONE",
+  "notes": "Montaje de carpas el día anterior desde las 8:00.",
+  "description": "Festival gastronómico con escenario de música en vivo y 30 expositores.",
+  "schedule": "12:00 a 22:00",
+  "functions": 2,
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "createdAt": "2026-12-01T16:00:00.000Z",
+  "updatedAt": "2026-12-04T23:30:00.000Z",
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "posterUrl": "fixtures/posters/festival.jpg",
+  "_count": {
+   "checklists": 8,
+   "purchaseOrders": 1,
+   "tasks": 1
+  }
+ },
+ {
+  "id": "c3a7d51e90b24f68c1e0a5d72",
+  "organizationId": "org_arta_store_review",
+  "entity": "ARTA",
+  "name": "Rueda de prensa de la temporada",
+  "artist": "ARTA Producciones",
+  "promoter": "ARTA Producciones",
+  "venue": "Oficina ARTA",
+  "city": "Puebla, Puebla",
+  "startsAt": "2026-12-15T17:00:00.000Z",
+  "endsAt": "2026-12-15T18:30:00.000Z",
+  "status": "ACTIVE",
+  "campaignType": "NONE",
+  "notes": "Confirmar la sala y la lista de medios una semana antes.",
+  "description": "Presentación de la temporada a medios locales.",
+  "schedule": "11:00 a 12:30",
+  "functions": 1,
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "createdAt": "2026-12-01T16:00:00.000Z",
+  "updatedAt": "2026-12-04T16:20:00.000Z",
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "posterUrl": "fixtures/posters/rueda.jpg",
+  "_count": {
+   "checklists": 0,
+   "purchaseOrders": 0,
+   "tasks": 1
+  }
+ },
+ {
+  "id": "c159b2f535555db3effcb05ba",
+  "organizationId": "org_arta_store_review",
+  "entity": "EXPLANADA",
+  "name": "Eco de Volcanes · Gira 2026",
+  "artist": "Eco de Volcanes",
+  "promoter": "Producciones Sierra Norte",
+  "venue": "Auditorio Bosque Azul",
+  "city": "Puebla, Puebla",
+  "startsAt": "2026-12-19T03:00:00.000Z",
+  "endsAt": "2026-12-19T05:30:00.000Z",
+  "status": "ACTIVE",
+  "campaignType": "NONE",
+  "notes": "Rueda de prensa el miércoles anterior en el lobby del auditorio.",
+  "description": "Concierto de rock en español; aforo de 3,500 personas.",
+  "schedule": "21:00 a 23:30",
+  "functions": 1,
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "createdAt": "2026-12-02T15:41:00.000Z",
+  "updatedAt": "2026-12-05T15:41:01.424Z",
   "createdBy": {
    "id": "c56ea4d06e6e4b57237532cd4",
    "fullName": "Lucía Méndez Arriaga"
   },
   "_count": {
    "checklists": 0,
-   "purchaseOrders": 1,
-   "tasks": 3
+   "purchaseOrders": 0,
+   "tasks": 0
   }
  }
 ]

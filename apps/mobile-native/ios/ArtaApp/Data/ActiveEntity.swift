@@ -16,7 +16,8 @@ enum ArtaEntity: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     /// «Arta» / «Auditorio»: selector de Más, chip de Inicio y aviso de cambio.
-    var shortName: String { self == .arta ? "Arta" : "Auditorio" }
+    /// Ronda 6: la marca siempre en mayúsculas en texto («ARTA»); «arta» en minúsculas solo en el logotipo.
+    var shortName: String { self == .arta ? "ARTA" : "Auditorio" }
 
     /// Marca completa en Inicio y en los encabezados.
     var brandName: String { self == .arta ? "Arta Producciones" : "Auditorio Explanada" }
@@ -206,7 +207,7 @@ struct EntityNoticeBanner: View {
                     Image(systemName: "arrow.left.arrow.right")
                         .font(.system(size: 12, weight: .semibold))
                     Text(notice.text)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.arta(14, .semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(Color.white)
@@ -259,7 +260,7 @@ struct EntityChip: View {
                 .fill(ArtaColor.accent)
                 .frame(width: 6, height: 6)
             Text(entity.shortName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.arta(12, .semibold))
             if switchable {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.system(size: 9, weight: .bold))

@@ -4,11 +4,11 @@
  "entity": "ARTA",
  "name": "Festival Sabores del Valle",
  "artist": "Varios artistas",
- "promoter": "Arta Demo",
+ "promoter": "ARTA Producciones",
  "venue": "Explanada Jardines del Alba",
- "city": "Puebla, Puebla",
- "startsAt": "2026-10-16T18:00:00.000Z",
- "endsAt": "2026-10-17T04:00:00.000Z",
+ "city": "Atlixco",
+ "startsAt": "2026-12-12T18:00:00.000Z",
+ "endsAt": "2026-12-13T04:00:00.000Z",
  "status": "ACTIVE",
  "campaignType": "NONE",
  "notes": "Montaje de carpas el día anterior desde las 8:00.",
@@ -16,13 +16,102 @@
  "schedule": "12:00 a 22:00",
  "functions": 2,
  "createdById": "c56ea4d06e6e4b57237532cd4",
- "createdAt": "2026-10-02T01:08:40.463Z",
- "updatedAt": "2026-10-05T01:08:41.875Z",
+ "createdAt": "2026-12-01T16:00:00.000Z",
+ "updatedAt": "2026-12-04T23:30:00.000Z",
  "createdBy": {
   "id": "c56ea4d06e6e4b57237532cd4",
   "fullName": "Lucía Méndez Arriaga"
  },
- "checklists": [],
+ "checklists": [
+  {
+   "id": "c4a9203b4c5d6e7f8091a2b3c",
+   "title": "Ficha técnica",
+   "progressPct": 100,
+   "status": "SEALED",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-05T00:00:00.000Z"
+  },
+  {
+   "id": "c5b0314c5d6e7f8091a2b3c4d",
+   "title": "Plan de producción",
+   "progressPct": 40,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "dueAt": "2026-12-10T00:00:00.000Z"
+  },
+  {
+   "id": "c6c1425d6e7f8091a2b3c4d5e",
+   "title": "Seguridad",
+   "progressPct": 25,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-11T00:00:00.000Z"
+  },
+  {
+   "id": "c7d2536e7f8091a2b3c4d5e6f",
+   "title": "Protección civil",
+   "progressPct": 10,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "dueAt": "2026-12-11T00:00:00.000Z"
+  },
+  {
+   "id": "c8e3647f8091a2b3c4d5e6f70",
+   "title": "Expositores y espacios",
+   "progressPct": 55,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna"
+   },
+   "dueAt": "2026-12-09T18:00:00.000Z"
+  },
+  {
+   "id": "c9f4758091a2b3c4d5e6f7081",
+   "title": "Logística y montaje",
+   "progressPct": 20,
+   "status": "IN_PROGRESS",
+   "owner": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "dueAt": "2026-12-10T18:00:00.000Z"
+  },
+  {
+   "id": "c0a5869a1b2c3d4e5f6071829",
+   "title": "Alimentos y bebidas",
+   "progressPct": 0,
+   "status": "DRAFT",
+   "owner": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna"
+   },
+   "dueAt": "2026-12-11T18:00:00.000Z"
+  },
+  {
+   "id": "c1b6970b2c3d4e5f607182930",
+   "title": "Comunicación y prensa",
+   "progressPct": 0,
+   "status": "DRAFT",
+   "owner": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "dueAt": "2026-12-12T00:00:00.000Z"
+  }
+ ],
  "purchaseOrders": [
   {
    "id": "c1220cf608964b389106426c2",
@@ -38,10 +127,22 @@
    "withIva": false,
    "createdById": "c7c0ae50aaa46fda9060d0947",
    "authorizedById": "cff66a001f339cdbbe0796ce0",
-   "authorizedAt": "2026-10-03T23:08:40.463Z",
+   "authorizedAt": "2026-12-04T23:30:00.000Z",
    "paidAt": null,
-   "createdAt": "2026-10-03T01:08:40.463Z",
-   "updatedAt": "2026-10-05T01:08:41.955Z",
+   "createdAt": "2026-12-03T15:00:00.000Z",
+   "updatedAt": "2026-12-04T23:30:00.000Z",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "createdBy": {
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "authorizedBy": {
+    "fullName": "Daniela Reyes Montes"
+   },
    "lines": [
     {
      "id": "cb473cf3c1f38da1bb49a05ff",
@@ -60,13 +161,7 @@
      "total": "2000"
     }
    ],
-   "proofs": [],
-   "createdBy": {
-    "fullName": "Mateo Ríos Calderón"
-   },
-   "authorizedBy": {
-    "fullName": "Demo Revisor"
-   }
+   "proofs": []
   }
  ],
  "financeRuns": [
@@ -88,8 +183,8 @@
    "sealedById": null,
    "sealedAt": null,
    "reopenReason": null,
-   "createdAt": "2026-10-05T01:08:41.881Z",
-   "updatedAt": "2026-10-05T01:08:41.881Z"
+   "createdAt": "2026-12-05T15:41:01.418Z",
+   "updatedAt": "2026-12-05T15:41:01.418Z"
   }
  ],
  "campaign": null,
@@ -105,8 +200,8 @@
    "module": null,
    "detail": "Dos camionetas para 12 personas, del hotel al recinto, ambos días del festival.",
    "status": "IN_PROGRESS",
-   "dueAt": "2026-10-07T20:00:00.000Z",
-   "seenAt": "2026-10-05T01:08:44.291Z",
+   "dueAt": "2026-12-08T18:00:00.000Z",
+   "seenAt": "2026-12-05T15:41:03.828Z",
    "submittedAt": null,
    "completionNote": null,
    "approvedById": null,
@@ -114,11 +209,12 @@
    "rejectedById": null,
    "rejectedAt": null,
    "rejectionNote": null,
-   "createdAt": "2026-10-03T21:08:40.463Z",
-   "updatedAt": "2026-10-05T01:08:44.292Z",
+   "createdAt": "2026-12-04T11:41:00.000Z",
+   "updatedAt": "2026-12-05T15:41:03.829Z",
    "assignee": {
     "id": "cff66a001f339cdbbe0796ce0",
-    "fullName": "Demo Revisor"
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
    },
    "coAssignees": [],
    "createdBy": {
@@ -127,6 +223,12 @@
    },
    "approvedBy": null,
    "rejectedBy": null,
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
    "evidences": [],
    "activities": [
     {
@@ -142,7 +244,7 @@
        "cff66a001f339cdbbe0796ce0"
       ]
      },
-     "createdAt": "2026-10-03T21:08:40.463Z",
+     "createdAt": "2026-12-04T11:41:00.000Z",
      "actor": {
       "id": "c56ea4d06e6e4b57237532cd4",
       "fullName": "Lucía Méndez Arriaga"
@@ -153,9 +255,9 @@
      "taskId": "c0ff94239b1abee4e0e69e430",
      "actorId": "c56ea4d06e6e4b57237532cd4",
      "action": "assigned",
-     "detail": "Demo Revisor",
+     "detail": "Daniela Reyes Montes",
      "metaJson": null,
-     "createdAt": "2026-10-03T21:08:41.463Z",
+     "createdAt": "2026-12-04T11:41:01.000Z",
      "actor": {
       "id": "c56ea4d06e6e4b57237532cd4",
       "fullName": "Lucía Méndez Arriaga"
@@ -171,10 +273,10 @@
       "to": "IN_PROGRESS",
       "from": "OPEN"
      },
-     "createdAt": "2026-10-04T20:08:40.463Z",
+     "createdAt": "2026-12-05T10:41:00.000Z",
      "actor": {
       "id": "cff66a001f339cdbbe0796ce0",
-      "fullName": "Demo Revisor"
+      "fullName": "Daniela Reyes Montes"
      }
     }
    ],
@@ -184,12 +286,14 @@
    "assignees": [
     {
      "id": "cff66a001f339cdbbe0796ce0",
-     "fullName": "Demo Revisor"
+     "fullName": "Daniela Reyes Montes",
+     "email": "daniela@arta.demo"
     }
    ]
   }
  ],
  "sponsors": [],
  "slots": [],
- "files": []
+ "files": [],
+ "posterUrl": "fixtures/posters/festival.jpg"
 }

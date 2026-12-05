@@ -114,17 +114,17 @@ struct NoticesInkTile: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("\(total)")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.arta(28, .semibold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                 Text(total == 1 ? "espera tu decisión" : "esperan tu decisión")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.arta(15, .semibold))
                     .foregroundStyle(EventsInk.muted)
                     .accessibilityAddTraits(.isHeader)
             }
             if rows.isEmpty {
                 Text("Nada espera tu visto bueno ahora.")
-                    .font(.system(size: 15))
+                    .font(.arta(15, .regular))
                     .foregroundStyle(EventsInk.muted)
                     .padding(.top, 8)
                     .padding(.bottom, 4)
@@ -136,7 +136,7 @@ struct NoticesInkTile: View {
             if total > rows.count {
                 Button(action: onSeeAll) {
                     Text("Ver los \(total)")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.arta(15, .semibold))
                         .foregroundStyle(.white)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -196,21 +196,21 @@ struct NoticeWebRow: View {
                                 Circle().fill(onInk ? Color.white : NoticeWeb.blue).frame(width: 7, height: 7).padding(.top, 8)
                             }
                             Text(item.title)
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.arta(16, .semibold))
                                 .foregroundStyle(titleColor)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
                         if let text = item.body, !text.isEmpty {
                             Text(plainText(text))
-                                .font(.system(size: 15))
+                                .font(.arta(15, .regular))
                                 .monospacedDigit()
                                 .foregroundStyle(soft)
                                 .lineLimit(3)
                                 .multilineTextAlignment(.leading)
                         }
                         Text(meta)
-                            .font(.system(size: 13))
+                            .font(.arta(13, .regular))
                             .monospacedDigit()
                             .foregroundStyle(soft)
                             .lineLimit(1)
@@ -228,7 +228,7 @@ struct NoticeWebRow: View {
                     if let verb {
                         Button(action: onOpen) {
                             Text(verb)
-                                .font(.system(size: 16, weight: .semibold))
+                                .font(.arta(16, .semibold))
                                 .foregroundStyle(onInk ? EventsInk.ink : ArtaColor.text)
                                 .padding(.horizontal, 18)
                                 .frame(minHeight: 44)
@@ -242,7 +242,7 @@ struct NoticeWebRow: View {
                         // Con texto (revisión 05-12-2026): la palomita sola no decía si aprobaba o marcaba leído.
                         Button(action: onMarkRead) {
                             Text("Leído")
-                                .font(.system(size: 15, weight: .medium))
+                                .font(.arta(15, .medium))
                                 .foregroundStyle(soft)
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
@@ -292,7 +292,7 @@ struct NoticeCardRow: View {
                             .fixedSize(horizontal: false, vertical: true)
                         if let text = item.body, !text.isEmpty {
                             Text(NoticeKinds.cleanDetail(plainText(text)))
-                                .font(.system(size: 13.5))
+                                .font(.arta(13.5, .regular))
                                 .foregroundStyle(ArtaColor.muted)
                                 .lineLimit(3)
                                 .multilineTextAlignment(.leading)
@@ -304,7 +304,7 @@ struct NoticeCardRow: View {
                                     .accessibilityHidden(true)
                             }
                             Text(age)
-                                .font(.system(size: 12.5))
+                                .font(.arta(12.5, .regular))
                                 .monospacedDigit()
                                 .foregroundStyle(ArtaColor.muted)
                                 .lineLimit(1)

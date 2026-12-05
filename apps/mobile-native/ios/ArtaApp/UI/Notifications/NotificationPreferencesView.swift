@@ -278,23 +278,23 @@ struct NotificationPreferencesView: View {
 
     private static func date(from hhmm: String) -> Date {
         let parts = hhmm.split(separator: ":").compactMap { Int($0) }
-        let cal = Calendar.current
+        let cal = ArtaClock.calendar
         return cal.date(
             bySettingHour: parts.first ?? 0,
             minute: parts.count > 1 ? parts[1] : 0,
             second: 0,
-            of: Date()
-        ) ?? Date()
+            of: artaNow()
+        ) ?? artaNow()
     }
 
     private static func hhmm(from date: Date) -> String {
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let parts = ArtaClock.calendar.dateComponents([.hour, .minute], from: date)
         return String(format: "%02ld:%02ld", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     // MARK: No molestar
 
-    private var dndActive: Bool { (dndUntil ?? .distantPast) > Date() }
+    private var dndActive: Bool { (dndUntil ?? .distantPast) > artaNow() }
 
     private var doNotDisturbSection: some View {
         Section {
@@ -302,8 +302,8 @@ struct NotificationPreferencesView: View {
                 if dndActive {
                     Button { setDnd(nil) } label: { Label("Desactivar", systemImage: "bell") }
                 }
-                Button("1 hora") { setDnd(Date().addingTimeInterval(3_600)) }
-                Button("8 horas") { setDnd(Date().addingTimeInterval(8 * 3_600)) }
+                Button("1 hora") { setDnd(artaNow().addingTimeInterval(3_600)) }
+                Button("8 horas") { setDnd(artaNow().addingTimeInterval(8 * 3_600)) }
                 Button("Hasta mañana a las 8:00") { setDnd(ChatListModel.tomorrowMorning()) }
             } label: {
                 HStack(spacing: ArtaSpace.m) {
@@ -337,8 +337,8 @@ struct NotificationPreferencesView: View {
 
     private var dndText: String {
         guard dndActive, let until = dndUntil else { return "Desactivado" }
-        let sameDay = Calendar.current.isDateInToday(until)
-        return "Hasta " + until.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened)
+        let sameDay = ArtaClock.isToday(until)
+        return "Hasta " + ArtaClock.stamp(until, omitDay: sameDay)
     }
 
     private func setDnd(_ until: Date?) {

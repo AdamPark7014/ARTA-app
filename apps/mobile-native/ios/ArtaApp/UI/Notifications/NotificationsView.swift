@@ -103,7 +103,7 @@ final class NotificationsModel: ObservableObject {
     /// Un bloque por día (ronda 5, 05-12-2026): «Hoy», «Ayer» y las fechas de antes, como la maqueta. En «Por atender», dentro de
     /// cada día van en el mismo orden que «Te toca a ti» de Inicio.
     var sections: [NoticeSection] {
-        let cal = Calendar.current
+        let cal = ArtaClock.calendar
         let byDay = Dictionary(grouping: visible) { row -> Date in
             cal.startOfDay(for: parseDate(row.createdAt) ?? Date.distantPast)
         }
@@ -416,7 +416,7 @@ struct NotificationsView: View {
     /// Aquí y no dentro de «Enviados»: al cambiar de filtro no se pierde lo ya bajado.
     @StateObject private var sent = SentNoticesModel()
     /// «hace 5 min» sigue siendo cierto mientras la pantalla está abierta.
-    @State private var now = Date()
+    @State private var now = artaNow()
 
     private static let minuteTicker = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -455,7 +455,7 @@ struct NotificationsView: View {
                 }
             }
             .task {
-                now = Date()
+                now = artaNow()
                 await model.load()
                 // Sin red no se toca el globo: se queda el último que dio el servidor.
                 if model.hasLoaded { onUnreadChange(model.unreadTotal) }
@@ -542,7 +542,7 @@ struct NotificationsView: View {
     private func sectionCard(_ section: NoticeSection) -> some View {
         VStack(alignment: .leading, spacing: ArtaSpace.s) {
             Text(section.title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.arta(13, .semibold))
                 .foregroundStyle(ArtaColor.muted)
                 .padding(.horizontal, 4)
                 .accessibilityAddTraits(.isHeader)

@@ -8,8 +8,8 @@
  "module": null,
  "detail": "Repasar fechas de montaje y proveedores de los tres eventos.",
  "status": "OPEN",
- "dueAt": "2026-10-05T16:00:00.000Z",
- "seenAt": "2026-10-05T01:08:44.291Z",
+ "dueAt": "2026-12-07T16:00:00.000Z",
+ "seenAt": "2026-12-05T15:41:03.828Z",
  "submittedAt": null,
  "completionNote": null,
  "approvedById": null,
@@ -17,12 +17,12 @@
  "rejectedById": null,
  "rejectedAt": null,
  "rejectionNote": null,
- "createdAt": "2026-10-04T05:08:40.463Z",
- "updatedAt": "2026-10-05T01:08:44.292Z",
+ "createdAt": "2026-12-04T19:41:00.000Z",
+ "updatedAt": "2026-12-05T15:41:03.829Z",
  "assignee": {
   "id": "cff66a001f339cdbbe0796ce0",
-  "fullName": "Demo Revisor",
-  "email": "revision.tiendas@artaproducciones.com"
+  "fullName": "Daniela Reyes Montes",
+  "email": "daniela@arta.demo"
  },
  "coAssignees": [],
  "createdBy": {
@@ -47,7 +47,7 @@
      "cff66a001f339cdbbe0796ce0"
     ]
    },
-   "createdAt": "2026-10-04T05:08:40.463Z",
+   "createdAt": "2026-12-04T19:41:00.000Z",
    "actor": {
     "id": "c56ea4d06e6e4b57237532cd4",
     "fullName": "Lucía Méndez Arriaga"
@@ -58,9 +58,9 @@
    "taskId": "c281230ffb06090ba18b6d94a",
    "actorId": "c56ea4d06e6e4b57237532cd4",
    "action": "assigned",
-   "detail": "Demo Revisor",
+   "detail": "Daniela Reyes Montes",
    "metaJson": null,
-   "createdAt": "2026-10-04T05:08:41.463Z",
+   "createdAt": "2026-12-04T19:41:01.000Z",
    "actor": {
     "id": "c56ea4d06e6e4b57237532cd4",
     "fullName": "Lucía Méndez Arriaga"
@@ -73,8 +73,8 @@
  "assignees": [
   {
    "id": "cff66a001f339cdbbe0796ce0",
-   "fullName": "Demo Revisor",
-   "email": "revision.tiendas@artaproducciones.com"
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
   }
  ]
 }

@@ -215,8 +215,9 @@ private enum DemoNotices {
     private static let lucia = (id: "c56ea4d06e6e4b57237532cd4", name: "Lucía Méndez Arriaga")
     private static let mateo = (id: "c7c0ae50aaa46fda9060d0947", name: "Mateo Ríos Calderón")
     private static let valeria = (id: "ce08d1dd4a18c703877519be3", name: "Valeria Ortega Luna")
-    /// Base de las fechas de muestra: fija, así «hace 5 min» avanza como en cualquier aviso.
-    private static let sampleNow = Date()
+    /// Base de las fechas de muestra (ronda 6, 05-12-2026): el «hoy» congelado de la demo (sáb 5 dic, 09:41 de
+    /// México), el mismo de las fixtures, para que «hace 12 min» cuadre con el chat y los avisos.
+    private static var sampleNow: Date { DemoClock.now }
 
     /// `nil`: no es de avisos, sigue la lógica general.
     static func reply(path: String, method: String, query: [URLQueryItem], body: Data?) -> DemoBackend.Reply? {
@@ -282,7 +283,7 @@ private enum DemoNotices {
         let ids = readIds
         let allRead = readAllEntities
         lock.unlock()
-        let stamp = ISO8601DateFormatter().string(from: Date())
+        let stamp = ISO8601DateFormatter().string(from: DemoClock.now)
         return list.compactMap { (row: [String: Any]) -> [String: Any]? in
             let rowEntity = row["entity"] as? String
             if !entity.isEmpty, let rowEntity, rowEntity != entity { return nil }
@@ -314,6 +315,8 @@ private enum DemoNotices {
             "body": "Mencionaste a Lucía M., Mateo R. y 1 más en Trío Luna de Plata · Noche de Boleros · Mencionaste a Lucía M. y Mateo R. en: Enviar el plano de escenario al recinto",
             "linkUrl": "/notifications?tab=enviados",
             "entity": "ARTA",
+            // Ya leído: el acuse es informativo y no cuenta en «Por atender» ni en la campana.
+            "readAt": minutesAgo(11),
             "createdAt": minutesAgo(12),
             "actor": ["id": lucia.id, "fullName": lucia.name],
         ]
@@ -332,7 +335,7 @@ private enum DemoNotices {
             rows += [
                 sentRow(
                     "task.comment",
-                    "Demo R. comentó: Confirmar el rider técnico con el Trío Luna de Plata",
+                    "Daniela R. comentó: Confirmar el rider técnico con el Trío Luna de Plata",
                     "/events/cbf9b2784b0797342c1629b09?tab=tasks&task=cda29bbe09655a95f799bee13",
                     minutes: 20,
                     [person(lucia)]
@@ -353,21 +356,19 @@ private enum DemoNotices {
                 ),
                 sentRow(
                     "task.assigned",
-                    "Asignaste a Mateo R.: Reservar hospedaje para el trío",
+                    "Asignaste a Mateo R.: Confirmar el recinto y el acceso de proveedores",
                     "/events/cbf9b2784b0797342c1629b09?tab=tasks&task=c40c99ec13d86f7ea7b453962",
                     minutes: 2880,
                     [person(mateo, seen: 2860)]
                 ),
+                sentRow(
+                    "task.assigned",
+                    "Asignaste a Mateo R.: Cerrar la lista de medios para la rueda de prensa",
+                    "/events/c3a7d51e90b24f68c1e0a5d72?tab=tasks&task=ced2acc3fbe422e89ea322ed0",
+                    minutes: 4320,
+                    [person(mateo, seen: 4300)]
+                ),
             ]
-        }
-        if entity.isEmpty || entity == "EXPLANADA" {
-            rows.append(sentRow(
-                "task.assigned",
-                "Asignaste a Mateo R.: Cerrar la lista de medios para la rueda de prensa",
-                "/events/c159b2f535555db3effcb05ba?tab=tasks&task=ced2acc3fbe422e89ea322ed0",
-                minutes: 4320,
-                [person(mateo, seen: 4300)]
-            ))
         }
         return rows
     }
