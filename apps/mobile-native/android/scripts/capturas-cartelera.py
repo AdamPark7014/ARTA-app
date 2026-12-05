@@ -45,7 +45,21 @@ def pantalla():
 
 
 def buscar(condicion):
-    for node in pantalla().iter('node'):
+    arbol = pantalla()
+    # En un runner lento el emulador lanza «… isn't responding» (el Pixel Launcher casi siempre) y el diálogo tapa la app:
+    # se pulsa «Wait» y se sigue, en vez de perder la corrida entera.
+    if any("isn't responding" in n.get('text', '') or 'no responde' in n.get('text', '') for n in arbol.iter('node')):
+        for n in arbol.iter('node'):
+            if n.get('text', '') in ('Wait', 'Esperar'):
+                m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+                if m:
+                    x1, y1, x2, y2 = map(int, m.groups())
+                    shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2), check=False)
+                    print('cerró un aviso de «no responde»', flush=True)
+                    time.sleep(2)
+                    arbol = pantalla()
+                break
+    for node in arbol.iter('node'):
         if condicion(node):
             m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
             if m:
@@ -81,6 +95,8 @@ ZONA = 'America/Mexico_City'
 adb('root', check=False)
 adb('wait-for-device', check=False)
 time.sleep(2)
+# Sin diálogos de «no responde» encima de la app (el emulador sin GPU es lento en el runner).
+shell('settings', 'put', 'global', 'hide_error_dialogs', '1', check=False)
 shell('settings', 'put', 'global', 'auto_time_zone', '0', check=False)
 shell('settings', 'put', 'global', 'auto_time', '0', check=False)
 shell('service', 'call', 'alarm', '3', 's16', ZONA, check=False)
