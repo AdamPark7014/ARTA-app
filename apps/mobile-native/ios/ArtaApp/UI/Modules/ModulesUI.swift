@@ -569,10 +569,19 @@ enum MDate {
         return dayMonth.string(from: start)
     }
 
-    /// Para historiales: «12 sept 2026, 14:05».
+    private static let stampNoYear = formatter("d MMM, HH:mm")
+
+    /// Para historiales (ronda 7, defecto 17: un solo formato): «hoy 07:36», «ayer 19:10», «12 sept, 14:05» y, solo si no es
+    /// el año en curso, «12 sept 2025, 14:05».
     static func stampText(_ iso: String?) -> String {
         guard let date = parseDate(iso) else { return "" }
-        return stamp.string(from: date)
+        let n = daysFromToday(date)
+        let time = hm.string(from: date)
+        if n == 0 { return "hoy " + time }
+        if n == -1 { return "ayer " + time }
+        let cal = ArtaClock.calendar
+        let sameYear = cal.component(.year, from: date) == cal.component(.year, from: artaNow())
+        return (sameYear ? stampNoYear : stamp).string(from: date).replacingOccurrences(of: ".", with: "")
     }
 
     /// Solo el día: «12 sept 2026». Una fecha guardada como medianoche UTC no se corre un día.

@@ -100,24 +100,16 @@ final class NotificationsModel: ObservableObject {
         }
     }
 
-    /// Un bloque por día (ronda 5, 05-12-2026): «Hoy», «Ayer» y las fechas de antes, como la maqueta. En «Por atender», dentro de
-    /// cada día van en el mismo orden que «Te toca a ti» de Inicio.
+    /// Un bloque por día: «Hoy», «Ayer» y las fechas de antes, como la maqueta. Ronda 7 (defecto 14): en todos los filtros, por
+    /// recencia (lo más nuevo arriba), que es también el orden de «Te toca a ti» de Inicio.
     var sections: [NoticeSection] {
         let cal = ArtaClock.calendar
         let byDay = Dictionary(grouping: visible) { row -> Date in
             cal.startOfDay(for: parseDate(row.createdAt) ?? Date.distantPast)
         }
-        let action = filter == .action
         return byDay.keys.sorted(by: >).map { day -> NoticeSection in
-            var rows: [NotificationDto] = byDay[day] ?? []
-            if action {
-                rows = rows.enumerated()
-                    .sorted { a, b in
-                        let ra = NoticeKinds.turnOrder(a.element.type)
-                        let rb = NoticeKinds.turnOrder(b.element.type)
-                        return ra == rb ? a.offset < b.offset : ra < rb
-                    }
-                    .map { $0.element }
+            let rows: [NotificationDto] = (byDay[day] ?? []).sorted { a, b in
+                (parseDate(a.createdAt) ?? .distantPast) > (parseDate(b.createdAt) ?? .distantPast)
             }
             return NoticeSection(title: NoticeKinds.dayTitle(day), day: day, items: rows)
         }

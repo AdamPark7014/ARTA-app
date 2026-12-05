@@ -166,6 +166,7 @@ struct HomeView: View {
         NavigationStack(path: $router.eventosPath) {
             EventsView(isRoot: true)
                 .artaBarInset()
+                .tint(ModuleTint.style(tab: .eventos).ink)
                 .navigationDestination(for: AppRoute.self) { destination($0) }
         }
     }
@@ -174,6 +175,7 @@ struct HomeView: View {
         NavigationStack(path: $router.tareasPath) {
             TasksView()
                 .artaBarInset()
+                .tint(ModuleTint.style(tab: .tareas).ink)
                 .navigationDestination(for: AppRoute.self) { destination($0) }
         }
     }
@@ -182,6 +184,7 @@ struct HomeView: View {
         NavigationStack(path: $router.chatPath) {
             ChatListView()
                 .artaBarInset()
+                .tint(ModuleTint.style(tab: .chats).ink)
                 .navigationDestination(for: ChatRoute.self) { route in
                     switch route {
                     case let .conversation(channelId, focus):
@@ -239,6 +242,17 @@ struct HomeView: View {
             destinationContent(route)
                 .artaBarInset()
                 .toolbarBackground(ArtaColor.bg, for: .navigationBar)
+                .tint(Self.routeTint(route))
+        }
+    }
+
+    /// Ronda 7 (defecto 7): cada pantalla que se abre encima lleva el tinte de su módulo y no el azul del sistema.
+    private static func routeTint(_ route: AppRoute) -> Color? {
+        switch route {
+        case .task: return ModuleTint.style(tab: .tareas).ink
+        case .event, .events: return ModuleTint.style(tab: .eventos).ink
+        case .chat: return ModuleTint.style(tab: .chats).ink
+        default: return nil
         }
     }
 

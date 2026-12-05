@@ -96,6 +96,8 @@ struct EventDetailView: View {
             }
         }
         .artaScreenBackground()
+        // Ronda 7 (defecto 7): ningún control hereda el azul del sistema dentro del módulo Eventos (botón de chat, enlaces).
+        .tint(ModuleTint.style(for: "/events").ink)
         .navigationTitle(event?.name ?? "Evento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -403,7 +405,7 @@ struct EventDetailView: View {
                         Label(showDone ? "Ocultar hechas" : "Ver hechas (\(doneTasks.count))",
                               systemImage: showDone ? "chevron.up" : "chevron.down")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(ArtaColor.accent)
+                            .foregroundStyle(ModuleTint.style(for: "/events").ink)
                             .artaHitArea(dx: ArtaSpace.s, dy: ArtaSpace.m)
                     }
                     .buttonStyle(ArtaPressStyle(scale: 0.97))
@@ -532,7 +534,7 @@ struct EventDetailView: View {
                 }
             } else if witnessesError == nil {
                 ProgressView()
-                    .tint(ArtaColor.accent)
+                    .tint(ModuleTint.style(for: "/events").ink)
                     .frame(maxWidth: .infinity, minHeight: 160)
             }
         }
@@ -561,7 +563,7 @@ struct EventDetailView: View {
                                 .background(ArtaColor.inset)
                         default:
                             ProgressView()
-                                .tint(ArtaColor.accent)
+                                .tint(ModuleTint.style(for: "/events").ink)
                                 .frame(maxWidth: .infinity, minHeight: 160)
                                 .background(ArtaColor.surface2)
                         }

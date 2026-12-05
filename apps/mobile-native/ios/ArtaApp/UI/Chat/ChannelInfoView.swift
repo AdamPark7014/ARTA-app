@@ -543,7 +543,7 @@ private struct EditChannelSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(ArtaColor.bg)
-            .tint(ArtaColor.accent)
+            .tint(ArtaColor.chatInk)
             .navigationTitle("Editar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

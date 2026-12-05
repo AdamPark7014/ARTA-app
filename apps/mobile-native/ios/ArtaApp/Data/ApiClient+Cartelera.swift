@@ -107,9 +107,11 @@ enum CarteleraRules {
         return formatter(sameYear ? "d 'de' MMMM" : "d 'de' MMMM 'de' yyyy").string(from: target)
     }
 
-    static func longDate(_ show: PublicShow) -> String? {
+    /// «jueves 10 de diciembre» (minúscula, como el resto de la app; el año solo si no es este, ronda 7 defecto 17).
+    static func longDate(_ show: PublicShow, now: Date = artaNow()) -> String? {
         guard let target = date(of: show) else { return nil }
-        return formatter("EEEE d 'de' MMMM 'de' yyyy").string(from: target).capitalizedFirst
+        let sameYear = utcCalendar.component(.year, from: target) == utcCalendar.component(.year, from: now)
+        return formatter(sameYear ? "EEEE d 'de' MMMM" : "EEEE d 'de' MMMM 'de' yyyy").string(from: target)
     }
 
     /// 20:30 → «20:30» (24 h como el resto de la app; antes «8:30 p. m.», ronda 6).

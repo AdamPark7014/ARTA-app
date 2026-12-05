@@ -543,9 +543,20 @@ jobs:
 
           REPES="$(cd "$OUT_DIR" && shasum -a 256 *.png | awk '{c[$1]++; n[$1]=n[$1] " " $2} END {for (h in c) if (c[h] > 1) print n[h]}')"
           if [ -n "$REPES" ]; then
-            echo "::warning::Capturas idénticas (¿falló una navegación?): $REPES"
+            # Ronda 7: dos capturas de tienda con el mismo contenido son un error (casi siempre una navegación que no ocurrió).
+            echo "::error::Capturas de tienda idénticas (¿falló una navegación?): $REPES"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             echo "Capturas idénticas entre sí:$REPES" >> "$GITHUB_STEP_SUMMARY"
+            echo "repetidas=1" >> "$GITHUB_OUTPUT"
+          fi
+          # Las de revisión (debug/) también se comparan: un par idéntico ahí se avisa (a veces una pantalla corta no se desplaza).
+          DEBUG_PNG_DIR="$(dirname "${OUT_DIR%/}")/debug"
+          if [ -d "$DEBUG_PNG_DIR" ]; then
+            REPES_DBG="$(cd "$DEBUG_PNG_DIR" && ls *.png >/dev/null 2>&1 && shasum -a 256 *.png | awk '{c[$1]++; n[$1]=n[$1] " " $2} END {for (h in c) if (c[h] > 1) print n[h]}')"
+            if [ -n "$REPES_DBG" ]; then
+              echo "::warning::Capturas de revisión idénticas: $REPES_DBG"
+              echo "Capturas de revisión idénticas entre sí:$REPES_DBG" >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
           if [ ${#FILES[@]} -lt 11 ]; then
             echo "::warning::Solo ${#FILES[@]} de las 11 capturas previstas; mira debug/ (dbg-*, resumen) en ios-screenshots-logs"
@@ -601,6 +612,10 @@ jobs:
         run: |
           if [ "${{ steps.verificar.outputs.validas || '0' }}" = "0" ]; then
             echo "::error::Ninguna captura válida (1320x2868 o 1290x2796, sin alfa)."
+            exit 1
+          fi
+          if [ "${{ steps.verificar.outputs.repetidas || '0' }}" = "1" ]; then
+            echo "::error::Hay capturas de tienda idénticas: revisa el resumen del paso «Quitar alfa y verificar medidas»."
             exit 1
           fi
           echo "Capturas listas en el artefacto ios-screenshots."

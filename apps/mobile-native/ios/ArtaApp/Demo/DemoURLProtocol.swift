@@ -311,8 +311,8 @@ private enum DemoNotices {
         [
             "id": "demo-notice-seen",
             "type": "notice.seen",
-            "title": "Lucía M. ya vio 2 de tus avisos",
-            "body": "Mencionaste a Lucía M., Mateo R. y 1 más en Trío Luna de Plata · Noche de Boleros · Mencionaste a Lucía M. y Mateo R. en: Enviar el plano de escenario al recinto",
+            "title": "Lucía M. vio tus menciones",
+            "body": "Noche de Boleros · Enviar el plano de escenario",
             "linkUrl": "/notifications?tab=enviados",
             "entity": "ARTA",
             // Ya leído: el acuse es informativo y no cuenta en «Por atender» ni en la campana.
@@ -342,10 +342,10 @@ private enum DemoNotices {
                 ),
                 sentRow(
                     "chat.mention",
-                    "Mencionaste a Lucía M., Mateo R. y 1 más en Trío Luna de Plata · Noche de Boleros",
+                    "Mencionaste a Lucía M. y Mateo R. en Trío Luna de Plata · Noche de Boleros",
                     "/chat?channel=c65090e75d0dc02ce58fd8254",
                     minutes: 175,
-                    [person(lucia, seen: 12), person(mateo, read: 40), person(valeria)]
+                    [person(lucia, seen: 12), person(mateo, read: 40)]
                 ),
                 sentRow(
                     "task.mention",

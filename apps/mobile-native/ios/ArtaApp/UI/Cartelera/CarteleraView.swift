@@ -246,7 +246,7 @@ struct ShowDetailView: View {
             .padding(.horizontal, ArtaLayout.gutter)
             .padding(.vertical, ArtaSpace.l)
         }
-        .navigationTitle("Show")
+        .navigationTitle("Evento")
         .navigationBarTitleDisplayMode(.inline)
         .artaScreenBackground()
     }

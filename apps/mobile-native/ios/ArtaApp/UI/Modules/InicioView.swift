@@ -244,13 +244,29 @@ struct InicioView: View {
         let shown = Array(all.prefix(Self.maxTurnRows))
         let hasApprovals = !approvalItems.isEmpty
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: ArtaSpace.s) {
-                Text("Te toca a ti")
-                    .font(.arta(18, .bold))
-                    .foregroundStyle(ArtaColor.text)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: ArtaSpace.s)
-                if hasApprovals || all.count > Self.maxTurnRows {
+            // Ronda 7 (defecto 12): en letra grande la cabecera se apila y «Ver todo (N)» no se parte en dos renglones.
+            // Defecto 15: si la tarjeta enseña 3 de 4, lo dice («3 de 4»).
+            let hiddenSome = all.count > Self.maxTurnRows
+            let headerLayout = dynamicTypeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: ArtaSpace.s))
+            headerLayout {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Te toca a ti")
+                        .font(.arta(18, .bold))
+                        .foregroundStyle(ArtaColor.text)
+                        .accessibilityAddTraits(.isHeader)
+                    if hiddenSome {
+                        Text("\(shown.count) de \(all.count)")
+                            .font(.arta(13, .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(ArtaColor.muted)
+                            .lineLimit(1)
+                            .accessibilityHidden(true)
+                    }
+                }
+                if dynamicTypeSize < .xxLarge { Spacer(minLength: ArtaSpace.s) }
+                if hasApprovals || hiddenSome {
                     Button {
                         if hasApprovals {
                             router.open(AppRoute.approvals())
@@ -258,9 +274,11 @@ struct InicioView: View {
                             router.openTasks(filter: .open)
                         }
                     } label: {
-                        Text(all.count > Self.maxTurnRows ? "Ver todo (\(all.count))" : "Ver todo")
+                        Text(hiddenSome ? "Ver todo (\(all.count))" : "Ver todo")
                             .font(.arta(14, .semibold))
                             .foregroundStyle(ArtaColor.accent)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
@@ -307,7 +325,8 @@ struct InicioView: View {
     /// quitaba ancho al título y salía «Orden de compra · Sonido Quet…»); con letra de accesibilidad el monto baja
     /// debajo del texto y los dos botones se apilan. Cada botón tiene área de toque de 44 pt.
     private func turnRow(_ item: ApprovalItem) -> some View {
-        let stacked = dynamicTypeSize.isAccessibilitySize
+        // Ronda 7 (defecto 12): desde XXL el monto baja bajo el título (antes solo en accesibilidad y salía «Banquetes La Cazuela A…»).
+        let stacked = dynamicTypeSize >= .xxLarge
         return VStack(alignment: .leading, spacing: 0) {
             Button {
                 router.open(item.route)
@@ -318,7 +337,7 @@ struct InicioView: View {
                         Text(item.title)
                             .font(.arta(15, .semibold))
                             .foregroundStyle(ArtaColor.text)
-                            .lineLimit(stacked ? 4 : 2)
+                            .lineLimit(stacked ? 5 : 3)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         if !item.detail.isEmpty {
@@ -496,16 +515,21 @@ struct InicioView: View {
         Button {
             router.open(AppRoute.event(show.id))
         } label: {
-            HStack(spacing: 12) {
+            // Ronda 7 (defecto 12): en letra de accesibilidad el póster pasa arriba y el texto ocupa todo el ancho.
+            let heroLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 12))
+            heroLayout {
                 EventPoster(name: show.name, width: 74, height: 98, imagePath: show.posterUrl)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Self.sigueText(show))
                         .font(.arta(12.5, .semibold))
                         .foregroundStyle(ModuleTint.style(for: "/events").ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(show.name)
                         .font(.arta(19, .bold))
                         .foregroundStyle(ArtaColor.text)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(show.line)
@@ -573,7 +597,7 @@ struct InicioView: View {
         }
     }
 
-    /// ARTA: el logotipo real (tinta). Auditorio: «EXPLANADA» en plata.
+    /// ARTA: el logotipo real (tinta). Auditorio: «AUDITORIO» en plata (un solo nombre en toda la app).
     @ViewBuilder
     private var brandMark: some View {
         if isLight {
@@ -585,11 +609,13 @@ struct InicioView: View {
                 .foregroundStyle(ArtaColor.text)
                 .accessibilityLabel("Arta Producciones")
         } else {
-            Text("EXPLANADA")
+            Text("AUDITORIO")
                 .font(.arta(20, .bold))
                 .tracking(1.2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(ArtaColor.text)
-                .accessibilityLabel("Auditorio Explanada")
+                .accessibilityLabel("Auditorio")
         }
     }
 

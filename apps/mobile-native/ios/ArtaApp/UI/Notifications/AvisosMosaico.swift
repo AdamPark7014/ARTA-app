@@ -56,6 +56,9 @@ enum NoticeWeb {
             path = "/campaigns"
         } else if ["checklist.", "document.", "file.", "folder.", "slot."].contains(where: { t.hasPrefix($0) }) {
             path = "/checklists"
+        } else if t.hasPrefix("notice.") {
+            // Ronda 7 (defecto 6): el acuse de «ya vio» no es de ningún módulo; gris neutro en vez del azul de Inicio.
+            return ModuleStyle(base: 0x515154)
         } else {
             path = "/dashboard"
         }
@@ -270,6 +273,7 @@ struct NoticeCardRow: View {
 
     private var module: ModuleStyle { NoticeWeb.module(for: item) }
     private var channel: NoticeChannel { NoticeChannel.of(item.type) }
+    @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 30
 
     private var age: String {
         let text = NoticeKinds.age(item.createdAt, now: now)
@@ -279,13 +283,15 @@ struct NoticeCardRow: View {
     var body: some View {
         let verb = NoticeWeb.cardVerb(item)
         HStack(alignment: .top, spacing: 12) {
-            ModuleGlyph(symbol: NoticeWeb.symbol(for: item), module: module, size: 30)
+            ModuleGlyph(symbol: NoticeWeb.symbol(for: item), module: module, size: min(glyphSize, 44))
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 Button(action: onOpen) {
                     VStack(alignment: .leading, spacing: 2) {
+                        // Ronda 7 (defecto 3): el título era `.system(15)` fijo y el detalle escalaba; en AX2 el detalle quedaba
+                        // más grande que el título. Los dos escalan y el título conserva la jerarquía (callout > footnote).
                         Text(NoticeKinds.cleanDetail(item.title))
-                            .font(.system(size: 15, weight: item.isRead ? .medium : .semibold))
+                            .font(.arta(16, item.isRead ? .medium : .semibold))
                             .foregroundStyle(ArtaColor.text)
                             .lineLimit(3)
                             .multilineTextAlignment(.leading)
@@ -294,7 +300,7 @@ struct NoticeCardRow: View {
                             Text(NoticeKinds.cleanDetail(plainText(text)))
                                 .font(.arta(13.5, .regular))
                                 .foregroundStyle(ArtaColor.muted)
-                                .lineLimit(3)
+                                .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -316,16 +322,23 @@ struct NoticeCardRow: View {
                         .padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: 44, alignment: .topLeading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(item.isRead ? "" : "Sin leer")
                 // Solo los botones con verbo (Autorizar, Aprobar, Abrir tarea, Pagar…) y «Ver». Marcar como leído es el ícono
-                // de arriba o el menú contextual (ronda 5, 05-12-2026: sin «Leído» en cada fila).
+                // de arriba o el menú contextual (ronda 5, 05-12-2026: sin «Leído» en cada fila). En letra grande se apilan.
                 if let verb {
-                    HStack(spacing: 8) {
-                        ModuleCapsuleButton(title: verb, module: module, action: onOpen)
-                        ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            ModuleCapsuleButton(title: verb, module: module, action: onOpen)
+                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            ModuleCapsuleButton(title: verb, module: module, action: onOpen)
+                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
+                        }
                     }
                 }
             }

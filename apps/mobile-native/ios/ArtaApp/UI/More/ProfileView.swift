@@ -82,12 +82,12 @@ struct ProfileView: View {
             }
         }
         .artaScreenBackground()
-        // Abajo, el desvanecido de siempre; arriba, nada: la portada empieza debajo de la barra de estado.
+        // Abajo, el desvanecido de siempre; arriba, nada: la portada sangra hasta el borde de la pantalla.
         .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
         .overlay(alignment: .bottom) { ArtaBottomScrim() }
-        // Ronda 6 (05-12-2026): sin barra de navegación (el «atrás» del sistema salía como una píldora ovalada con aro de enfoque
-        // en iOS 26). La portada ya no llega bajo la barra de estado (como la maqueta): `preferredColorScheme(.dark)` no la
-        // volvía clara en CI y el reloj negro sobre color medía 2.7:1; así la hora se lee sobre el fondo de la pantalla.
+        // Sin barra de navegación (el «atrás» del sistema salía como una píldora ovalada con aro de enfoque en iOS 26). Ronda 7:
+        // la portada vuelve a sangrar hasta arriba (como la maqueta); la hora se lee por la lavada de 110 pt de `cover`, porque
+        // `preferredColorScheme(.dark)` no volvía clara la barra de estado en CI.
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .overlay(alignment: .topLeading) { backButton }
@@ -126,7 +126,7 @@ struct ProfileView: View {
         .focusEffectDisabled()
         .accessibilityLabel("Atrás")
         .accessibilityIdentifier("profile-back")
-        .padding(.leading, 12)
+        .padding(.leading, 20)
         .padding(.top, 4)
     }
 
@@ -137,24 +137,32 @@ struct ProfileView: View {
 
     private static let brandPurple = Color(hex: 0x6B3F9E)
 
-    /// Portada bajo la barra de estado: degradado lineal del 100 % al 78 % del color de la persona, sin viñeta ni brillo.
-    private func cover(_ name: String) -> some View {
+    /// Portada que sangra hasta el borde de arriba (ronda 7, defecto 9: antes dejaba una franja gris bajo la barra de estado):
+    /// degradado lineal del 100 % al 78 % del color de la persona y, encima, una lavada de 110 pt que aclara (tema claro, reloj
+    /// negro) u oscurece (tema oscuro, reloj blanco) solo el borde de arriba para que la hora se lea ≥ 4.5:1 sobre cualquier color.
+    private func cover(_ name: String, top: CGFloat) -> some View {
         let base = personColor(name)
-        return LinearGradient(
-            colors: [base, base.darkened(0.22)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        .frame(height: 150)
+        let wash: Color = ArtaTheme.isLight ? Color.white.opacity(0.42) : Color.black.opacity(0.42)
+        return ZStack(alignment: .top) {
+            LinearGradient(
+                colors: [base, base.darkened(0.22)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            LinearGradient(colors: [wash, wash.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: top + 56)
+        }
+        .frame(height: 150 + top)
         .accessibilityHidden(true)
     }
 
     @ViewBuilder
     private func content(_ p: ProfileDto) -> some View {
         let tone = personColor(p.fullName)
-        ScrollView {
+        GeometryReader { geo in
+          ScrollView {
             VStack(spacing: 0) {
-                cover(p.fullName)
+                cover(p.fullName, top: geo.safeAreaInsets.top)
                 // Iniciales grandes, montadas sobre el borde de la portada.
                 Text(initials(of: p.fullName))
                     .font(.arta(32, .bold))
@@ -226,6 +234,8 @@ struct ProfileView: View {
                 }
                 Color.clear.frame(height: 32)
             }
+          }
+          .ignoresSafeArea(.container, edges: .top)
         }
     }
 
@@ -334,8 +344,9 @@ struct ProfileView: View {
         }
     }
 
-    /// Cuántas filas de «Lo que le toca» caben sin empujar lo demás: las de quien usa la app, todas (hasta 4); las de otra persona, 3.
-    private var pendingLimit: Int { isSelf ? 4 : 3 }
+    /// Cuántas filas de «Lo que le toca» caben sin empujar lo demás: dos completas y «Ver todas (N)» (ronda 7, defecto 8: la tercera
+    /// quedaba cortada con «Sin evento · Sin avance» desvaneciéndose).
+    private var pendingLimit: Int { 2 }
 
     /// «Lo que le toca», lo más próximo a vencer primero (lo que ya venció arriba; sin fecha, al final), con la misma fila de
     /// Tareas (ronda 6: «vence hoy 23:00» en rojo, «Entregada · espera visto bueno» en ámbar, la fecha en gris).

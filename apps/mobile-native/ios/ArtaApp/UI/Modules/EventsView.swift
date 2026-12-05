@@ -450,7 +450,7 @@ struct EventsView: View {
                     .contentShape(Rectangle())
             }
         }
-        .foregroundStyle(ArtaColor.accent)
+        .foregroundStyle(ModuleTint.style(for: "/events").ink)
         .buttonStyle(.plain)
     }
 
@@ -476,15 +476,15 @@ struct EventsView: View {
                 // Punto lleno = evento; punto de contorno = nota (monocromo, sin colores).
                 HStack(spacing: 3) {
                     Circle()
-                        .fill(hasEvents ? (isSelected ? ArtaColor.onAccent : ArtaColor.accent) : Color.clear)
+                        .fill(hasEvents ? (isSelected ? ArtaColor.onAccent : ModuleTint.style(for: "/events").ink) : Color.clear)
                         .frame(width: 5, height: 5)
                     Circle()
-                        .strokeBorder(hasNotes ? (isSelected ? ArtaColor.onAccent : ArtaColor.accent) : Color.clear, lineWidth: 1)
+                        .strokeBorder(hasNotes ? (isSelected ? ArtaColor.onAccent : ModuleTint.style(for: "/events").ink) : Color.clear, lineWidth: 1)
                         .frame(width: 5, height: 5)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(RoundedRectangle(cornerRadius: ArtaRadius.item, style: .continuous).fill(isSelected ? ArtaColor.accentFill : AnyShapeStyle(Color.clear)))
+            .background(RoundedRectangle(cornerRadius: ArtaRadius.item, style: .continuous).fill(isSelected ? AnyShapeStyle(ModuleTint.style(for: "/events").fill) : AnyShapeStyle(Color.clear)))
             .overlay(RoundedRectangle(cornerRadius: ArtaRadius.item, style: .continuous).strokeBorder(isToday && !isSelected ? ArtaColor.lineStrong : Color.clear, lineWidth: 1))
             .contentShape(Rectangle())
         }
@@ -508,7 +508,7 @@ struct EventsView: View {
                     } label: {
                         Label("Nota", systemImage: "plus")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(ArtaColor.accent)
+                            .foregroundStyle(ModuleTint.style(for: "/events").ink)
                             .artaHitArea(dx: ArtaSpace.s, dy: ArtaSpace.m)
                     }
                     .buttonStyle(ArtaPressStyle(scale: 0.97))
@@ -875,7 +875,7 @@ struct CalendarNoteSheet: View {
                     .listRowBackground(ArtaColor.bgElev)
                 }
             }
-            .tint(ArtaColor.accent)
+            .tint(ModuleTint.style(for: "/events").ink)
             .scrollContentBackground(.hidden)
             .background(ArtaColor.bg)
             .navigationTitle(draft.note == nil ? "Nueva nota" : "Editar nota")

@@ -9,7 +9,7 @@ import XCTest
 /// `simctl status_bar` desde `.github/workflows/ios-screenshots.yml`.
 ///
 /// Recorrido y nombres de los adjuntos (`NN-nombre`, lifetime `.keepAlways`):
-///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  06b-evento-detalle  07-avisos
+///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  06b-evento-detalle  07-tarea
 ///   08-todo  09-perfil  10-perfil-otro
 /// Ronda 6 (05-12-2026): «05-aprobaciones» son los Avisos en «Por atender» (con Autorizar, Aprobar y Pagar), no Inicio otra
 /// vez; «06-eventos» es la pestaña Eventos con sus pósters (con Eventos encendida en la barra) y «06b-evento-detalle» el
@@ -21,8 +21,8 @@ import XCTest
 /// `debug/` del artefacto de logs, no a la tienda).
 /// Para revisar cortes también se adjuntan (a `debug/`, nunca a la tienda): `arta-*` (detalle
 /// de tarea, hojas, finales de pantalla contra la barra de pestañas, Más, info del canal),
-/// `auditorio-*`, `xxl-*` (relanzando con letra grande, Dynamic Type XXL), `ax2-*` y `ax3-*` (tamaños de accesibilidad
-/// AX2 y AX3) y `login-*` (relanzando sin modo demo).
+/// `auditorio-*`, `xxl-*` (relanzando con letra grande, Dynamic Type XXL), `ax1-*`, `ax2-*`, `ax3-*` y `ax5-*` (tamaños de
+/// accesibilidad AX1, AX2, AX3 y AX5, con Tareas, Chat, Avisos, Todo y el perfil) y `login-*` (relanzando sin modo demo).
 ///
 /// Identificadores que pone la app:
 ///   tab-inicio  tab-eventos  tab-tareas  tab-chats  tab-mas         (HomeView, pestañas)
@@ -186,14 +186,25 @@ final class StoreScreenshotsUITests: XCTestCase {
             _ = buscar([porPrefijo("notice-row-")], timeout: 8)
             pausa(1.0)
             capturar(5, "aprobaciones", llegada: { self.porPrefijo("notice-row-").exists && self.porId("notice-filter-action").exists })
-            // 7. Los mismos Avisos, en «Todos».
-            tocarSiExiste([porId("notice-filter-all")], timeout: 4)
-            _ = buscar([porPrefijo("notice-row-")], timeout: 8)
-            pausa(1.0)
-            capturar(7, "avisos", llegada: { self.porPrefijo("notice-row-").exists && self.porId("notice-filter-all").exists })
         } else {
             omitir("aprobaciones / avisos: no se pudo abrir Avisos desde Inicio")
             adjuntarJerarquia("dbg-sin-avisos")
+        }
+
+        // 7. El detalle de una tarea (ronda 7: antes eran los mismos Avisos en «Todos», casi idénticos a 05): la del rider técnico,
+        // con «Entregar con evidencia» y el naranja de Tareas.
+        if irAPestana(.tareas) {
+            _ = buscar([porPrefijo("task-row-")], timeout: 10)
+            let tituloTareas = tituloActual()
+            let rider = porId("task-row-cda29bbe09655a95f799bee13")
+            if abrir([rider, porPrefijo("task-row-")], desde: tituloTareas, llegada: { !self.porPrefijo("tasks-filter-").exists && !self.porId("tasks-quick-add").exists }) {
+                pausa(1.5)
+                capturar(7, "tarea", llegada: { !self.porPrefijo("tasks-filter-").exists })
+                volver(a: tituloTareas, pestana: .tareas)
+            } else {
+                omitir("tarea: no se abrió el detalle de la tarea del rider")
+                adjuntarJerarquia("dbg-sin-tarea")
+            }
         }
 
         // 6 y 6b. Eventos: la pestaña con sus pósters y, desde esa lista, el detalle del primer evento.
@@ -256,8 +267,10 @@ final class StoreScreenshotsUITests: XCTestCase {
 
         // Relanzando la app: letra grande (XXL y tamaños de accesibilidad), la hoja de ubicación y la pantalla de entrada.
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryXXL", prefijo: "xxl", completo: true)
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityM", prefijo: "ax1", completo: true)
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityL", prefijo: "ax2", completo: true)
-        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXL", prefijo: "ax3", completo: false)
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXL", prefijo: "ax3", completo: true)
+        recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityXXXL", prefijo: "ax5", completo: true)
         capturarHojaDeUbicacion()
         capturarLogin()
         adjuntarResumen()
@@ -458,6 +471,11 @@ final class StoreScreenshotsUITests: XCTestCase {
         if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
             pausa(1.2)
             revisar("\(prefijo)-06-todo")
+            // El perfil propio con letra grande (ronda 7: la tarjeta de Todo y la portada tenían que probarse también aquí).
+            if tocarSiExiste([porId("more-profile")], timeout: 6), buscar([porId("profile-back")], timeout: 8) != nil {
+                pausa(1.5)
+                revisar("\(prefijo)-07-perfil")
+            }
         }
     }
 
@@ -616,7 +634,9 @@ final class StoreScreenshotsUITests: XCTestCase {
         opcion.tap()
         // El aviso «Ahora en Auditorio» dura 1,6 s.
         pausa(0.5)
-        adjuntarCapturaDebug("auditorio-00-aviso")
+        if porId("entity-notice").exists {
+            adjuntarCapturaDebug("\(nombre == "ARTA" ? "arta" : "auditorio")-00-aviso")
+        }
         pausa(1.5)
         return true
     }

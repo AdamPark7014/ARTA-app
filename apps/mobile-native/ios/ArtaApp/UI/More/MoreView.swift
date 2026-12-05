@@ -20,6 +20,8 @@ struct MoreView: View {
     @State private var legalPage: SafariPage?
     /// Órdenes que te tocan (por autorizar o por pagar): la misma cuenta que la insignia de Inicio.
     @State private var orderBadge = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 48
 
     init(user: UserDto, chatUnread: Int = 0) {
         self.user = user
@@ -29,7 +31,9 @@ struct MoreView: View {
 
     private var sections: [WebModuleSection] {
         // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
+        // Sin encabezados huérfanos: un grupo sin módulos no se dibuja (ni su tarjeta vacía).
         let grouped = WebModule.todoSections(WebModule.visible(for: access, entity: activeEntity.current.rawValue))
+            .filter { !$0.modules.isEmpty }
         // Ronda 5 (05-12-2026): con 8 módulos o menos, una sola tarjeta «Módulos» (sin secciones de uno o dos mosaicos).
         let total = grouped.reduce(0) { $0 + $1.modules.count }
         if total <= 8 && grouped.count > 1 {
@@ -157,28 +161,43 @@ struct MoreView: View {
     /// Toca y abre tu perfil (pendientes, cifras y seguridad), como la web.
     private var profileCard: some View {
         NavigationLink(value: AppRoute.profile(user.id)) {
-            HStack(spacing: 12) {
-                Avatar(name: user.name, size: 48)
+            // En tamaños de accesibilidad el nombre y el cargo pasan debajo del avatar: antes el nombre se partía en 4 renglones.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            layout {
+                HStack(spacing: 12) {
+                    Avatar(name: user.name, size: min(avatarSize, 64))
+                    if typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                    if typeSize.isAccessibilitySize {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(ArtaColor.tertiary)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(user.name)
                         .font(.arta(16, .semibold))
                         .foregroundStyle(ArtaColor.text)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(profileLine)
                         .font(.arta(13, .regular))
                         .foregroundStyle(ArtaColor.muted)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("more-entity-brand")
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ArtaColor.tertiary)
+                if !typeSize.isAccessibilitySize {
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ArtaColor.tertiary)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(minHeight: 44)
             .moduleCard()
             .contentShape(Rectangle())
         }
@@ -215,7 +234,7 @@ struct MoreView: View {
                     ArtaDivider(leading: 58)
                     // Apple (1.2): quien bloquea en el chat puede revisar y deshacer el bloqueo.
                     NavigationLink(value: AppRoute.blockedUsers) {
-                        settingsRow("Usuarios bloqueados", symbol: "person.crop.circle.badge.xmark", tint: 0x5D4037, trailing: "chevron.right")
+                        settingsRow("Usuarios bloqueados", symbol: "person.crop.circle.badge.xmark", tint: 0x546E7A, trailing: "chevron.right")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("more-blocked-users")
@@ -423,7 +442,7 @@ struct WebModule: Identifiable, Hashable {
 
     var id: String { path }
 
-    static let portfolioGroup = "Vistas de portafolio"
+    static let portfolioGroup = "Todas las productoras"
 
     private static let direction = ["dir_general", "dir_adjunta", "super_admin"]
     private static let admins = ["dir_general", "super_admin"]
@@ -688,7 +707,7 @@ enum ModuleTint {
     /// Revisión 05-12-2026 (maqueta aprobada): ÚNICO mapa de color por módulo; `color(for:)` y `ModuleStyle` salen de aquí.
     static func hex(for path: String) -> UInt32 {
         if path.hasPrefix("/events/new") { return 0x5E35B1 }
-        if path.contains("scope=past") { return 0x6D4C41 }
+        if path.contains("scope=past") { return 0xAB47BC }
         if path.hasPrefix("/studio/practicantes") { return 0x00796B }
         let key = path.dropFirst().split(separator: "/").first.map { String($0.split(separator: "?").first ?? "") } ?? ""
         switch key {
@@ -697,8 +716,8 @@ enum ModuleTint {
         case "finance": return 0x1E8E3E
         case "advances": return 0x2E7D32
         case "tasks": return 0xC2510A
-        case "checklists": return 0x5D4037
-        case "digests": return 0x5D4037
+        case "checklists": return 0x6A1B9A
+        case "digests": return 0x546E7A
         case "risk": return 0xBF360C
         case "calendar": return 0xD93025
         case "chat": return 0x00897B
@@ -718,7 +737,7 @@ enum ModuleTint {
         case "transport": return 0x006064
         case "site": return 0x0B57D0
         case "users": return 0x5C4DB1
-        case "folders": return 0x0277BD
+        case "folders": return 0x7B1FA2
         case "security": return 0x3949AB
         case "pendones": return 0xC62828
         case "notifications": return 0xC62828
@@ -752,8 +771,20 @@ struct ModuleLauncherGrid: View {
         "Carpetas generales": "Carpetas",
     ]
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Columnas según la letra: con Dynamic Type grande ya no caben 4 etiquetas sin partir palabras («Finan-zas»,
+    /// «Antici-pos»): 3 desde XL, 2 en accesibilidad 1-2 y una lista de ícono + texto desde accesibilidad 3.
+    private var columnCount: Int {
+        if typeSize >= .accessibility3 { return 1 }
+        if typeSize.isAccessibilitySize { return 2 }
+        if typeSize >= .xLarge { return modules.count == 4 ? 2 : 3 }
+        return 4
+    }
+
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 14) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: columnCount == 1 ? 0 : 6), count: columnCount),
+                  spacing: columnCount == 1 ? 6 : 14) {
             ForEach(modules) { module in
                 Button {
                     Haptics.tap()
@@ -779,29 +810,51 @@ struct ModuleLauncherGrid: View {
     private func tile(_ module: WebModule) -> some View {
         let color = ModuleTint.color(for: module.path)
         let n = count(for: module)
-        return VStack(spacing: 6) {
-            Image(systemName: module.icon)
-                .font(.system(size: 25, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 54, height: 54)
-                .background {
-                    ZStack {
-                        color
-                        LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .bottom)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        let icon = Image(systemName: module.icon)
+            .font(.system(size: 25, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 54, height: 54)
+            .background {
+                ZStack {
+                    color
+                    LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .bottom)
                 }
-                .overlay(alignment: .topTrailing) {
-                    if n > 0 { ArtaBadge(count: n).offset(x: 8, y: -6) }
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            }
+            .overlay(alignment: .topTrailing) {
+                if n > 0 { ArtaBadge(count: n).offset(x: 8, y: -6) }
+            }
+        let label = Self.shortLabel[module.label] ?? module.label
+        return Group {
+            if columnCount == 1 {
+                // Lista de ícono + texto: la etiqueta ocupa el ancho, sin partir palabras.
+                HStack(spacing: 14) {
+                    icon
+                    Text(label)
+                        .font(.arta(12, .medium))
+                        .foregroundStyle(ArtaColor.text)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            Text(Self.shortLabel[module.label] ?? module.label)
-                .font(.arta(12, .medium))
-                .foregroundStyle(ArtaColor.text)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .frame(minHeight: 54)
+                .padding(.horizontal, 6)
+            } else {
+                VStack(spacing: 6) {
+                    icon
+                    Text(label)
+                        .font(.arta(12, .medium))
+                        .foregroundStyle(ArtaColor.text)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .allowsTightening(true)
+                        .frame(maxWidth: .infinity)
+                }
                 .frame(maxWidth: .infinity)
+            }
         }
-        .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
     }
 }

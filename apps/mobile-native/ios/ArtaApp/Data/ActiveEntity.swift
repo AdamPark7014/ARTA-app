@@ -20,7 +20,7 @@ enum ArtaEntity: String, CaseIterable, Identifiable {
     var shortName: String { self == .arta ? "ARTA" : "Auditorio" }
 
     /// Marca completa en Inicio y en los encabezados.
-    var brandName: String { self == .arta ? "Arta Producciones" : "Auditorio Explanada" }
+    var brandName: String { self == .arta ? "Arta Producciones" : "Auditorio" }
 
     var other: ArtaEntity { self == .arta ? .explanada : .arta }
 

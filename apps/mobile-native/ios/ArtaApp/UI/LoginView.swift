@@ -263,7 +263,9 @@ struct LoginView: View {
     /// Para quien aún no tiene cuenta (y para App Review): la app entera con datos
     /// ficticios, sin cuenta ni conexión (`Session.enterDemo`). Debajo, cómo contratar.
     private var demoEntry: some View {
-        VStack(spacing: ArtaSpace.s) {
+        // Ronda 7 (defecto 19): 12 pt parejos entre bloques (antes 5 pt contra 13); los enlaces legales quedan aparte con una
+        // raya corta en `legalLinks`.
+        VStack(spacing: ArtaSpace.m) {
             Button {
                 Haptics.tap()
                 error = nil
@@ -298,8 +300,6 @@ struct LoginView: View {
                 }
                 .accessibilityIdentifier("login-contratar")
             }
-            .padding(.top, ArtaSpace.xs)
-            .padding(.bottom, ArtaSpace.s) // aire antes de los enlaces legales (ronda 6)
         }
         .frame(maxWidth: .infinity)
     }
@@ -307,6 +307,17 @@ struct LoginView: View {
     /// Aviso de privacidad y términos alcanzables antes de entrar (Apple 5.1.1(i)): al pie,
     /// discretos pero claramente enlaces (subrayado fino).
     private var legalLinks: some View {
+        VStack(spacing: 2) {
+            Rectangle()
+                .fill(ArtaColor.tertiary.opacity(0.45))
+                .frame(width: 40, height: 1)
+                .accessibilityHidden(true)
+            legalLinksRow
+        }
+        .padding(.top, ArtaSpace.m)
+    }
+
+    private var legalLinksRow: some View {
         HStack(spacing: ArtaSpace.m) {
             Link(destination: ArtaAppMeta.privacidadURL) {
                 Text("Aviso de privacidad")

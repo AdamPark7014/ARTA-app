@@ -448,7 +448,7 @@ struct ChatListView: View {
     private var dndBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "moon.fill")
-                .foregroundStyle(ArtaColor.accent)
+                .foregroundStyle(ArtaColor.chatInk)
             Text(dndText)
                 .font(.footnote)
                 .foregroundStyle(ArtaColor.text)
@@ -458,14 +458,14 @@ struct ChatListView: View {
             } label: {
                 Text("Desactivar")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(ArtaColor.accent)
+                    .foregroundStyle(ArtaColor.chatInk)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 10)
-        .background(RoundedRectangle(cornerRadius: ArtaRadius.item, style: .continuous).fill(ArtaColor.accentSoft))
+        .background(RoundedRectangle(cornerRadius: ArtaRadius.item, style: .continuous).fill(ArtaColor.chatSoft))
         .padding(.horizontal, ArtaLayout.gutter)
         .padding(.vertical, ArtaSpace.xs)
     }
@@ -496,7 +496,7 @@ struct ChatListView: View {
             if model.searching && model.results.isEmpty {
                 HStack {
                     Spacer()
-                    ProgressView().tint(ArtaColor.accent)
+                    ProgressView().tint(ArtaColor.chatInk)
                     Spacer()
                 }
                 .padding(ArtaSpace.l)
@@ -699,7 +699,7 @@ private struct SearchResultRow: View {
         guard !query.isEmpty else { return out }
         var start = out.startIndex
         while start < out.endIndex, let range = out[start...].range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) {
-            out[range].foregroundColor = ArtaColor.accent
+            out[range].foregroundColor = ArtaColor.chatInk
             out[range].font = Font.subheadline.weight(.semibold)
             start = range.upperBound
         }
@@ -711,7 +711,7 @@ private struct SearchResultRow: View {
             HStack(spacing: 6) {
                 Text(message.channel?.label ?? "Conversación")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(ArtaColor.accent)
+                    .foregroundStyle(ArtaColor.chatInk)
                     .lineLimit(1)
                 if message.parentId != nil {
                     Text("· en un hilo")
@@ -819,7 +819,7 @@ struct NewConversationSheet: View {
                             .autocorrectionDisabled()
                         TextField("Tema (opcional)", text: $topic)
                         Toggle("Privado", isOn: $isPrivate)
-                            .tint(ArtaColor.accent)
+                            .tint(ArtaColor.chatInk)
                     } header: {
                         ArtaSectionHeader("Canal")
                     } footer: {
@@ -848,7 +848,7 @@ struct NewConversationSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(ArtaColor.bg)
-            .tint(ArtaColor.accent)
+            .tint(ArtaColor.chatInk)
             .navigationTitle("Nueva conversación")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
