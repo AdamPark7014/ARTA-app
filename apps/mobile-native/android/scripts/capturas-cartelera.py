@@ -20,6 +20,9 @@ import xml.etree.ElementTree as ET
 APP = 'com.artaproducciones.ops'
 APK = sys.argv[1]
 SALIDA = sys.argv[2]
+# R8: el emulador del runner moría (3 de 5 corridas) al abrir la ficha del evento, ya con ~25 min de uso. La corrida se parte en tres
+# emuladores nuevos: `a` (entrada, cartelera e Inicio), `b` (pestañas y Avisos) y `c` (pantallas de adentro); sin argumento corre todo.
+PARTE = sys.argv[3] if len(sys.argv) > 3 else 'todo'
 os.makedirs(SALIDA, exist_ok=True)
 
 
@@ -351,210 +354,222 @@ for _orden, *_extras in (
 ):
     shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', _orden, *_extras, check=False)
 shell('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
-shell('am', 'start', '-n', f'{APP}/.MainActivity')
-
-# Puede tardar en dibujarse el primer cuadro en el emulador.
-for _ in range(60):
-    if buscar(por_texto('Ver la cartelera')):
-        break
-    time.sleep(1)
-time.sleep(4)
-captura('01-entrada')
-
-tocar(por_texto('Ver la cartelera'), 'ver la cartelera')
-time.sleep(10)
-# R8 (defecto 6): la cartelera se captura desde arriba (la primera fila de pósters completa y el principio de la pantalla); no se
-# alinea el scroll. La barra de abajo cae donde caiga: es el corte natural del teléfono.
-captura_ajustada('02-cartelera', alinear=False)
-
-# R7 (defecto 8): abajo de todo, con «Ya pasaron por aquí» y su última fila enteras.
-al_final()
-time.sleep(2)
-captura_ajustada('03-cartelera-baja', alinear=False)
-if not buscar(por_texto('Ya pasaron por aquí')):
-    print('AVISO: 03-cartelera-baja no muestra «Ya pasaron por aquí»', flush=True)
-    CORTES.append('03-cartelera-baja (sin «Ya pasaron por aquí»)')
-
-al_inicio()
 
 
-def primer_show(n):
-    """La primera tarjeta de la cartelera: algo que se toca, ancho y alto, debajo del encabezado."""
-    if n.get('clickable') != 'true':
-        return False
-    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
-    if not m:
-        return False
-    x1, y1, x2, y2 = map(int, m.groups())
-    return y1 >= 300 and (x2 - x1) >= 500 and (y2 - y1) >= 250
-
-
-# La cartelera cambia con los shows a la venta: se abre el primero que haya, no uno por nombre.
-punto = None
-for _ in range(15):
-    punto = buscar(primer_show)
-    if punto:
-        break
-    time.sleep(1)
-if punto:
-    shell('input', 'tap', str(punto[0]), str(punto[1]))
-    print('tocó: abrir un show', punto, flush=True)
-    time.sleep(6)
-    captura('04-show')
-else:
-    # Sin shows a la venta no hay detalle que capturar; la entrada y la cartelera ya salieron.
-    print('sin shows en la cartelera: se omite 04-show', flush=True)
-
-# App por dentro con datos de muestra (modo demo, sin cuenta): cada pestaña de abajo y la campana,
-# para revisarlas junto al panel web en teléfono (capataz §2d). Se abre una vez y se tocan las pestañas
-# (el emulador sin GPU tarda en pintar: esperas largas).
-shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', 'arta_demo_tab', 'home', check=False)
-# R8 (defecto 1): Inicio se captura desde arriba, sin tocar el scroll, y el script FALLA si no empieza con el saludo («Buenos
-# días, Daniela»): la maqueta presenta lo urgente arriba y una ficha de tienda que arranca a media pantalla no se puede vender.
-for _ in range(60):
-    if buscar(por_texto('Buenos días')):
-        break
-    time.sleep(1)
-time.sleep(20)
-
-
-def exigir_saludo(nombre):
-    """El saludo debe verse justo bajo la barra de estado (y < 520 px). Si Inicio quedó desplazado, se vuelve al principio una vez;
-    si aun así no empieza con el saludo, se guarda una captura de error y se detiene la corrida."""
-    for intento in range(2):
-        punto = buscar(por_texto('Buenos días'))
-        if punto and punto[1] < 520:
-            print(f'{nombre} empieza con el saludo (y={punto[1]})', flush=True)
-            return
-        print(f'{nombre}: el saludo no está arriba ({punto}); intento {intento}', flush=True)
-        al_inicio()
-        time.sleep(2)
-    captura('error-' + nombre + '-sin-saludo')
-    raise SystemExit(f'{nombre} no empieza con el saludo «Buenos días»: se capturó desplazado o aún sin cargar')
-
-
-exigir_saludo('10-inicio')
-captura_ajustada('10-inicio', alinear=False)
-# La parte de abajo de Inicio (mosaicos y «Comprometido sin pagar») en su propia captura, desde el final de la lista.
-al_final()
-captura_ajustada('10b-inicio-baja', alinear=False)
-al_inicio()
-
-
-def pestana(n):
-    """Una pestaña de la barra de abajo (las etiquetas están en el último quinto de la pantalla)."""
-    if n.get('text', '') != PESTANA:
-        return False
-    m = re.match(r'\[(\d+),(\d+)\]', n.get('bounds', ''))
-    return bool(m) and int(m.group(2)) > 1800
-
-
-for nombre, etiqueta in [('11-eventos', 'Eventos'), ('12-tareas', 'Tareas'), ('13-chat', 'Chat'), ('14-mas', 'Todo')]:
-    PESTANA = etiqueta
-    try:
-        tocar(pestana, 'pestaña ' + etiqueta, intentos=10)
-        time.sleep(14)
-        # R8 (defecto 11): Todo se ve desde arriba con su perfil y el rótulo «Productora»; el scroll solo puede subir lo justo
-        # (300 px) para que el borde de abajo caiga entre mosaicos.
-        captura_ajustada(nombre, tope=300 if nombre == '14-mas' else None)
-    except SystemExit as e:
-        print(e, flush=True)
-def traer_arriba(parte, y_objetivo=500, pasos=10):
-    """Desplaza la lista hasta que el texto `parte` esté cerca de `y_objetivo` (las filas fuera de pantalla no se componen: no salen
-    en el volcado hasta que se ven). Devuelve su punto o None."""
-    for _ in range(pasos):
-        punto = buscar(por_texto(parte))
-        if punto:
-            if punto[1] > y_objetivo + 80:
-                deslizar(punto[1] - y_objetivo)
-                punto = buscar(por_texto(parte)) or punto
-            return punto
-        deslizar(600)
-    return None
-
-
-# El acordeón «Más herramientas» abierto, en una segunda captura de Todo (R8, defecto 11).
-try:
-    al_inicio()
-    punto = traer_arriba('Más herramientas')
-    if not punto:
-        raise SystemExit('No apareció: «Más herramientas»')
-    shell('input', 'tap', str(punto[0]), str(punto[1]))
-    print('tocó: abrir «Más herramientas»', punto, flush=True)
-    time.sleep(3)
-    captura_ajustada('14b-mas-herramientas', alinear=False)
-    al_inicio()
-except SystemExit as e:
-    print(e, flush=True)
-try:
-    PESTANA = 'Inicio'
-    tocar(pestana, 'pestaña Inicio', intentos=10)
-    time.sleep(6)
-    tocar(lambda n: n.get('content-desc', '').startswith('Avisos'), 'campana de avisos', intentos=10)
-    time.sleep(14)
-    captura_ajustada('15-avisos')
-    # R8 (defecto 2): con «Todos» salen también las ya leídas, con su grupo «Ayer» (la mención de ayer 14:08, del fixture de iOS).
-    tocar(lambda n: n.get('text', '') == 'Todos' and n.get('clickable', '') == 'true' or n.get('text', '').startswith('Todos'), 'filtro «Todos»', intentos=6)
-    time.sleep(4)
-    # Se sube a lo más 500 px para que el borde de abajo no atraviese la mención de ayer; el grupo «Ayer» sigue a la vista.
-    captura_ajustada('15b-avisos-todos', tope=500, interior=True)
-except SystemExit as e:
-    print(e, flush=True)
-# Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación
-# del evento (con la OC citada) y el perfil de otra persona. Así no dependen de tocar botones que cambian de lugar.
-def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None, interior=False):
-    """`pie`: scroll alineado a un hueco entre tarjetas; `tope`: igual pero sin subir más de `tope` px (lo que se ve primero, como
-    el héroe del evento, no se esconde por alinear); `natural`: arriba del todo, solo se mide; `cabecera`: la conversación, sin la
-    primera fila a medias."""
-    shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', extra, valor, check=False)
-    time.sleep(espera)
-    # Hasta que la pantalla pedida esté dibujada (en un emulador lento Inicio puede seguir en esqueleto): se espera su texto.
+def iniciar_demo_home():
+    """Abre la app en modo demo (sin cuenta) en Inicio y espera a que se dibuje el saludo (el emulador sin GPU tarda)."""
+    shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', 'arta_demo_tab', 'home', check=False)
     for _ in range(60):
-        if buscar(por_texto(esperar)):
+        if buscar(por_texto('Buenos días')):
             break
         time.sleep(1)
-    time.sleep(3)
-    if modo == 'cabecera':
-        alinear_cabecera(nombre)
-        captura(nombre)
-    else:
-        captura_ajustada(nombre, alinear=(modo in ('pie', 'tope')), tope=tope if modo == 'tope' else None, interior=interior)
+    time.sleep(20)
 
 
-# R8 (defecto 5): el evento sube lo mínimo (hasta 300 px, el héroe y «Lo siguiente» siguen a la vista) para que la última fila no
-# quede atravesada por la barra de gestos. Entre tarjetas no hay hueco en ese tramo (los formatos son una sola tarjeta larga): se
-# busca un corte entre dos filas de esa tarjeta (`interior`); si tampoco hay, queda arriba del todo con el corte natural.
-abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', 'Resumen', modo='tope', tope=300, interior=True)
-al_final()
-captura_ajustada('17-evento-baja', alinear=False)
-# La conversación abre en lo más reciente. R8 (defecto 12): arriba flota la píldora del día de lo que se ve («Ayer») y, en una
-# segunda captura, se sube hasta el principio para ver el separador «Ayer» de verdad con los primeros mensajes de ayer.
-abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion', 'Escribe un mensaje', modo='natural')
-al_inicio()
-# La lista de la conversación termina donde empieza el campo de escribir (≈ 84 px arriba del centro de su texto): se baja a lo
-# más 300 px para que el último mensaje que se ve no quede cortado por el campo; «Ayer» y los primeros mensajes siguen a la vista.
-campo = buscar(por_texto('Escribe un mensaje'))
-captura_ajustada('18b-conversacion-ayer', tope=300, pie_fijo=(campo[1] - 84) if campo else None)
-abrir_demo('arta_demo_path', '/perfil/c56ea4d06e6e4b57237532cd4', '19-perfil', 'Lo que le toca', modo='natural')
-# R8 (defecto 3): al desplazar el perfil, la franja de la barra de estado tapa lo que sube; el nombre debe verse debajo de ella.
-# Se baja hasta donde el nombre queda completo bajo la franja (≈ 110 px de la parte alta) y de ahí, hasta 60 px menos, se busca
-# un hueco entre tarjetas para el borde de abajo.
-NOMBRE_PERFIL = 'Lucía Méndez Arriaga'
-punto_nombre = buscar(por_texto(NOMBRE_PERFIL))
-if punto_nombre:
-    tope_perfil = max(0, punto_nombre[1] - 160)
-    print('20-perfil-baja: el nombre está en y=%d; tope de scroll %d' % (punto_nombre[1], tope_perfil), flush=True)
-    captura_ajustada('20-perfil-baja', tope=tope_perfil)
-    nombre_final = buscar(por_texto(NOMBRE_PERFIL))
-    if not nombre_final or nombre_final[1] < 100:
-        print('AVISO: 20-perfil-baja no deja el nombre visible bajo la barra de estado', flush=True)
-        CORTES.append('20-perfil-baja (nombre bajo la barra)')
-else:
-    print('AVISO: no se encontró el nombre del perfil; 20-perfil-baja se toma al final', flush=True)
+if PARTE in ('todo', 'a'):
+    shell('am', 'start', '-n', f'{APP}/.MainActivity')
+
+    # Puede tardar en dibujarse el primer cuadro en el emulador.
+    for _ in range(60):
+        if buscar(por_texto('Ver la cartelera')):
+            break
+        time.sleep(1)
+    time.sleep(4)
+    captura('01-entrada')
+
+    tocar(por_texto('Ver la cartelera'), 'ver la cartelera')
+    time.sleep(10)
+    # R8 (defecto 6): la cartelera se captura desde arriba (la primera fila de pósters completa y el principio de la pantalla); no se
+    # alinea el scroll. La barra de abajo cae donde caiga: es el corte natural del teléfono.
+    captura_ajustada('02-cartelera', alinear=False)
+
+    # R7 (defecto 8): abajo de todo, con «Ya pasaron por aquí» y su última fila enteras.
     al_final()
-    captura_ajustada('20-perfil-baja', alinear=False)
-# (R8) Sin «20b-perfil-final»: al final del scroll el nombre queda cortado bajo la franja de la barra de estado y el contacto ya se ve
-# completo en 20-perfil-baja.
+    time.sleep(2)
+    captura_ajustada('03-cartelera-baja', alinear=False)
+    if not buscar(por_texto('Ya pasaron por aquí')):
+        print('AVISO: 03-cartelera-baja no muestra «Ya pasaron por aquí»', flush=True)
+        CORTES.append('03-cartelera-baja (sin «Ya pasaron por aquí»)')
+
+    al_inicio()
+
+
+    def primer_show(n):
+        """La primera tarjeta de la cartelera: algo que se toca, ancho y alto, debajo del encabezado."""
+        if n.get('clickable') != 'true':
+            return False
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+        if not m:
+            return False
+        x1, y1, x2, y2 = map(int, m.groups())
+        return y1 >= 300 and (x2 - x1) >= 500 and (y2 - y1) >= 250
+
+
+    # La cartelera cambia con los shows a la venta: se abre el primero que haya, no uno por nombre.
+    punto = None
+    for _ in range(15):
+        punto = buscar(primer_show)
+        if punto:
+            break
+        time.sleep(1)
+    if punto:
+        shell('input', 'tap', str(punto[0]), str(punto[1]))
+        print('tocó: abrir un show', punto, flush=True)
+        time.sleep(6)
+        captura('04-show')
+    else:
+        # Sin shows a la venta no hay detalle que capturar; la entrada y la cartelera ya salieron.
+        print('sin shows en la cartelera: se omite 04-show', flush=True)
+
+    # App por dentro con datos de muestra (modo demo, sin cuenta): cada pestaña de abajo y la campana,
+    # para revisarlas junto al panel web en teléfono (capataz §2d). Se abre una vez y se tocan las pestañas
+    # (el emulador sin GPU tarda en pintar: esperas largas).
+    # R8 (defecto 1): Inicio se captura desde arriba, sin tocar el scroll, y el script FALLA si no empieza con el saludo («Buenos
+    # días, Daniela»): la maqueta presenta lo urgente arriba y una ficha de tienda que arranca a media pantalla no se puede vender.
+    iniciar_demo_home()
+
+
+    def exigir_saludo(nombre):
+        """El saludo debe verse justo bajo la barra de estado (y < 520 px). Si Inicio quedó desplazado, se vuelve al principio una vez;
+        si aun así no empieza con el saludo, se guarda una captura de error y se detiene la corrida."""
+        for intento in range(2):
+            punto = buscar(por_texto('Buenos días'))
+            if punto and punto[1] < 520:
+                print(f'{nombre} empieza con el saludo (y={punto[1]})', flush=True)
+                return
+            print(f'{nombre}: el saludo no está arriba ({punto}); intento {intento}', flush=True)
+            al_inicio()
+            time.sleep(2)
+        captura('error-' + nombre + '-sin-saludo')
+        raise SystemExit(f'{nombre} no empieza con el saludo «Buenos días»: se capturó desplazado o aún sin cargar')
+
+
+    exigir_saludo('10-inicio')
+    captura_ajustada('10-inicio', alinear=False)
+    # La parte de abajo de Inicio (mosaicos y «Comprometido sin pagar») en su propia captura, desde el final de la lista.
+    al_final()
+    captura_ajustada('10b-inicio-baja', alinear=False)
+    al_inicio()
+
+
+if PARTE in ('todo', 'b'):
+    if PARTE == 'b':
+        iniciar_demo_home()
+    def pestana(n):
+        """Una pestaña de la barra de abajo (las etiquetas están en el último quinto de la pantalla)."""
+        if n.get('text', '') != PESTANA:
+            return False
+        m = re.match(r'\[(\d+),(\d+)\]', n.get('bounds', ''))
+        return bool(m) and int(m.group(2)) > 1800
+
+
+    for nombre, etiqueta in [('11-eventos', 'Eventos'), ('12-tareas', 'Tareas'), ('13-chat', 'Chat'), ('14-mas', 'Todo')]:
+        PESTANA = etiqueta
+        try:
+            tocar(pestana, 'pestaña ' + etiqueta, intentos=10)
+            time.sleep(14)
+            # R8 (defecto 11): Todo se ve desde arriba con su perfil y el rótulo «Productora»; el scroll solo puede subir lo justo
+            # (300 px) para que el borde de abajo caiga entre mosaicos.
+            captura_ajustada(nombre, tope=300 if nombre == '14-mas' else None)
+        except SystemExit as e:
+            print(e, flush=True)
+    def traer_arriba(parte, y_objetivo=500, pasos=10):
+        """Desplaza la lista hasta que el texto `parte` esté cerca de `y_objetivo` (las filas fuera de pantalla no se componen: no salen
+        en el volcado hasta que se ven). Devuelve su punto o None."""
+        for _ in range(pasos):
+            punto = buscar(por_texto(parte))
+            if punto:
+                if punto[1] > y_objetivo + 80:
+                    deslizar(punto[1] - y_objetivo)
+                    punto = buscar(por_texto(parte)) or punto
+                return punto
+            deslizar(600)
+        return None
+
+
+    # El acordeón «Más herramientas» abierto, en una segunda captura de Todo (R8, defecto 11).
+    try:
+        al_inicio()
+        punto = traer_arriba('Más herramientas')
+        if not punto:
+            raise SystemExit('No apareció: «Más herramientas»')
+        shell('input', 'tap', str(punto[0]), str(punto[1]))
+        print('tocó: abrir «Más herramientas»', punto, flush=True)
+        time.sleep(3)
+        captura_ajustada('14b-mas-herramientas', alinear=False)
+        al_inicio()
+    except SystemExit as e:
+        print(e, flush=True)
+    try:
+        PESTANA = 'Inicio'
+        tocar(pestana, 'pestaña Inicio', intentos=10)
+        time.sleep(6)
+        tocar(lambda n: n.get('content-desc', '').startswith('Avisos'), 'campana de avisos', intentos=10)
+        time.sleep(14)
+        captura_ajustada('15-avisos')
+        # R8 (defecto 2): con «Todos» salen también las ya leídas, con su grupo «Ayer» (la mención de ayer 14:08, del fixture de iOS).
+        tocar(lambda n: n.get('text', '') == 'Todos' and n.get('clickable', '') == 'true' or n.get('text', '').startswith('Todos'), 'filtro «Todos»', intentos=6)
+        time.sleep(4)
+        # Se sube a lo más 500 px para que el borde de abajo no atraviese la mención de ayer; el grupo «Ayer» sigue a la vista.
+        captura_ajustada('15b-avisos-todos', tope=500, interior=True)
+    except SystemExit as e:
+        print(e, flush=True)
+if PARTE in ('todo', 'c'):
+    # Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación
+    # del evento (con la OC citada) y el perfil de otra persona. Así no dependen de tocar botones que cambian de lugar.
+    def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None, interior=False):
+        """`pie`: scroll alineado a un hueco entre tarjetas; `tope`: igual pero sin subir más de `tope` px (lo que se ve primero, como
+        el héroe del evento, no se esconde por alinear); `natural`: arriba del todo, solo se mide; `cabecera`: la conversación, sin la
+        primera fila a medias."""
+        shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', extra, valor, check=False)
+        time.sleep(espera)
+        # Hasta que la pantalla pedida esté dibujada (en un emulador lento Inicio puede seguir en esqueleto): se espera su texto.
+        for _ in range(60):
+            if buscar(por_texto(esperar)):
+                break
+            time.sleep(1)
+        time.sleep(3)
+        if modo == 'cabecera':
+            alinear_cabecera(nombre)
+            captura(nombre)
+        else:
+            captura_ajustada(nombre, alinear=(modo in ('pie', 'tope')), tope=tope if modo == 'tope' else None, interior=interior)
+
+
+    # R8 (defecto 5): el evento sube lo mínimo (hasta 300 px, el héroe y «Lo siguiente» siguen a la vista) para que la última fila no
+    # quede atravesada por la barra de gestos. Entre tarjetas no hay hueco en ese tramo (los formatos son una sola tarjeta larga): se
+    # busca un corte entre dos filas de esa tarjeta (`interior`); si tampoco hay, queda arriba del todo con el corte natural.
+    abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', 'Resumen', modo='tope', tope=300, interior=True)
+    al_final()
+    captura_ajustada('17-evento-baja', alinear=False)
+    # La conversación abre en lo más reciente. R8 (defecto 12): arriba flota la píldora del día de lo que se ve («Ayer») y, en una
+    # segunda captura, se sube hasta el principio para ver el separador «Ayer» de verdad con los primeros mensajes de ayer.
+    abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion', 'Escribe un mensaje', modo='natural')
+    al_inicio()
+    # La lista de la conversación termina donde empieza el campo de escribir (≈ 84 px arriba del centro de su texto): se baja a lo
+    # más 300 px para que el último mensaje que se ve no quede cortado por el campo; «Ayer» y los primeros mensajes siguen a la vista.
+    campo = buscar(por_texto('Escribe un mensaje'))
+    captura_ajustada('18b-conversacion-ayer', tope=300, pie_fijo=(campo[1] - 84) if campo else None)
+    abrir_demo('arta_demo_path', '/perfil/c56ea4d06e6e4b57237532cd4', '19-perfil', 'Lo que le toca', modo='natural')
+    # R8 (defecto 3): al desplazar el perfil, la franja de la barra de estado tapa lo que sube; el nombre debe verse debajo de ella.
+    # Se baja hasta donde el nombre queda completo bajo la franja (≈ 110 px de la parte alta) y de ahí, hasta 60 px menos, se busca
+    # un hueco entre tarjetas para el borde de abajo.
+    NOMBRE_PERFIL = 'Lucía Méndez Arriaga'
+    punto_nombre = buscar(por_texto(NOMBRE_PERFIL))
+    if punto_nombre:
+        tope_perfil = max(0, punto_nombre[1] - 160)
+        print('20-perfil-baja: el nombre está en y=%d; tope de scroll %d' % (punto_nombre[1], tope_perfil), flush=True)
+        captura_ajustada('20-perfil-baja', tope=tope_perfil)
+        nombre_final = buscar(por_texto(NOMBRE_PERFIL))
+        if not nombre_final or nombre_final[1] < 100:
+            print('AVISO: 20-perfil-baja no deja el nombre visible bajo la barra de estado', flush=True)
+            CORTES.append('20-perfil-baja (nombre bajo la barra)')
+    else:
+        print('AVISO: no se encontró el nombre del perfil; 20-perfil-baja se toma al final', flush=True)
+        al_final()
+        captura_ajustada('20-perfil-baja', alinear=False)
+    # (R8) Sin «20b-perfil-final»: al final del scroll el nombre queda cortado bajo la franja de la barra de estado y el contacto ya se ve
+    # completo en 20-perfil-baja.
 if CORTES:
     print('AVISO capturas con contenido cortado abajo:', ', '.join(CORTES), flush=True)
 print('listo', SALIDA, flush=True)
