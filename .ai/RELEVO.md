@@ -1,7 +1,7 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-04
+- **Fecha:** 2026-12-05
 - **Rama:** main
   (Adam es el único programador).
 - **Producción:** `1b1228a` desplegado el 2026-12-04 ~18:20 UTC con `ARTA_DEPLOY_MAX_DISK=87 bash deploy/update.sh --no-pull`
@@ -19,6 +19,51 @@
 - **Publicar:** iOS `ios-testflight` → `scripts/asc_version.py preparar 1.0.6 <build> "<novedades>"` → capturas (sin script) →
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
+
+## Turno claude-code — 05-12-2026 (11:30 México / 17:30 UTC): iOS ronda 7 (revisor 7.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r7\REVISION-IOS-R7.md`)
+
+- **Toque de 44 pt reales (defecto 1):** `ModuleCapsuleButton`, `ArtaChip`, `ModulePrimaryBody` y las pestañas del selector de emoji miden
+  `minHeight: 44` + relleno vertical (crecen con el texto, no son un alto fijo); la casilla de tarea es un marco de 44x44 con el
+  círculo de 24 pt dentro (`TaskListRow`, `TaskRow`).
+- **Letra grande (2, 3, 4, 12):** `View.artaScreenColumn` acota la columna de Tareas (`containerRelativeFrame`; la causa era `ArtaTag` de un
+  solo renglón que ensanchaba la columna); `ChannelRow` y `NoticeCardRow` usan `Font.arta` (título 16 > detalle 13,5, la hora baja en AX)
+  y botones que se apilan con `ViewThatFits`; `ModuleLauncherGrid` pasa de 4 a 3, 2 columnas y, desde AX3, lista de ícono + texto
+  (nada de «Finan-zas»); tarjeta del perfil de Todo en vertical en AX; Inicio: cabecera de «Te toca a ti» apilada desde XXL,
+  «Ver todo (N)» sin partirse, monto debajo del título desde XXL, héroe con el póster arriba en AX.
+- **Una sola medida (5):** el detalle del evento dice «Formatos 3 de 8» (misma barra), la orden «1 orden · $37,700»; «Responsable: Mateo»
+  en vez de «Lo debe»; el párrafo de «Lo siguiente» ya no repite los días que faltan.
+- **Sin azul del sistema (7, 6):** Chat usa el verde azulado del módulo (`ArtaColor.chatInk/chatSoft/chatFill/chatOnFill`: «Mensajes nuevos»,
+  menú «…», chips, buscador); Eventos y su detalle `.tint` morado; `HomeView` pone el tinte de cada pestaña y `routeTint` el de cada
+  ruta; el acuse «ya vio» sale con ícono gris `#515154`.
+- **Sin contenido fantasma bajo la barra (8):** `ArtaBarBackdrop` (degradado de 24 pt + fondo sólido) en el overlay de `HomeView`; las
+  pantallas ya no dibujan su propio desvanecido (`ArtaBottomScrim` queda vacío cuando hay `artaBarReserved`).
+- **Perfil (9, 8):** portada a sangre desde el borde de arriba (`GeometryReader` + `ignoresSafeArea(.top)`), con una lavada de 110 pt
+  (blanca en claro, negra en oscuro) para que la hora se lea; botón atrás a 20 pt; «Lo que te toca» enseña 2 tareas completas y
+  «Ver todas (N)».
+- **Tarjeta de OC (13):** `ChatRefCard` con barra magenta de 4 pt a la izquierda, borde de 1 pt, «OC · nombre», «$37,700 · por autorizar»
+  en ámbar y «Abrir ›».
+- **Orden y conteo (15):** Avisos va por recencia en todos los filtros (se quitó `turnOrder` de la bandeja) y las fixtures ponen las horas
+  en el mismo orden que Inicio (OC Sonido 21 min, Banquetes 1 h, anticipo 2 h, tarea 3 h); Inicio dice «3 de 4» junto a «Ver todo (4)».
+- **Auditorio con datos propios (14):** un solo nombre «Auditorio» (`brandName`, marca «AUDITORIO»); `DemoURLProtocol.filterByEntity` usa
+  la MISMA regla que Android (`DemoEntities.of`); fixtures nuevas: póster `volcanes.jpg`, 5 formatos (2 de 5), 4 tareas, 3 canales (general,
+  Eco de Volcanes, directo con Valeria), 2 avisos y `chat/unread?entity=` por entidad (Auditorio 2 = chip 2).
+- **Fixtures compartidos con Android (cambiados aquí):** cuarto evento de ARTA «Gala sinfónica de fin de año» (sáb 19-dic 20:00,
+  `posters/sinfonico.jpg`, id `cf5a7e1c0b2d4936a8f1e3d70`), quinta tarea «Confirmar el repertorio con la orquesta» (jue 10-dic), `entity`
+  en los canales (los directos de ARTA ya no salen en Auditorio), horas de los 4 avisos, 3 avisos nuevos de Auditorio, perfil de Daniela con
+  5 abiertas. Todo sale de `gen_fixtures.py` (copia en la carpeta de scratch de la sesión; no vive en el repo): reescribe las fixtures
+  desde la grabación original, así que correrlo dos veces no corre las fechas dos veces.
+- **Textos y fechas (17, 18, 19):** `MDate.stampText` = «hoy 07:36» / «ayer 19:10» / «5 dic, 07:36» (año solo si no es el actual); «Evento»
+  en vez de «Show» y fecha larga en minúscula sin año en la cartelera; Todo sin «Vistas de portafolio» (ahora «Todas las productoras» y
+  oculto si está vacío) ni cafés (Pasados/Plantillas en la familia morada de Eventos); pie de la entrada con 12 pt parejos y una
+  raya corta antes de los enlaces legales.
+- **Capturas (10, 20):** `07-avisos` se cambió por `07-tarea` (detalle de la tarea del rider); el test sube `ax1` y `ax5` además de `ax2`,
+  `ax3` y `xxl`, con Tareas, Chat, Avisos, Todo y perfil; `auditorio-00-aviso` solo se guarda si el aviso se ve; `ios-screenshots.yml`
+  falla si dos capturas de tienda tienen el mismo SHA-256 y avisa de los pares de `debug/`.
+- **No hecho (y por qué):** tile «Ubicación» (es dato sensible solo de dirección general, no se abre con permisos extra: hace falta otro rol
+  demo, decisión de producto); defecto 11 (controles propios): los `Toggle` ya son nativos, la barra flotante y el segmentado son propios
+  (color de módulo) y el deslizar para volver se mantiene con `SwipeBackEnabler`; lámina de 12 celdas (la arma el revisor, no el flujo).
+- **Verificación:** `ios-build` verde tras cada bloque; `ios-screenshots` y revisión de capturas en el informe de entrega.
+- **Pendiente:** calificación del revisor sobre las capturas nuevas; no se tocó Android (otro agente).
 
 ## Turno claude-code — 05-12-2026 (10:15 México / 16:15 UTC): iOS ronda 6 (revisor 6.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r6\REVISION-IOS-R6.md`)
 
