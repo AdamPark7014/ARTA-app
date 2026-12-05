@@ -236,6 +236,8 @@ export class AnalyticsService {
           startsAt: e.startsAt,
           avgProgress: avg,
           checklistCount: p?.n || 0,
+          // Listos (sellados o autorizados): «Formatos 3 de 8» en las apps (rediseño 05-12-2026).
+          checklistsDone: Math.max(0, (p?.n || 0) - (nextByEvent.get(e.id)?.todo || 0) - (nextByEvent.get(e.id)?.review || 0)),
           risk,
           daysToShow,
           todoChecklists: nextByEvent.get(e.id)?.todo || 0,
@@ -264,6 +266,11 @@ export class AnalyticsService {
           const p = progressByEvent.get(e.id);
           return p?.n ? Math.round(p.sum / p.n) : 0;
         })(),
+        checklistCount: progressByEvent.get(e.id)?.n || 0,
+        checklistsDone: Math.max(
+          0,
+          (progressByEvent.get(e.id)?.n || 0) - (nextByEvent.get(e.id)?.todo || 0) - (nextByEvent.get(e.id)?.review || 0),
+        ),
       }));
 
     // Qué le falta a cada OC (inicio: «Esperan tu visto bueno» por estado preciso).
