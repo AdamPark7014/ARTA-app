@@ -605,6 +605,8 @@ final class StoreScreenshotsUITests: XCTestCase {
     private func cambiarProductora(a nombre: String) -> Bool {
         guard tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6),
               buscar([porId("more-entity-picker")], timeout: 8) != nil else { return false }
+        // Todo puede quedar desplazado de la revisión anterior: se sube hasta poder tocar la fila «Productora».
+        subirAlInicio(porId("more-entity-picker"))
         tocarSiExiste([porId("more-entity-picker")], timeout: 4)
         pausa(0.6)
         guard let opcion = buscar([app.buttons[nombre], app.menuItems[nombre]], timeout: 4) else {
@@ -812,15 +814,20 @@ final class StoreScreenshotsUITests: XCTestCase {
         guard pestana.id == Pestana.avisos.id else {
             return tocarSiExiste(elementosDePestana(pestana), timeout: 8)
         }
-        // La campana vive en la raíz de las pestañas: primero Inicio (un toque la devuelve a su
-        // raíz; el segundo, pasado medio segundo, no cuenta como doble toque de cambio de entidad).
-        if porId(pestana.id).exists { return tocarSiExiste([porId(pestana.id)], timeout: 2) }
+        // La campana vive en la raíz de Inicio: primero Inicio (un toque la devuelve a su raíz; pasado más de medio segundo
+        // no cuenta como doble toque de cambio de entidad), se sube hasta poder tocarla y se espera a que Avisos de
+        // verdad se vea. Ronda 6 (05-12-2026): antes, tras Tareas el toque no navegaba y 05/07 se omitían; un reintento
+        // desde la misma raíz lo resuelve (igual que la letra grande, que ya funcionaba).
+        _ = tocarSiExiste(elementosDePestana(.inicio), timeout: 6)
+        pausa(0.8)
         for _ in 0..<2 {
-            _ = tocarSiExiste(elementosDePestana(.inicio), timeout: 6)
-            pausa(0.8)
-            if porId(pestana.id).waitForExistence(timeout: 2) { break }
+            subirAlInicio(porId(pestana.id))
+            if tocarSiExiste([porId(pestana.id)], timeout: 6),
+               buscar([porId("notice-filter-all"), porId("notice-filter-action")], timeout: 6) != nil {
+                return true
+            }
         }
-        return tocarSiExiste([porId(pestana.id)], timeout: 4)
+        return false
     }
 
     /// Si la pila de la pestaña quedó con algo encima, tocar la pestaña activa vuelve a su raíz.

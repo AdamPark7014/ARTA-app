@@ -256,8 +256,9 @@ struct EventDetailView: View {
                         }
                     }
                     if showPo {
-                        EventWebTile(label: "Órdenes por autorizar", value: orders.isEmpty ? nil : "\(pendingOrders)",
-                                     sub: orders.isEmpty ? "Sin órdenes todavía" : toPay > 0 ? "\(Money.mxn(toPay)) autorizado por pagar" : "de \(orders.count) en el evento",
+                        // Ronda 6: «Órdenes por autorizar» se cortaba («Órdenes por autori…»); la etiqueta corta cabe en el mosaico.
+                        EventWebTile(label: "Por autorizar", value: orders.isEmpty ? nil : "\(pendingOrders)",
+                                     sub: orders.isEmpty ? "Sin órdenes todavía" : toPay > 0 ? "\(Money.mxn(toPay)) autorizado por pagar" : "de \(orders.count) \(orders.count == 1 ? "orden" : "órdenes") en el evento",
                                      warn: pendingOrders > 0) {
                             openWeb(event, tab: "ocs", label: "Órdenes de compra")
                         }

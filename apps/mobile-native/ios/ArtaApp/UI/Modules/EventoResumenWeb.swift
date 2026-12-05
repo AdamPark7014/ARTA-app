@@ -126,10 +126,12 @@ struct EventNextSteps {
                 if let name = worst.owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return "Lo debe \(name)" }
                 return "Sin responsable"
             }()
+            // Ronda 6 (05-12-2026): «Lo debe Mateo · vence en 2 días» en un solo tramo y cada frase con su mayúscula
+            // (antes salía «… Calderón. vence en 2 días. Faltan 4 días …»).
+            let whoDue = [who, MDate.dueText(worst.dueAt)].compactMap { $0 }.joined(separator: " · ")
             detail = [
                 "\(todo.count == 1 ? "Es" : "El más atrasado:") \(EventSheetText.shortTitle(worst.title)) (\(pct) %)",
-                who,
-                MDate.dueText(worst.dueAt),
+                whoDue,
                 when,
             ].compactMap { $0 }.joined(separator: ". ")
             label = "Abrir formato"
@@ -163,19 +165,21 @@ struct EventNextSteps {
 struct EventWebHeader: View {
     let event: ArtaEventDetail
 
-    private var meta: Text {
+    /// Ronda 6 (05-12-2026): cada dato en su renglón («En 4 días» / día largo / horario). Antes iban en un solo texto con
+    /// puntos y quedaban «En 4 días ·» y «… de 2026 ·» colgando al final de cada línea.
+    private var meta: some View {
         var parts: [String] = []
         if let day = EventSheetText.dateLabel(event.startsAt) { parts.append(day) }
         if let schedule = event.schedule?.trimmingCharacters(in: .whitespacesAndNewlines), !schedule.isEmpty { parts.append(schedule) }
-        // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
-        let tail = parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: "\u{00A0}· ")
         let countdown = event.isClosed ? nil : MDate.countdown(event.startsAt)
-        var text = Text("")
-        if let countdown {
-            text = Text(countdown).fontWeight(.semibold).foregroundColor(ModuleTint.style(for: "/events").ink)
-            if !tail.isEmpty { text = text + Text("\u{00A0}· ").foregroundColor(ArtaColor.muted) }
+        return VStack(alignment: .leading, spacing: 2) {
+            if let countdown {
+                Text(countdown).fontWeight(.semibold).foregroundStyle(ModuleTint.style(for: "/events").ink)
+            }
+            ForEach(parts, id: \.self) { part in
+                Text(part).foregroundStyle(ArtaColor.muted)
+            }
         }
-        return text + Text(tail).foregroundColor(ArtaColor.muted)
     }
 
     var body: some View {
@@ -385,7 +389,7 @@ struct EventWebTile: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     if warn { Circle().fill(ArtaColor.warn).frame(width: 7, height: 7) }
-                    Text(label).font(.arta(15, .regular)).foregroundStyle(ArtaColor.muted).lineLimit(1)
+                    Text(label).font(.arta(15, .regular)).foregroundStyle(ArtaColor.muted).lineLimit(2)
                 }
                 Text(value ?? "—")
                     .font(.arta(28, .semibold))

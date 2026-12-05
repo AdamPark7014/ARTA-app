@@ -38,7 +38,8 @@
 - **iOS:** Dynamic Type de verdad (`Font.arta` con `relativeTo:`, `@ScaledMetric`, `ViewThatFits`; barra de pestañas con tope), botones
   de 44 pt (`ArtaRoundLabel`, cápsulas de módulo), héroe del evento sin recortes, «3 de 8» en una sola forma, Todo con «Productora» como
   menú y sin la nota de desarrollador, Inicio con una sola fila de 4 módulos completa, perfil con barra oculta + botón atrás
-  circular propio + barra de estado clara (`preferredColorScheme(.dark)`) + fondo oscuro de la portada, perfil de otra persona completo
+  circular propio y portada que empieza DEBAJO de la barra de estado (como la maqueta; `preferredColorScheme(.dark)` no volvía
+  clara la barra en CI), filas de tareas del perfil sin «Sin responsable», perfil de otra persona completo
   (cifras, tareas abiertas, correo, «Sin teléfono»), pie de la entrada dentro del área segura, textos sin «Demo», «example.com»,
   «Entidad» ni «Atajo…», OC una sola vez en la burbuja con «por autorizar» en ámbar, menciones con color.
 - **Capturas:** `StoreScreenshotsUITests` reescrito (cierres `llegada` que esperan la pantalla de verdad y comparan hash para que
@@ -48,8 +49,8 @@
 - **Verificación:** revisión fría de compilación (sin bloqueantes; no hay Mac local, compila `ios-build.yml`); CI `ios-build` y
   `ios-screenshots` lanzados al cerrar (ids en el informe de entrega).
 - **Pendiente:** juzgar las capturas nuevas del CI (calificación del revisor); Lucía y Valeria comparten el tono verde (hash del
-  nombre %8), no se renombró por los tests de Android; confirmar que `preferredColorScheme(.dark)` del perfil no deja la ventana en
-  oscuro al volver.
+  nombre %8), no se renombró por los tests de Android; mirar en CI que 05-aprobaciones y 07-avisos ya salen (la campana no navegaba tras Tareas; `irAPestana(.avisos)` reintenta
+  desde la raíz de Inicio) y que Todo → Productora ya cambia a Auditorio (sube el scroll antes de tocar).
 
 ## Turno claude-code — 05-12-2026 (noche): Android ronda 6 (revisor 6.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r6\REVISION-ANDROID-R6.md`)
 

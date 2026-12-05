@@ -67,7 +67,7 @@ struct ProfileView: View {
                 // Esqueleto del perfil: portada, nombre y tarjetas, nunca una pantalla vacía.
                 ScrollView {
                     VStack(spacing: ArtaSpace.m) {
-                        Rectangle().fill(ArtaColor.surface2).frame(height: Self.statusInset + 150)
+                        Rectangle().fill(ArtaColor.surface2).frame(height: 150)
                         Circle().fill(ArtaColor.surface2).frame(width: 92, height: 92).padding(.top, -58)
                         SkeletonBar(width: 190, height: 18)
                         SkeletonBar(width: 140, height: 10)
@@ -77,21 +77,19 @@ struct ProfileView: View {
                     .artaShimmer()
                 }
                 .scrollDisabled(true)
-                .ignoresSafeArea(.container, edges: .top)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Cargando perfil")
             }
         }
         .artaScreenBackground()
-        // Sin el desvanecido de arriba (`artaTabBarScrim` lo trae): la portada llega hasta la barra de estado. Abajo, el de siempre.
+        // Abajo, el desvanecido de siempre; arriba, nada: la portada empieza debajo de la barra de estado.
         .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
         .overlay(alignment: .bottom) { ArtaBottomScrim() }
         // Ronda 6 (05-12-2026): sin barra de navegación (el «atrás» del sistema salía como una píldora ovalada con aro de enfoque
-        // en iOS 26) y con la barra de estado clara sobre la portada: el reloj negro sobre color medía 2.7:1. Los colores de la app
-        // no dependen del esquema del sistema, así que oscuro solo cambia la barra de estado y los controles del sistema.
+        // en iOS 26). La portada ya no llega bajo la barra de estado (como la maqueta): `preferredColorScheme(.dark)` no la
+        // volvía clara en CI y el reloj negro sobre color medía 2.7:1; así la hora se lee sobre el fondo de la pantalla.
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
-        .preferredColorScheme(.dark)
         .overlay(alignment: .topLeading) { backButton }
         .background(SwipeBackEnabler())
         .task {
@@ -109,13 +107,6 @@ struct ProfileView: View {
         } catch {
             if profile == nil { self.error = error.localizedDescription }
         }
-    }
-
-    /// Alto de la barra de estado (hora, señales, isla): la portada empieza arriba de todo y lo cubre.
-    @MainActor private static var statusInset: CGFloat {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        let top = scene?.windows.first?.safeAreaInsets.top ?? 0
-        return top > 0 ? top : 54
     }
 
     /// Círculo de 44 pt, blanco al 90 % con sombra suave, igual sobre la portada de cualquier color.
@@ -146,24 +137,15 @@ struct ProfileView: View {
 
     private static let brandPurple = Color(hex: 0x6B3F9E)
 
-    /// Portada a sangre bajo la barra de estado: degradado lineal del 100 % al 78 % del color de la persona (sin viñeta ni
-    /// brillo) y, arriba, un velo negro del 35 % a 0 en 110 pt para que la hora y las señales claras se lean.
+    /// Portada bajo la barra de estado: degradado lineal del 100 % al 78 % del color de la persona, sin viñeta ni brillo.
     private func cover(_ name: String) -> some View {
         let base = personColor(name)
-        return ZStack(alignment: .top) {
-            LinearGradient(
-                colors: [base, base.darkened(0.22)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            LinearGradient(
-                colors: [Color.black.opacity(0.35), Color.black.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 110)
-        }
-        .frame(height: Self.statusInset + 150)
+        return LinearGradient(
+            colors: [base, base.darkened(0.22)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .frame(height: 150)
         .accessibilityHidden(true)
     }
 
@@ -245,7 +227,6 @@ struct ProfileView: View {
                 Color.clear.frame(height: 32)
             }
         }
-        .ignoresSafeArea(.container, edges: .top)
     }
 
     private func subtitle(_ p: ProfileDto) -> String {
@@ -399,7 +380,7 @@ struct ProfileView: View {
                 Button {
                     router.open(.task(t.id))
                 } label: {
-                    TaskListRow(task: Self.task(from: t))
+                    TaskListRow(task: task(from: t))
                 }
                 .buttonStyle(ArtaPressStyle(scale: 0.99))
             }
@@ -408,8 +389,10 @@ struct ProfileView: View {
     }
 
     /// La fila de Tareas pide una tarea completa; del perfil solo llegan estos campos.
-    private static func task(from t: ProfileDto.Pending) -> ArtaTask {
-        ArtaTask(id: t.id, title: t.title, status: t.status ?? "OPEN", dueAt: t.dueAt, event: t.event)
+    /// Ronda 6 (05-12-2026): lo pendiente del perfil es de esta persona; sin responsable ni «visto» la fila decía «Sin responsable».
+    private func task(from t: ProfileDto.Pending) -> ArtaTask {
+        ArtaTask(id: t.id, title: t.title, status: t.status ?? "OPEN", dueAt: t.dueAt, seenAt: "1970-01-01T00:00:00.000Z",
+                 assigneeId: userId, event: t.event)
     }
 
     private struct Fact {

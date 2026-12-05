@@ -299,6 +299,7 @@ struct LoginView: View {
                 .accessibilityIdentifier("login-contratar")
             }
             .padding(.top, ArtaSpace.xs)
+            .padding(.bottom, ArtaSpace.s) // aire antes de los enlaces legales (ronda 6)
         }
         .frame(maxWidth: .infinity)
     }

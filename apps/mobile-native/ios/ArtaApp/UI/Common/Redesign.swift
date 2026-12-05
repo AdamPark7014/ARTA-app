@@ -217,7 +217,8 @@ struct ArtaRoundLabel: View {
             .frame(width: 44, height: 44)
             .background(Circle().fill(fill ?? ArtaColor.surface2))
             .overlay(alignment: .topTrailing) {
-                if badge > 0 { ArtaBadge(count: badge).offset(x: 5, y: -4) }
+                // Ronda 6: la insignia sigue el tamaño de letra hasta «xxxLarge»; con accesibilidad grande tapaba la campana.
+                if badge > 0 { ArtaBadge(count: badge).dynamicTypeSize(...DynamicTypeSize.xxxLarge).offset(x: 5, y: -4) }
             }
             .contentShape(Rectangle())
     }
