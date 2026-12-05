@@ -238,8 +238,6 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Chat", style = ArtaType.ScreenTitle, color = ArtaColors.Text, modifier = Modifier.weight(1f).semantics { heading() })
-                // La lupa de la barra de arriba de la web: busca dentro de los mensajes.
-                IconButton(onClick = { openChat(ChatRoutes.SEARCH) }) { Icon(Icons.Outlined.Search, "Buscar mensajes", tint = ArtaColors.Text) }
             }
             // Como la web en el teléfono: «Buscar» con la luna de No molestar y el lápiz al lado.
             Row(
@@ -249,7 +247,9 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 SearchField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "Buscar",
+                    // Un solo buscador arriba (revisión 05-12-2026: había lupa y campo); dentro de los mensajes va en la
+                    // píldora «En mensajes».
+                    placeholder = "Buscar chats",
                     compactPlaceholder = "Buscar",
                     leadingIcon = Icons.Outlined.Search,
                     modifier = Modifier.weight(1f),
@@ -287,6 +287,7 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ChatPill("Guardados", Icons.Outlined.BookmarkBorder) { openChat(ChatRoutes.SAVED) }
+                ChatPill("En mensajes", Icons.Outlined.Search) { openChat(ChatRoutes.SEARCH) }
             }
             dndLabel(dndUntil)?.let { label ->
                 Row(
