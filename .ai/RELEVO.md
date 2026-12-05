@@ -7,16 +7,17 @@
 - **Producción:** `1b1228a` desplegado el 2026-12-04 ~18:20 UTC con `ARTA_DEPLOY_MAX_DISK=87 bash deploy/update.sh --no-pull`
   (disco 85 % antes, 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` y `/api/ready` 200, ícono
   nuevo servido (mismo md5). Rollback: `bash deploy/rollback.sh`.
-- **En curso:** apps. `3ec40b6`: Inicio con rejilla de módulos (Android `WebModules.launcherFor` + `LauncherGrid`;
-  iOS `HomeLauncher`/`ModuleLauncherGrid` en MoreView.swift) y «Todo» con Inicio/Tareas/Chat en tarjetas. iOS compila.
-  Capturas: iOS run 47413702450 (8, con Todo y perfil), Android run 47413708612. Láminas en
-  `C:\dev\datos\proyectos-claude\arta-producciones\novedades-2026-12-04` (ios-v2.png, android-v2.png). Adam rechazó las
-  primeras («no se ve como lo que me enseñaste… Inicio»); estas esperan su OK para subir capturas y mandar a revisión.
-- **Publicar (cuando Adam diga sí a las capturas v2):** iOS: 1.0.6 está en PREPARE_FOR_SUBMISSION con el build 18 del 02-12
-  (viejo). Pasos: `ios-testflight.yml` version 1.0.6 (build nuevo) → `python scripts/asc_version.py preparar 1.0.6 <build>
-  "<novedades>"` → subir capturas (no hay script todavía: hacer uno con la API de ASC, appScreenshotSets) → `enviar 1.0.6`.
-  Android: `android-play.yml` nunca se ha corrido en este repo (version_name 1.0.6). `scripts/asc_version.py` está sin commitear
-  (de otra sesión; no lo subí).
+- **En curso:** apps 1.0.6 sin enviar. Adam dijo «sí» a mandarlas y luego pidió «revisado súper riguroso de casi 10».
+  Android-play (corría directo a revisión) se canceló antes de subir; iOS 1.0.6 se subió a TestFlight (run 47460829752),
+  no a revisión. Tres rondas con revisores frescos: iOS 5.1 → 5.4 → 5.0 · Android 4.4 → 4.8 → 4.4 (informes en
+  `C:\dev\datos\capataz\arta-apps-2026-12-05*\REVISION-RONDA-*.md`). Hecho en main (8834901…2a2f8be): color propio por
+  módulo y con contraste, bordes 3:1, Entrar activo + «¿Olvidaste tu contraseña?», Tareas sin mosaico, Enviados desde quien
+  manda (API `senderTitle`), Avisos «Revisar/Pagar» + «Leído», tinta visible en oscuro, iOS sin texto bajo la hora, chat sin
+  pestañas, datos de muestra coherentes, «Por revisar», perfil 3 cifras. **Espera decisión de Adam:** rediseño a fondo
+  (2–3 días; Material 3 en Android, sistema único de componentes, color de módulo en cada pantalla, demo coherente) o mandar
+  1.0.6 y rediseñar para 1.1. La web (Por revisar, Hechas en 30 días) y la API (Enviados) tienen cambios sin desplegar.
+- **Publicar:** iOS `ios-testflight` → `scripts/asc_version.py preparar 1.0.6 <build> "<novedades>"` → capturas (sin script) →
+  `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
 ## Turno claude-code — 04-12-2026 (tarde): app nativa en Android e iOS, ícono 3D
