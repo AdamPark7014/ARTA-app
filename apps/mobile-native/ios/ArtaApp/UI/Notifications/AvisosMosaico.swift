@@ -274,6 +274,7 @@ struct NoticeCardRow: View {
     private var module: ModuleStyle { NoticeWeb.module(for: item) }
     private var channel: NoticeChannel { NoticeChannel.of(item.type) }
     @ScaledMetric(relativeTo: .body) private var glyphSize: CGFloat = 30
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var age: String {
         let text = NoticeKinds.age(item.createdAt, now: now)
@@ -293,14 +294,15 @@ struct NoticeCardRow: View {
                         Text(NoticeKinds.cleanDetail(item.title))
                             .font(.arta(16, item.isRead ? .medium : .semibold))
                             .foregroundStyle(ArtaColor.text)
-                            .lineLimit(3)
+                            .lineLimit(typeSize.isAccessibilitySize ? 6 : 3)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         if let text = item.body, !text.isEmpty {
                             Text(NoticeKinds.cleanDetail(plainText(text)))
                                 .font(.arta(13.5, .regular))
                                 .foregroundStyle(ArtaColor.muted)
-                                .lineLimit(2)
+                                // Con letra de accesibilidad el detalle se lee completo («Noch…» en AX3, revisión ronda 7 b).
+                                .lineLimit(typeSize.isAccessibilitySize ? 6 : 2)
                                 .multilineTextAlignment(.leading)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

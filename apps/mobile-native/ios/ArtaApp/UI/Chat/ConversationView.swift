@@ -1601,7 +1601,9 @@ struct FlowLayout: Layout {
         var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX {
+            // Tolerancia de medio punto: `sizeThatFits` devuelve justo lo que cabe en un renglón y el redondeo del ancho
+            // hacía saltar el último elemento a un segundo renglón fuera de la altura medida (chips del perfil con letra grande).
+            if x > bounds.minX && x + size.width > bounds.maxX + 0.5 {
                 x = bounds.minX
                 y += rowHeight + spacing
                 rowHeight = 0

@@ -46,6 +46,7 @@ struct ProfileView: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ObservedObject private var presence = PresenceStore.shared
     @State private var profile: ProfileDto?
     @State private var error: String?
@@ -185,7 +186,11 @@ struct ProfileView: View {
                         .font(.arta(14.5, .regular))
                         .foregroundStyle(ArtaColor.muted)
                         .multilineTextAlignment(.center)
-                    FlowLayout(spacing: 6) {
+                    // Con letra de accesibilidad los chips se apilan (revisión ronda 7 b: el segundo se montaba sobre las acciones).
+                    let chipLayout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 6))
+                        : AnyLayout(FlowLayout(spacing: 6))
+                    chipLayout {
                         ForEach(p.entities, id: \.self) { chip(Self.entityLabel[$0] ?? $0) }
                         if !p.active { chip("Sin acceso", color: ArtaColor.danger) }
                         if !isSelf && presence.isOnline(userId) { onlineChip }
@@ -316,30 +321,55 @@ struct ProfileView: View {
         return list
     }
 
+    @ViewBuilder
     private func stats(_ s: ProfileDto.Stats) -> some View {
-        // Tres cifras en un renglón; cuatro en dos de dos (sin tarjeta huérfana, revisión 05-12-2026).
+        // Tres cifras en un renglón; cuatro en dos de dos (sin tarjeta huérfana, revisión 05-12-2026). Con letra de
+        // accesibilidad (revisión ronda 7 b) una por renglón, cifra y nombre a la vista completos, sin «abiert…» ni «He-chas».
         let items = statItems(s)
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: items.count == 3 ? 3 : 2), spacing: 8) {
-            ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.value)
-                        .font(.arta(22, .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text(item.label)
-                        .font(.arta(12.5, .regular))
-                        .foregroundStyle(ArtaColor.muted)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 8) {
+                ForEach(items) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Text(item.value)
+                            .font(.arta(26, .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
+                        Text(item.label)
+                            .font(.arta(15, .regular))
+                            .foregroundStyle(ArtaColor.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityElement(children: .combine)
                 }
-                // Misma altura en todas, por contenido (ronda 6: 72 pt; con 84 la mitad de la tarjeta quedaba vacía).
-                .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityElement(children: .combine)
+            }
+        } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: items.count == 3 ? 3 : 2), spacing: 8) {
+                ForEach(items) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.value)
+                            .font(.arta(22, .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(item.label)
+                            .font(.arta(12.5, .regular))
+                            .foregroundStyle(ArtaColor.muted)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // Misma altura en todas, por contenido (ronda 6: 72 pt; con 84 la mitad de la tarjeta quedaba vacía).
+                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
     }

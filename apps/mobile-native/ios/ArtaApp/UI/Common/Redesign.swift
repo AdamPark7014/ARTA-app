@@ -387,8 +387,15 @@ struct ArtaSegmented<Option: Hashable>: View {
     let title: (Option) -> String
     var identifier: ((Option) -> String)? = nil
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 0) {
+        // Ronda 7 (revisión 2): con letra de accesibilidad tres opciones en un renglón partían las palabras
+        // («Envia-dos»); ahí las opciones se apilan, una por renglón y a todo el ancho.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(options, id: \.self) { option in
                 segment(option)
             }

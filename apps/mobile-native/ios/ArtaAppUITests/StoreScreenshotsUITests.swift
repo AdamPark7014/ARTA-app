@@ -457,16 +457,27 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
         // La campana vive en la raíz de Inicio: se sube hasta que se pueda tocar y se espera a que Avisos de verdad se vea
         // (ronda 6: `xxl-05-avisos` salió con la lista de Chat porque el toque no navegó).
-        if irAPestana(.inicio) {
+        // Ronda 7 (revisión 2): en AX2 el toque de Inicio no cambió de pestaña a la primera y la campana cayó sobre Tareas
+        // (`omitido: no se abrieron los Avisos`). Hasta tres intentos, cada uno desde Inicio y con su saludo a la vista.
+        var avisosAbiertos = false
+        for _ in 0..<3 {
+            guard irAPestana(.inicio) else { continue }
+            pausa(0.8)
+            _ = buscar([app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Buen")).firstMatch], timeout: 6)
             subirAlInicio(porId("tab-avisos"))
             tocarSiExiste([porId("tab-avisos")], timeout: 6)
             if buscar([porId("notice-filter-all"), porId("notice-filter-action")], timeout: 10) != nil {
-                pausa(1.2)
-                revisar("\(prefijo)-05-avisos")
-            } else {
-                omitir("letra grande \(prefijo): no se abrieron los Avisos")
-                adjuntarJerarquia("dbg-\(prefijo)-sin-avisos")
+                avisosAbiertos = true
+                break
             }
+            adjuntarJerarquia("dbg-\(prefijo)-reintento-avisos")
+        }
+        if avisosAbiertos {
+            pausa(1.2)
+            revisar("\(prefijo)-05-avisos")
+        } else {
+            omitir("letra grande \(prefijo): no se abrieron los Avisos")
+            adjuntarJerarquia("dbg-\(prefijo)-sin-avisos")
         }
         if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
             pausa(1.2)

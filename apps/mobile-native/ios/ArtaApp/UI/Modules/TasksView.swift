@@ -218,11 +218,15 @@ struct TasksView: View {
                 Text("Nueva tarea: escribe qué hay que hacer")
                     .font(.arta(15, .regular))
                     .foregroundStyle(ArtaColor.muted)
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
+            // Con letra grande el texto baja a dos renglones: el aire de arriba y abajo crece con él (ronda 7 b: «hay que
+            // hacer» tocaba el borde de la tarjeta en AX2).
+            .padding(.vertical, 10)
             .frame(minHeight: 52)
             .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ArtaColor.line, lineWidth: 1))

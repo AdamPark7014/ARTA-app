@@ -286,6 +286,8 @@ struct InicioView: View {
                     .accessibilityIdentifier("inicio-approvals")
                 }
             }
+            // Mismo alto con o sin «Ver todo»: la tarjeta de Auditorio (al día, sin botón) dejaba «Te toca a ti» pegado al borde.
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.top, 2)
             if all.isEmpty {
@@ -945,7 +947,17 @@ struct InicioView: View {
                 order: nil
             ))
         }
-        return out
+        // Mismo orden que Android (`turnRowsOf`): entregas por revisar, órdenes por autorizar, anticipos y órdenes por pagar.
+        // Con las horas de Avisos que coinciden con los mensajes (ronda 7, revisión 2), «Te toca a ti» y «Por atender» salen
+        // en el mismo orden en las dos apps.
+        func rank(_ item: ApprovalItem) -> Int {
+            if item.id.hasPrefix("task-") { return 0 }
+            if item.id.hasPrefix("po-") { return item.order?.isPending == true ? 1 : 3 }
+            return 2
+        }
+        return out.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
     }
 
     /// «Mateo Ríos Calderón» → «Mateo R.».
