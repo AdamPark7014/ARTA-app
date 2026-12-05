@@ -69,8 +69,15 @@ def por_texto(parte):
 
 adb('install', '-r', APK)
 # Hora de México, como el equipo y la web (el emulador arranca en UTC y las horas salían corridas).
-shell('service', 'call', 'alarm', '3', 's16', 'America/Mexico_City', check=False)
-shell('setprop', 'persist.sys.timezone', 'America/Mexico_City', check=False)
+# Zona donde ahora sea cerca de la 1 de la tarde: las capturas se ven de día aunque el flujo corra de noche (revisión
+# 05-12-2026). El demo mueve sus fechas a «ahora». `Etc/GMT±N` va con el signo al revés (POSIX).
+import datetime as _dt
+_off = 13 - _dt.datetime.utcnow().hour
+if _off > 14: _off -= 24
+if _off < -12: _off += 24
+ZONA = f'Etc/GMT-{_off}' if _off >= 0 else f'Etc/GMT+{-_off}'
+shell('service', 'call', 'alarm', '3', 's16', ZONA, check=False)
+shell('setprop', 'persist.sys.timezone', ZONA, check=False)
 shell('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
 shell('am', 'start', '-n', f'{APP}/.MainActivity')
 

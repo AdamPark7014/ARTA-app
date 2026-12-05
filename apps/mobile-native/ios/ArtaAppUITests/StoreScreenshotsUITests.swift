@@ -103,10 +103,21 @@ final class StoreScreenshotsUITests: XCTestCase {
         ]
         // Equivale a `-ArtaDemo YES`.
         app.launchEnvironment["ARTA_DEMO"] = "1"
-        // Hora de México: el runner corre en UTC y «vence hoy» / los eventos de la semana
-        // se calculan con el calendario local.
-        app.launchEnvironment["TZ"] = "America/Mexico_City"
+        // Las capturas se ven de día aunque el flujo corra de noche (revisión 05-12-2026: a las 23:00 «vence hoy 23:00»
+        // salía ya vencido y el saludo decía «Buenas noches»). El demo mueve sus fechas a «ahora», así que basta una zona
+        // donde sean cerca de la 1 de la tarde.
+        app.launchEnvironment["TZ"] = Self.zonaDeMediodia()
         app.launch()
+    }
+
+    /// `Etc/GMT±N` (signo al revés, por convención POSIX) donde ahora son entre las 12 y las 14.
+    static func zonaDeMediodia() -> String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .current
+        var offset = 13 - utc.component(.hour, from: Date())
+        if offset > 14 { offset -= 24 }
+        if offset < -12 { offset += 24 }
+        return offset >= 0 ? "Etc/GMT-\(offset)" : "Etc/GMT+\(-offset)"
     }
 
     // MARK: - Test
@@ -226,6 +237,18 @@ final class StoreScreenshotsUITests: XCTestCase {
         } else {
             omitir("todo: no se encontró la pestaña")
         }
+
+        // 10. Perfil de otra persona (Lucía), abierto directo con `ARTA_DEMO_OPEN` (rediseño 05-12-2026).
+        app.terminate()
+        app.launchEnvironment["ARTA_DEMO_OPEN"] = "/perfil/c56ea4d06e6e4b57237532cd4"
+        app.launch()
+        pausa(6.0)
+        capturar(10, "perfil-otro")
+        app.launchEnvironment["ARTA_DEMO_OPEN"] = nil
+        app.terminate()
+        app.launch()
+        _ = buscar(elementosDePestana(.inicio), timeout: 40)
+        pausa(2.0)
 
         // 10. Más pantallas de Arta para revisar cortes (no son capturas de tienda: van a debug/).
         recorrerArtaExtra()

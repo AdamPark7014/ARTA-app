@@ -114,6 +114,10 @@ struct HomeView: View {
         .task {
             // Personas bloqueadas en el chat: el socket ignora lo que manden (docs/chat-reportar-bloquear.md).
             ChatBlocks.shared.refresh(force: true)
+            // Solo en el modo de muestra: las capturas de tienda abren una pantalla de adentro directo (`ARTA_DEMO_OPEN`).
+            if DemoMode.isActive, let path = ProcessInfo.processInfo.environment["ARTA_DEMO_OPEN"], !path.isEmpty {
+                router.follow(PanelLink.target(path: path), fromLink: true)
+            }
             await loadCounts()
         }
         // El socket manda el total de todas las entidades: a un híbrido solo le sirve
