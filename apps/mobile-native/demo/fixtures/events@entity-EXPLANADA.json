@@ -23,10 +23,11 @@
    "id": "c56ea4d06e6e4b57237532cd4",
    "fullName": "Lucía Méndez Arriaga"
   },
+  "posterUrl": "fixtures/posters/volcanes.jpg",
   "_count": {
-   "checklists": 0,
+   "checklists": 5,
    "purchaseOrders": 0,
-   "tasks": 0
+   "tasks": 4
   }
  }
 ]

@@ -1,0 +1,85 @@
+{
+ "id": "cfafcd6b5a7c948bfde6d8c25",
+ "eventId": "c159b2f535555db3effcb05ba",
+ "organizationId": "org_arta_store_review",
+ "assigneeId": "c7c0ae50aaa46fda9060d0947",
+ "createdById": "cff66a001f339cdbbe0796ce0",
+ "title": "Revisar el rider de luces con el recinto",
+ "module": null,
+ "detail": "Cotejar el rider del grupo contra las luminarias disponibles.",
+ "status": "OPEN",
+ "dueAt": "2026-12-08T18:00:00.000Z",
+ "seenAt": "2026-12-04T18:00:00.000Z",
+ "submittedAt": null,
+ "completionNote": null,
+ "approvedById": null,
+ "approvedAt": null,
+ "rejectedById": null,
+ "rejectedAt": null,
+ "rejectionNote": null,
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "assignee": {
+  "id": "c7c0ae50aaa46fda9060d0947",
+  "fullName": "Mateo Ríos Calderón",
+  "email": "mateo@arta.demo"
+ },
+ "coAssignees": [],
+ "createdBy": {
+  "id": "cff66a001f339cdbbe0796ce0",
+  "fullName": "Daniela Reyes Montes"
+ },
+ "approvedBy": null,
+ "rejectedBy": null,
+ "event": {
+  "id": "c159b2f535555db3effcb05ba",
+  "name": "Eco de Volcanes · Gira 2026",
+  "entity": "EXPLANADA",
+  "status": "ACTIVE"
+ },
+ "evidences": [],
+ "activities": [
+  {
+   "id": "cfafcd6b5a7caa00000001",
+   "taskId": "cfafcd6b5a7c948bfde6d8c25",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "created",
+   "detail": "Revisar el rider de luces con el recinto",
+   "metaJson": {
+    "eventId": "c159b2f535555db3effcb05ba",
+    "assigneeId": "c7c0ae50aaa46fda9060d0947",
+    "assigneeIds": [
+     "c7c0ae50aaa46fda9060d0947"
+    ]
+   },
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  },
+  {
+   "id": "cfafcd6b5a7caa00000002",
+   "taskId": "cfafcd6b5a7c948bfde6d8c25",
+   "actorId": "cff66a001f339cdbbe0796ce0",
+   "action": "assigned",
+   "detail": "Mateo Ríos Calderón",
+   "metaJson": null,
+   "createdAt": "2026-12-02T16:01:00.000Z",
+   "actor": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes"
+   }
+  }
+ ],
+ "assigneeIds": [
+  "c7c0ae50aaa46fda9060d0947"
+ ],
+ "assignees": [
+  {
+   "id": "c7c0ae50aaa46fda9060d0947",
+   "fullName": "Mateo Ríos Calderón",
+   "email": "mateo@arta.demo"
+  }
+ ]
+}

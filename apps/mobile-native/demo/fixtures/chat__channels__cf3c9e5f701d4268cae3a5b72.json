@@ -1,0 +1,39 @@
+{
+ "id": "cf3c9e5f701d4268cae3a5b72",
+ "kind": "DIRECT",
+ "slug": null,
+ "name": "Valeria Ortega Luna",
+ "topic": "Mensaje directo",
+ "description": null,
+ "eventId": null,
+ "peer": {
+  "id": "ce08d1dd4a18c703877519be3",
+  "fullName": "Valeria Ortega Luna",
+  "title": "Convenios y patrocinios"
+ },
+ "isGroupDm": false,
+ "postingRestricted": false,
+ "canPost": true,
+ "canManage": false,
+ "muted": false,
+ "mutedUntil": null,
+ "lastReadAt": "2026-12-05T14:55:00.000Z",
+ "memberCount": 2,
+ "members": [
+  {
+   "id": "ce08d1dd4a18c703877519be3",
+   "fullName": "Valeria Ortega Luna",
+   "title": "Convenios y patrocinios",
+   "role": "member",
+   "lastReadAt": "2026-12-05T14:56:00.000Z"
+  },
+  {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "title": "Coordinación de producción",
+   "role": "member",
+   "lastReadAt": "2026-12-05T14:55:00.000Z"
+  }
+ ],
+ "entity": "EXPLANADA"
+}

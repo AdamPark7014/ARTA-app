@@ -365,5 +365,345 @@
     "email": "daniela@arta.demo"
    }
   ]
+ },
+ {
+  "id": "cf6b8f2d1c3e5047b9a2f4e81",
+  "eventId": "cf5a7e1c0b2d4936a8f1e3d70",
+  "organizationId": "org_arta_store_review",
+  "assigneeId": "cff66a001f339cdbbe0796ce0",
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "title": "Confirmar el repertorio con la orquesta",
+  "module": null,
+  "detail": "Piezas, duración y orden de la gala; falta el visto bueno del director.",
+  "status": "OPEN",
+  "dueAt": "2026-12-10T22:00:00.000Z",
+  "seenAt": "2026-12-04T18:00:00.000Z",
+  "submittedAt": null,
+  "completionNote": null,
+  "approvedById": null,
+  "approvedAt": null,
+  "rejectedById": null,
+  "rejectedAt": null,
+  "rejectionNote": null,
+  "createdAt": "2026-12-02T16:00:00.000Z",
+  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "assignee": {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
+  },
+  "coAssignees": [],
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "approvedBy": null,
+  "rejectedBy": null,
+  "event": {
+   "id": "cf5a7e1c0b2d4936a8f1e3d70",
+   "name": "Gala sinfónica de fin de año",
+   "entity": "ARTA",
+   "status": "ACTIVE"
+  },
+  "evidences": [],
+  "activities": [
+   {
+    "id": "cf6b8f2d1c3eaa00000001",
+    "taskId": "cf6b8f2d1c3e5047b9a2f4e81",
+    "actorId": "c56ea4d06e6e4b57237532cd4",
+    "action": "created",
+    "detail": "Confirmar el repertorio con la orquesta",
+    "metaJson": {
+     "eventId": "cf5a7e1c0b2d4936a8f1e3d70",
+     "assigneeId": "cff66a001f339cdbbe0796ce0",
+     "assigneeIds": [
+      "cff66a001f339cdbbe0796ce0"
+     ]
+    },
+    "createdAt": "2026-12-02T16:00:00.000Z",
+    "actor": {
+     "id": "c56ea4d06e6e4b57237532cd4",
+     "fullName": "Lucía Méndez Arriaga"
+    }
+   },
+   {
+    "id": "cf6b8f2d1c3eaa00000002",
+    "taskId": "cf6b8f2d1c3e5047b9a2f4e81",
+    "actorId": "c56ea4d06e6e4b57237532cd4",
+    "action": "assigned",
+    "detail": "Daniela Reyes Montes",
+    "metaJson": null,
+    "createdAt": "2026-12-02T16:01:00.000Z",
+    "actor": {
+     "id": "c56ea4d06e6e4b57237532cd4",
+     "fullName": "Lucía Méndez Arriaga"
+    }
+   }
+  ],
+  "assigneeIds": [
+   "cff66a001f339cdbbe0796ce0"
+  ],
+  "assignees": [
+   {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
+   }
+  ]
+ },
+ {
+  "id": "cf7c9a3e2d4f6158cab3a5f92",
+  "eventId": "c159b2f535555db3effcb05ba",
+  "organizationId": "org_arta_store_review",
+  "assigneeId": "cff66a001f339cdbbe0796ce0",
+  "createdById": "c7c0ae50aaa46fda9060d0947",
+  "title": "Cerrar el plan de montaje del escenario",
+  "module": null,
+  "detail": "Horarios de carga, prueba de sonido y apertura de puertas de la gira.",
+  "status": "OPEN",
+  "dueAt": "2026-12-06T00:00:00.000Z",
+  "seenAt": "2026-12-04T18:00:00.000Z",
+  "submittedAt": null,
+  "completionNote": null,
+  "approvedById": null,
+  "approvedAt": null,
+  "rejectedById": null,
+  "rejectedAt": null,
+  "rejectionNote": null,
+  "createdAt": "2026-12-02T16:00:00.000Z",
+  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "assignee": {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
+  },
+  "coAssignees": [],
+  "createdBy": {
+   "id": "c7c0ae50aaa46fda9060d0947",
+   "fullName": "Mateo Ríos Calderón"
+  },
+  "approvedBy": null,
+  "rejectedBy": null,
+  "event": {
+   "id": "c159b2f535555db3effcb05ba",
+   "name": "Eco de Volcanes · Gira 2026",
+   "entity": "EXPLANADA",
+   "status": "ACTIVE"
+  },
+  "evidences": [],
+  "activities": [
+   {
+    "id": "cf7c9a3e2d4faa00000001",
+    "taskId": "cf7c9a3e2d4f6158cab3a5f92",
+    "actorId": "c7c0ae50aaa46fda9060d0947",
+    "action": "created",
+    "detail": "Cerrar el plan de montaje del escenario",
+    "metaJson": {
+     "eventId": "c159b2f535555db3effcb05ba",
+     "assigneeId": "cff66a001f339cdbbe0796ce0",
+     "assigneeIds": [
+      "cff66a001f339cdbbe0796ce0"
+     ]
+    },
+    "createdAt": "2026-12-02T16:00:00.000Z",
+    "actor": {
+     "id": "c7c0ae50aaa46fda9060d0947",
+     "fullName": "Mateo Ríos Calderón"
+    }
+   },
+   {
+    "id": "cf7c9a3e2d4faa00000002",
+    "taskId": "cf7c9a3e2d4f6158cab3a5f92",
+    "actorId": "c7c0ae50aaa46fda9060d0947",
+    "action": "assigned",
+    "detail": "Daniela Reyes Montes",
+    "metaJson": null,
+    "createdAt": "2026-12-02T16:01:00.000Z",
+    "actor": {
+     "id": "c7c0ae50aaa46fda9060d0947",
+     "fullName": "Mateo Ríos Calderón"
+    }
+   }
+  ],
+  "assigneeIds": [
+   "cff66a001f339cdbbe0796ce0"
+  ],
+  "assignees": [
+   {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
+   }
+  ]
+ },
+ {
+  "id": "cf8dab4f3e5a7269dbc4b6a03",
+  "eventId": "c159b2f535555db3effcb05ba",
+  "organizationId": "org_arta_store_review",
+  "assigneeId": "cff66a001f339cdbbe0796ce0",
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "title": "Confirmar el catering del camerino",
+  "module": null,
+  "detail": "Para seis personas del grupo, con opciones sin gluten.",
+  "status": "OPEN",
+  "dueAt": "2026-12-09T18:00:00.000Z",
+  "seenAt": "2026-12-04T18:00:00.000Z",
+  "submittedAt": null,
+  "completionNote": null,
+  "approvedById": null,
+  "approvedAt": null,
+  "rejectedById": null,
+  "rejectedAt": null,
+  "rejectionNote": null,
+  "createdAt": "2026-12-02T16:00:00.000Z",
+  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "assignee": {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
+  },
+  "coAssignees": [],
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "approvedBy": null,
+  "rejectedBy": null,
+  "event": {
+   "id": "c159b2f535555db3effcb05ba",
+   "name": "Eco de Volcanes · Gira 2026",
+   "entity": "EXPLANADA",
+   "status": "ACTIVE"
+  },
+  "evidences": [],
+  "activities": [
+   {
+    "id": "cf8dab4f3e5aaa00000001",
+    "taskId": "cf8dab4f3e5a7269dbc4b6a03",
+    "actorId": "c56ea4d06e6e4b57237532cd4",
+    "action": "created",
+    "detail": "Confirmar el catering del camerino",
+    "metaJson": {
+     "eventId": "c159b2f535555db3effcb05ba",
+     "assigneeId": "cff66a001f339cdbbe0796ce0",
+     "assigneeIds": [
+      "cff66a001f339cdbbe0796ce0"
+     ]
+    },
+    "createdAt": "2026-12-02T16:00:00.000Z",
+    "actor": {
+     "id": "c56ea4d06e6e4b57237532cd4",
+     "fullName": "Lucía Méndez Arriaga"
+    }
+   },
+   {
+    "id": "cf8dab4f3e5aaa00000002",
+    "taskId": "cf8dab4f3e5a7269dbc4b6a03",
+    "actorId": "c56ea4d06e6e4b57237532cd4",
+    "action": "assigned",
+    "detail": "Daniela Reyes Montes",
+    "metaJson": null,
+    "createdAt": "2026-12-02T16:01:00.000Z",
+    "actor": {
+     "id": "c56ea4d06e6e4b57237532cd4",
+     "fullName": "Lucía Méndez Arriaga"
+    }
+   }
+  ],
+  "assigneeIds": [
+   "cff66a001f339cdbbe0796ce0"
+  ],
+  "assignees": [
+   {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
+   }
+  ]
+ },
+ {
+  "id": "cf9ebc5a4f6b837aecd5c7b14",
+  "eventId": "c159b2f535555db3effcb05ba",
+  "organizationId": "org_arta_store_review",
+  "assigneeId": "cff66a001f339cdbbe0796ce0",
+  "createdById": "c7c0ae50aaa46fda9060d0947",
+  "title": "Enviar la lista de invitados de la gira",
+  "module": null,
+  "detail": "Lista final al área de seguridad del auditorio.",
+  "status": "OPEN",
+  "dueAt": "2026-12-11T18:00:00.000Z",
+  "seenAt": "2026-12-04T18:00:00.000Z",
+  "submittedAt": null,
+  "completionNote": null,
+  "approvedById": null,
+  "approvedAt": null,
+  "rejectedById": null,
+  "rejectedAt": null,
+  "rejectionNote": null,
+  "createdAt": "2026-12-02T16:00:00.000Z",
+  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "assignee": {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
+  },
+  "coAssignees": [],
+  "createdBy": {
+   "id": "c7c0ae50aaa46fda9060d0947",
+   "fullName": "Mateo Ríos Calderón"
+  },
+  "approvedBy": null,
+  "rejectedBy": null,
+  "event": {
+   "id": "c159b2f535555db3effcb05ba",
+   "name": "Eco de Volcanes · Gira 2026",
+   "entity": "EXPLANADA",
+   "status": "ACTIVE"
+  },
+  "evidences": [],
+  "activities": [
+   {
+    "id": "cf9ebc5a4f6baa00000001",
+    "taskId": "cf9ebc5a4f6b837aecd5c7b14",
+    "actorId": "c7c0ae50aaa46fda9060d0947",
+    "action": "created",
+    "detail": "Enviar la lista de invitados de la gira",
+    "metaJson": {
+     "eventId": "c159b2f535555db3effcb05ba",
+     "assigneeId": "cff66a001f339cdbbe0796ce0",
+     "assigneeIds": [
+      "cff66a001f339cdbbe0796ce0"
+     ]
+    },
+    "createdAt": "2026-12-02T16:00:00.000Z",
+    "actor": {
+     "id": "c7c0ae50aaa46fda9060d0947",
+     "fullName": "Mateo Ríos Calderón"
+    }
+   },
+   {
+    "id": "cf9ebc5a4f6baa00000002",
+    "taskId": "cf9ebc5a4f6b837aecd5c7b14",
+    "actorId": "c7c0ae50aaa46fda9060d0947",
+    "action": "assigned",
+    "detail": "Daniela Reyes Montes",
+    "metaJson": null,
+    "createdAt": "2026-12-02T16:01:00.000Z",
+    "actor": {
+     "id": "c7c0ae50aaa46fda9060d0947",
+     "fullName": "Mateo Ríos Calderón"
+    }
+   }
+  ],
+  "assigneeIds": [
+   "cff66a001f339cdbbe0796ce0"
+  ],
+  "assignees": [
+   {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
+   }
+  ]
  }
 ]

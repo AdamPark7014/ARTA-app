@@ -1,0 +1,121 @@
+{
+ "id": "cf5a7e1c0b2d4936a8f1e3d70",
+ "organizationId": "org_arta_store_review",
+ "entity": "ARTA",
+ "name": "Gala sinfónica de fin de año",
+ "artist": "Orquesta Sinfónica Valle Azul",
+ "promoter": "ARTA Producciones",
+ "venue": "Teatro Bosque Azul",
+ "city": "Puebla, Puebla",
+ "startsAt": "2026-12-20T02:00:00.000Z",
+ "endsAt": "2026-12-20T04:30:00.000Z",
+ "status": "ACTIVE",
+ "campaignType": "NONE",
+ "notes": "Ensayo general el jueves 17 por la tarde.",
+ "description": "Concierto de gala con repertorio navideño y estrenos.",
+ "schedule": "20:00 a 22:30",
+ "functions": 1,
+ "createdById": "c56ea4d06e6e4b57237532cd4",
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "createdBy": {
+  "id": "c56ea4d06e6e4b57237532cd4",
+  "fullName": "Lucía Méndez Arriaga"
+ },
+ "checklists": [],
+ "purchaseOrders": [],
+ "financeRuns": [],
+ "campaign": null,
+ "ticketingSetups": [],
+ "tasks": [
+  {
+   "id": "cf6b8f2d1c3e5047b9a2f4e81",
+   "eventId": "cf5a7e1c0b2d4936a8f1e3d70",
+   "organizationId": "org_arta_store_review",
+   "assigneeId": "cff66a001f339cdbbe0796ce0",
+   "createdById": "c56ea4d06e6e4b57237532cd4",
+   "title": "Confirmar el repertorio con la orquesta",
+   "module": null,
+   "detail": "Piezas, duración y orden de la gala; falta el visto bueno del director.",
+   "status": "OPEN",
+   "dueAt": "2026-12-10T22:00:00.000Z",
+   "seenAt": "2026-12-04T18:00:00.000Z",
+   "submittedAt": null,
+   "completionNote": null,
+   "approvedById": null,
+   "approvedAt": null,
+   "rejectedById": null,
+   "rejectedAt": null,
+   "rejectionNote": null,
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "updatedAt": "2026-12-04T18:00:00.000Z",
+   "assignee": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "email": "daniela@arta.demo"
+   },
+   "coAssignees": [],
+   "createdBy": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   },
+   "approvedBy": null,
+   "rejectedBy": null,
+   "event": {
+    "id": "cf5a7e1c0b2d4936a8f1e3d70",
+    "name": "Gala sinfónica de fin de año",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "evidences": [],
+   "activities": [
+    {
+     "id": "cf6b8f2d1c3eaa00000001",
+     "taskId": "cf6b8f2d1c3e5047b9a2f4e81",
+     "actorId": "c56ea4d06e6e4b57237532cd4",
+     "action": "created",
+     "detail": "Confirmar el repertorio con la orquesta",
+     "metaJson": {
+      "eventId": "cf5a7e1c0b2d4936a8f1e3d70",
+      "assigneeId": "cff66a001f339cdbbe0796ce0",
+      "assigneeIds": [
+       "cff66a001f339cdbbe0796ce0"
+      ]
+     },
+     "createdAt": "2026-12-02T16:00:00.000Z",
+     "actor": {
+      "id": "c56ea4d06e6e4b57237532cd4",
+      "fullName": "Lucía Méndez Arriaga"
+     }
+    },
+    {
+     "id": "cf6b8f2d1c3eaa00000002",
+     "taskId": "cf6b8f2d1c3e5047b9a2f4e81",
+     "actorId": "c56ea4d06e6e4b57237532cd4",
+     "action": "assigned",
+     "detail": "Daniela Reyes Montes",
+     "metaJson": null,
+     "createdAt": "2026-12-02T16:01:00.000Z",
+     "actor": {
+      "id": "c56ea4d06e6e4b57237532cd4",
+      "fullName": "Lucía Méndez Arriaga"
+     }
+    }
+   ],
+   "assigneeIds": [
+    "cff66a001f339cdbbe0796ce0"
+   ],
+   "assignees": [
+    {
+     "id": "cff66a001f339cdbbe0796ce0",
+     "fullName": "Daniela Reyes Montes",
+     "email": "daniela@arta.demo"
+    }
+   ]
+  }
+ ],
+ "sponsors": [],
+ "slots": [],
+ "files": [],
+ "posterUrl": "fixtures/posters/sinfonico.jpg"
+}

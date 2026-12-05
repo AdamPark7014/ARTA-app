@@ -1,0 +1,42 @@
+{
+ "id": "cf1a7c3d5e9b2046a8c1e3f50",
+ "kind": "PUBLIC",
+ "slug": "general-auditorio",
+ "name": "general",
+ "topic": "Equipo del Auditorio",
+ "description": "Canal abierto para toda la organización",
+ "eventId": null,
+ "peer": null,
+ "isGroupDm": false,
+ "postingRestricted": false,
+ "canPost": true,
+ "canManage": false,
+ "muted": false,
+ "mutedUntil": null,
+ "lastReadAt": "2026-12-05T00:00:00.000Z",
+ "memberCount": 3,
+ "members": [
+  {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga",
+   "title": "Producción ejecutiva",
+   "role": "owner",
+   "lastReadAt": "2026-12-05T14:30:00.000Z"
+  },
+  {
+   "id": "c7c0ae50aaa46fda9060d0947",
+   "fullName": "Mateo Ríos Calderón",
+   "title": "Coordinación técnica",
+   "role": "member",
+   "lastReadAt": "2026-12-05T14:30:00.000Z"
+  },
+  {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "title": "Coordinación de producción",
+   "role": "member",
+   "lastReadAt": "2026-12-05T00:00:00.000Z"
+  }
+ ],
+ "entity": "EXPLANADA"
+}

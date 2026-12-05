@@ -14,7 +14,8 @@
    "artist": "Eco de Volcanes",
    "startsAt": "2026-12-19T03:00:00.000Z",
    "status": "ACTIVE",
-   "avgProgress": 0
+   "avgProgress": 55,
+   "posterUrl": "fixtures/posters/volcanes.jpg"
   }
  ],
  "eventHealth": [
@@ -24,10 +25,11 @@
    "artist": "Eco de Volcanes",
    "startsAt": "2026-12-19T03:00:00.000Z",
    "status": "ACTIVE",
-   "avgProgress": 0,
+   "avgProgress": 55,
+   "posterUrl": "fixtures/posters/volcanes.jpg",
    "reviewChecklists": 0,
-   "checklistCount": 0,
-   "checklistsDone": 0
+   "checklistCount": 5,
+   "checklistsDone": 2
   }
  ]
 }

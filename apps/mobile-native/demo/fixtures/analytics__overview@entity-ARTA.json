@@ -2,7 +2,7 @@
  "entity": "ARTA",
  "kpis": {
   "pendingAuthorized": 0,
-  "openTasks": 4,
+  "openTasks": 5,
   "overdueTasks": 0,
   "poPipelineAmount": 50500
  },
@@ -49,6 +49,15 @@
    "status": "ACTIVE",
    "avgProgress": 0,
    "posterUrl": "fixtures/posters/rueda.jpg"
+  },
+  {
+   "id": "cf5a7e1c0b2d4936a8f1e3d70",
+   "name": "Gala sinfónica de fin de año",
+   "artist": "Orquesta Sinfónica Valle Azul",
+   "startsAt": "2026-12-20T02:00:00.000Z",
+   "status": "ACTIVE",
+   "avgProgress": 0,
+   "posterUrl": "fixtures/posters/sinfonico.jpg"
   }
  ],
  "eventHealth": [
@@ -84,6 +93,18 @@
    "status": "ACTIVE",
    "avgProgress": 0,
    "posterUrl": "fixtures/posters/rueda.jpg",
+   "reviewChecklists": 0,
+   "checklistCount": 0,
+   "checklistsDone": 0
+  },
+  {
+   "id": "cf5a7e1c0b2d4936a8f1e3d70",
+   "name": "Gala sinfónica de fin de año",
+   "artist": "Orquesta Sinfónica Valle Azul",
+   "startsAt": "2026-12-20T02:00:00.000Z",
+   "status": "ACTIVE",
+   "avgProgress": 0,
+   "posterUrl": "fixtures/posters/sinfonico.jpg",
    "reviewChecklists": 0,
    "checklistCount": 0,
    "checklistsDone": 0

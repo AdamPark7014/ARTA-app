@@ -1,0 +1,85 @@
+{
+ "id": "cf8dab4f3e5a7269dbc4b6a03",
+ "eventId": "c159b2f535555db3effcb05ba",
+ "organizationId": "org_arta_store_review",
+ "assigneeId": "cff66a001f339cdbbe0796ce0",
+ "createdById": "c56ea4d06e6e4b57237532cd4",
+ "title": "Confirmar el catering del camerino",
+ "module": null,
+ "detail": "Para seis personas del grupo, con opciones sin gluten.",
+ "status": "OPEN",
+ "dueAt": "2026-12-09T18:00:00.000Z",
+ "seenAt": "2026-12-04T18:00:00.000Z",
+ "submittedAt": null,
+ "completionNote": null,
+ "approvedById": null,
+ "approvedAt": null,
+ "rejectedById": null,
+ "rejectedAt": null,
+ "rejectionNote": null,
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "assignee": {
+  "id": "cff66a001f339cdbbe0796ce0",
+  "fullName": "Daniela Reyes Montes",
+  "email": "daniela@arta.demo"
+ },
+ "coAssignees": [],
+ "createdBy": {
+  "id": "c56ea4d06e6e4b57237532cd4",
+  "fullName": "Lucía Méndez Arriaga"
+ },
+ "approvedBy": null,
+ "rejectedBy": null,
+ "event": {
+  "id": "c159b2f535555db3effcb05ba",
+  "name": "Eco de Volcanes · Gira 2026",
+  "entity": "EXPLANADA",
+  "status": "ACTIVE"
+ },
+ "evidences": [],
+ "activities": [
+  {
+   "id": "cf8dab4f3e5aaa00000001",
+   "taskId": "cf8dab4f3e5a7269dbc4b6a03",
+   "actorId": "c56ea4d06e6e4b57237532cd4",
+   "action": "created",
+   "detail": "Confirmar el catering del camerino",
+   "metaJson": {
+    "eventId": "c159b2f535555db3effcb05ba",
+    "assigneeId": "cff66a001f339cdbbe0796ce0",
+    "assigneeIds": [
+     "cff66a001f339cdbbe0796ce0"
+    ]
+   },
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "actor": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   }
+  },
+  {
+   "id": "cf8dab4f3e5aaa00000002",
+   "taskId": "cf8dab4f3e5a7269dbc4b6a03",
+   "actorId": "c56ea4d06e6e4b57237532cd4",
+   "action": "assigned",
+   "detail": "Daniela Reyes Montes",
+   "metaJson": null,
+   "createdAt": "2026-12-02T16:01:00.000Z",
+   "actor": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga"
+   }
+  }
+ ],
+ "assigneeIds": [
+  "cff66a001f339cdbbe0796ce0"
+ ],
+ "assignees": [
+  {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
+  }
+ ]
+}

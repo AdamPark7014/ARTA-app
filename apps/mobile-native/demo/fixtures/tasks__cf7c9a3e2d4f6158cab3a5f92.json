@@ -1,0 +1,85 @@
+{
+ "id": "cf7c9a3e2d4f6158cab3a5f92",
+ "eventId": "c159b2f535555db3effcb05ba",
+ "organizationId": "org_arta_store_review",
+ "assigneeId": "cff66a001f339cdbbe0796ce0",
+ "createdById": "c7c0ae50aaa46fda9060d0947",
+ "title": "Cerrar el plan de montaje del escenario",
+ "module": null,
+ "detail": "Horarios de carga, prueba de sonido y apertura de puertas de la gira.",
+ "status": "OPEN",
+ "dueAt": "2026-12-06T00:00:00.000Z",
+ "seenAt": "2026-12-04T18:00:00.000Z",
+ "submittedAt": null,
+ "completionNote": null,
+ "approvedById": null,
+ "approvedAt": null,
+ "rejectedById": null,
+ "rejectedAt": null,
+ "rejectionNote": null,
+ "createdAt": "2026-12-02T16:00:00.000Z",
+ "updatedAt": "2026-12-04T18:00:00.000Z",
+ "assignee": {
+  "id": "cff66a001f339cdbbe0796ce0",
+  "fullName": "Daniela Reyes Montes",
+  "email": "daniela@arta.demo"
+ },
+ "coAssignees": [],
+ "createdBy": {
+  "id": "c7c0ae50aaa46fda9060d0947",
+  "fullName": "Mateo Ríos Calderón"
+ },
+ "approvedBy": null,
+ "rejectedBy": null,
+ "event": {
+  "id": "c159b2f535555db3effcb05ba",
+  "name": "Eco de Volcanes · Gira 2026",
+  "entity": "EXPLANADA",
+  "status": "ACTIVE"
+ },
+ "evidences": [],
+ "activities": [
+  {
+   "id": "cf7c9a3e2d4faa00000001",
+   "taskId": "cf7c9a3e2d4f6158cab3a5f92",
+   "actorId": "c7c0ae50aaa46fda9060d0947",
+   "action": "created",
+   "detail": "Cerrar el plan de montaje del escenario",
+   "metaJson": {
+    "eventId": "c159b2f535555db3effcb05ba",
+    "assigneeId": "cff66a001f339cdbbe0796ce0",
+    "assigneeIds": [
+     "cff66a001f339cdbbe0796ce0"
+    ]
+   },
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "actor": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   }
+  },
+  {
+   "id": "cf7c9a3e2d4faa00000002",
+   "taskId": "cf7c9a3e2d4f6158cab3a5f92",
+   "actorId": "c7c0ae50aaa46fda9060d0947",
+   "action": "assigned",
+   "detail": "Daniela Reyes Montes",
+   "metaJson": null,
+   "createdAt": "2026-12-02T16:01:00.000Z",
+   "actor": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón"
+   }
+  }
+ ],
+ "assigneeIds": [
+  "cff66a001f339cdbbe0796ce0"
+ ],
+ "assignees": [
+  {
+   "id": "cff66a001f339cdbbe0796ce0",
+   "fullName": "Daniela Reyes Montes",
+   "email": "daniela@arta.demo"
+  }
+ ]
+}

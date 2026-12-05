@@ -1,0 +1,48 @@
+{
+ "messages": [
+  {
+   "id": "cdemoaud0000000000000008",
+   "channelId": "cf3c9e5f701d4268cae3a5b72",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "¿Puedes pasarme el monto que necesitas del patrocinio de la gira?",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-05T14:50:00.000Z",
+   "author": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna",
+    "title": "Convenios y patrocinios"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cdemoaud0000000000000009",
+   "channelId": "cf3c9e5f701d4268cae3a5b72",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Perfecto, quedo atenta a la cotización del patrocinio.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-05T14:55:00.000Z",
+   "author": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "title": "Coordinación de producción"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  }
+ ],
+ "hasMore": false,
+ "hasNewer": false
+}

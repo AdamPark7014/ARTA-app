@@ -68,7 +68,7 @@ enum DemoBackend {
             // Cada entidad ve lo suyo (revisión 05-12-2026: en Auditorio salían chats y tareas de Arta).
             if let entity = items.first(where: { $0.name == "entity" })?.value, !entity.isEmpty,
                ["chat/channels", "tasks/mine", "tasks/requested"].contains(path) {
-                return Reply(status: 200, data: DemoClock.shift(filterByEntity(data, entity: entity)))
+                return Reply(status: 200, data: DemoClock.shift(filterByEntity(data, entity: entity, path: path)))
             }
             return Reply(status: 200, data: DemoClock.shift(data))
         }
@@ -132,13 +132,27 @@ enum DemoBackend {
         return map
     }
 
-    /// Canales y tareas de otra entidad fuera; lo que no es de un evento (general, directos) se queda.
-    private static func filterByEntity(_ data: Data, entity: String) -> Data {
+    /// Entidad de una fila, la MISMA regla que Android (`DemoEntities.of`): la suya, la de su evento (anidado o por `eventId`) o,
+    /// sin evento, la de la migración: canales y tareas de ARTA; los directos y grupos de directos son de nadie (`nil` = se ven
+    /// en las dos). Ronda 7 (defecto 14): antes lo que no tenía evento (general, directos, tareas sueltas) salía en Auditorio.
+    private static func entityOf(path: String, row: [String: Any], events: [String: String]) -> String? {
+        if let own = row["entity"] as? String, !own.isEmpty { return own }
+        if let nested = (row["event"] as? [String: Any])?["entity"] as? String, !nested.isEmpty { return nested }
+        if let eventId = row["eventId"] as? String, let owner = events[eventId] { return owner }
+        if path == "chat/channels" {
+            let direct = (row["kind"] as? String) == "DIRECT" || (row["isGroupDm"] as? Bool) == true
+            return direct ? nil : "ARTA"
+        }
+        if path.hasPrefix("tasks/") { return "ARTA" }
+        return nil
+    }
+
+    /// Canales y tareas de otra entidad fuera; lo personal (nadie) se queda.
+    private static func filterByEntity(_ data: Data, entity: String, path: String) -> Data {
         guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return data }
-        let entities = eventEntities
+        let events = eventEntities
         let kept = list.filter { row in
-            let eventId = (row["eventId"] as? String) ?? ((row["event"] as? [String: Any])?["id"] as? String)
-            guard let eventId, let owner = entities[eventId] else { return true }
+            guard let owner = entityOf(path: path, row: row, events: events) else { return true }
             return owner == entity
         }
         return (try? JSONSerialization.data(withJSONObject: kept)) ?? data
@@ -325,14 +339,27 @@ private enum DemoNotices {
     /// `GET notifications/sent`, de lo más nuevo a lo más viejo y con un ejemplo de cada estado de la
     /// píldora. Títulos como los arma el API; ligas a tareas y canales que sí existen en el demo.
     private static func sentRows(entity: String) -> [[String: Any]] {
-        // El canal «general» no es de ninguna entidad: sale en las dos.
-        var rows = [
-            sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 129, [
-                person(mateo), person(valeria),
-            ]),
-        ]
+        var rows: [[String: Any]] = []
+        // Ronda 7 (defecto 14): Auditorio tiene sus propios canales y tareas; lo que ve aquí es suyo, no de ARTA.
+        if entity.isEmpty || entity == "EXPLANADA" {
+            rows += [
+                sentRow("chat.mention", "Mencionaste a Mateo R. en general", "/chat?channel=cf1a7c3d5e9b2046a8c1e3f50", minutes: 95, [
+                    person(mateo, seen: 80),
+                ]),
+                sentRow(
+                    "task.assigned",
+                    "Asignaste a Mateo R.: Revisar el rider de luces con el recinto",
+                    "/events/c159b2f535555db3effcb05ba?tab=tasks&task=cfafcd6b5a7c948bfde6d8c25",
+                    minutes: 1440,
+                    [person(mateo, seen: 1400)]
+                ),
+            ]
+        }
         if entity.isEmpty || entity == "ARTA" {
             rows += [
+                sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 129, [
+                    person(mateo), person(valeria),
+                ]),
                 sentRow(
                     "task.comment",
                     "Daniela R. comentó: Confirmar el rider técnico con el Trío Luna de Plata",
@@ -370,7 +397,8 @@ private enum DemoNotices {
                 ),
             ]
         }
-        return rows
+        // De lo más nuevo a lo más viejo (las fechas ISO se ordenan como texto).
+        return rows.sorted { (($0["createdAt"] as? String) ?? "") > (($1["createdAt"] as? String) ?? "") }
     }
 
     private static func sentRow(_ type: String, _ title: String, _ link: String, minutes: Int, _ recipients: [[String: Any]]) -> [String: Any] {

@@ -91,5 +91,36 @@
    "purchaseOrders": 0,
    "tasks": 1
   }
+ },
+ {
+  "id": "cf5a7e1c0b2d4936a8f1e3d70",
+  "organizationId": "org_arta_store_review",
+  "entity": "ARTA",
+  "name": "Gala sinfónica de fin de año",
+  "artist": "Orquesta Sinfónica Valle Azul",
+  "promoter": "ARTA Producciones",
+  "venue": "Teatro Bosque Azul",
+  "city": "Puebla, Puebla",
+  "startsAt": "2026-12-20T02:00:00.000Z",
+  "endsAt": "2026-12-20T04:30:00.000Z",
+  "status": "ACTIVE",
+  "campaignType": "NONE",
+  "notes": "Ensayo general el jueves 17 por la tarde.",
+  "description": "Concierto de gala con repertorio navideño y estrenos.",
+  "schedule": "20:00 a 22:30",
+  "functions": 1,
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "createdAt": "2026-12-02T16:00:00.000Z",
+  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "posterUrl": "fixtures/posters/sinfonico.jpg",
+  "_count": {
+   "checklists": 0,
+   "purchaseOrders": 0,
+   "tasks": 1
+  }
  }
 ]

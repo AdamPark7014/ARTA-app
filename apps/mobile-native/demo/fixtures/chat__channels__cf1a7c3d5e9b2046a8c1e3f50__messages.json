@@ -1,0 +1,69 @@
+{
+ "messages": [
+  {
+   "id": "cdemoaud0000000000000005",
+   "channelId": "cf1a7c3d5e9b2046a8c1e3f50",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Bienvenidos al canal del equipo del Auditorio.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-02T16:00:00.000Z",
+   "author": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga",
+    "title": "Producción ejecutiva"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cdemoaud0000000000000006",
+   "channelId": "cf1a7c3d5e9b2046a8c1e3f50",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Dejé el calendario de montaje de la gira en Eventos.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-04T18:00:00.000Z",
+   "author": {
+    "id": "c7c0ae50aaa46fda9060d0947",
+    "fullName": "Mateo Ríos Calderón",
+    "title": "Coordinación técnica"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cdemoaud0000000000000007",
+   "channelId": "cf1a7c3d5e9b2046a8c1e3f50",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Recuerden que el ensayo de la gira es el martes a las 17:00.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-12-05T14:30:00.000Z",
+   "author": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga",
+    "title": "Producción ejecutiva"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  }
+ ],
+ "hasMore": false,
+ "hasNewer": false
+}

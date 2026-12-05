@@ -13,7 +13,7 @@
  "active": true,
  "createdAt": "2024-05-20T12:00:00.000Z",
  "stats": {
-  "openTasks": 4,
+  "openTasks": 5,
   "overdueTasks": 0,
   "doneTasks30": 9,
   "authorizedThisMonth": 0,
@@ -59,6 +59,18 @@
    "event": {
     "id": "c72e8945a29563ab6a5da1ece",
     "name": "Festival Sabores del Valle",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   }
+  },
+  {
+   "id": "cf6b8f2d1c3e5047b9a2f4e81",
+   "title": "Confirmar el repertorio con la orquesta",
+   "status": "OPEN",
+   "dueAt": "2026-12-10T22:00:00.000Z",
+   "event": {
+    "id": "cf5a7e1c0b2d4936a8f1e3d70",
+    "name": "Gala sinfónica de fin de año",
     "entity": "ARTA",
     "status": "ACTIVE"
    }
