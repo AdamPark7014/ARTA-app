@@ -28,8 +28,10 @@ El código de esta ronda se escribió sin Mac: compila solo en CI (`ios-build`) 
 - **Capturas cortadas por la barra (1):** `StoreScreenshotsUITests.colocarCorteLimpio` mide la captura cruda (píxeles de las filas 62–839,
   12 columnas contra el margen) y mueve el scroll con arrastres lentos sin inercia hasta que la última fila visible termina en ≤ 836 pt
   (la barra empieza en ≈ 850) y, en 07 y 08, también el borde de arriba queda limpio. Se aplica a 06b, 07, 08, 09 y 10; cada intento
-  queda en el resumen («Cortes contra la barra») y en `corte-*` de `debug/`. El Resumen del evento lista 2 formatos (antes 4) y el
-  detalle de tarea / Todo llevan aire al final para que exista un corte limpio.
+  queda en el resumen («Cortes contra la barra») y en `corte-*` de `debug/`. El Resumen del evento lista solo el formato más atrasado
+  (antes 4; con «Ver los N») para que la pantalla quede en su sitio sin bajar el póster bajo la barra de arriba; Todo (19 pt entre
+  bloques) y el detalle de tarea (aire al final) también llevan holgura para que exista un corte limpio. Primera corrida (run
+  47563547361): los 5 cortes salieron «limpio»; la segunda corrida corrige lo que se vio (abajo, «Segunda pasada»).
 - **Inicio (2):** «Vence hoy 23:00» sube a la lista de «Te toca a ti» (decisiones → vence hoy → por pagar → resto), sin repetir el conteo;
   «Te toca a ti» y «Ver todo» en texto plano. Saludo con espacios sin corte (ya no «Buenos / días»).
 - **Letra grande (3, 19):** se quitó el tope de AX3; el guion recorre XXL → AX1…AX5 (AX4 nuevo) y falla si dos tamaños dan la misma
@@ -49,13 +51,23 @@ El código de esta ronda se escribió sin Mac: compila solo en CI (`ios-build`) 
   Auditorio vence mañana, círculo de tarea entregada `circle.lefthalf.filled`, glifo de Avisos a 36, tinta oscura grafito
   (`0xF2F2F7` / `0x48484C`) para la píldora de Todo en oscuro, tamaños AX3 en chat.
 - **Revisión de Apple (4.2) y versión:** `docs/store/IOS-APP-STORE.md` y `docs/store/CUENTA-REVISION.md` explican, en inglés, qué módulos
-  son nativos y cuáles web; `MARKETING_VERSION` en `ios/project.yml` = 1.0.0 (ya no «0.1.0» visible).
+  son nativos y cuáles web; `MARKETING_VERSION` en `ios/project.yml` = **1.0.6** (la de TestFlight/App Store Connect; ya no «0.1.0» visible) y el valor por
+  omisión de `ios-testflight.yml` e `ios-review-video.yml` también (antes 1.0.0, que Apple habría rechazado).
 
 **Fixtures compartidos con Android (`apps/mobile-native/demo/fixtures`):** `notifications.json` (aviso de Banquetes movido a 12:30Z y reordenado);
 tarea Auditorio `cf7c9a3e2d4f6158cab3a5f92` (vence 2026-12-06T04:00Z, creada 14:50Z) en `events__c159…`, `tasks__cf7c9a…`, `tasks__event__c159…` y
 `tasks__mine`; `@arta.demo` → `@arta.mx` en ~31 archivos. **Reglas de Inicio en iOS (Android debe igualarlas):** entregas por revisar → OC por
 autorizar → anticipos → tareas que vencen hoy o vencidas → OC por pagar (el `turnRowsOf` de Android aún pone tareas después de OC/anticipos).
 El Resumen del evento en iOS lista 2 formatos; Android muestra los suyos.
+
+**Segunda pasada (tras ver las capturas de la primera corrida):** título «Tarea» del detalle con color propio (salía casi blanco al
+  desplazar) y 12 pt menos de aire al final para que la tarjeta «Detalle» no quede cortada arriba; la píldora «Ayer» del chat ya no asoma
+  cortada bajo la barra (6 pt más de aire abajo en la lista); las filas de tareas del evento (`TaskRow`) usan palomita / medio círculo /
+  aro (antes un disco gris lleno); «Productora» en Todo se apila en letra grande (decía «Produc-tora»); el chip «No leídos» cuenta
+  mensajes (suma de globos) como la pestaña Chat.
+
+**Fixtures compartidos (segunda pasada):** `chat__unread.json` y `chat__unread@entity-ARTA.json` total 3 → **4** (1+2+1 de los canales de ARTA; EXPLANADA
+  sigue en 2 = 1+1). El aviso de ayer (mención de las 14:08, `c7e1a9d3b5f20468c1e3a5b79`, creado 2026-12-04T20:08Z, leído 20:30Z) ya estaba sembrado desde antes.
 
 **No hecho:** defecto 13 (tarjeta de OC dentro de la burbuja del chat), capturas SE 375 pt / ARTA oscuro / estados vacío-cargando-error y
 `lamina.png` (parte 2 del defecto 20), tile «Ubicación».

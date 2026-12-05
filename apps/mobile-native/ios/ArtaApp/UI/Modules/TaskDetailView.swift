@@ -60,6 +60,13 @@ struct TaskDetailView: View {
         .navigationTitle("Tarea")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Ronda 8: el título con su color propio (el del sistema salía casi blanco sobre la barra al desplazar).
+            ToolbarItem(placement: .principal) {
+                Text("Tarea")
+                    .font(.arta(17, .semibold))
+                    .foregroundStyle(ArtaColor.text)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 if busy {
                     ProgressView()
@@ -169,7 +176,7 @@ struct TaskDetailView: View {
             .padding(.top, ArtaSpace.l)
             // Ronda 8 (defecto 1): aire extra al final para poder dejar la última tarjeta completa sobre la barra de pestañas
             // sin que arriba quede cortado el botón principal bajo la barra de título.
-            .padding(.bottom, ArtaSpace.l + 36)
+            .padding(.bottom, ArtaSpace.l + 24)
         }
         .refreshable { await load() }
         .artaTabBarScrim()

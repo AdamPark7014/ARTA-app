@@ -46,9 +46,9 @@ struct MoreView: View {
 
     var body: some View {
         ScrollView {
-            // Ronda 8 (defecto 1): 17 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Equipo y sitio»
-            // completo y el título del siguiente grupo ya queda bajo la barra de pestañas, no huérfano sobre ella.
-            VStack(alignment: .leading, spacing: ArtaSpace.m + 5) {
+            // Ronda 8 (defecto 1): 19 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Equipo y sitio»
+            // completo y el título del siguiente grupo ya queda del todo bajo la barra de pestañas, no huérfano sobre ella.
+            VStack(alignment: .leading, spacing: ArtaSpace.m + 7) {
                 ArtaScreenHeader("Todo", module: ModuleTint.style(tab: .mas))
                 profileCard
 
@@ -131,19 +131,28 @@ struct MoreView: View {
                 .accessibilityIdentifier("more-entity-\(entity.rawValue)")
             }
         } label: {
-            HStack(spacing: 12) {
+            // Ronda 8: en letra grande la etiqueta no se parte («Produc-tora»): la productora pasa debajo, con el selector.
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Text("Productora")
                     .font(.arta(16))
                     .foregroundStyle(ArtaColor.text)
-                Spacer(minLength: 8)
-                Text(activeEntity.current.shortName)
-                    .font(.arta(16))
-                    .foregroundStyle(ArtaColor.muted)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ArtaColor.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                HStack(spacing: 12) {
+                    Text(activeEntity.current.shortName)
+                        .font(.arta(16))
+                        .foregroundStyle(ArtaColor.muted)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ArtaColor.tertiary)
+                }
             }
             .padding(.horizontal, 16)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 52)
             .contentShape(Rectangle())
         }

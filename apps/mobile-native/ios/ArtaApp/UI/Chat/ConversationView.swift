@@ -454,7 +454,9 @@ struct ConversationView: View {
                             .onDisappear { atBottom = false }
                     }
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
+                    // Ronda 8: 14 pt abajo (antes 8): la lista sube 6 pt y la píldora «Ayer» ya no asoma cortada bajo la barra de arriba.
+                    .padding(.top, 8)
+                    .padding(.bottom, 14)
                 }
                 .defaultScrollAnchor(.bottom)
                 // `.interactively` + el ancla abajo colgaba la app al arrastrar la conversación con el

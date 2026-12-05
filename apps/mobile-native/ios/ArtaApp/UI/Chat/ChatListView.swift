@@ -316,7 +316,9 @@ struct ChatListView: View {
         }
     }
 
-    private var unreadChats: Int { model.channels.filter { $0.joined && $0.unread > 0 && !$0.isMuted }.count }
+    /// Ronda 8: mensajes sin leer (la suma de los globos de la lista), el mismo número del globo de la pestaña Chat
+    /// (antes contaba chats con algo sin leer y no coincidía).
+    private var unreadChats: Int { model.channels.filter { $0.joined && $0.unread > 0 && !$0.isMuted }.reduce(0) { $0 + $1.unread } }
 
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {

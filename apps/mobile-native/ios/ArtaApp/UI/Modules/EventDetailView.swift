@@ -220,9 +220,9 @@ struct EventDetailView: View {
         let behind = checklists
             .filter { ChecklistBucket.of($0, eventDone: event.isClosed) != .ready }
             .sorted { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) }
-        // Ronda 8 (defecto 1): los 2 más atrasados (con «Ver los N» para el resto), no 4: la tarjeta cabe y termina sobre la barra
-        // de pestañas en vez de quedar cortada por ella.
-        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(2))
+        // Ronda 8 (defecto 1): solo el más atrasado (con «Ver los N» para el resto), no 4: con la pantalla en su sitio (sin bajar
+        // el póster bajo la barra de arriba) la tarjeta termina antes que la barra de pestañas en vez de quedar cortada por ella.
+        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(1))
         let createsFormats = profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false
         let next = EventNextSteps.build(
             event: event,
@@ -271,7 +271,7 @@ struct EventDetailView: View {
             }
 
             if !checklists.isEmpty {
-                EventWebSurface(title: behind.isEmpty ? "Formatos" : "Formatos más atrasados") {
+                EventWebSurface(title: behind.isEmpty ? "Formatos" : "Formato más atrasado") {
                     if sees(.formats, event) {
                         // Ronda 8 (defecto 17): con el color del módulo y un chevron, como enlace (antes negro y sin forma de enlace).
                         Button {

@@ -470,15 +470,33 @@ struct TaskRow: View {
         return s.isEmpty ? nil : s
     }
 
-    /// El renglón de la web (`TaskRow.tsx`): círculo (lleno si ya se entregó o se hizo), título de 16,
+    /// Ronda 8: hecha con palomita, entregada (espera visto bueno) con medio círculo relleno y abierta con el aro vacío
+    /// (antes un disco gris lleno para las dos primeras, que se leía como «seleccionada»).
+    @ViewBuilder
+    private var stateGlyph: some View {
+        if task.isDone {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(ArtaColor.ok)
+                .accessibilityHidden(true)
+        } else if task.isPendingApproval {
+            Image(systemName: "circle.lefthalf.filled")
+                .font(.system(size: 24))
+                .foregroundStyle(ModuleTint.style(for: "/tasks").ink)
+                .accessibilityHidden(true)
+        } else {
+            Circle()
+                .stroke(ArtaColor.tertiary, lineWidth: 1.5)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// El renglón de la web (`TaskRow.tsx`): círculo (palomita si se hizo, medio lleno si se entregó), título de 16,
     /// «vence hoy · evento · estado» en 13, la píldora si pide atención y la cara gris de quien la tiene.
     var body: some View {
-        let closed = task.isDone || task.isPendingApproval
         HStack(alignment: .center, spacing: 6) {
             // Ronda 7: marco de 44 x 44 con el círculo de 24 dentro (el resto de la fila queda donde estaba).
-            Circle()
-                .fill(closed ? ArtaColor.muted : Color.clear)
-                .overlay(Circle().stroke(closed ? Color.clear : ArtaColor.tertiary, lineWidth: 1.5))
+            stateGlyph
                 .frame(width: 24, height: 24)
                 .frame(width: 44, height: 44)
                 .padding(.leading, -10)
