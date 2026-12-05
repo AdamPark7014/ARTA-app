@@ -44,8 +44,13 @@ object LocationRules {
     /** Tras un reinicio Android olvida la alarma: pasado esto sin sonar, se da por perdida. */
     private const val LOST_ALARM_SLACK_MS = 5 * 60_000L
 
-    /** De 10:00:00 a 17:59:59. */
-    fun inWindow(now: Instant): Boolean = now.atZone(ZONE).hour.let { it >= START_HOUR && it < END_HOUR }
+    /** De lunes a viernes, de 10:00:00 a 17:59:59 (Adam, 05-12-2026: «de 10 a 6 de lunes a viernes»). */
+    fun inWindow(now: Instant): Boolean = now.atZone(ZONE).let { z ->
+        isWorkday(z.toLocalDate()) && z.hour >= START_HOUR && z.hour < END_HOUR
+    }
+
+    fun isWorkday(day: java.time.LocalDate): Boolean =
+        day.dayOfWeek != java.time.DayOfWeek.SATURDAY && day.dayOfWeek != java.time.DayOfWeek.SUNDAY
 
     /** El día en Puebla (`2026-11-01`): «Ahora no» vale hasta que cambia. */
     fun dayKey(now: Instant): String = now.atZone(ZONE).toLocalDate().toString()
@@ -55,12 +60,12 @@ object LocationRules {
         return Duration.between(now, end).toMillis()
     }
 
-    /** Hasta las 10:00 de hoy si todavía no llegan, o las de mañana. */
+    /** Hasta las 10:00 del siguiente día hábil (hoy si todavía no llegan y es entre semana). */
     fun msUntilNextStart(now: Instant): Long {
-        val today = now.atZone(ZONE).toLocalDate()
-        val startToday = today.atTime(START_HOUR, 0).atZone(ZONE).toInstant()
-        val next = if (now.isBefore(startToday)) startToday else today.plusDays(1).atTime(START_HOUR, 0).atZone(ZONE).toInstant()
-        return Duration.between(now, next).toMillis()
+        var day = now.atZone(ZONE).toLocalDate()
+        if (!now.isBefore(day.atTime(START_HOUR, 0).atZone(ZONE).toInstant()) || !isWorkday(day)) day = day.plusDays(1)
+        while (!isWorkday(day)) day = day.plusDays(1)
+        return Duration.between(now, day.atTime(START_HOUR, 0).atZone(ZONE).toInstant()).toMillis()
     }
 
     /** Un reloj movido hacia atrás (`elapsed < 0`) no deja a nadie sin medir. */

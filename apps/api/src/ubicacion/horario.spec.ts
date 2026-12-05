@@ -10,6 +10,13 @@ describe('horario de la ubicación', () => {
     expect(enHorario(puebla('18:00'))).toBe(false);
   });
 
+  it('solo de lunes a viernes (Adam, 05-12-2026)', () => {
+    expect(enHorario(puebla('12:00', '2026-12-04'))).toBe(true); // viernes
+    expect(enHorario(puebla('12:00', '2026-12-05'))).toBe(false); // sábado
+    expect(enHorario(puebla('12:00', '2026-12-06'))).toBe(false); // domingo
+    expect(enHorario(puebla('10:00', '2026-12-07'))).toBe(true); // lunes
+  });
+
   it('el día es el de Puebla: las 23:00 de Puebla ya son mañana en UTC', () => {
     expect(diaDe(puebla('23:00'))).toBe('2026-11-03');
     const { desde, hasta } = limitesDelDia('2026-11-03');

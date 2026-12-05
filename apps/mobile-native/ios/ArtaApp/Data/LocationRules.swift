@@ -47,8 +47,10 @@ enum LocationRules {
         return cal
     }()
 
-    /// De 10:00:00 a 17:59:59.
+    /// De lunes a viernes, de 10:00:00 a 17:59:59 (Adam, 05-12-2026: «de 10 a 6 de lunes a viernes»).
     static func inWindow(_ date: Date) -> Bool {
+        let weekday = calendar.component(.weekday, from: date) // 1 = domingo, 7 = sábado
+        guard weekday != 1 && weekday != 7 else { return false }
         let hour = calendar.component(.hour, from: date)
         return hour >= startHour && hour < endHour
     }

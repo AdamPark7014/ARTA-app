@@ -4,7 +4,7 @@ Adam, 01-11-2026: «incluir geolocalización de todos excepto Chacho y Arturo de
 
 - **A quién:** todos menos `dir_general` (Chacho y Arturo) y `super_admin`. Reglas `isLocationTracked` y `canSeeTeamLocation`
   en `packages/rbac/src/roles.ts`, con copia en el API, `Rbac.swift` y `Rbac.kt`.
-- **Cuándo:** de 10:00 a 17:59, hora de Puebla (`America/Mexico_City`), los siete días. Un punto cada 30 minutos.
+- **Cuándo:** de 10:00 a 17:59, hora de Puebla (`America/Mexico_City`), de lunes a viernes (Adam, 05-12-2026; antes los siete días). Un punto cada 30 minutos.
 - **Quién lo ve:** solo Chacho, Arturo y `super_admin`, en `/ubicacion`. Abrir el recorrido de alguien queda en auditoría.
 - **Lo guarda el servidor:** coordenadas, precisión y hora. Se borra solo a los 90 días (`ubicacion-latido.service.ts`).
 

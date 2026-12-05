@@ -1,6 +1,6 @@
 /**
- * Reglas de la ubicación del equipo (docs/UBICACION.md): de 10:00 a 18:00, hora de Puebla, un punto
- * cada media hora. El servidor las aplica a cualquier versión de la app: fuera del horario no se
+ * Reglas de la ubicación del equipo (docs/UBICACION.md): de 10:00 a 18:00, hora de Puebla, de lunes a
+ * viernes (Adam, 05-12-2026: «de 10 a 6 de lunes a viernes»), un punto cada media hora. El servidor las aplica a cualquier versión de la app: fuera del horario no se
  * guarda nada, aunque el teléfono lo mande.
  *
  * Sin Prisma ni Nest: se prueba en `horario.spec.ts`.
@@ -36,6 +36,7 @@ export const AL_DIA_MS = 45 * 60_000;
 
 const partes = new Intl.DateTimeFormat('en-CA', {
   timeZone: UBICACION_TZ,
+  weekday: 'short',
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -46,13 +47,13 @@ const partes = new Intl.DateTimeFormat('en-CA', {
 
 function enPuebla(fecha: Date) {
   const p = Object.fromEntries(partes.formatToParts(fecha).map((x) => [x.type, x.value]));
-  return { dia: `${p.year}-${p.month}-${p.day}`, hora: Number(p.hour), minuto: Number(p.minute) };
+  return { dia: `${p.year}-${p.month}-${p.day}`, hora: Number(p.hour), minuto: Number(p.minute), finDeSemana: p.weekday === 'Sat' || p.weekday === 'Sun' };
 }
 
-/** De 10:00:00 a 17:59:59. */
+/** De lunes a viernes, de 10:00:00 a 17:59:59. */
 export function enHorario(fecha: Date): boolean {
-  const { hora } = enPuebla(fecha);
-  return hora >= HORA_INICIO && hora < HORA_FIN;
+  const { hora, finDeSemana } = enPuebla(fecha);
+  return !finDeSemana && hora >= HORA_INICIO && hora < HORA_FIN;
 }
 
 export function diaDe(fecha: Date): string {

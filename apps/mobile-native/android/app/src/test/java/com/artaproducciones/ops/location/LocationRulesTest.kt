@@ -243,4 +243,16 @@ class LocationRulesTest {
         assertEquals("2026-11-02T16:00:00Z", point(puebla("10:00:00").toEpochMilli()).capturedAt)
         assertEquals("2026-11-02T16:00:00.250Z", point(puebla("10:00:00").toEpochMilli() + 250).capturedAt)
     }
+
+    @Test
+    fun soloDeLunesAViernes() {
+        // Adam, 05-12-2026: «de 10 a 6 de lunes a viernes».
+        assertTrue(LocationRules.inWindow(puebla("12:00:00", "2026-12-04"))) // viernes
+        assertFalse(LocationRules.inWindow(puebla("12:00:00", "2026-12-05"))) // sábado
+        assertFalse(LocationRules.inWindow(puebla("12:00:00", "2026-12-06"))) // domingo
+        // Viernes 18:30 → lunes 10:00: 63.5 h.
+        assertEquals(63 * 3_600_000L + 30 * 60_000L, LocationRules.msUntilNextStart(puebla("18:30:00", "2026-12-04")))
+        // Sábado 9:00 → lunes 10:00: 49 h.
+        assertEquals(49 * 3_600_000L, LocationRules.msUntilNextStart(puebla("09:00:00", "2026-12-05")))
+    }
 }
