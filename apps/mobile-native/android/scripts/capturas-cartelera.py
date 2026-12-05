@@ -158,19 +158,18 @@ try:
     captura('15-avisos')
 except SystemExit as e:
     print(e, flush=True)
-# Ficha de un evento (Resumen como la web): se entra desde Eventos al primero de la lista de muestra.
-try:
-    shell('input', 'keyevent', 'KEYCODE_BACK', check=False)
-    time.sleep(3)
-    PESTANA = 'Eventos'
-    tocar(pestana, 'pestaña Eventos', intentos=10)
-    time.sleep(10)
-    tocar(por_texto('Abrir evento'), 'abrir el evento de muestra', intentos=15)
-    time.sleep(14)
-    captura('16-evento')
-    shell('input', 'swipe', '540', '1700', '540', '700', '600', check=False)
-    time.sleep(4)
-    captura('17-evento-baja')
-except SystemExit as e:
-    print(e, flush=True)
+# Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación
+# del evento (con la OC citada) y el perfil de otra persona. Así no dependen de tocar botones que cambian de lugar.
+def abrir_demo(extra, valor, nombre, espera=16):
+    shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', extra, valor, check=False)
+    time.sleep(espera)
+    captura(nombre)
+
+
+abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento')
+shell('input', 'swipe', '540', '1700', '540', '700', '600', check=False)
+time.sleep(4)
+captura('17-evento-baja')
+abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion')
+abrir_demo('arta_demo_path', '/perfil/c56ea4d06e6e4b57237532cd4', '19-perfil')
 print('listo', SALIDA, flush=True)
