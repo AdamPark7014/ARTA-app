@@ -101,15 +101,6 @@ struct EventNextSteps {
         let checklists = event.checklists ?? []
         let todo = checklists.filter { ChecklistBucket.of($0, eventDone: false) == .todo }
         let review = checklists.filter { ChecklistBucket.of($0, eventDone: false) == .review }
-        let when: String? = {
-            guard let days else { return nil }
-            switch days {
-            case 0: return "El evento es hoy"
-            case 1: return "El evento es mañana"
-            default: return "Faltan \(days) días para el evento"
-            }
-        }()
-
         var headline: String
         var detail: String?
         var label: String?
@@ -122,28 +113,27 @@ struct EventNextSteps {
             let worst = todo.min { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) } ?? todo[0]
             let pct = Int((worst.progressPct ?? 0).rounded())
             headline = todo.count == 1 ? "Falta un formato: \(EventSheetText.shortTitle(worst.title))" : "Faltan \(todo.count) formatos"
+            // Ronda 7 (defecto 5): «Responsable: Mateo Ríos Calderón · vence en 2 días» (antes «Lo debe …», que suena a deuda)
+            // y sin la frase «Faltan 4 días para el evento»: el chip «En 4 días» de arriba ya lo dice.
             let who: String = {
-                if let name = worst.owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return "Lo debe \(name)" }
+                if let name = worst.owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return "Responsable: \(name)" }
                 return "Sin responsable"
             }()
-            // Ronda 6 (05-12-2026): «Lo debe Mateo · vence en 2 días» en un solo tramo y cada frase con su mayúscula
-            // (antes salía «… Calderón. vence en 2 días. Faltan 4 días …»).
             let whoDue = [who, MDate.dueText(worst.dueAt)].compactMap { $0 }.joined(separator: " · ")
             detail = [
-                "\(todo.count == 1 ? "Es" : "El más atrasado:") \(EventSheetText.shortTitle(worst.title)) (\(pct) %)",
+                "\(todo.count == 1 ? "Es" : "El más atrasado es") \(EventSheetText.shortTitle(worst.title)) (\(pct) %)",
                 whoDue,
-                when,
-            ].compactMap { $0 }.joined(separator: ". ")
+            ].joined(separator: ". ")
             label = "Abrir formato"
             action = { openChecklist(worst) }
         } else if !review.isEmpty {
             headline = "\(EventSheetText.plural(review.count, "formato espera", "formatos esperan")) autorización"
-            detail = when
+            detail = nil
             label = "Ver cuáles"
             action = { openFormats("revision") }
         } else {
             headline = "Formatos al día"
-            detail = [EventSheetText.plural(checklists.count, "formato terminado", "formatos terminados"), when].compactMap { $0 }.joined(separator: ". ")
+            detail = EventSheetText.plural(checklists.count, "formato terminado", "formatos terminados")
         }
         if !seesFormats { label = nil; action = nil }
 

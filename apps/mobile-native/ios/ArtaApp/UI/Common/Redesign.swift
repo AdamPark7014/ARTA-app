@@ -67,6 +67,13 @@ extension ModuleTint {
 }
 
 extension ArtaColor {
+    /// Ronda 7 (defecto 7): el color del módulo Chat (verde azulado) para lo que antes heredaba el azul del sistema dentro de
+    /// una conversación: «Mensajes nuevos», autor citado, marcador, reacciones, botón «…».
+    static var chatInk: Color { ModuleTint.style(tab: .chats).ink }
+    static var chatSoft: Color { ModuleTint.style(tab: .chats).soft }
+    static var chatFill: AnyShapeStyle { AnyShapeStyle(ModuleTint.style(tab: .chats).fill) }
+    static var chatOnFill: Color { ModuleTint.style(tab: .chats).onFill }
+
     /// Fondo de la conversación: el papel cálido de la maqueta en ARTA; el fondo de siempre en Auditorio.
     static var chatBackground: Color { ArtaTheme.isLight ? Color(hex: 0xECE9E2) : Color(hex: 0x1C1C1E) }
 }
@@ -107,6 +114,14 @@ private struct ArtaBarInset: ViewModifier {
 
 extension View {
     func artaBarInset() -> some View { modifier(ArtaBarInset()) }
+
+    /// Columna de una pantalla con desplazamiento: ocupa exactamente el ancho del `ScrollView` menos los márgenes. Si un
+    /// hijo pide más (letra de accesibilidad), se recorta él en vez de ensanchar toda la columna y sacarla de la
+    /// pantalla (ronda 7, defecto 2: Tareas en AX2 arrancaba en x = 0 y se cortaba a la derecha).
+    func artaScreenColumn(margin: CGFloat) -> some View {
+        containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in max(width - 2 * margin, 0) }
+            .frame(maxWidth: .infinity, alignment: .center)
+    }
 
     /// Tarjeta de la maqueta aprobada: radio 18, sin relleno interior (cada fila trae el suyo).
     func moduleCard() -> some View {
@@ -262,12 +277,13 @@ struct ModuleCapsuleButton: View {
                 .font(.arta(14, .semibold))
                 .foregroundStyle(filled ? module.onFill : ArtaColor.text)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .padding(.horizontal, 16)
-                .frame(minHeight: 36)
-                .background(Capsule().fill(filled ? module.fill : ArtaColor.surface2))
-                // Aspecto compacto (36 pt), área de toque de 44 pt (HIG; ronda 6).
+                .padding(.vertical, 10)
+                // Ronda 7: la cápsula misma mide 44 pt como mínimo y crece con la letra (no es un alto fijo).
                 .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                .background(Capsule().fill(filled ? module.fill : ArtaColor.surface2))
+                .contentShape(Capsule())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.96))
     }
@@ -297,7 +313,8 @@ private struct ModulePrimaryBody: View {
             .foregroundStyle(isEnabled ? module.onFill : ArtaColor.tertiary)
             .lineLimit(1)
             .padding(.horizontal, compact ? 14 : 18)
-            .padding(.vertical, compact ? 8 : 13)
+            .padding(.vertical, compact ? 10 : 13)
+            .frame(minHeight: 44)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background(Capsule().fill(isEnabled ? module.fill : ArtaColor.surface2))
             .contentShape(Capsule())
@@ -333,11 +350,12 @@ struct ArtaChip: View {
             .foregroundStyle(isOn ? module.onFill : ArtaColor.text)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            // Ronda 7: el chip mide 44 pt de verdad (antes 36 con 4 de aire) y crece con la letra.
+            .frame(minHeight: 44)
             .background(Capsule().fill(isOn ? module.fill : ArtaColor.surface2))
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.96))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -391,8 +409,11 @@ struct ArtaSegmented<Option: Hashable>: View {
             Text(title(option))
                 .font(.arta(14, .semibold))
                 .foregroundStyle(on ? ArtaColor.text : ArtaColor.muted)
-                .lineLimit(1)
+                // Ronda 7: con letra grande la opción baja a un segundo renglón en vez de cortarse o ensanchar la pantalla.
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)
+                .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, minHeight: 38)
                 .background {
                     if on {
@@ -485,8 +506,10 @@ struct ArtaTag: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
             .background(background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .lineLimit(1)
-            .fixedSize()
+            // Ronda 7 (defecto 2): con letra de accesibilidad la etiqueta baja de renglón en vez de ensanchar la pantalla.
+            .lineLimit(3)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

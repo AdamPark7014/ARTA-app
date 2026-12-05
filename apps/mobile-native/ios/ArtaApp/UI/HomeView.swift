@@ -101,10 +101,15 @@ struct HomeView: View {
         .environment(\.artaBarReserved, barReserved)
         .overlay(alignment: .bottom) {
             if !barHidden && !keyboardUp {
-                ArtaFloatingTabBar(selection: router.tab, chatUnread: chatUnread) { select($0) }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, ArtaFloatingTabBar.bottomGap)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                // Ronda 7 (defecto 8): fondo opaco bajo toda la barra (y a sus lados) con un desvanecido corto arriba;
+                // antes se veían filas y botones fantasma asomando entre la barra y el contenido.
+                ZStack(alignment: .bottom) {
+                    ArtaBarBackdrop()
+                    ArtaFloatingTabBar(selection: router.tab, chatUnread: chatUnread) { select($0) }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, ArtaFloatingTabBar.bottomGap)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.2), value: barHidden)

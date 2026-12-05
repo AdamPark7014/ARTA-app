@@ -72,7 +72,7 @@ struct TasksView: View {
                 controls
                 rows
             }
-            .padding(.horizontal, ArtaLayout.gutter)
+            .artaScreenColumn(margin: ArtaLayout.gutter)
             .padding(.bottom, ArtaSpace.l)
         }
         .refreshable { await load() }
@@ -470,11 +470,15 @@ struct TaskRow: View {
     /// «vence hoy · evento · estado» en 13, la píldora si pide atención y la cara gris de quien la tiene.
     var body: some View {
         let closed = task.isDone || task.isPendingApproval
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: 6) {
+            // Ronda 7: marco de 44 x 44 con el círculo de 24 dentro (el resto de la fila queda donde estaba).
             Circle()
                 .fill(closed ? ArtaColor.muted : Color.clear)
                 .overlay(Circle().stroke(closed ? Color.clear : ArtaColor.tertiary, lineWidth: 1.5))
                 .frame(width: 24, height: 24)
+                .frame(width: 44, height: 44)
+                .padding(.leading, -10)
+                .contentShape(Rectangle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title)
@@ -528,9 +532,12 @@ struct TaskListRow: View {
     private var bucket: DueBucket { DueBucket.of(task) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        // Ronda 7: la casilla vive en un marco de 44 x 44 (HIG) con el círculo de 24 dentro; los márgenes de la fila se
+        // reparten para que círculo y texto queden donde estaban (círculo a 16 pt del borde, texto a 52).
+        HStack(alignment: .top, spacing: 2) {
             stateCircle
-                .padding(.top, 1)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
             VStack(alignment: .leading, spacing: 4) {
                 Text(task.title)
                     .strikethrough(task.isDone, color: ArtaColor.tertiary)
@@ -548,10 +555,12 @@ struct TaskListRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.leading, 6)
+        .padding(.trailing, 16)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
     }
 

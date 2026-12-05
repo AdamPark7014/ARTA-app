@@ -204,10 +204,12 @@ struct EventDetailView: View {
 
     private func summary(_ event: ArtaEventDetail) -> some View {
         let checklists = event.checklists ?? []
-        let progress = checklists.compactMap(\.progressPct)
-        let avg = progress.isEmpty ? 0 : Int((progress.reduce(0, +) / Double(progress.count)).rounded())
+        // Ronda 7 (defecto 5): una sola medida del avance, «3 de 8» (formatos listos de los que lleva el evento), la misma de
+        // Inicio y de Eventos; ya no un 56 % de promedio que contradecía al 37 % de la barra.
+        let ready = checklists.filter { ChecklistBucket.of($0, eventDone: event.isClosed) == .ready }.count
         let orders = event.purchaseOrders ?? []
         let pendingOrders = orders.filter { $0.status == "PENDING_AUTH" }.count
+        let pendingAmount = orders.filter { $0.status == "PENDING_AUTH" }.reduce(0) { $0 + ($1.amount?.value ?? 0) }
         let toPay = orders.filter { $0.status == "AUTHORIZED" }.reduce(0) { $0 + ($1.amount?.value ?? 0) }
         let todo = checklists.filter { ChecklistBucket.of($0, eventDone: event.isClosed) == .todo }.count
         let review = checklists.filter { ChecklistBucket.of($0, eventDone: event.isClosed) == .review }.count
@@ -250,18 +252,13 @@ struct EventDetailView: View {
             if anyFigure {
                 HStack(spacing: 12) {
                     if !checklists.isEmpty {
-                        EventWebTile(label: "Formatos", value: "\(avg) %",
+                        EventWebTile(label: "Formatos", value: "\(ready) de \(checklists.count)",
                                      sub: todo > 0 ? "\(todo) por terminar" : review > 0 ? "\(review) por autorizar" : "Todos terminados") {
                             openWeb(event, tab: "checklists", label: "Formatos")
                         }
                     }
                     if showPo {
-                        // Ronda 6: «Órdenes por autorizar» se cortaba («Órdenes por autori…»); la etiqueta corta cabe en el mosaico.
-                        EventWebTile(label: "Por autorizar", value: orders.isEmpty ? nil : "\(pendingOrders)",
-                                     sub: orders.isEmpty ? "Sin órdenes todavía" : toPay > 0 ? "\(Money.mxn(toPay)) autorizado por pagar" : "de \(orders.count) \(orders.count == 1 ? "orden" : "órdenes") en el evento",
-                                     warn: pendingOrders > 0) {
-                            openWeb(event, tab: "ocs", label: "Órdenes de compra")
-                        }
+                        poTile(event, orders: orders, pendingOrders: pendingOrders, pendingAmount: pendingAmount, toPay: toPay)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -301,7 +298,7 @@ struct EventDetailView: View {
                                         .foregroundStyle(ArtaColor.muted)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
-                                    ProgressBar(value: (checklist.progressPct ?? 0) / 100)
+                                    ProgressBar(value: (checklist.progressPct ?? 0) / 100, tint: ModuleTint.style(for: "/events").color)
                                 }
                                 .padding(.vertical, 10)
                                 .contentShape(Rectangle())
@@ -355,6 +352,22 @@ struct EventDetailView: View {
             if !backlinks.isEmpty {
                 ChatBacklinksCard(links: backlinks)
             }
+        }
+    }
+
+    /// «Por autorizar · $37,700 · 1 orden» (ronda 7): el monto y cuántas órdenes, no «1 / de 1 orden en el evento».
+    @ViewBuilder
+    private func poTile(_ event: ArtaEventDetail, orders: [EventPurchaseOrderRef], pendingOrders: Int, pendingAmount: Double, toPay: Double) -> some View {
+        let label = pendingOrders == 0 && toPay > 0 ? "Por pagar" : "Por autorizar"
+        let value: String? = pendingOrders > 0 ? HomeText.money(pendingAmount) : (toPay > 0 ? HomeText.money(toPay) : nil)
+        let sub: String = {
+            if orders.isEmpty { return "Sin órdenes todavía" }
+            if pendingOrders > 0 { return pendingOrders == 1 ? "1 orden" : "\(pendingOrders) órdenes" }
+            if toPay > 0 { return "Ya autorizada" }
+            return "Nada por autorizar"
+        }()
+        EventWebTile(label: label, value: value, sub: sub, warn: pendingOrders > 0) {
+            openWeb(event, tab: "ocs", label: "Órdenes de compra")
         }
     }
 

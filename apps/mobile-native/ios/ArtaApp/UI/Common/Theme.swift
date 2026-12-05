@@ -591,10 +591,46 @@ extension View {
 /// Desvanecido del fondo bajo la barra de pestañas flotante: lo que se desplaza se funde
 /// con el papel (o el negro) antes de llegar a la barra y no asoma cortado alrededor de
 /// ella. No intercepta toques.
-struct ArtaBottomScrim: View {
-    var fade: CGFloat = ArtaLayout.bottomFade
+/// Fondo opaco bajo la barra de pestañas flotante (ronda 7): sólido desde el borde de la pantalla hasta el borde de
+/// arriba de la barra y un desvanecido corto encima, de modo que nada del contenido asome a los lados ni sobre la barra.
+struct ArtaBarBackdrop: View {
+    /// Alto del desvanecido sobre la barra.
+    static let fade: CGFloat = 24
 
     var body: some View {
+        GeometryReader { proxy in
+            let inset = proxy.safeAreaInsets.bottom
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    colors: [ArtaColor.bg.opacity(0), ArtaColor.bg],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: Self.fade)
+                ArtaColor.bg.frame(height: ArtaFloatingTabBar.reserved + inset)
+            }
+            .ignoresSafeArea(.container, edges: .bottom)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+struct ArtaBottomScrim: View {
+    var fade: CGFloat = ArtaLayout.bottomFade
+    /// Con la barra de pestañas a la vista (`artaBarReserved` > 0) el fondo lo pone `ArtaBarBackdrop`.
+    @Environment(\.artaBarReserved) private var barReserved
+
+    var body: some View {
+        if barReserved > 0 {
+            Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+        } else {
+            scrim
+        }
+    }
+
+    private var scrim: some View {
         GeometryReader { proxy in
             let inset = proxy.safeAreaInsets.bottom
             // Parte del degradado entra bajo la barra; el resto, sólido hasta el borde.

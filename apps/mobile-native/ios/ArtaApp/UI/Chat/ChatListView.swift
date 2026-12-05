@@ -544,6 +544,9 @@ private struct ChannelRow: View {
 
     private var module: ModuleStyle { ModuleTint.style(tab: .chats) }
     private var unread: Bool { channel.unread > 0 && !channel.isMuted }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// El avatar crece con la letra (hasta 64 pt) para que el título y la hora no queden más grandes que la cara.
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = 48
 
     /// Canal de evento: «Noche de Boleros» de título y «Trío Luna de Plata» debajo.
     private var name: EventChannelName {
@@ -552,25 +555,9 @@ private struct ChannelRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            ChannelAvatar(channel: channel, online: online, size: 48)
+            ChannelAvatar(channel: channel, online: online, size: min(avatarSize, 64))
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    if channel.isPrivate && !channel.isGroup {
-                        Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted)
-                    }
-                    Text(name.title)
-                        .font(.system(size: 16, weight: unread ? .bold : .semibold))
-                        .foregroundStyle(channel.isMuted && !unread ? ArtaColor.muted : ArtaColor.text)
-                        .lineLimit(1)
-                        .layoutPriority(1)
-                    Spacer(minLength: 4)
-                    // La hora, en el verde azulado del módulo cuando hay sin leer.
-                    Text(relativeTime(channel.lastMessageAt))
-                        .font(.system(size: 12.5, weight: unread ? .bold : .regular))
-                        .monospacedDigit()
-                        .foregroundStyle(unread ? module.ink : ArtaColor.muted)
-                        .fixedSize()
-                }
+                titleLine
                 HStack(alignment: .top, spacing: 8) {
                     preview
                         .font(.arta(14, .regular))
@@ -596,6 +583,48 @@ private struct ChannelRow: View {
         .frame(minHeight: 56)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// Título y hora. Ronda 7 (defecto 3): las dos letras escalan con la del sistema (antes el título era fijo y quedaba
+    /// más chico que la vista previa en AX2); con letra de accesibilidad la hora baja debajo del título.
+    @ViewBuilder
+    private var titleLine: some View {
+        let titleColor: Color = channel.isMuted && !unread ? ArtaColor.muted : ArtaColor.text
+        let lock = channel.isPrivate && !channel.isGroup
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    if lock { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted) }
+                    Text(name.title)
+                        .font(.arta(16, unread ? .bold : .semibold))
+                        .foregroundStyle(titleColor)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                timeText
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if lock { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted) }
+                Text(name.title)
+                    .font(.arta(16, unread ? .bold : .semibold))
+                    .foregroundStyle(titleColor)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 4)
+                timeText
+            }
+        }
+    }
+
+    /// La hora, en el verde azulado del módulo cuando hay sin leer.
+    private var timeText: some View {
+        Text(relativeTime(channel.lastMessageAt))
+            .font(.arta(12.5, unread ? .bold : .regular))
+            .monospacedDigit()
+            .foregroundStyle(unread ? module.ink : ArtaColor.muted)
+            .fixedSize()
     }
 
     /// «Mateo: Ya subí la cotización…», «Tú: ¿Pudiste hablar con el manager? ✓✓» o, en un directo ajeno, solo el texto.

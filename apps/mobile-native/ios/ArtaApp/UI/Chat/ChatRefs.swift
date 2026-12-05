@@ -141,6 +141,8 @@ struct ChatRefCards: View {
 }
 
 /// Tarjeta en vivo: qué es, cómo va y lo que te toca hacer ahí mismo.
+/// Ronda 7 (defecto 13): como la maqueta, una barra de 4 pt del color de su módulo a la izquierda (la OC, el magenta de Órdenes),
+/// borde de 1 pt, «OC · Sonido Quetzal Pro» y debajo «$37,700 · por autorizar» en texto ámbar (sin píldora), todo con «Abrir».
 struct ChatRefCard: View {
     let ref: ChatRef
     var busy = false
@@ -149,7 +151,7 @@ struct ChatRefCard: View {
     private var people: [ChatRefPerson] { ref.people ?? [] }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ArtaSpace.m) {
+        VStack(alignment: .leading, spacing: ArtaSpace.s) {
             Button {
                 Haptics.tap()
                 if let href = ref.href, !href.isEmpty { AppRouter.shared.openPanel(path: href) }
@@ -167,12 +169,17 @@ struct ChatRefCard: View {
                 }
             }
         }
-        // Revisión 05-12-2026 (maqueta aprobada): tarjeta con borde del color de su módulo (una OC, el de Órdenes).
-        .padding(ArtaSpace.m)
+        .padding(.vertical, ArtaSpace.m)
+        .padding(.leading, ArtaSpace.m + 4)
+        .padding(.trailing, ArtaSpace.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ArtaColor.surface))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(module.color, lineWidth: 1.5))
+        .overlay(alignment: .leading) { Rectangle().fill(module.color).frame(width: 4) }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(border, lineWidth: 1))
     }
+
+    private var border: Color { ArtaTheme.isLight ? Color(hex: 0xE5E5EA) : ArtaColor.line }
 
     /// El módulo de lo arrobado: tarea → Tareas, evento y formato → Eventos, OC → Órdenes, documento → Carpetas,
     /// anticipo → Finanzas.
@@ -187,11 +194,27 @@ struct ChatRefCard: View {
         }
     }
 
+    /// «OC · Sonido Quetzal Pro»: el título sin el monto (el monto va en la segunda línea).
+    private var headline: String {
+        let parts = ref.displayTitle.components(separatedBy: " · ")
+        let name = parts.filter { !$0.hasPrefix("$") }.joined(separator: " · ")
+        let base = name.isEmpty ? ref.displayTitle : name
+        guard ChatRefKind(rawValue: ref.kind) == .po else { return ref.displayTitle }
+        if base.hasPrefix("OC · ") { return base }
+        if base.hasPrefix("OC ") { return "OC · " + base.dropFirst(3) }
+        return "OC · " + base
+    }
+
+    /// El monto de la OC: el del contrato o el que viene al final del título.
+    private var money: String? {
+        if let amount = ref.amount, !amount.isEmpty { return amount }
+        return ref.displayTitle.components(separatedBy: " · ").first { $0.hasPrefix("$") }
+    }
+
     private var summary: some View {
-        HStack(alignment: .top, spacing: ArtaSpace.s) {
-            ModuleGlyph(symbol: ref.symbol, module: module, size: 30)
-            VStack(alignment: .leading, spacing: ArtaSpace.xs) {
-                Text(ref.displayTitle)
+        HStack(alignment: .center, spacing: ArtaSpace.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(headline)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(ArtaColor.text)
                     .lineLimit(2)
@@ -207,33 +230,39 @@ struct ChatRefCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let progress = ref.progress {
-                    ProgressBar(value: progress / 100)
+                    ProgressBar(value: progress / 100, tint: module.color)
                         .padding(.top, ArtaSpace.xxs)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             faces
+            if ref.isOpenable {
+                HStack(spacing: 2) {
+                    Text("Abrir")
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(module.ink)
+                .accessibilityHidden(true)
+            }
         }
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
+    /// «$37,700 · por autorizar»: texto de color (ámbar si te toca, rojo si va tarde, verde si ya quedó), sin píldora.
     @ViewBuilder
     private var statusRow: some View {
-        let status = ref.statusLabel ?? ""
-        let amount = ref.amount ?? ""
-        if !status.isEmpty || !amount.isEmpty {
-            HStack(spacing: ArtaSpace.s) {
-                if !status.isEmpty {
-                    RefStatusPill(text: status, tone: ref.pillTone)
-                }
-                if !amount.isEmpty {
-                    Text(amount)
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(ArtaColor.text)
-                        .lineLimit(1)
-                }
-            }
+        let status = (ref.statusLabel ?? "").lowercased()
+        let amount = money ?? ""
+        let line = [amount, status].filter { !$0.isEmpty }.joined(separator: " · ")
+        if !line.isEmpty {
+            Text(line)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(RefStatusColor.text(ref.pillTone))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
         }
     }
 
@@ -275,31 +304,17 @@ struct ChatRefCard: View {
     }
 }
 
-/// Estado de lo arrobado, en la paleta de la maqueta (ronda 6, 05-12-2026): ámbar para lo que te toca («por autorizar»), rojo
-/// si va tarde, verde si ya quedó. El azul del acento no existe en el sistema de módulos y chocaba con el borde magenta de Órdenes.
-private struct RefStatusPill: View {
-    let text: String
-    let tone: PillTone
-
-    private var colors: (text: Color, fill: Color) {
+/// Color del estado de lo arrobado, en la paleta de la maqueta (ronda 6, 05-12-2026): ámbar para lo que te toca («por
+/// autorizar»), rojo si va tarde, verde si ya quedó. El azul del acento no existe en el sistema de módulos.
+enum RefStatusColor {
+    static func text(_ tone: PillTone) -> Color {
         let light = ArtaTheme.isLight
         switch tone {
-        case .danger: return light ? (Color(hex: 0xB3261E), Color(hex: 0xFDECEA)) : (Color(hex: 0xFF8A80), Color(hex: 0x3B1714))
-        case .ok: return light ? (Color(hex: 0x1B6E2E), Color(hex: 0xE8F5EA)) : (Color(hex: 0x7DDC93), Color(hex: 0x14301B))
-        case .warn, .accent: return light ? (Color(hex: 0x9A4A00), Color(hex: 0xFFF4E5)) : (Color(hex: 0xFFB86B), Color(hex: 0x3A2A10))
-        default: return (ArtaColor.muted, ArtaColor.surface2)
+        case .danger: return light ? Color(hex: 0xB3261E) : Color(hex: 0xFF8A80)
+        case .ok: return light ? Color(hex: 0x1B6E2E) : Color(hex: 0x7DDC93)
+        case .warn, .accent: return light ? Color(hex: 0x9A4A00) : Color(hex: 0xFFB86B)
+        default: return ArtaColor.muted
         }
-    }
-
-    var body: some View {
-        Text(text)
-            .font(.arta(12, .semibold))
-            .foregroundStyle(colors.text)
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(colors.fill))
-            .fixedSize()
     }
 }
 

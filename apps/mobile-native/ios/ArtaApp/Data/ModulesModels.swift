@@ -298,11 +298,11 @@ struct EventChecklistRef: Codable, Equatable, Identifiable {
     var owner: PersonRef?
     var dueAt: String?
 
-    /// «Lo debe Ana · vence hoy» (paridad web).
+    /// «Responsable: Ana · vence hoy» (ronda 7: «Lo debe» sonaba a deuda en una app con dinero).
     func assignmentLine(now: Date = artaNow()) -> String {
         let who: String = {
             if let name = owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-                return "Lo debe \(name)"
+                return "Responsable: \(name)"
             }
             return "Sin responsable"
         }()

@@ -292,6 +292,7 @@ struct ConversationView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .tint(ArtaColor.chatInk)
                 .accessibilityLabel("Más opciones")
             }
         }
@@ -345,7 +346,7 @@ struct ConversationView: View {
     }
 
     private var subtitleColor: Color {
-        if !model.typing.isEmpty { return ArtaColor.accent }
+        if !model.typing.isEmpty { return ArtaColor.chatInk }
         if !inThread && isDirect && isPeerOnline { return ArtaColor.online }
         return ArtaColor.muted
     }
@@ -427,7 +428,7 @@ struct ConversationView: View {
                     LazyVStack(spacing: 2) {
                         if model.hasMore {
                             ProgressView()
-                                .tint(ArtaColor.accent)
+                                .tint(ArtaColor.chatInk)
                                 .padding(12)
                                 .onAppear {
                                     olderAnchor = model.messages.first?.id
@@ -439,7 +440,7 @@ struct ConversationView: View {
                         }
                         if model.hasNewer {
                             ProgressView()
-                                .tint(ArtaColor.accent)
+                                .tint(ArtaColor.chatInk)
                                 .padding(12)
                                 .onAppear { model.loadNewer() }
                         }
@@ -539,10 +540,10 @@ struct ConversationView: View {
                     if newBelow > 0 { Text(newBelow == 1 ? "1 nuevo" : "\(newBelow) nuevos") }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(newBelow > 0 ? ArtaColor.onAccent : ArtaColor.text)
+                .foregroundStyle(newBelow > 0 ? ArtaColor.chatOnFill : ArtaColor.text)
                 .padding(.horizontal, newBelow > 0 ? 14 : 12)
                 .padding(.vertical, 10)
-                .background(ArtaControlShape().fill(newBelow > 0 ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.surface2)))
+                .background(ArtaControlShape().fill(newBelow > 0 ? ArtaColor.chatFill : AnyShapeStyle(ArtaColor.surface2)))
                 .shadow(color: ArtaTheme.isLight ? Color(hex: 0x0C0C0D, opacity: 0.12) : .black.opacity(0.5), radius: 8, y: 3)
             }
             .buttonStyle(.plain)
@@ -566,12 +567,12 @@ struct ConversationView: View {
                 .padding(.vertical, 8)
         case .unread:
             HStack(spacing: 8) {
-                Rectangle().fill(ArtaColor.accent.opacity(0.35)).frame(height: 1)
+                Rectangle().fill(ArtaColor.chatInk.opacity(0.35)).frame(height: 1)
                 Text("Mensajes nuevos")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(ArtaColor.accent)
+                    .foregroundStyle(ArtaColor.chatInk)
                     .fixedSize()
-                Rectangle().fill(ArtaColor.accent.opacity(0.35)).frame(height: 1)
+                Rectangle().fill(ArtaColor.chatInk.opacity(0.35)).frame(height: 1)
             }
             .padding(.vertical, 8)
         case .threadDivider(let count):
@@ -731,11 +732,11 @@ struct ConversationView: View {
         if let flash {
             Text(flash)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(ArtaColor.onAccent)
+                .foregroundStyle(ArtaColor.chatOnFill)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: ArtaRadius.inner, style: .continuous).fill(ArtaColor.accentFill))
+                .background(RoundedRectangle(cornerRadius: ArtaRadius.inner, style: .continuous).fill(ArtaColor.chatFill))
                 .shadow(color: ArtaTheme.isLight ? Color(hex: 0x0C0C0D, opacity: 0.18) : .black.opacity(0.55), radius: 10, y: 5)
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
@@ -926,10 +927,10 @@ struct ConversationView: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 15))
-                .foregroundStyle(ArtaColor.accent)
+                .foregroundStyle(ArtaColor.chatInk)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.caption.weight(.semibold)).foregroundStyle(ArtaColor.accent).lineLimit(1)
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(ArtaColor.chatInk).lineLimit(1)
                 Text(detail).font(.caption).foregroundStyle(ArtaColor.muted).lineLimit(1)
             }
             Spacer()
@@ -944,7 +945,7 @@ struct ConversationView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .overlay(alignment: .leading) { Rectangle().fill(ArtaColor.accent).frame(width: 3) }
+        .overlay(alignment: .leading) { Rectangle().fill(ArtaColor.chatInk).frame(width: 3) }
     }
 
     private func replyExcerpt(_ m: ChatMessage) -> String {
@@ -1257,7 +1258,7 @@ struct ConversationView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(m.author.fullName).font(.subheadline.weight(.semibold)).foregroundStyle(ArtaColor.accent)
+                            Text(m.author.fullName).font(.subheadline.weight(.semibold)).foregroundStyle(ArtaColor.chatInk)
                             Spacer()
                             Text(relativeTime(m.createdAt)).font(.caption).foregroundStyle(ArtaColor.muted)
                         }
@@ -1327,7 +1328,7 @@ private struct SwipeToReply: ViewModifier {
             .background(alignment: .leading) {
                 Image(systemName: "arrowshape.turn.up.left.fill")
                     .font(.subheadline)
-                    .foregroundStyle(ArtaColor.accent)
+                    .foregroundStyle(ArtaColor.chatInk)
                     .opacity(Double(min(1, dx / Self.threshold)))
                     .scaleEffect(armed ? 1.15 : 0.85)
                     .padding(.leading, 4)
@@ -1415,7 +1416,7 @@ struct MessageBubble: View {
                     Button(action: onThread) {
                         Text(message.replies == 1 ? "1 respuesta ›" : "\(message.replies) respuestas ›")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(ArtaColor.accent)
+                            .foregroundStyle(ArtaColor.chatInk)
                             .artaHitArea(dx: ArtaSpace.s, dy: ArtaSpace.s)
                     }
                     .buttonStyle(.plain)
@@ -1425,7 +1426,7 @@ struct MessageBubble: View {
                         Text("No se envió").foregroundStyle(ArtaColor.danger)
                         Button(action: onRetry) {
                             Text("Reintentar")
-                                .foregroundStyle(ArtaColor.accent)
+                                .foregroundStyle(ArtaColor.chatInk)
                                 .artaHitArea(dx: ArtaSpace.xs, dy: ArtaSpace.m)
                         }
                         Button(action: onDiscard) {
@@ -1497,7 +1498,7 @@ struct MessageBubble: View {
     }
 
     private var bubbleStroke: Color {
-        if highlighted { return ArtaColor.accent }
+        if highlighted { return ArtaColor.chatInk }
         if message.isDeleted { return ArtaColor.lineStrong }
         // Las burbujas ajenas (superficie) llevan línea fina para separarse del fondo.
         return mine ? Color.clear : ArtaColor.line
@@ -1506,7 +1507,7 @@ struct MessageBubble: View {
     private var meta: some View {
         HStack(spacing: 4) {
             if message.isSaved && !message.isDeleted {
-                Image(systemName: "bookmark.fill").foregroundStyle(ArtaColor.accent).accessibilityLabel("Guardado")
+                Image(systemName: "bookmark.fill").foregroundStyle(ArtaColor.chatInk).accessibilityLabel("Guardado")
             }
             if message.editedAt != nil && !message.isDeleted { Text("editado") }
             Text(messageTime(message.createdAt))
@@ -1542,8 +1543,8 @@ struct MessageBubble: View {
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(ArtaControlShape().fill(reacted ? ArtaColor.accentSoft : ArtaColor.surface2))
-                    .overlay(ArtaControlShape().strokeBorder(reacted ? ArtaColor.accent : Color.clear, lineWidth: 1))
+                    .background(ArtaControlShape().fill(reacted ? ArtaColor.chatSoft : ArtaColor.surface2))
+                    .overlay(ArtaControlShape().strokeBorder(reacted ? ArtaColor.chatInk : Color.clear, lineWidth: 1))
                     .foregroundStyle(ArtaColor.text)
                     .artaHitArea(dx: ArtaSpace.xxs, dy: ArtaSpace.s)
                 }
@@ -1644,7 +1645,7 @@ struct TypingDots: View {
             HStack(spacing: 3) {
                 ForEach(0..<3, id: \.self) { i in
                     Circle()
-                        .fill(ArtaColor.accent)
+                        .fill(ArtaColor.chatInk)
                         .frame(width: 5, height: 5)
                         .opacity(0.3 + 0.7 * abs(sin(t * 3 + Double(i) * 0.6)))
                 }

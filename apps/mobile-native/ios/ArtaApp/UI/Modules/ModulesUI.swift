@@ -383,6 +383,8 @@ struct PanelCard<Content: View>: View {
 /// Barra de avance de 3 px: tinta en ARTA, degradado plata en Auditorio.
 struct ProgressBar: View {
     let value: Double
+    /// Ronda 7: el color del módulo de la pantalla (morado en Eventos); sin él, el acento de siempre.
+    var tint: Color? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -390,7 +392,7 @@ struct ProgressBar: View {
                 Capsule().fill(ArtaColor.line)
                 Capsule()
                     .fill(ArtaTheme.isLight
-                          ? AnyShapeStyle(ArtaColor.accent)
+                          ? AnyShapeStyle(tint ?? ArtaColor.accent)
                           : AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x9AA1AC), Color(hex: 0xF1F3F6)], startPoint: .leading, endPoint: .trailing)))
                     .frame(width: geo.size.width * min(max(value, 0), 1))
             }

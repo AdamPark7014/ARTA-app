@@ -399,7 +399,7 @@ struct EmojiPickerSheet: View {
                                 Image(systemName: section.icon)
                                     .font(.system(size: 17))
                                     .foregroundStyle(ArtaColor.muted)
-                                    .frame(maxWidth: .infinity, minHeight: 36)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(section.id)
