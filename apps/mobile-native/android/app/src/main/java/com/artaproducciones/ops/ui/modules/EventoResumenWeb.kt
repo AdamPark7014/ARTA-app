@@ -261,14 +261,17 @@ internal fun EventGroupBar(groups: List<Pair<String, String>>, selected: String,
                 onClick = { onSelect(key) },
                 selectedContentColor = purple.asText(),
                 unselectedContentColor = ArtaColors.Muted,
-                text = {
+            ) {
+                // Ranura libre en vez de `text`: la de Material mete 16 dp a cada lado y en 360 dp «Producción» salía cortada.
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Text(
                         label,
                         style = TextStyle(fontSize = 15.sp, fontWeight = if (i == index) FontWeight.SemiBold else FontWeight.Medium),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                },
-            )
+                }
+            }
         }
     }
 }
