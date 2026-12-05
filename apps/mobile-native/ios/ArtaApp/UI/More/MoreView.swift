@@ -46,9 +46,9 @@ struct MoreView: View {
 
     var body: some View {
         ScrollView {
-            // Ronda 8 (defecto 1): 19 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Equipo y sitio»
+            // Ronda 8 (defecto 1): 18 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Equipo y sitio»
             // completo y el título del siguiente grupo ya queda del todo bajo la barra de pestañas, no huérfano sobre ella.
-            VStack(alignment: .leading, spacing: ArtaSpace.m + 7) {
+            VStack(alignment: .leading, spacing: ArtaSpace.m + 6) {
                 ArtaScreenHeader("Todo", module: ModuleTint.style(tab: .mas))
                 profileCard
 

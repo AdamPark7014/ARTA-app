@@ -28,10 +28,11 @@ El código de esta ronda se escribió sin Mac: compila solo en CI (`ios-build`) 
 - **Capturas cortadas por la barra (1):** `StoreScreenshotsUITests.colocarCorteLimpio` mide la captura cruda (píxeles de las filas 62–839,
   12 columnas contra el margen) y mueve el scroll con arrastres lentos sin inercia hasta que la última fila visible termina en ≤ 836 pt
   (la barra empieza en ≈ 850) y, en 07 y 08, también el borde de arriba queda limpio. Se aplica a 06b, 07, 08, 09 y 10; cada intento
-  queda en el resumen («Cortes contra la barra») y en `corte-*` de `debug/`. El Resumen del evento lista solo el formato más atrasado
-  (antes 4; con «Ver los N») para que la pantalla quede en su sitio sin bajar el póster bajo la barra de arriba; Todo (19 pt entre
-  bloques) y el detalle de tarea (aire al final) también llevan holgura para que exista un corte limpio. Primera corrida (run
-  47563547361): los 5 cortes salieron «limpio»; la segunda corrida corrige lo que se vio (abajo, «Segunda pasada»).
+  queda en el resumen («Cortes contra la barra») y en `corte-*` de `debug/`. El Resumen del evento lista los 2 formatos más atrasados
+  (antes 4; con «Ver los N»): con 1 solo, la tarjeta «Notas» quedaba cortada por la barra (run 47567685116, 06b «NO LIMPIO»), con 2 el
+  corte sale limpio con el contenido subido ≈ 34 pt (el póster queda ≈ 10 pt bajo la barra de arriba). Todo (18 pt entre bloques) y el
+  detalle de tarea (aire al final) llevan holgura para que exista un corte limpio. Primera corrida (run 47563547361): los 5 cortes
+  «limpio»; segunda (47567685116): 4 limpios y 06b no; la tercera corrige lo visto (abajo, «Segunda pasada»).
 - **Inicio (2):** «Vence hoy 23:00» sube a la lista de «Te toca a ti» (decisiones → vence hoy → por pagar → resto), sin repetir el conteo;
   «Te toca a ti» y «Ver todo» en texto plano. Saludo con espacios sin corte (ya no «Buenos / días»).
 - **Letra grande (3, 19):** se quitó el tope de AX3; el guion recorre XXL → AX1…AX5 (AX4 nuevo) y falla si dos tamaños dan la misma
