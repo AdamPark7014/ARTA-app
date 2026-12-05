@@ -15,6 +15,7 @@ import struct
 import subprocess
 import sys
 import time
+import zlib
 import xml.etree.ElementTree as ET
 
 APP = 'com.artaproducciones.ops'
@@ -88,9 +89,10 @@ def por_texto(parte):
 
 # ── Pie de pantalla sin contenido cortado (R7, defecto 8) ─────────────────────────────────────────────────────────
 # Una captura de tienda no debe terminar con una tarjeta o una línea de texto partida por la barra de abajo. Se mide sobre
-# la captura cruda (RGBA, sin PIL): una fila es «limpia» si el cuarto izquierdo y el derecho son de un solo color (el fondo
-# entre tarjetas; el centro se ignora para no contar la píldora de gestos). El scroll se ajusta hasta que el borde de abajo
-# cae en un hueco de esos.
+# la captura cruda (RGBA, sin PIL). Una fila es «hueco» si es de un solo color de lado a lado (el fondo entre tarjetas); en
+# los últimos píxeles solo se miran los costados, para no contar la píldora de gestos. Si el borde de abajo no cae en un
+# hueco, se recorta la captura en el último hueco que haya (y se le pega la barra de pestañas, si la pantalla la tiene):
+# queda como la captura de un teléfono un poco más bajo, sin tocar el scroll ni los datos.
 HUECO_MIN = 20  # px: lo que debe medir el hueco que queda pegado al borde de abajo (un hueco entre tarjetas ≈ 31–42 px)
 CORTES = []  # capturas que terminaron con contenido partido; se listan al final del log
 
@@ -102,13 +104,16 @@ def pixeles():
     return ancho, alto, crudo[len(crudo) - ancho * alto * 4:]
 
 
-def fila_limpia(datos, ancho, y):
+def fila_limpia(datos, ancho, alto, y):
     base = y * ancho * 4
-    cuarto = (ancho // 4) * 4
-    izq = datos[base:base + cuarto]
-    der = datos[base + ancho * 4 - cuarto:base + ancho * 4]
-    n = cuarto // 4
-    return izq == izq[:4] * n and der == izq[:4] * n
+    if y >= alto - 64:  # zona de la píldora de gestos: solo los costados
+        cuarto = (ancho // 4) * 4
+        izq = datos[base:base + cuarto]
+        der = datos[base + ancho * 4 - cuarto:base + ancho * 4]
+        n = cuarto // 4
+        return izq == izq[:4] * n and der == izq[:4] * n
+    fila = datos[base:base + ancho * 4]
+    return fila == fila[:4] * ancho
 
 
 def pie_util(datos, ancho, alto):
@@ -124,11 +129,11 @@ def pie_util(datos, ancho, alto):
     return y + 1 if y > alto * 0.6 else alto
 
 
-def tramos_limpios(datos, ancho, pie, minimo=12):
+def tramos_limpios(datos, ancho, alto, pie, minimo=16):
     """Rangos [a, b) de filas limpias, de arriba abajo, de al menos `minimo` px."""
     tramos, ini = [], None
     for y in range(pie):
-        if fila_limpia(datos, ancho, y):
+        if fila_limpia(datos, ancho, alto, y):
             if ini is None:
                 ini = y
         elif ini is not None:
@@ -140,27 +145,57 @@ def tramos_limpios(datos, ancho, pie, minimo=12):
     return tramos
 
 
-def analizar():
-    ancho, alto, datos = pixeles()
-    pie = pie_util(datos, ancho, alto)
-    # Se descartan los huecos de la parte de arriba (barra de estado y encabezado): solo importa el borde de abajo.
-    tramos = [t for t in tramos_limpios(datos, ancho, pie, minimo=3) if t[0] >= pie * 0.3]
-    return pie, tramos
-
-
 def pie_ya_limpio(pie, tramos):
     return any(b >= pie - 2 and b - a >= HUECO_MIN for a, b in tramos)
 
 
-def deslizar(dy):
-    """Mueve el contenido `dy` px (dy > 0: hacia arriba, como un dedo que sube). Un arrastre lento (≈ 125 px/s) para que
-    casi no salga un fling; los primeros ~21 px los gasta el umbral de arrastre del toque. Lo que sobre o falte lo corrige
-    la siguiente medición."""
-    dist = min(abs(dy) + 21, 1850)
-    y0 = 2000 if dy > 0 else 400
-    y1 = y0 - dist if dy > 0 else y0 + dist
-    shell('input', 'swipe', '540', str(y0), '540', str(y1), str(max(600, dist * 8)), check=False)
-    time.sleep(1.5)
+def recortar_en_hueco(ancho, alto, datos):
+    """None si el pie ya está limpio o no hay un hueco donde cortar; si no, (alto nuevo, bytes): lo de arriba hasta la mitad del
+    último hueco entre tarjetas (sin pasar del 55 % de la altura) y, debajo, la barra de abajo."""
+    pie = pie_util(datos, ancho, alto)
+    # Se descartan los huecos de la parte de arriba (barra de estado y encabezado): solo importa el borde de abajo.
+    tramos = [t for t in tramos_limpios(datos, ancho, alto, pie) if t[0] >= pie * 0.3]
+    if pie_ya_limpio(pie, tramos):
+        return 'limpio', None
+    candidatos = [(a, b) for a, b in tramos if b < pie - 2 and a >= pie * 0.55]
+    if not candidatos:
+        return 'sin-hueco', None
+    a, b = candidatos[-1]
+    corte = (a + b) // 2
+    return 'recortado', (corte + (alto - pie), datos[:corte * ancho * 4] + datos[pie * ancho * 4:], corte, pie)
+
+
+def png_desde_crudo(ancho, alto, datos):
+    """PNG RGBA de 8 bits escrito a mano (zlib), para no depender de PIL en el runner."""
+    def trozo(tipo, cuerpo):
+        return struct.pack('>I', len(cuerpo)) + tipo + cuerpo + struct.pack('>I', zlib.crc32(tipo + cuerpo) & 0xFFFFFFFF)
+    filas = b''.join(b'\x00' + datos[y * ancho * 4:(y + 1) * ancho * 4] for y in range(alto))
+    return (b'\x89PNG\r\n\x1a\n' + trozo(b'IHDR', struct.pack('>IIBBBBB', ancho, alto, 8, 6, 0, 0, 0))
+            + trozo(b'IDAT', zlib.compress(filas, 6)) + trozo(b'IEND', b''))
+
+
+def captura_ajustada(nombre):
+    """Como `captura`, pero sin contenido partido abajo: si el borde de abajo cae a media tarjeta o a media línea, la captura se
+    recorta en el último hueco entre tarjetas. Si no hay dónde cortar, queda como salió y se anota en el log."""
+    try:
+        ancho, alto, datos = pixeles()
+        estado, recorte = recortar_en_hueco(ancho, alto, datos)
+    except Exception as e:  # una captura cruda fallida no debe tumbar el resto
+        print('no se pudo medir el pie de', nombre, e, flush=True)
+        captura(nombre)
+        return
+    if estado == 'recortado':
+        alto2, datos2, corte, pie = recorte
+        with open(os.path.join(SALIDA, f'{nombre}.png'), 'wb') as f:
+            f.write(png_desde_crudo(ancho, alto2, datos2))
+        print(f'captura: {nombre} (recortada en y={corte}, barra desde y={pie}, {ancho}x{alto2})', flush=True)
+        return
+    captura(nombre)
+    if estado == 'sin-hueco':
+        CORTES.append(nombre)
+        print(f'AVISO pie con contenido cortado y sin hueco donde cortar: {nombre}', flush=True)
+    else:
+        print(f'pie limpio: {nombre}', flush=True)
 
 
 def al_final(maximo=14):
@@ -191,54 +226,6 @@ def al_inicio(maximo=14):
             time.sleep(3)  # el jalón de «actualizar» al llegar arriba termina de plegarse
             return
         anterior = d
-
-
-def alinear_pie(que, intentos=8):
-    """Sube el scroll lo justo para que el borde de abajo caiga en un hueco entre tarjetas (nada partido). Si no lo logra
-    deja la pantalla al principio, como estaba. Devuelve True si el pie quedó limpio."""
-    subido = 0  # cuánto subió el contenido desde el principio (estimado): solo se baja si hay de dónde
-    for i in range(intentos):
-        pie, tramos = analizar()
-        print(f'[{que}] ajuste {i}: pie {pie}, huecos {tramos[-4:]}', flush=True)
-        if pie_ya_limpio(pie, tramos):
-            return True
-        tocando = [t for t in tramos if t[1] >= pie - 2]
-        dentro = [t for t in tramos if t[1] < pie - 2 and t[1] - t[0] >= 12]
-        if tocando:
-            # Un hueco que asoma por el borde de abajo: basta subir un poco más para que se vea entero.
-            a, b = tocando[-1]
-            paso = max(HUECO_MIN - (b - a) + 8, 14)
-        elif dentro:
-            a, b = dentro[-1]
-            falta_bajar = pie - 2 - b
-            if subido >= falta_bajar:
-                deslizar(-falta_bajar)
-                subido -= falta_bajar
-                continue
-            # Se predice el siguiente hueco con la distancia entre los dos últimos y se sube hasta ahí.
-            paso_tarjeta = (b - dentro[-2][1]) if len(dentro) > 1 else int(pie * 0.4)
-            paso = max(b + paso_tarjeta - (pie - 2), 40)
-        else:
-            paso = int(pie * 0.25)
-        paso = min(paso, int(pie * 0.8))
-        deslizar(paso)
-        subido += paso
-    al_inicio()
-    return False
-
-
-def revisar_pie(nombre):
-    """Aviso en el log si la captura quedó con contenido partido abajo (no tumba la corrida: se corrige y se vuelve a lanzar)."""
-    try:
-        pie, tramos = analizar()
-    except Exception as e:  # una captura cruda fallida no debe tumbar el resto
-        print('no se pudo medir el pie de', nombre, e, flush=True)
-        return
-    if pie_ya_limpio(pie, tramos):
-        print(f'pie limpio: {nombre}', flush=True)
-    else:
-        CORTES.append(nombre)
-        print(f'AVISO pie con contenido cortado: {nombre}', flush=True)
 
 
 adb('install', '-r', APK)
@@ -292,15 +279,12 @@ captura('01-entrada')
 
 tocar(por_texto('Ver la cartelera'), 'ver la cartelera')
 time.sleep(10)
-alinear_pie('02-cartelera')
-captura('02-cartelera')
-revisar_pie('02-cartelera')
+captura_ajustada('02-cartelera')
 
 # R7 (defecto 8): abajo de todo, con «Ya pasaron por aquí» y su última fila enteras.
 al_final()
 time.sleep(2)
-captura('03-cartelera-baja')
-revisar_pie('03-cartelera-baja')
+captura_ajustada('03-cartelera-baja')
 
 al_inicio()
 
@@ -341,10 +325,7 @@ for _ in range(60):
         break
     time.sleep(1)
 time.sleep(20)
-alinear_pie('10-inicio')
-captura('10-inicio')
-revisar_pie('10-inicio')
-al_inicio()
+captura_ajustada('10-inicio')
 
 
 def pestana(n):
@@ -360,10 +341,7 @@ for nombre, etiqueta in [('11-eventos', 'Eventos'), ('12-tareas', 'Tareas'), ('1
     try:
         tocar(pestana, 'pestaña ' + etiqueta, intentos=10)
         time.sleep(14)
-        if nombre == '14-mas':
-            alinear_pie(nombre)
-        captura(nombre)
-        revisar_pie(nombre)
+        captura_ajustada(nombre)
     except SystemExit as e:
         print(e, flush=True)
 try:
@@ -372,27 +350,24 @@ try:
     time.sleep(6)
     tocar(lambda n: n.get('content-desc', '').startswith('Avisos'), 'campana de avisos', intentos=10)
     time.sleep(14)
-    captura('15-avisos')
+    captura_ajustada('15-avisos')
 except SystemExit as e:
     print(e, flush=True)
 # Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación
 # del evento (con la OC citada) y el perfil de otra persona. Así no dependen de tocar botones que cambian de lugar.
-def abrir_demo(extra, valor, nombre, espera=16, ajustar=False, al_fondo=False):
+def abrir_demo(extra, valor, nombre, espera=16, al_fondo=False, ajustar=True):
     shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', extra, valor, check=False)
     time.sleep(espera)
-    if ajustar:
-        alinear_pie(nombre)
     if al_fondo:
         al_final()
-    captura(nombre)
-    revisar_pie(nombre)
+    (captura_ajustada if ajustar else captura)(nombre)
 
 
-abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', ajustar=True)
+abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento')
 al_final()
-captura('17-evento-baja')
-revisar_pie('17-evento-baja')
-abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion')
+captura_ajustada('17-evento-baja')
+# La conversación termina en el campo de escribir: no se recorta.
+abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion', ajustar=False)
 abrir_demo('arta_demo_path', '/perfil/c56ea4d06e6e4b57237532cd4', '19-perfil', al_fondo=True)
 if CORTES:
     print('AVISO capturas con contenido cortado abajo:', ', '.join(CORTES), flush=True)

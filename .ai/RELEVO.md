@@ -46,10 +46,7 @@ Solo Android (`apps/mobile-native/android`); no se tocó `demo/fixtures` (dueño
 - **Tokens (19, 20):** `ArtaBlue #0B57D0`, `ChatTeal #008274`, `ChatTealText #00695C` en `Theme.kt`; Inicio, Perfil, Login,
   notificaciones y Todo los usan (se acabaron los azules sueltos). «Próximos 7 días» = días 1 a 6 (`diff < 7`); separador « · » parejo
   en Tareas; el login suma «¿Tu organización aún no usa ARTA? Conocer planes» y centra el bloque.
-- **Capturas (4, 8):** `scripts/capturas-cartelera.py` — Wi-Fi con `-e fully true` (y portal cautivo apagado) para quitar el «!»;
-  `alinear_pie` mide la captura cruda (filas de fondo liso en los costados) y sube el scroll hasta que el borde de abajo cae en un hueco
-  entre tarjetas (02, 10, 14, 16); `al_final` lleva 03, 17 y 19 hasta el final de la lista; `revisar_pie` anota en el log cada captura
-  que aún termine con contenido cortado («AVISO pie con contenido cortado»), sin tumbar la corrida.
+- **Capturas (4, 8):** `scripts/capturas-cartelera.py` — Wi-Fi con `-e fully true` (y portal cautivo apagado) para quitar el «!»; `captura_ajustada` mide la captura cruda (filas de un solo color de lado a lado = hueco entre tarjetas) y, si el borde de abajo cae a media tarjeta o línea, recorta en el último hueco y le pega la barra de pestañas (PNG escrito a mano con zlib, sin PIL): queda como la captura de un teléfono más bajo, sin tocar scroll ni datos; `al_final` lleva 03, 17 y 19 hasta el final de la lista. Si no hay hueco, el log dice «AVISO pie con contenido cortado». (Un primer intento subiendo el scroll de a poco no convergió: el scroll sí era exacto, pero los huecos estaban lejos; se cambió por el recorte.)
 - **Notado, no tocado:** Ubicación en Todo (vocabulario de sistema) sigue sin agregarse; varios `.kt` mezclan LF y CRLF (se editaron con
   reemplazo tolerante, no se normalizaron); el defecto 5 (horas) es de iOS.
 - **Capturas Android R7:** ver la línea «Capturas» de más abajo si ya se corrió `android-capturas`.
