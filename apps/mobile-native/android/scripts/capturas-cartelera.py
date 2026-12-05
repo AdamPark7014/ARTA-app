@@ -102,8 +102,26 @@ def pixeles():
     return ancho, alto, crudo[len(crudo) - ancho * alto * 4:]
 
 
-def fila_limpia(datos, ancho, alto, y):
+MARGEN_INTERIOR = 64  # px: de aquí hacia adentro es el interior de una tarjeta (las tarjetas empiezan a ≈ 42 px del borde)
+
+
+def _pocos_colores(tramo):
+    """True si el tramo de píldoras RGBA tiene a lo más 2 colores: fondo liso, o fondo y una línea divisoria. Un texto, un botón o
+    una barra de avance siempre traen más (suavizado de bordes, relleno y pista)."""
+    return len(set(memoryview(tramo[:len(tramo) // 4 * 4]).cast('I'))) <= 2
+
+
+def fila_limpia(datos, ancho, alto, y, interior=False):
     base = y * ancho * 4
+    if interior:
+        # Corte dentro de una tarjeta (R8, defecto 5): vale una fila del interior sin contenido, aunque sea una línea divisoria entre
+        # filas. Así el borde de abajo puede caer entre dos filas de una misma tarjeta, que es el único corte posible en una lista
+        # larga dentro de una sola tarjeta.
+        ini, fin = base + MARGEN_INTERIOR * 4, base + (ancho - MARGEN_INTERIOR) * 4
+        if y >= alto - 64:  # zona de la píldora de gestos: solo los costados del interior
+            lado = 216 * 4
+            return _pocos_colores(datos[ini:ini + lado]) and _pocos_colores(datos[fin - lado:fin])
+        return _pocos_colores(datos[ini:fin])
     if y >= alto - 64:  # zona de la píldora de gestos: solo los costados
         cuarto = (ancho // 4) * 4
         izq = datos[base:base + cuarto]
@@ -127,11 +145,11 @@ def pie_util(datos, ancho, alto):
     return y + 1 if y > alto * 0.6 else alto
 
 
-def tramos_limpios(datos, ancho, alto, pie, minimo=16):
+def tramos_limpios(datos, ancho, alto, pie, minimo=16, interior=False):
     """Rangos [a, b) de filas limpias, de arriba abajo, de al menos `minimo` px."""
     tramos, ini = [], None
     for y in range(pie):
-        if fila_limpia(datos, ancho, alto, y):
+        if fila_limpia(datos, ancho, alto, y, interior):
             if ini is None:
                 ini = y
         elif ini is not None:
@@ -147,11 +165,11 @@ def pie_ya_limpio(pie, tramos):
     return any(b >= pie - 2 and b - a >= HUECO_MIN for a, b in tramos)
 
 
-def analizar():
+def analizar(interior=False, pie_fijo=None):
     ancho, alto, datos = pixeles()
-    pie = pie_util(datos, ancho, alto)
+    pie = pie_fijo or pie_util(datos, ancho, alto)
     # Se descartan los huecos de la parte de arriba (barra de estado y encabezado): solo importa el borde de abajo.
-    return pie, [t for t in tramos_limpios(datos, ancho, alto, pie) if t[0] >= pie * 0.3]
+    return pie, [t for t in tramos_limpios(datos, ancho, alto, pie, interior=interior) if t[0] >= pie * 0.3]
 
 
 def deslizar(dy):
@@ -165,7 +183,7 @@ def deslizar(dy):
     time.sleep(1.5)
 
 
-def alinear_pie(que, intentos=10, tope=None):
+def alinear_pie(que, intentos=10, tope=None, interior=False, pie_fijo=None):
     """Sube el scroll lo mínimo para que el borde de abajo caiga en un hueco entre tarjetas. Se sube de a trozos grandes (se
     ven los huecos que hay más abajo) y se baja lo justo hasta el hueco más alto que aún se puede traer al borde sin pasar del
     principio de la pantalla: así el scroll total es el menor posible. Si no se logra, se vuelve al principio y se acepta el
@@ -173,11 +191,12 @@ def alinear_pie(que, intentos=10, tope=None):
 
     `tope` (R8): lo más que puede subir el contenido en total, en px. Sirve para que lo que se ve primero (el héroe del evento, el
     nombre del perfil) no se salga de la captura: los pasos se achican (≈ 60 px) y nunca pasan del tope. Con tope, si no se logra,
-    se vuelve al principio."""
+    se vuelve al principio. `interior`: también vale un corte entre dos filas de una misma tarjeta. `pie_fijo`: borde de abajo de la
+    lista cuando no es el de la pantalla (la conversación termina donde empieza el campo de escribir)."""
     subido = 0  # cuánto subió el contenido desde el principio (se pide y se mueve lo mismo, ±3 px)
     anterior, subio = None, False
     for i in range(intentos):
-        pie, tramos = analizar()
+        pie, tramos = analizar(interior, pie_fijo)
         print(f'[{que}] ajuste {i}: subido {subido}, pie {pie}, huecos {tramos[-5:]}', flush=True)
         if pie_ya_limpio(pie, tramos):
             return True
@@ -269,13 +288,16 @@ def al_inicio(maximo=14):
         anterior = d
 
 
-def captura_ajustada(nombre, alinear=True, tope=None):
+def captura_ajustada(nombre, alinear=True, tope=None, interior=False, pie_fijo=None):
     """Una captura real, sin contenido partido abajo cuando se puede: antes de tomarla se alinea el scroll (`alinear_pie`). Si no
     hay posición que lo logre, queda el corte natural y se anota en el log. Con `alinear=False` (final de lista) solo se mide."""
     limpio = True
     try:
         if alinear:
-            limpio = alinear_pie(nombre, tope=tope)
+            limpio = alinear_pie(nombre, tope=tope, pie_fijo=pie_fijo)
+            if not limpio and interior:
+                print(f'[{nombre}] sin hueco entre tarjetas: se busca un corte entre dos filas de una tarjeta', flush=True)
+                limpio = alinear_pie(nombre, tope=tope, interior=True, pie_fijo=pie_fijo)
         else:
             pie, tramos = analizar()
             limpio = pie_ya_limpio(pie, tramos)
@@ -474,12 +496,13 @@ try:
     # R8 (defecto 2): con «Todos» salen también las ya leídas, con su grupo «Ayer» (la mención de ayer 14:08, del fixture de iOS).
     tocar(lambda n: n.get('text', '') == 'Todos' and n.get('clickable', '') == 'true' or n.get('text', '').startswith('Todos'), 'filtro «Todos»', intentos=6)
     time.sleep(4)
-    captura_ajustada('15b-avisos-todos', alinear=False)
+    # Se sube a lo más 500 px para que el borde de abajo no atraviese la mención de ayer; el grupo «Ayer» sigue a la vista.
+    captura_ajustada('15b-avisos-todos', tope=500, interior=True)
 except SystemExit as e:
     print(e, flush=True)
 # Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación
 # del evento (con la OC citada) y el perfil de otra persona. Así no dependen de tocar botones que cambian de lugar.
-def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None):
+def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None, interior=False):
     """`pie`: scroll alineado a un hueco entre tarjetas; `tope`: igual pero sin subir más de `tope` px (lo que se ve primero, como
     el héroe del evento, no se esconde por alinear); `natural`: arriba del todo, solo se mide; `cabecera`: la conversación, sin la
     primera fila a medias."""
@@ -495,19 +518,23 @@ def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None):
         alinear_cabecera(nombre)
         captura(nombre)
     else:
-        captura_ajustada(nombre, alinear=(modo in ('pie', 'tope')), tope=tope if modo == 'tope' else None)
+        captura_ajustada(nombre, alinear=(modo in ('pie', 'tope')), tope=tope if modo == 'tope' else None, interior=interior)
 
 
 # R8 (defecto 5): el evento sube lo mínimo (hasta 300 px, el héroe y «Lo siguiente» siguen a la vista) para que la última fila no
-# quede atravesada por la barra de gestos; si no hay posición que lo logre, queda arriba del todo con el corte natural.
-abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', 'Resumen', modo='tope', tope=300)
+# quede atravesada por la barra de gestos. Entre tarjetas no hay hueco en ese tramo (los formatos son una sola tarjeta larga): se
+# busca un corte entre dos filas de esa tarjeta (`interior`); si tampoco hay, queda arriba del todo con el corte natural.
+abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', 'Resumen', modo='tope', tope=300, interior=True)
 al_final()
 captura_ajustada('17-evento-baja', alinear=False)
 # La conversación abre en lo más reciente. R8 (defecto 12): arriba flota la píldora del día de lo que se ve («Ayer») y, en una
 # segunda captura, se sube hasta el principio para ver el separador «Ayer» de verdad con los primeros mensajes de ayer.
 abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion', 'Escribe un mensaje', modo='natural')
 al_inicio()
-captura('18b-conversacion-ayer')
+# La lista de la conversación termina donde empieza el campo de escribir (≈ 84 px arriba del centro de su texto): se baja a lo
+# más 300 px para que el último mensaje que se ve no quede cortado por el campo; «Ayer» y los primeros mensajes siguen a la vista.
+campo = buscar(por_texto('Escribe un mensaje'))
+captura_ajustada('18b-conversacion-ayer', tope=300, pie_fijo=(campo[1] - 84) if campo else None)
 abrir_demo('arta_demo_path', '/perfil/c56ea4d06e6e4b57237532cd4', '19-perfil', 'Lo que le toca', modo='natural')
 # R8 (defecto 3): al desplazar el perfil, la franja de la barra de estado tapa lo que sube; el nombre debe verse debajo de ella.
 # Se baja hasta donde el nombre queda completo bajo la franja (≈ 110 px de la parte alta) y de ahí, hasta 60 px menos, se busca
@@ -526,8 +553,8 @@ else:
     print('AVISO: no se encontró el nombre del perfil; 20-perfil-baja se toma al final', flush=True)
     al_final()
     captura_ajustada('20-perfil-baja', alinear=False)
-al_final()
-captura_ajustada('20b-perfil-final', alinear=False)
+# (R8) Sin «20b-perfil-final»: al final del scroll el nombre queda cortado bajo la franja de la barra de estado y el contacto ya se ve
+# completo en 20-perfil-baja.
 if CORTES:
     print('AVISO capturas con contenido cortado abajo:', ', '.join(CORTES), flush=True)
 print('listo', SALIDA, flush=True)

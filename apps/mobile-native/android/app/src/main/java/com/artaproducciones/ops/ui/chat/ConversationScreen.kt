@@ -771,8 +771,15 @@ fun ConversationScreen(
                 val rowIsDay = remember(rows) { rows.map { it is ListRow.Day } }
                 val floatingDay by remember(rows) {
                     derivedStateOf {
-                        hiddenDaySeparator(rowIsDay, listState.layoutInfo.visibleItemsInfo.mapNotNull { rowIndexByKey[it.key] })
-                            ?.let { (rows[it] as ListRow.Day).label }
+                        val info = listState.layoutInfo
+                        val seen = info.visibleItemsInfo.mapNotNull { item ->
+                            val idx = rowIndexByKey[item.key] ?: return@mapNotNull null
+                            // Un separador cortado por un borde (de él solo asoma el aire, la píldora no se ve) no cuenta como visible:
+                            // la píldora flotante lo repite. Las posiciones y el viewport comparten ejes aunque la lista vaya al revés.
+                            val whole = item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
+                            if (rowIsDay[idx] && !whole) null else idx
+                        }
+                        hiddenDaySeparator(rowIsDay, seen)?.let { (rows[it] as ListRow.Day).label }
                     }
                 }
                 if (messages.isNotEmpty()) floatingDay?.let { label ->
