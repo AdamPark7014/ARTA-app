@@ -541,7 +541,8 @@ struct ArtaBottomScrim: View {
                 LinearGradient(
                     stops: [
                         .init(color: ArtaColor.bg.opacity(0), location: 0),
-                        .init(color: ArtaColor.bg.opacity(0.78), location: 0.55),
+                        // Más corto y más opaco: el texto ya no se lee «fantasma» sobre la barra (revisión 05-12-2026).
+                        .init(color: ArtaColor.bg.opacity(0.94), location: 0.4),
                         .init(color: ArtaColor.bg, location: 1),
                     ],
                     startPoint: .top,
