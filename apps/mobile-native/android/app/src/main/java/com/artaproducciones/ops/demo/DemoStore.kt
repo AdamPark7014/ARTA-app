@@ -138,18 +138,18 @@ internal object DemoNotices {
             row("task.rejected", "Demo R. pide corregir: Reservar hospedaje para el trío", "Noche de Boleros", hospedaje, 12, listOf(recipient(mateo))),
             row(
                 "task.mention",
-                "Demo R. te mencionó en: Reservar hospedaje para el trío",
+                "Mencionaste a Mateo R., Lucía M. y 1 más en: Reservar hospedaje para el trío",
                 "«Pidan factura a nombre de Arta».",
                 hospedaje,
                 190,
                 listOf(recipient(mateo, seen = 5), recipient(lucia, read = 95), recipient(valeria)),
             ),
-            row("task.assigned", "Demo R. te asignó: Reservar hospedaje para el trío", "Noche de Boleros", hospedaje, 1560, listOf(recipient(mateo, seen = 1500, read = 1490))),
+            row("task.assigned", "Asignaste a Mateo R.: Reservar hospedaje para el trío", "Noche de Boleros", hospedaje, 1560, listOf(recipient(mateo, seen = 1500, read = 1490))),
         )
         val auditorio = listOf(
             row(
                 "task.mention",
-                "Demo R. te mencionó en: Cerrar la lista de medios para la rueda de prensa",
+                "Mencionaste a Lucía M. y Valeria O. en: Cerrar la lista de medios para la rueda de prensa",
                 "«Falta confirmar la radio».",
                 medios,
                 40,
@@ -157,7 +157,7 @@ internal object DemoNotices {
             ),
             row(
                 "task.assigned",
-                "Demo R. te asignó: Cerrar la lista de medios para la rueda de prensa",
+                "Asignaste a Mateo R. y Lucía M.: Cerrar la lista de medios para la rueda de prensa",
                 "Eco de Volcanes · Gira 2026",
                 medios,
                 310,

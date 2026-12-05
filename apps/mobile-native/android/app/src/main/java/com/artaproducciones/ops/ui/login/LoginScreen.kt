@@ -145,6 +145,15 @@ fun LoginScreen() {
 
     fun submit() {
         if (busy) return
+        // El botón siempre se ve activo (revisión 05-12: gris parecía muerto); aquí se dice qué falta.
+        if (challengeId == null && (email.isBlank() || password.length < 4)) {
+            error = if (email.isBlank()) "Escribe tu correo." else "Escribe tu contraseña."
+            return
+        }
+        if (challengeId != null && code.length < 6) {
+            error = "Escribe el código de 6 dígitos."
+            return
+        }
         error = null
         busy = true
         val challenge = challengeId
@@ -162,7 +171,9 @@ fun LoginScreen() {
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = screen)
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                // Arriba y abajo con poco aire: en un teléfono de 6.1" el pie legal tiene que caber sin desplazar
+                // (revisión 05-12: «Aviso de privacidad» salía cortado contra la barra de gestos).
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -251,7 +262,7 @@ fun LoginScreen() {
 
                     Button(
                         onClick = { submit() },
-                        enabled = !busy && ready,
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         BusyLabel(busy, if (challengeId == null) "Entrar" else "Verificar")
@@ -299,7 +310,7 @@ fun LoginScreen() {
             // Play pide que el aviso de privacidad se pueda leer antes de entrar: discreto pero
             // claramente un enlace (subrayado fino).
             Row(
-                Modifier.padding(top = 24.dp),
+                Modifier.padding(top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {

@@ -97,8 +97,8 @@ const TASK_TO_DELIVER = new Set([
 const ACTION_VERB: Record<string, string> = {
   'po.authorized': 'Pagar',
   'po.to_pay': 'Pagar',
-  'advance.requested': 'Resolver',
-  'advance.approved': 'Resolver',
+  'advance.requested': 'Revisar',
+  'advance.approved': 'Pagar',
   'checklist.assigned': 'Llenar',
   'checklist.signature_needed': 'Firmar',
 };

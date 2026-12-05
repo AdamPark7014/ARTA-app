@@ -57,7 +57,8 @@ import java.util.Locale
  * tinta «Lo siguiente» y «Datos del evento» con la etiqueta arriba del dato.
  */
 
-private val EvInk = Color(0xFF1D1D1F)
+// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
+private val EvInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
 private val EvInkMuted = Color(0xFFB7B7BC)
 private val EvInkLine = Color(0x29FFFFFF)
 private val MX = ZoneId.of("America/Mexico_City")

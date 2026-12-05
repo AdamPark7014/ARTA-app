@@ -653,3 +653,9 @@ fun EntitySwitchBanner(message: String, modifier: Modifier = Modifier) {
         Text(message, color = t.onAccent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
+
+
+/** Fondo de los mosaicos de tinta: casi negro en claro; en oscuro un gris elevado para que no se confunda con el fondo. */
+@Composable
+fun artaInk(): Color =
+    if (ArtaColors.Bg.red + ArtaColors.Bg.green + ArtaColors.Bg.blue < 1.5f) Color(0xFF2C2C2E) else Color(0xFF1D1D1F)

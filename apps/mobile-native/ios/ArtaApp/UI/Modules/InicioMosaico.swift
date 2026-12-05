@@ -6,7 +6,8 @@ import SwiftUI
 
 /// Tinta del mosaico principal y azul del sistema: los mismos valores que la web.
 enum HomeInk {
-    static let ink = Color(hex: 0x1F1F22)
+    /// En oscuro (Auditorio) sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
+    static var ink: Color { ArtaTheme.isLight ? Color(hex: 0x1D1D1F) : Color(hex: 0x2C2C2E) }
     static let muted = Color(hex: 0xFFFFFF, opacity: 0.7)
     static let track = Color(hex: 0xFFFFFF, opacity: 0.2)
     static let blue = Color(hex: 0x006AD6)

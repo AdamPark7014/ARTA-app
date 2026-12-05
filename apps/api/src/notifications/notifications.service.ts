@@ -14,7 +14,7 @@ import {
   type PushTarget,
   type PushTargetKind,
 } from './notification-push-meta';
-import { seenReceiptNotice } from './notification-text';
+import { seenReceiptNotice, senderTitle } from './notification-text';
 import {
   canAccessEventOps,
   hasPermission,
@@ -399,7 +399,9 @@ export class NotificationsService {
       group.recipients.push({ id: row.user.id, fullName: row.user.fullName, seenAt: row.seenAt, readAt: row.readAt });
       groups.set(key, group);
     }
-    return [...groups.values()].slice(0, Math.min(Math.max(opts.take ?? 60, 1), 100));
+    return [...groups.values()]
+      .slice(0, Math.min(Math.max(opts.take ?? 60, 1), 100))
+      .map((g) => ({ ...g, title: senderTitle(g.title, g.recipients) }));
   }
 
   async unreadCount(userId: string) {

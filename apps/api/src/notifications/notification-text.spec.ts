@@ -20,6 +20,7 @@ import {
   ticketingMilestoneNotice,
   TITLE_MAX,
   whenLabel,
+  senderTitle,
 } from './notification-text';
 
 /** Viernes 23-oct-2026, 12:00 en Puebla (18:00 UTC). */
@@ -276,5 +277,25 @@ describe('notification-text · formatos y campañas', () => {
     });
     expect(n.title).toBe('Ana R. mandó a revisión la campaña de convenios');
     expect(n.body).toBe('Noche de Boleros · el evento es el vie 30 oct. Autorízala o regrésala a borrador.');
+  });
+});
+
+describe('senderTitle (Enviados desde quien mandó)', () => {
+  it('voltea «te mencionó» a «Mencionaste a …»', () => {
+    expect(senderTitle('Demo R. te mencionó en general', [{ fullName: 'Mateo Ríos' }, { fullName: 'Valeria Ortega' }])).toBe(
+      'Mencionaste a Mateo R. y Valeria O. en general',
+    );
+  });
+  it('asignaciones y más de dos personas', () => {
+    expect(
+      senderTitle('Demo R. te asignó: Cerrar la lista de medios', [
+        { fullName: 'Ana Uno' },
+        { fullName: 'Bea Dos' },
+        { fullName: 'Ciro Tres' },
+      ]),
+    ).toBe('Asignaste a Ana U., Bea D. y 1 más: Cerrar la lista de medios');
+  });
+  it('deja igual lo que no reconoce', () => {
+    expect(senderTitle('Nueva orden por autorizar', [{ fullName: 'Ana Uno' }])).toBe('Nueva orden por autorizar');
   });
 });

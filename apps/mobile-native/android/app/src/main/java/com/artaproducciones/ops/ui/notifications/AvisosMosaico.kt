@@ -48,7 +48,8 @@ import java.util.Locale
  * abajo el historial por día en un mosaico blanco. Mismos tamaños (16/15/13) y palabras que la web.
  */
 
-private val NoticeInk = Color(0xFF1D1D1F)
+// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
+private val NoticeInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
 private val NoticeInkMuted = Color(0xFFB7B7BC)
 private val NoticeInkLine = Color(0x29FFFFFF)
 private val NoticeBlue = Color(0xFF006AD6)
@@ -64,8 +65,8 @@ private val TASK_TO_DELIVER = setOf(
 private val ACTION_VERB = mapOf(
     "po.authorized" to "Pagar",
     "po.to_pay" to "Pagar",
-    "advance.requested" to "Resolver",
-    "advance.approved" to "Resolver",
+    "advance.requested" to "Revisar",
+    "advance.approved" to "Pagar",
     "checklist.assigned" to "Llenar",
     "checklist.signature_needed" to "Firmar",
 )
@@ -269,11 +270,16 @@ internal fun NoticeWebRow(
                     }
                 }
                 if (unread) {
+                    // Con texto (revisión 05-12-2026): la palomita sola no decía si aprobaba o marcaba leído.
                     Box(
-                        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Marcar como leído", onClick = onMarkRead),
+                        Modifier
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "Marcar como leído", onClick = onMarkRead)
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.Check, contentDescription = "Marcar como leído", tint = if (onInk) NoticeInkMuted else ArtaColors.Muted, modifier = Modifier.size(18.dp))
+                        Text("Leído", color = if (onInk) NoticeInkMuted else ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium))
                     }
                 }
             }

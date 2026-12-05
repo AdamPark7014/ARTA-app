@@ -5,7 +5,8 @@ import SwiftUI
 // evento. Mismas palabras, tamaños (15/20/16/13) y colores que la web.
 
 enum EventsInk {
-    static let ink = Color(hex: 0x1D1D1F)
+    /// En oscuro (Auditorio) sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
+    static var ink: Color { ArtaTheme.isLight ? Color(hex: 0x1D1D1F) : Color(hex: 0x2C2C2E) }
     static let muted = Color(hex: 0xB7B7BC)
     static let track = Color(hex: 0xFFFFFF, opacity: 0.16)
     static let secondary = Color(hex: 0x515154)

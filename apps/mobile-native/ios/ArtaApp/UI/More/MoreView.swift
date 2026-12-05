@@ -546,25 +546,48 @@ enum ModuleTint {
     static let gray = Color(hex: 0x8E8E93)
     static let graphite = Color(hex: 0x636366)
 
+    /// Un tono propio por módulo y hondo para que el ícono blanco pase 3:1 (revisión del 05-12-2026); igual que Android.
     static func color(for path: String) -> Color {
-        if path.hasPrefix("/events/new") { return purple }
-        if path.contains("scope=past") { return gray }
-        if path.hasPrefix("/studio/practicantes") { return teal }
+        if path.hasPrefix("/events/new") { return Color(hex: 0x5E35B1) }
+        if path.contains("scope=past") { return Color(hex: 0x4E6A85) }
+        if path.hasPrefix("/studio/practicantes") { return Color(hex: 0x00796B) }
         let key = path.dropFirst().split(separator: "/").first.map { String($0.split(separator: "?").first ?? "") } ?? ""
         switch key {
-        case "dashboard", "site", "users", "folders": return blue
-        case "finanzas", "finance", "advances": return green
-        case "chat": return mint
-        case "ubicacion", "vendor": return teal
-        case "events", "webhooks", "arts": return purple
-        case "calendar", "security", "pendones", "notifications": return red
-        case "tasks", "digests", "checklists", "catering", "risk": return orange
-        case "purchase-orders", "organizations": return brown
-        case "campaigns", "press", "testigos": return pink
-        case "ticketing", "hospitality": return indigo
-        case "studio", "transport": return cyan
-        case "audit": return graphite
-        default: return gray
+        case "dashboard": return Color(hex: 0x0A64D8)
+        case "finanzas": return Color(hex: 0x1E8E3E)
+        case "finance": return Color(hex: 0x1E8E3E)
+        case "advances": return Color(hex: 0x2E7D32)
+        case "tasks": return Color(hex: 0xC2510A)
+        case "checklists": return Color(hex: 0xC2510A)
+        case "digests": return Color(hex: 0xC2510A)
+        case "risk": return Color(hex: 0xBF360C)
+        case "calendar": return Color(hex: 0xD93025)
+        case "chat": return Color(hex: 0x00897B)
+        case "ubicacion": return Color(hex: 0x00838F)
+        case "vendor": return Color(hex: 0x00838F)
+        case "events": return Color(hex: 0x8E24AA)
+        case "webhooks": return Color(hex: 0x6A1B9A)
+        case "arts": return Color(hex: 0x8E24AA)
+        case "purchase-orders": return Color(hex: 0xA86A00)
+        case "organizations": return Color(hex: 0x8D6E00)
+        case "campaigns": return Color(hex: 0xD81B60)
+        case "press": return Color(hex: 0xC2185B)
+        case "testigos": return Color(hex: 0xAD1457)
+        case "ticketing": return Color(hex: 0x3949AB)
+        case "hospitality": return Color(hex: 0x303F9F)
+        case "studio": return Color(hex: 0x0277BD)
+        case "transport": return Color(hex: 0x01579B)
+        case "site": return Color(hex: 0x1565C0)
+        case "users": return Color(hex: 0x5C4DB1)
+        case "folders": return Color(hex: 0x7A7A00)
+        case "security": return Color(hex: 0xB0003A)
+        case "pendones": return Color(hex: 0xC62828)
+        case "notifications": return Color(hex: 0xC62828)
+        case "catering": return Color(hex: 0xD84315)
+        case "audit": return Color(hex: 0x455A64)
+        case "settings": return Color(hex: 0x546E7A)
+        case "maintenance": return Color(hex: 0x546E7A)
+        default: return Color(hex: 0x546E7A)
         }
     }
 }

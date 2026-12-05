@@ -245,9 +245,7 @@ fun TasksScreen(nav: ModuleNav) {
                             if (perms?.canCreateTasks != false) {
                                 item(key = "quick") { TaskQuickAdd { creating = true } }
                             }
-                            if (!rows.isNullOrEmpty()) {
-                                item(key = "ink") { TasksInk(rows.orEmpty(), view == TaskView.REQUESTED, today) }
-                            }
+                            // Sin el mosaico «Para hoy / N»: repetía la cabecera del grupo y los filtros (revisión 05-12-2026).
                             // El mosaico blanco de controles de la web: segmentado, búsqueda y filtros con su cuenta.
                             item(key = "controls") {
                                 TaskControlsCard(

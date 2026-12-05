@@ -768,25 +768,51 @@ private val SysBrown = Color(0xFFA2845E)
 private val SysGray = Color(0xFF8E8E93)
 private val SysGraphite = Color(0xFF636366)
 
-/** Color del módulo por su ruta (`$mods` de `_color.scss`). */
-private fun moduleColor(path: String): Color {
-    if (path.startsWith("/events/new")) return SysPurple
-    if (path.contains("scope=past")) return SysGray
-    if (path.startsWith("/studio/practicantes")) return SysTeal
+/**
+ * Color del módulo por su ruta. Revisión rigurosa del 05-12-2026: cada módulo con un tono propio (antes Calendario =
+ * Seguridad, Sitio = Carpetas = Inicio, Órdenes «lodo», Pasados gris) y lo bastante hondo para que el ícono blanco pase
+ * 3:1. El mismo mapa en iOS (`ModuleTint`).
+ */
+internal fun moduleColor(path: String): Color {
+    if (path.startsWith("/events/new")) return Color(0xFF5E35B1)
+    if (path.contains("scope=past")) return Color(0xFF4E6A85)
+    if (path.startsWith("/studio/practicantes")) return Color(0xFF00796B)
     return when (path.removePrefix("/").substringBefore('/').substringBefore('?')) {
-        "dashboard", "site", "users", "folders" -> SysBlue
-        "finanzas", "finance", "advances" -> SysGreen
-        "chat" -> SysMint
-        "ubicacion", "vendor" -> SysTeal
-        "events", "webhooks", "arts" -> SysPurple
-        "calendar", "security", "pendones", "notifications" -> SysRed
-        "tasks", "digests", "checklists", "catering", "risk" -> SysOrange
-        "purchase-orders", "organizations" -> SysBrown
-        "campaigns", "press", "testigos" -> SysPink
-        "ticketing", "hospitality" -> SysIndigo
-        "studio", "transport" -> SysCyan
-        "audit" -> SysGraphite
-        else -> SysGray
+        "dashboard" -> Color(0xFF0A64D8)
+        "finanzas" -> Color(0xFF1E8E3E)
+        "finance" -> Color(0xFF1E8E3E)
+        "advances" -> Color(0xFF2E7D32)
+        "tasks" -> Color(0xFFC2510A)
+        "checklists" -> Color(0xFFC2510A)
+        "digests" -> Color(0xFFC2510A)
+        "risk" -> Color(0xFFBF360C)
+        "calendar" -> Color(0xFFD93025)
+        "chat" -> Color(0xFF00897B)
+        "ubicacion" -> Color(0xFF00838F)
+        "vendor" -> Color(0xFF00838F)
+        "events" -> Color(0xFF8E24AA)
+        "webhooks" -> Color(0xFF6A1B9A)
+        "arts" -> Color(0xFF8E24AA)
+        "purchase-orders" -> Color(0xFFA86A00)
+        "organizations" -> Color(0xFF8D6E00)
+        "campaigns" -> Color(0xFFD81B60)
+        "press" -> Color(0xFFC2185B)
+        "testigos" -> Color(0xFFAD1457)
+        "ticketing" -> Color(0xFF3949AB)
+        "hospitality" -> Color(0xFF303F9F)
+        "studio" -> Color(0xFF0277BD)
+        "transport" -> Color(0xFF01579B)
+        "site" -> Color(0xFF1565C0)
+        "users" -> Color(0xFF5C4DB1)
+        "folders" -> Color(0xFF7A7A00)
+        "security" -> Color(0xFFB0003A)
+        "pendones" -> Color(0xFFC62828)
+        "notifications" -> Color(0xFFC62828)
+        "catering" -> Color(0xFFD84315)
+        "audit" -> Color(0xFF455A64)
+        "settings" -> Color(0xFF546E7A)
+        "maintenance" -> Color(0xFF546E7A)
+        else -> Color(0xFF546E7A)
     }
 }
 

@@ -123,9 +123,7 @@ struct TasksView: View {
                     if profile?.canCreateTasks != false {
                         quickAdd
                     }
-                    if !tasks.isEmpty {
-                        inkTile
-                    }
+                    // Sin el mosaico «Para hoy / N»: repetía la cabecera del grupo y los filtros (revisión 05-12-2026).
                     header
                     ForEach(groups, id: \.bucket) { group in
                         CardSection(title: group.bucket.title, count: group.tasks.count, alert: group.bucket == .overdue,

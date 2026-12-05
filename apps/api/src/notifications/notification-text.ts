@@ -769,3 +769,31 @@ export function campaignNotice(
       return notice(`${actor} regresó ${what} a borrador`, line, 'Corrígela y vuelve a mandarla a revisión.');
   }
 }
+
+const SENDER_VERBS: Record<string, string> = {
+  'mencionó': 'Mencionaste a',
+  'asignó': 'Asignaste a',
+  'pasó': 'Le pasaste a',
+  'pidió': 'Le pediste a',
+  'envió': 'Le enviaste a',
+  'compartió': 'Compartiste con',
+};
+
+/**
+ * «Enviados» desde los ojos de quien mandó (revisión 05-12-2026: decía «Demo R. te mencionó…» cuando el mensaje era
+ * mío). «Ana R. te mencionó en general» → «Mencionaste a Luis y Mateo en general». Si no reconoce la frase la deja igual.
+ */
+export function senderTitle(title: string, recipients: Array<{ fullName: string }>): string {
+  const m = /^.+? te (mencionó|asignó|pasó|pidió|envió|compartió)(?=[\s:,.]|$)(.*)$/s.exec(title);
+  if (!m) return title;
+  const names = recipients.map((r) => shortName(r.fullName) || r.fullName).filter(Boolean);
+  const who =
+    names.length === 0
+      ? 'tu equipo'
+      : names.length === 1
+        ? names[0]
+        : names.length === 2
+          ? `${names[0]} y ${names[1]}`
+          : `${names[0]}, ${names[1]} y ${names.length - 2} más`;
+  return `${SENDER_VERBS[m[1]]} ${who}${m[2]}`;
+}

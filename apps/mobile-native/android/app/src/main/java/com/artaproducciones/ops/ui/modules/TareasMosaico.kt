@@ -52,7 +52,8 @@ import java.time.temporal.ChronoUnit
  * círculo, título, «vence hoy · evento · estado» y la cara de quien la tiene.
  */
 
-private val TaskInk = Color(0xFF1D1D1F)
+// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
+private val TaskInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
 private val TaskInkMuted = Color(0xFFB7B7BC)
 private val TaskLateOnInk = Color(0xFFFF6961)
 private val TaskLate = Color(0xFFC4170C)

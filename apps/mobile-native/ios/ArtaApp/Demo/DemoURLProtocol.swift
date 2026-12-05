@@ -285,7 +285,7 @@ private enum DemoNotices {
             "id": "demo-notice-seen",
             "type": "notice.seen",
             "title": "Lucía M. ya vio 2 de tus avisos",
-            "body": "Demo R. te mencionó en Trío Luna de Plata · Noche de Boleros · Demo R. te mencionó en: Enviar el plano de escenario al recinto",
+            "body": "Mencionaste a Lucía M., Mateo R. y 1 más en Trío Luna de Plata · Noche de Boleros · Mencionaste a Lucía M. y Mateo R. en: Enviar el plano de escenario al recinto",
             "linkUrl": "/notifications?tab=enviados",
             "entity": "ARTA",
             "createdAt": minutesAgo(12),
@@ -298,7 +298,7 @@ private enum DemoNotices {
     private static func sentRows(entity: String) -> [[String: Any]] {
         // El canal «general» no es de ninguna entidad: sale en las dos.
         var rows = [
-            sentRow("chat.mention", "Demo R. te mencionó en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 8, [
+            sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 8, [
                 person(mateo), person(valeria),
             ]),
         ]
@@ -313,21 +313,21 @@ private enum DemoNotices {
                 ),
                 sentRow(
                     "chat.mention",
-                    "Demo R. te mencionó en Trío Luna de Plata · Noche de Boleros",
+                    "Mencionaste a Lucía M., Mateo R. y 1 más en Trío Luna de Plata · Noche de Boleros",
                     "/chat?channel=c65090e75d0dc02ce58fd8254",
                     minutes: 55,
                     [person(lucia, seen: 12), person(mateo, read: 40), person(valeria)]
                 ),
                 sentRow(
                     "task.mention",
-                    "Demo R. te mencionó en: Enviar el plano de escenario al recinto",
+                    "Mencionaste a Lucía M. y Mateo R. en: Enviar el plano de escenario al recinto",
                     "/events/cbf9b2784b0797342c1629b09?tab=tasks&task=c3b2a1069f3d808b124c49e08",
                     minutes: 180,
                     [person(lucia, seen: 12), person(mateo, seen: 130)]
                 ),
                 sentRow(
                     "task.assigned",
-                    "Demo R. te asignó: Reservar hospedaje para el trío",
+                    "Asignaste a Mateo R.: Reservar hospedaje para el trío",
                     "/events/cbf9b2784b0797342c1629b09?tab=tasks&task=c40c99ec13d86f7ea7b453962",
                     minutes: 2880,
                     [person(mateo, seen: 2860)]
@@ -337,7 +337,7 @@ private enum DemoNotices {
         if entity.isEmpty || entity == "EXPLANADA" {
             rows.append(sentRow(
                 "task.assigned",
-                "Demo R. te asignó: Cerrar la lista de medios para la rueda de prensa",
+                "Asignaste a Mateo R.: Cerrar la lista de medios para la rueda de prensa",
                 "/events/c159b2f535555db3effcb05ba?tab=tasks&task=ced2acc3fbe422e89ea322ed0",
                 minutes: 4320,
                 [person(mateo, seen: 4300)]

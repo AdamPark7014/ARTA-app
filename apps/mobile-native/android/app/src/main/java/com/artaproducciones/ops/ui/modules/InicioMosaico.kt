@@ -48,7 +48,8 @@ import kotlin.math.roundToInt
  */
 
 /** Tinta del mosaico principal y azul del sistema: los mismos valores que la web. */
-private val HeroInk = Color(0xFF1F1F22)
+// En oscuro (Auditorio) la tinta sube a #2C2C2E: igual al fondo se perdía (revisión 05-12-2026).
+private val HeroInk: Color @androidx.compose.runtime.Composable get() = com.artaproducciones.ops.ui.theme.artaInk()
 private val HeroMuted = Color(0xB3FFFFFF)
 private val HeroTrack = Color(0x33FFFFFF)
 private val SystemBlue = Color(0xFF006AD6)

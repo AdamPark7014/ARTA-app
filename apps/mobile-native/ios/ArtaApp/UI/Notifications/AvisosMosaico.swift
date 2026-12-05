@@ -16,8 +16,8 @@ enum NoticeWeb {
     private static let actionVerb: [String: String] = [
         "po.authorized": "Pagar",
         "po.to_pay": "Pagar",
-        "advance.requested": "Resolver",
-        "advance.approved": "Resolver",
+        "advance.requested": "Revisar",
+        "advance.approved": "Pagar",
         "checklist.assigned": "Llenar",
         "checklist.signature_needed": "Firmar",
     ]
@@ -187,12 +187,14 @@ struct NoticeWebRow: View {
                         .buttonStyle(ArtaPressStyle(scale: 0.97))
                     }
                     if !item.isRead {
+                        // Con texto (revisión 05-12-2026): la palomita sola no decía si aprobaba o marcaba leído.
                         Button(action: onMarkRead) {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 14, weight: .semibold))
+                            Text("Leído")
+                                .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(soft)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Circle())
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Marcar como leído")
