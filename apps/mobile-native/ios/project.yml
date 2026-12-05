@@ -19,7 +19,7 @@ settings:
     SWIFT_VERSION: "5.9"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     # La versión real la inyecta el flujo de publicación por línea de órdenes.
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.0.6"
     CURRENT_PROJECT_VERSION: "1"
     # API contra el que habla la app (Info.plist `ArtaApiBaseURL`). Para probar
     # contra otro servidor: `xcodebuild ... ARTA_API_BASE_URL=https://otro/api`.

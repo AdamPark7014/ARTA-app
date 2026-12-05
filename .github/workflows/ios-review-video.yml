@@ -35,7 +35,7 @@ on:
     inputs:
       version:
         description: Versión que muestra la app en Más (la de la tienda)
-        default: "1.0.0"
+        default: "1.0.6"
       build:
         description: Número de compilación que muestra la app (el de TestFlight que se envía); vacío = el del proyecto
         default: ""
@@ -62,7 +62,7 @@ jobs:
       LOGS_DIR: ${{ github.workspace }}/build/logs
       STEPS_DIR: ${{ github.workspace }}/build/logs/pasos
       DERIVED: ${{ github.workspace }}/build/DerivedData
-      APP_VERSION: ${{ inputs.version || '1.0.0' }}
+      APP_VERSION: ${{ inputs.version || '1.0.6' }}
       APP_BUILD: ${{ inputs.build }}
 
     steps:
@@ -297,7 +297,7 @@ jobs:
           compilar() {
             local intento="$1"
             shift
-            # Versión y compilación como las de TestFlight: el video muestra «ARTA 1.0.0 (N)» en Más.
+            # Versión y compilación como las de TestFlight: el video muestra «ARTA 1.0.6 (N)» en Más.
             local version=("MARKETING_VERSION=$APP_VERSION")
             [ -z "${APP_BUILD:-}" ] || version+=("CURRENT_PROJECT_VERSION=$APP_BUILD")
             (
