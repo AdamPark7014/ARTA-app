@@ -36,8 +36,8 @@ struct DemoBanner: View {
         .padding(.horizontal, ArtaSpace.m)
         .background(ArtaControlShape().fill(ArtaColor.text.opacity(0.92)))
         .padding(.horizontal, ArtaSpace.l)
-        // Encima de la barra de pestañas (49 pt) y de su línea.
-        .padding(.bottom, 58)
+        // Encima de la barra de pestañas flotante (revisión 05-12-2026: 62 pt más su aire con el borde) y de su sombra.
+        .padding(.bottom, ArtaFloatingTabBar.reserved + 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("demo-banner")
     }

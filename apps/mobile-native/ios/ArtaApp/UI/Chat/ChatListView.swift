@@ -9,14 +9,27 @@ final class ChatListModel: ObservableObject {
     @Published var actionError: String?
     @Published var query = ""
     @Published var unreadOnly = false
+    /// Chip «Eventos»: solo las conversaciones de eventos.
+    @Published var eventsOnly = false
     @Published private(set) var results: [ChatMessage] = []
     @Published private(set) var searching = false
     @Published private(set) var searchError: String?
     @Published private(set) var dndUntil: Date?
+    /// Quién escribió el último mensaje de cada conversación («Mateo:», «Tú:»); el API de canales solo manda el texto.
+    @Published private(set) var lastSenders: [String: LastSender] = [:]
+
+    /// `name` vacío = sin prefijo (mensaje de sistema). `stamp` es el `lastMessageAt` al que corresponde.
+    struct LastSender: Equatable {
+        let name: String
+        let mine: Bool
+        let read: Bool
+        let stamp: String?
+    }
 
     private var bag = Set<AnyCancellable>()
     private let reloadSubject = PassthroughSubject<Void, Never>()
     private var searchTask: Task<Void, Never>?
+    private var senderTask: Task<Void, Never>?
 
     init() {
         // Ráfagas de actividad (varios mensajes seguidos) → una sola recarga.
@@ -43,8 +56,11 @@ final class ChatListModel: ObservableObject {
     // MARK: Secciones (tipo Slack)
 
     private var joined: [ChannelSummary] {
-        channels.filter { $0.joined && (!unreadOnly || $0.unread > 0) }
+        channels.filter { $0.joined && (!unreadOnly || $0.unread > 0) && (!eventsOnly || $0.isEvent) }
     }
+
+    /// Una sola lista como la maqueta (revisión 05-12-2026): directos, canales y eventos juntos, lo más reciente arriba.
+    var flat: [ChannelSummary] { joined.sorted(by: Self.byRecency) }
 
     private static func byName(_ a: ChannelSummary, _ b: ChannelSummary) -> Bool {
         a.displayName.localizedCaseInsensitiveCompare(b.displayName) == .orderedAscending
@@ -91,10 +107,46 @@ final class ChatListModel: ObservableObject {
         do {
             channels = try await ApiClient.shared.channels()
             error = nil
+            refreshSenders()
         } catch {
             if channels.isEmpty { self.error = error.userMessage }
         }
         loading = false
+    }
+
+    /// Quién escribió lo último en las conversaciones más recientes: se pide el último mensaje (y, si es mío, quién lo leyó)
+    /// solo cuando cambió el de esa conversación. Si algo falla, queda sin prefijo, como antes.
+    private func refreshSenders() {
+        let myId = Session.shared.currentUser?.id ?? ""
+        let targets = Array(
+            channels
+                .filter { $0.joined && $0.lastMessageAt != nil && lastSenders[$0.id]?.stamp != $0.lastMessageAt }
+                .sorted(by: Self.byRecency)
+                .prefix(12)
+        )
+        guard !targets.isEmpty else { return }
+        senderTask?.cancel()
+        senderTask = Task { [weak self] in
+            for channel in targets {
+                if Task.isCancelled { return }
+                guard let page = try? await ApiClient.shared.messages(channel.id, limit: 1), let last = page.messages.last else { continue }
+                let mine = !myId.isEmpty && last.author.id == myId
+                var name = ""
+                if !last.isSystem && !mine {
+                    name = last.author.fullName.split(separator: " ").first.map(String.init) ?? ""
+                }
+                var read = false
+                if mine, let detail = try? await ApiClient.shared.channel(channel.id) {
+                    let sentAt = parseDate(last.createdAt) ?? .distantFuture
+                    read = detail.allMembers.contains { member in
+                        guard member.id != myId, let seen = parseDate(member.lastReadAt) else { return false }
+                        return seen >= sentAt
+                    }
+                }
+                if Task.isCancelled { return }
+                self?.lastSenders[channel.id] = LastSender(name: name, mine: mine && !last.isSystem, read: read, stamp: channel.lastMessageAt)
+            }
+        }
     }
 
     func retry() {
@@ -160,32 +212,35 @@ final class ChatListModel: ObservableObject {
 struct ChatListView: View {
     @StateObject private var model = ChatListModel()
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.artaTabActive) private var tabActive
     @ObservedObject private var presence = PresenceStore.shared
     @State private var composing = false
     /// Borradores por canal (texto con tokens), releídos al volver a la lista.
     @State private var drafts: [String: String] = [:]
-    @AppStorage("chat.list.channelsOpen") private var channelsOpen = true
-    @AppStorage("chat.list.eventsOpen") private var eventsOpen = true
-    @AppStorage("chat.list.directOpen") private var directOpen = true
     @AppStorage("chat.list.exploreOpen") private var exploreOpen = false
 
+    private var module: ModuleStyle { ModuleTint.style(tab: .chats) }
+
+    // Revisión 05-12-2026 (maqueta aprobada): como WhatsApp. Encabezado propio con «…» (donde vive «No molestar») y «+»,
+    // buscador «Buscar chats y mensajes», chips Todos / No leídos / Eventos / Guardados y una sola lista por reciente.
     var body: some View {
-        List {
-            if model.trimmedQuery.isEmpty {
-                conversationSections
-            } else {
-                searchSections
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header
+                    .padding(.horizontal, ArtaLayout.gutter)
+                ArtaSearchField(prompt: "Buscar chats y mensajes", text: $model.query)
+                    .padding(.horizontal, ArtaLayout.gutter)
+                    .padding(.bottom, ArtaSpace.s)
+                chips
+                stateOrRows
             }
+            .padding(.bottom, ArtaSpace.l)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .refreshable { await model.load() }
         .artaTabBarScrim()
         .artaScreenBackground()
-        .overlay { overlay }
-        .searchable(text: $model.query, prompt: "Buscar")
-        .refreshable { await model.load() }
         .navigationTitle("Chat")
-        .toolbar { toolbar }
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $composing) {
             NewConversationSheet { channelId in
                 composing = false
@@ -197,7 +252,8 @@ struct ChatListView: View {
         } message: {
             Text(model.actionError ?? "")
         }
-        .task {
+        .task(id: tabActive) {
+            guard tabActive else { return }
             presence.refresh()
             ChatBlocks.shared.refresh()
             await model.load()
@@ -218,10 +274,9 @@ struct ChatListView: View {
 
     // MARK: Encabezado
 
-    /// Como la web en el teléfono: la luna de No molestar y el lápiz junto a «Buscar».
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+    /// «Chat» con la rayita del módulo, el menú «…» (la luna de «No molestar» ya no es un botón suelto) y el «+» relleno.
+    private var header: some View {
+        ArtaScreenHeader("Chat", module: module) {
             Menu {
                 Section("No molestar") {
                     if model.dndActive {
@@ -232,139 +287,143 @@ struct ChatListView: View {
                     Button("Hasta mañana a las 8:00") { model.setDnd(ChatListModel.tomorrowMorning()) }
                 }
             } label: {
-                Image(systemName: model.dndActive ? "moon.fill" : "moon")
-                    .foregroundStyle(model.dndActive ? ArtaColor.accent : ArtaColor.text)
-                    .frame(width: 44, height: 44)
+                ArtaRoundLabel(systemImage: model.dndActive ? "moon.fill" : "ellipsis")
             }
-            .accessibilityLabel("No molestar")
-            Button {
-                Haptics.tap()
+            .accessibilityLabel(model.dndActive ? "Más opciones, No molestar activado" : "Más opciones")
+            .accessibilityIdentifier("chat-more")
+            ArtaRoundButton(systemImage: "plus", label: "Nueva conversación", fill: module.fill, glyph: module.onFill, identifier: "chat-new") {
                 composing = true
-            } label: {
-                Image(systemName: "pencil")
-                    .foregroundStyle(ArtaColor.text)
-                    .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Nueva conversación")
         }
     }
 
-    /// «Guardados» en píldora blanca de 44, como la web.
-    private var savedPill: some View {
-        Button { router.chatPath.append(.saved) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "bookmark").font(.system(size: 15, weight: .medium))
-                Text("Guardados").font(.system(size: 16, weight: .semibold))
+    private var unreadChats: Int { model.channels.filter { $0.joined && $0.unread > 0 && !$0.isMuted }.count }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: ArtaSpace.s) {
+                ArtaChip(title: "Todos", isOn: !model.unreadOnly && !model.eventsOnly, module: module) {
+                    model.unreadOnly = false
+                    model.eventsOnly = false
+                }
+                .accessibilityIdentifier("chat-chip-all")
+                ArtaChip(title: "No leídos", isOn: model.unreadOnly, module: module, count: unreadChats > 0 ? "\(unreadChats)" : nil) {
+                    model.unreadOnly = true
+                    model.eventsOnly = false
+                }
+                .accessibilityIdentifier("chat-chip-unread")
+                ArtaChip(title: "Eventos", isOn: model.eventsOnly, module: module) {
+                    model.unreadOnly = false
+                    model.eventsOnly = true
+                }
+                .accessibilityIdentifier("chat-chip-events")
+                ArtaChip(title: "Guardados", isOn: false, module: module) {
+                    router.chatPath.append(.saved)
+                }
+                .accessibilityIdentifier("chat-chip-saved")
             }
-            .foregroundStyle(ArtaColor.text)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .background(ArtaColor.bgElev, in: Capsule())
-            .overlay(Capsule().stroke(ArtaColor.line, lineWidth: 1))
+            .padding(.horizontal, ArtaLayout.gutter)
         }
-        .buttonStyle(ArtaPressStyle(scale: 0.98))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 4, leading: ArtaLayout.gutter, bottom: 4, trailing: ArtaLayout.gutter))
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .artaHorizontalEdgeFade(ArtaLayout.gutter)
+        .padding(.bottom, ArtaSpace.xs)
     }
 
     // MARK: Lista
 
     @ViewBuilder
-    private var conversationSections: some View {
-        if model.dndActive { dndBanner }
-        savedPill
-        section("Canales", items: model.channelSection, canAdd: true)
-        section("Eventos", items: model.eventSection, canAdd: false)
-        section("Mensajes directos", items: model.directSection, canAdd: true)
-        if !model.explore.isEmpty {
-            Section {
-                if exploreOpen {
-                    ForEach(model.explore) { channel in
-                        NavigationLink(value: ChatRoute.conversation(channelId: channel.id, focusMessageId: nil)) {
-                            ExploreRow(channel: channel)
-                        }
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(ArtaColor.line)
-                    }
-                }
-            } header: {
-                sectionHeader("Explorar canales", count: model.explore.count, unread: 0, open: $exploreOpen)
-            }
+    private var stateOrRows: some View {
+        if model.loading && model.channels.isEmpty {
+            ChatListSkeleton()
+        } else if let error = model.error, model.channels.isEmpty {
+            ChatErrorState(message: error) { model.retry() }
+                .frame(minHeight: 360)
+        } else if !model.trimmedQuery.isEmpty {
+            searchRows
+        } else if model.flat.isEmpty && model.explore.isEmpty {
+            emptyState
+        } else {
+            conversationRows
         }
     }
 
-    /// «Canales», «Eventos», «Mensajes directos» en 15 y gris, con el + de la web donde se puede crear.
     @ViewBuilder
-    private func section(_ title: String, items: [ChannelSummary], canAdd: Bool) -> some View {
-        if !items.isEmpty {
-            Section {
-                ForEach(items) { channel in row(channel) }
-            } header: {
-                HStack {
-                    Text(title)
-                        .font(.system(size: 15))
-                        .foregroundStyle(ArtaColor.muted)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    if canAdd {
-                        Button {
-                            Haptics.tap()
-                            composing = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.system(size: 16, weight: .regular))
-                                .foregroundStyle(ArtaColor.muted)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Nueva conversación en \(title)")
-                    }
-                }
-                .frame(minHeight: 44)
-                .textCase(nil)
-            }
+    private var emptyState: some View {
+        if model.unreadOnly {
+            EmptyState(icon: "checkmark.circle", title: "Todo al día", message: "No tienes mensajes sin leer.")
+                .frame(minHeight: 320)
+        } else if model.eventsOnly {
+            EmptyState(icon: "calendar", title: "Sin chats de eventos", message: "Cada evento tiene su conversación; aparece aquí cuando te unen.")
+                .frame(minHeight: 320)
+        } else {
+            EmptyState(
+                icon: "bubble.left.and.bubble.right",
+                title: "Sin conversaciones",
+                message: "Escríbele a alguien del equipo para empezar.",
+                actionTitle: "Nueva conversación",
+                action: { composing = true }
+            )
+            .frame(minHeight: 320)
         }
     }
 
-    private func sectionHeader(_ title: String, count: Int? = nil, unread: Int, open: Binding<Bool>) -> some View {
-        Button {
-            Haptics.selection()
-            withAnimation(.easeInOut(duration: 0.2)) { open.wrappedValue.toggle() }
-        } label: {
-            // Mismo encabezado «cap» que el resto de la app, con la flecha para plegar.
-            HStack(spacing: ArtaSpace.s) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(ArtaColor.tertiary)
-                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
-                    .frame(width: 10)
-                CapLabel(title)
-                if let count { QuietCount(count: count) }
-                Spacer()
-                if !open.wrappedValue && unread > 0 { CountBadge(count: unread, muted: false) }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+    @ViewBuilder
+    private var conversationRows: some View {
+        if model.dndActive { dndBanner }
+        ForEach(model.flat) { channel in
+            row(channel)
         }
-        .buttonStyle(.plain)
-        .textCase(nil)
-        .accessibilityLabel(open.wrappedValue ? "Contraer \(title)" : "Expandir \(title)")
+        if !model.explore.isEmpty {
+            Button {
+                Haptics.selection()
+                withAnimation(.easeInOut(duration: 0.2)) { exploreOpen.toggle() }
+            } label: {
+                HStack(spacing: ArtaSpace.s) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(ArtaColor.tertiary)
+                        .rotationEffect(.degrees(exploreOpen ? 90 : 0))
+                        .frame(width: 10)
+                    CapLabel("Explorar canales")
+                    QuietCount(count: model.explore.count)
+                    Spacer()
+                }
+                .padding(.horizontal, ArtaLayout.gutter)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(exploreOpen ? "Contraer Explorar canales" : "Expandir Explorar canales")
+            if exploreOpen {
+                ForEach(model.explore) { channel in
+                    Button {
+                        router.chatPath.append(.conversation(channelId: channel.id, focusMessageId: nil))
+                    } label: {
+                        ExploreRow(channel: channel)
+                            .padding(.horizontal, ArtaLayout.gutter)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     private func row(_ channel: ChannelSummary) -> some View {
         // Botón y no NavigationLink: la web no pinta la flecha de la derecha.
         Button { router.chatPath.append(.conversation(channelId: channel.id, focusMessageId: nil)) } label: {
-            ChannelRow(channel: channel, online: presence.isOnline(channel.peer?.id), draft: drafts[channel.id])
+            ChannelRow(
+                channel: channel,
+                online: presence.isOnline(channel.peer?.id),
+                draft: drafts[channel.id],
+                sender: model.lastSenders[channel.id]
+            )
+            .padding(.horizontal, ArtaLayout.gutter)
+            .padding(.vertical, 9)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 8, leading: ArtaLayout.gutter, bottom: 8, trailing: ArtaLayout.gutter))
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
         // Para la prueba de interfaz de las capturas (abre el canal de un evento).
         .accessibilityIdentifier(channel.isEvent ? "chat-event-\(channel.id)" : "chat-row-\(channel.id)")
-        .listRowBackground(Color.clear)
-        .listRowSeparatorTint(ArtaColor.line)
     }
 
     private var dndBanner: some View {
@@ -388,8 +447,8 @@ struct ChatListView: View {
         }
         .padding(.horizontal, 10)
         .background(RoundedRectangle(cornerRadius: ArtaRadius.item, style: .continuous).fill(ArtaColor.accentSoft))
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        .padding(.horizontal, ArtaLayout.gutter)
+        .padding(.vertical, ArtaSpace.xs)
     }
 
     private var dndText: String {
@@ -401,46 +460,47 @@ struct ChatListView: View {
     // MARK: Búsqueda
 
     @ViewBuilder
-    private var searchSections: some View {
+    private var searchRows: some View {
         let matches = Array(model.channelMatches.prefix(8))
         if !matches.isEmpty {
-            Section {
-                ForEach(matches) { channel in row(channel) }
-            } header: {
-                ArtaSectionHeader("Conversaciones", count: matches.count)
+            ArtaSectionHeader("Conversaciones", count: matches.count)
+                .padding(.horizontal, ArtaLayout.gutter)
+                .padding(.top, ArtaSpace.s)
+            ForEach(matches) { channel in
+                row(channel)
             }
         }
         if model.searchesMessages {
-            Section {
-                if model.searching && model.results.isEmpty {
-                    HStack {
-                        Spacer()
-                        ProgressView().tint(ArtaColor.accent)
-                        Spacer()
-                    }
-                    .listRowBackground(Color.clear)
-                } else if let failure = model.searchError {
-                    Text(failure)
-                        .font(.footnote)
-                        .foregroundStyle(ArtaColor.danger)
-                        .listRowBackground(Color.clear)
-                } else if model.results.isEmpty {
-                    Text("Ningún mensaje coincide con «\(model.trimmedQuery)».")
-                        .font(.footnote)
-                        .foregroundStyle(ArtaColor.muted)
-                        .listRowBackground(Color.clear)
-                } else {
-                    ForEach(model.results) { message in
-                        Button { openResult(message) } label: {
-                            SearchResultRow(message: message, query: model.trimmedQuery)
-                        }
-                        .buttonStyle(.plain)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(ArtaColor.line)
-                    }
+            ArtaSectionHeader("Mensajes", count: model.results.isEmpty ? nil : model.results.count)
+                .padding(.horizontal, ArtaLayout.gutter)
+                .padding(.top, ArtaSpace.m)
+            if model.searching && model.results.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView().tint(ArtaColor.accent)
+                    Spacer()
                 }
-            } header: {
-                ArtaSectionHeader("Mensajes", count: model.results.isEmpty ? nil : model.results.count)
+                .padding(ArtaSpace.l)
+            } else if let failure = model.searchError {
+                Text(failure)
+                    .font(.footnote)
+                    .foregroundStyle(ArtaColor.danger)
+                    .padding(.horizontal, ArtaLayout.gutter)
+                    .padding(.vertical, ArtaSpace.s)
+            } else if model.results.isEmpty {
+                Text("Ningún mensaje coincide con «\(model.trimmedQuery)».")
+                    .font(.footnote)
+                    .foregroundStyle(ArtaColor.muted)
+                    .padding(.horizontal, ArtaLayout.gutter)
+                    .padding(.vertical, ArtaSpace.s)
+            } else {
+                ForEach(model.results) { message in
+                    Button { openResult(message) } label: {
+                        SearchResultRow(message: message, query: model.trimmedQuery)
+                            .padding(.horizontal, ArtaLayout.gutter)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
@@ -453,27 +513,6 @@ struct ChatListView: View {
             router.chatPath.append(.conversation(channelId: channelId, focusMessageId: m.id))
         }
     }
-
-    // MARK: Estados
-
-    @ViewBuilder
-    private var overlay: some View {
-        if model.loading && model.channels.isEmpty {
-            ChatListSkeleton()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .artaScreenBackground()
-        } else if let error = model.error, model.channels.isEmpty {
-            ChatErrorState(message: error) { model.retry() }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .artaScreenBackground()
-        } else if model.trimmedQuery.isEmpty && model.visibleCount == 0 {
-            EmptyState(
-                icon: model.unreadOnly ? "checkmark.circle" : "bubble.left.and.bubble.right",
-                title: model.unreadOnly ? "Todo al día" : "Sin conversaciones",
-                message: model.unreadOnly ? "No tienes mensajes sin leer." : "Toca el lápiz para escribirle a alguien."
-            )
-        }
-    }
 }
 
 // MARK: - Filas
@@ -482,8 +521,10 @@ private struct ChannelRow: View {
     let channel: ChannelSummary
     let online: Bool
     let draft: String?
+    let sender: ChatListModel.LastSender?
 
-    private var bold: Bool { channel.unread > 0 && !channel.isMuted }
+    private var module: ModuleStyle { ModuleTint.style(tab: .chats) }
+    private var unread: Bool { channel.unread > 0 && !channel.isMuted }
 
     /// Canal de evento: «Noche de Boleros» de título y «Trío Luna de Plata» debajo.
     private var name: EventChannelName {
@@ -491,97 +532,73 @@ private struct ChannelRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            avatar
+        HStack(alignment: .center, spacing: 12) {
+            ChannelAvatar(channel: channel, online: online, size: 48)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     if channel.isPrivate && !channel.isGroup {
                         Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted)
                     }
-                    if channel.isAnnouncement {
-                        Image(systemName: "megaphone.fill").font(.caption2).foregroundStyle(ArtaColor.muted)
-                    }
                     Text(name.title)
-                        .font(.system(size: 16, weight: bold ? .bold : .semibold))
-                        .foregroundStyle(channel.isMuted && !bold ? ArtaColor.muted : ArtaColor.text)
+                        .font(.system(size: 16, weight: unread ? .bold : .semibold))
+                        .foregroundStyle(channel.isMuted && !unread ? ArtaColor.muted : ArtaColor.text)
                         .lineLimit(1)
                         .layoutPriority(1)
                     Spacer(minLength: 4)
+                    // La hora, en el verde azulado del módulo cuando hay sin leer.
                     Text(relativeTime(channel.lastMessageAt))
-                        .font(.system(size: 13))
+                        .font(.system(size: 12.5, weight: unread ? .bold : .regular))
                         .monospacedDigit()
-                        .foregroundStyle(ArtaColor.muted)
+                        .foregroundStyle(unread ? module.ink : ArtaColor.muted)
                         .fixedSize()
                 }
-                HStack(spacing: 6) {
+                HStack(alignment: .top, spacing: 8) {
                     preview
-                        .font(.system(size: 15))
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
+                        .font(.system(size: 14))
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     if channel.isMuted {
                         Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ArtaColor.muted)
                     }
                     if channel.unread > 0 {
                         Text(channel.unread > 99 ? "99+" : "\(channel.unread)")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 12, weight: .bold))
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .foregroundStyle(channel.isMuted ? Color.white : module.onFill)
                             .padding(.horizontal, 6)
-                            .frame(minWidth: 22, minHeight: 20)
-                            .background(channel.isMuted ? ArtaColor.tertiary : NoticeWeb.blue, in: Capsule())
+                            .frame(minWidth: 22, minHeight: 22)
+                            .background(channel.isMuted ? ArtaColor.tertiary : module.fill, in: Capsule())
                     }
                 }
             }
         }
-        .frame(minHeight: 40)
+        .frame(minHeight: 56)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
-    /// Foto de color como WhatsApp (Adam, 04-12-2026), igual que la web: en directos la persona con su tono; canal en
-    /// verde con #, evento en morado con calendario.
-    @ViewBuilder
-    private var avatar: some View {
-        if channel.isGroup {
-            StackedAvatars(names: groupMemberNames(channel.name), size: 40)
-        } else if channel.isDirect {
-            Text(initials(channel.displayName))
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(PersonTone.color(for: channel.displayName), in: Circle())
-                .overlay(alignment: .bottomTrailing) { PresenceDot(online: online, size: 11) }
-        } else {
-            Group {
-                if channel.isEvent {
-                    Image(systemName: "calendar").font(.system(size: 16, weight: .semibold))
-                } else if channel.isAnnouncement {
-                    Image(systemName: "megaphone.fill").font(.system(size: 15, weight: .semibold))
-                } else {
-                    Text("#").font(.system(size: 18, weight: .bold))
-                }
-            }
-            .foregroundStyle(.white)
-            .frame(width: 40, height: 40)
-            .background(channel.isEvent ? Color(hex: 0x6C3289) : channel.isAnnouncement ? Color(hex: 0xC2510A) : Color(hex: 0x207B37), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-    }
-
-    private func initials(_ name: String) -> String {
-        let parts = name.split(whereSeparator: { $0 == " " }).prefix(2)
-        let s = parts.compactMap { $0.first.map { String($0).uppercased() } }.joined()
-        return s.isEmpty ? "A" : s
-    }
-
-    @ViewBuilder
-    private var preview: some View {
+    /// «Mateo: Ya subí la cotización…», «Tú: ¿Pudiste hablar con el manager? ✓✓» o, en un directo ajeno, solo el texto.
+    private var preview: Text {
         if let draft, !draft.isEmpty {
             // Monocromo: el color es solo para alertas reales.
-            Text("Borrador: ").foregroundColor(ArtaColor.text).fontWeight(.semibold) + Text(plainText(draft)).foregroundColor(ArtaColor.muted)
-        } else {
-            Text(plainText(channel.lastMessagePreview ?? channel.topic ?? ""))
-                .foregroundStyle(bold ? ArtaColor.text : ArtaColor.muted)
+            return Text("Borrador: ").foregroundColor(ArtaColor.text).fontWeight(.semibold) + Text(plainText(draft)).foregroundColor(ArtaColor.muted)
         }
+        let message = plainText(channel.lastMessagePreview ?? channel.topic ?? "")
+        let bodyColor = unread ? ArtaColor.text : ArtaColor.muted
+        guard let sender else { return Text(message).foregroundColor(bodyColor) }
+        var out = Text("")
+        if sender.mine {
+            out = out + Text("Tú: ").foregroundColor(ArtaColor.text).fontWeight(.semibold)
+        } else if !sender.name.isEmpty && !channel.isDirect {
+            out = out + Text(sender.name + ": ").foregroundColor(ArtaColor.text).fontWeight(.semibold)
+        }
+        out = out + Text(message).foregroundColor(bodyColor)
+        if sender.mine {
+            out = out + Text(sender.read ? " ✓✓" : " ✓").foregroundColor(sender.read ? module.ink : ArtaColor.muted)
+        }
+        return out
     }
 }
 

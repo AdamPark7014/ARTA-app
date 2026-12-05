@@ -448,7 +448,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             adjuntarJerarquia("dbg-sin-fila-modulos")
             return
         }
-        let barra = app.tabBars.firstMatch
+        // Revisión 05-12-2026: la barra de pestañas es propia (cápsula flotante); su tope es el de sus botones.
+        let barra = app.tabBars.firstMatch.exists ? app.tabBars.firstMatch : porId("tab-inicio")
         for _ in 0..<4 {
             let tope = barra.exists ? barra.frame.minY : app.frame.height
             // Una fila y un poco del contenido de abajo a la vista.
@@ -569,7 +570,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             chip.tap()
         } else {
             // Atajo de la app: doble toque en la pestaña Inicio.
-            app.tabBars.buttons.matching(identifier: Pestana.inicio.id).firstMatch.doubleTap()
+            // La barra de pestañas es propia desde el 05-12-2026: el botón se busca por identificador, no por `tabBars`.
+            porId(Pestana.inicio.id).doubleTap()
         }
         // El aviso «Ahora en Auditorio» dura 1,6 s.
         pausa(0.5)

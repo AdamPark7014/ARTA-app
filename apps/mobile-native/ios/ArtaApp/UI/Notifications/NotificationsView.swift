@@ -45,7 +45,8 @@ final class NotificationsModel: ObservableObject {
     private static let seenBatch = 200
 
     @Published private(set) var items: [NotificationDto] = []
-    @Published private(set) var filter: Filter = .all
+    /// Revisión 05-12-2026 (maqueta aprobada): abre en «Por atender»; si no hay nada que atender, en «Todos» (`pickInitialFilter`).
+    @Published private(set) var filter: Filter = .action
     @Published private(set) var loading = true
     @Published private(set) var loadError: String?
     /// Primera página de «sin leer», al cambiar de filtro por primera vez.
@@ -71,6 +72,7 @@ final class NotificationsModel: ObservableObject {
     /// Ya mandados o en camino. Si la llamada falla se olvidan y se reintenta la próxima vez que estén a la vista.
     private var seenSent = Set<String>()
     private var seenFlush: Task<Void, Never>?
+    private var initialFilterPicked = false
 
     init() {
         let rt = RealtimeClient.shared
@@ -139,8 +141,9 @@ final class NotificationsModel: ObservableObject {
             }
             loadError = nil
             loading = false
-            if replace && filter.usesUnreadPages { await loadFirstUnreadPage() }
+            if (replace || !unreadCursor.loaded) && filter.usesUnreadPages { await loadFirstUnreadPage() }
             await refreshUnreadTotal()
+            pickInitialFilter()
         } catch {
             // Se canceló (salió de la pestaña): la siguiente vez que aparezca vuelve a cargar.
             if error.isModuleCancellation { return }
@@ -155,6 +158,13 @@ final class NotificationsModel: ObservableObject {
 
     func refresh() async {
         await load(reset: true, announceErrors: true)
+    }
+
+    /// Primera carga: «Por atender» si hay algo; si no, «Todos» (no se abre en un vacío con avisos que ver).
+    private func pickInitialFilter() {
+        guard !initialFilterPicked else { return }
+        initialFilterPicked = true
+        if filter == .action && visible.isEmpty && !items.isEmpty { filter = .all }
     }
 
     func retry() {
@@ -398,12 +408,35 @@ struct NotificationsView: View {
         scenePhase == .active && router.showsNotices
     }
 
+    // Revisión 05-12-2026 (maqueta aprobada): segmentado «Por atender / Todos / Enviados», cada aviso en una tarjeta blanca
+    // con el color de su módulo y botones con verbo, la misma forma en todos los filtros; «marcar todo leído» y las
+    // preferencias son íconos de arriba.
     var body: some View {
         content
             .artaScreenBackground(glow: false)
             .navigationTitle("Avisos")
-            // Como la web: título, la línea de qué es, «Marcar todo leído», preferencias y el segmentado, todo en la página.
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if model.unreadTotal > 0 && model.filter != .sent {
+                        Button {
+                            model.readAll()
+                        } label: {
+                            Image(systemName: "checkmark.circle")
+                        }
+                        .accessibilityLabel("Marcar todo como leído")
+                        .accessibilityIdentifier("notice-read-all")
+                    }
+                    Button {
+                        Haptics.tap()
+                        router.open(AppRoute.notificationPreferences)
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Preferencias de avisos")
+                    .accessibilityIdentifier("notice-prefs")
+                }
+            }
             .task {
                 now = Date()
                 await model.load()
@@ -429,11 +462,21 @@ struct NotificationsView: View {
     private var content: some View {
         if model.filter == .sent {
             VStack(spacing: 0) {
-                pageHeader.padding(.horizontal, ArtaLayout.gutter)
+                segmentBar
+                    .padding(.horizontal, ArtaLayout.gutter)
+                    .padding(.bottom, ArtaSpace.s)
                 SentNoticesView(model: sent, now: now) { row in openSent(row) }
             }
         } else if model.loading && model.items.isEmpty {
-            NotificationsSkeleton()
+            ScrollView {
+                VStack(alignment: .leading, spacing: ArtaSpace.m) {
+                    segmentBar
+                    ArtaSkeletonRows(rows: 4)
+                }
+                .padding(.horizontal, ArtaLayout.gutter)
+                .padding(.top, ArtaSpace.xs)
+            }
+            .scrollDisabled(true)
         } else if let error = model.loadError, model.items.isEmpty {
             ModuleErrorView(message: error) { model.retry() }
         } else {
@@ -441,124 +484,73 @@ struct NotificationsView: View {
         }
     }
 
-    /// En «Todos» lo que espera tu decisión va arriba, en tinta; el historial no lo repite (`.nt-ink`).
-    private var inkAll: [NotificationDto] {
-        guard model.filter == .all else { return [] }
-        return model.visible.filter { !$0.isRead && NoticeKinds.needsAction($0.type) }
-    }
-
-    private var historySections: [NoticeSection] {
-        let ink = Set(inkAll.prefix(NoticeWeb.inkMax).map(\.id))
-        let rows = model.visible.filter { !ink.contains($0.id) }
-        let byGroup = Dictionary(grouping: rows) { NoticeKinds.group($0.createdAt) }
-        return NoticeGroup.allCases.compactMap { group in
-            guard let items = byGroup[group], !items.isEmpty else { return nil }
-            return NoticeSection(group: group, items: items)
-        }
-    }
-
-    /// «Lo que pasó en tus eventos…», «Marcar todo leído» y «Preferencias de avisos».
-    private var pageHeader: some View {
-        VStack(alignment: .leading, spacing: ArtaSpace.s) {
-            Text(model.filter == .sent ? "Lo que mandaste y quién ya lo vio." : "Lo que pasó en tus eventos y lo que espera tu decisión.")
-                .font(.system(size: 17))
-                .foregroundStyle(ArtaColor.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 4) {
-                if model.unreadTotal > 0 && model.filter != .sent {
-                    Button { model.readAll() } label: {
-                        Text("Marcar todo leído")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(ArtaColor.text)
-                            .padding(.horizontal, 20)
-                            .frame(minHeight: 44)
-                            .background(ArtaColor.bgElev, in: Capsule())
-                            .overlay(Capsule().stroke(ArtaColor.line, lineWidth: 1))
-                    }
-                    .buttonStyle(ArtaPressStyle(scale: 0.98))
-                    .accessibilityIdentifier("notice-read-all")
-                }
-                Button {
-                    Haptics.tap()
-                    router.open(AppRoute.notificationPreferences)
-                } label: {
-                    Text("Preferencias de avisos")
-                        .font(.system(size: 16))
-                        .foregroundStyle(ArtaColor.muted)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("notice-prefs")
-            }
-            filterBar.padding(.horizontal, -ArtaLayout.gutter).padding(.top, ArtaSpace.s)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    /// Las tres vistas de la maqueta; «Sin leer» sigue existiendo en el modelo pero ya no es un filtro de la pantalla.
+    private var segmentBar: some View {
+        ArtaSegmented(
+            options: [NotificationsModel.Filter.action, NotificationsModel.Filter.all, NotificationsModel.Filter.sent],
+            selection: Binding(get: { model.filter }, set: { model.select($0) }),
+            title: { $0.title },
+            identifier: { "notice-filter-\($0.rawValue)" }
+        )
     }
 
     private var list: some View {
-        List {
-            pageHeader
-                .listRowInsets(EdgeInsets(top: 0, leading: ArtaLayout.gutter, bottom: ArtaSpace.s, trailing: ArtaLayout.gutter))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-            if model.filter == .all && !model.visible.isEmpty {
-                let ink = inkAll
-                NoticesInkTile(rows: Array(ink.prefix(NoticeWeb.inkMax)), total: ink.count, now: now,
-                               onOpen: { open($0) }, onMarkRead: { model.markRead($0) },
-                               onSeeAll: { model.select(.action) })
-                    .listRowInsets(EdgeInsets(top: 6, leading: ArtaLayout.gutter, bottom: 6, trailing: ArtaLayout.gutter))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            let sections = historySections
-            ForEach(Array(sections.enumerated()), id: \.element.id) { si, section in
-                Text(section.group.rawValue)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(EventsInk.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .listRowInsets(EdgeInsets(top: si == 0 ? 16 : 12, leading: ArtaLayout.gutter * 2, bottom: 4, trailing: ArtaLayout.gutter * 2))
-                    .listRowBackground(NoticeWeb.slice(first: si == 0, last: false))
-                    .listRowSeparator(.hidden)
-                ForEach(section.items) { item in
-                    row(item, last: si == sections.count - 1 && item.id == section.items.last?.id)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: ArtaSpace.m) {
+                segmentBar
+                if model.filterLoading && model.visible.isEmpty {
+                    ProgressView()
+                        .tint(ArtaColor.tertiary)
+                        .frame(maxWidth: .infinity)
+                        .padding(ArtaSpace.xl)
+                } else if model.visible.isEmpty && !model.canLoadMore {
+                    emptyBlock
+                } else {
+                    ForEach(model.sections) { section in
+                        sectionCard(section)
+                    }
                 }
+                if model.canLoadMore { footer }
             }
-            if model.canLoadMore { footer }
+            .padding(.horizontal, ArtaLayout.gutter)
+            .padding(.top, ArtaSpace.xs)
+            .padding(.bottom, ArtaSpace.l)
         }
-        .listStyle(.plain)
-        .listRowSpacing(0)
-        .environment(\.defaultMinListRowHeight, 1)
-        .scrollContentBackground(.hidden)
-        .overlay { emptyOverlay }
         .refreshable { await model.refresh() }
         .artaTabBarScrim(glow: false)
         .flashToast(model.flash)
     }
 
-    private func row(_ item: NotificationDto, last: Bool) -> some View {
-        NoticeWebRow(item: item, now: now, onInk: false, onOpen: { open(item) }, onMarkRead: { model.markRead(item) })
-        .listRowBackground(NoticeWeb.slice(first: false, last: last))
-        .listRowSeparatorTint(ArtaColor.line)
-        .alignmentGuide(.listRowSeparatorLeading) { _ in 40 }
-        .listRowInsets(EdgeInsets(top: 0, leading: ArtaLayout.gutter * 2, bottom: last ? 4 : 0, trailing: ArtaLayout.gutter * 2))
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if !item.isRead {
-                Button {
-                    Haptics.selection()
-                    model.markRead(item)
-                } label: {
-                    Label("Leído", systemImage: "checkmark")
+    /// «Hoy», «Ayer», «Antes»: etiqueta legible (≥ 4.5:1 también en Auditorio) y una tarjeta con sus avisos.
+    private func sectionCard(_ section: NoticeSection) -> some View {
+        VStack(alignment: .leading, spacing: ArtaSpace.s) {
+            Text(section.group.rawValue)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(ArtaColor.muted)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(section.items) { item in
+                    if item.id != section.items.first?.id {
+                        ArtaDivider(leading: 58)
+                    }
+                    NoticeCardRow(item: item, now: now, onOpen: { open(item) }, onMarkRead: { model.markRead(item) })
+                        .contextMenu {
+                            if !item.isRead {
+                                Button {
+                                    model.markRead(item)
+                                } label: {
+                                    Label("Marcar como leído", systemImage: "checkmark")
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("notice-row-\(item.id)")
+                        .onAppear { model.rowAppeared(item.id) }
+                        .onDisappear { model.rowDisappeared(item.id) }
                 }
-                // El sistema pinta blanco encima: sobre la plata de Auditorio no se leería.
-                .tint(ArtaTheme.isLight ? ArtaColor.accent : ArtaColor.surface2)
             }
+            .moduleCard()
         }
-        .accessibilityIdentifier("notice-row-\(item.id)")
-        .onAppear { model.rowAppeared(item.id) }
-        .onDisappear { model.rowDisappeared(item.id) }
     }
 
     private var footer: some View {
@@ -584,8 +576,6 @@ struct NotificationsView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.loadingMore || model.filterLoading)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
         .onAppear { model.footerAppeared() }
         .accessibilityIdentifier("notice-load-more")
     }
@@ -595,53 +585,28 @@ struct NotificationsView: View {
         return model.moreError == nil ? "Ver avisos anteriores" : "Reintentar"
     }
 
-    /// Vacío según el filtro. Si aún hay páginas por traer se queda el botón del final.
+    /// Vacío según el filtro, con una frase y, en «Por atender», la salida a «Todos».
     @ViewBuilder
-    private var emptyOverlay: some View {
-        if model.visible.isEmpty && !model.canLoadMore {
-            Group {
-                if model.filterLoading {
-                    ProgressView().tint(ArtaColor.tertiary)
-                } else {
-                    switch model.filter {
-                    case .all:
-                        EmptyState(icon: "bell", title: "Sin avisos por ahora", message: "Aquí verás órdenes de compra, formatos y tareas que requieren tu atención.")
-                    case .unread:
-                        EmptyState(icon: "checkmark.circle", title: "Todo al día", message: "No tienes avisos sin leer.")
-                    case .action:
-                        EmptyState(icon: "checkmark.seal", title: "Nada por atender", message: "Cuando algo espere tu decisión aparecerá aquí.")
-                    case .sent:
-                        EmptyView()
-                    }
-                }
-            }
-            // Tirar para actualizar también funciona sobre el vacío.
-            .allowsHitTesting(false)
+    private var emptyBlock: some View {
+        switch model.filter {
+        case .action:
+            EmptyState(
+                icon: "checkmark.seal",
+                title: "Nada por atender",
+                message: "Cuando algo espere tu decisión aparecerá aquí.",
+                actionTitle: "Ver todos los avisos",
+                action: { model.select(.all) }
+            )
+            .frame(minHeight: 320)
+        case .unread:
+            EmptyState(icon: "checkmark.circle", title: "Todo al día", message: "No tienes avisos sin leer.")
+                .frame(minHeight: 320)
+        case .all:
+            EmptyState(icon: "bell", title: "Sin avisos por ahora", message: "Aquí verás órdenes de compra, formatos y tareas que requieren tu atención.")
+                .frame(minHeight: 320)
+        case .sent:
+            EmptyView()
         }
-    }
-
-    private var filterBar: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: ArtaSpace.s) {
-                    ForEach(NotificationsModel.Filter.allCases) { item in
-                        FilterChip(title: chipTitle(item), isOn: model.filter == item) {
-                            model.select(item)
-                        }
-                        .accessibilityIdentifier("notice-filter-\(item.rawValue)")
-                        .id(item)
-                    }
-                }
-                .padding(.horizontal, ArtaLayout.gutter)
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            // Con cuatro filtros, «Enviados» puede quedar cortado al abrirlo desde un aviso.
-            .onChange(of: model.filter) { _, next in
-                withAnimation(.snappy(duration: 0.22)) { proxy.scrollTo(next, anchor: .center) }
-            }
-        }
-        .artaHorizontalEdgeFade(ArtaLayout.gutter)
-        .padding(.vertical, ArtaSpace.xxs)
     }
 
     private func chipTitle(_ item: NotificationsModel.Filter) -> String {

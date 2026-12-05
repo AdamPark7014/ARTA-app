@@ -35,6 +35,58 @@ enum NoticeWeb {
         return nil
     }
 
+    // MARK: Revisión 05-12-2026 (maqueta aprobada): cada aviso en una tarjeta blanca con el color de su módulo
+
+    /// El módulo de un aviso: orden de compra → Órdenes, anticipos y finanzas → Finanzas, tareas → Tareas, chat → Chat,
+    /// eventos → Eventos, campañas → Campañas, formatos y archivos → Plantillas; lo demás, Inicio.
+    static func module(for n: NotificationDto) -> ModuleStyle {
+        let t = n.type.lowercased()
+        let path: String
+        if t.hasPrefix("po.") {
+            path = "/purchase-orders"
+        } else if t.hasPrefix("advance.") || t.hasPrefix("finance.") || t.hasSuffix(".paid") {
+            path = "/finanzas"
+        } else if t.hasPrefix("task.") {
+            path = "/tasks"
+        } else if t.hasPrefix("chat.") {
+            path = "/chat"
+        } else if t.hasPrefix("event.") || t.hasPrefix("ticketing.") {
+            path = "/events"
+        } else if t.hasPrefix("campaign.") || t.hasPrefix("convenios.") {
+            path = "/campaigns"
+        } else if ["checklist.", "document.", "file.", "folder.", "slot."].contains(where: { t.hasPrefix($0) }) {
+            path = "/checklists"
+        } else {
+            path = "/dashboard"
+        }
+        return ModuleTint.style(for: path)
+    }
+
+    /// El ícono del aviso: el propio del tipo (acuse de visto, ubicación) o el de su módulo.
+    static func symbol(for n: NotificationDto) -> String {
+        if let own = NoticeKinds.symbol(n.type) { return own }
+        let t = n.type.lowercased()
+        if t.hasPrefix("po.") { return "doc.text" }
+        if t.hasPrefix("advance.") || t.hasPrefix("finance.") || t.hasSuffix(".paid") { return "banknote" }
+        if t.hasPrefix("task.") { return "checkmark.square" }
+        if t.hasPrefix("chat.") { return "bubble.left" }
+        if t.hasPrefix("event.") || t.hasPrefix("ticketing.") { return "calendar" }
+        if t.hasPrefix("campaign.") || t.hasPrefix("convenios.") { return "megaphone" }
+        if ["checklist.", "document.", "file.", "folder.", "slot."].contains(where: { t.hasPrefix($0) }) { return "doc" }
+        return "bell"
+    }
+
+    /// El verbo del botón: «Autorizar» una orden, «Aprobar» un anticipo o una entrega, «Abrir tarea», «Pagar»… `nil` si el
+    /// aviso solo informa o ya está leído (entonces no lleva botón).
+    static func cardVerb(_ n: NotificationDto) -> String? {
+        guard let base = verb(n) else { return nil }
+        let t = n.type.lowercased()
+        if ["po.requested", "po.updated", "po.aging"].contains(t) { return "Autorizar" }
+        if t == "advance.requested" || t == "task.submitted" { return "Aprobar" }
+        if base == "Entregar" { return "Abrir tarea" }
+        return base
+    }
+
     /// Un trozo del mosaico blanco del historial dentro de la lista: el primero redondea arriba y el último abajo.
     @MainActor static func slice(first: Bool, last: Bool) -> some View {
         UnevenRoundedRectangle(
@@ -204,6 +256,95 @@ struct NoticeWebRow: View {
                 .padding(.bottom, 12)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Revisión 05-12-2026 (maqueta aprobada): un aviso en tarjeta blanca (ya no la losa negra): ícono del color de su módulo,
+/// título, detalle, tiempo y botones con verbo (Autorizar, Aprobar, Abrir tarea, Pagar) + «Ver». La misma forma en todos
+/// los filtros. Texto ≥ 4.5:1 en las dos entidades.
+struct NoticeCardRow: View {
+    let item: NotificationDto
+    let now: Date
+    let onOpen: () -> Void
+    let onMarkRead: () -> Void
+
+    private var module: ModuleStyle { NoticeWeb.module(for: item) }
+    private var channel: NoticeChannel { NoticeChannel.of(item.type) }
+
+    private var age: String {
+        let text = NoticeKinds.age(item.createdAt, now: now)
+        return text.isEmpty ? channel.label : text
+    }
+
+    var body: some View {
+        let verb = NoticeWeb.cardVerb(item)
+        HStack(alignment: .top, spacing: 12) {
+            ModuleGlyph(symbol: NoticeWeb.symbol(for: item), module: module, size: 30)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Button(action: onOpen) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title)
+                            .font(.system(size: 15, weight: item.isRead ? .medium : .semibold))
+                            .foregroundStyle(ArtaColor.text)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let text = item.body, !text.isEmpty {
+                            Text(plainText(text))
+                                .font(.system(size: 13.5))
+                                .foregroundStyle(ArtaColor.muted)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        HStack(spacing: 6) {
+                            if !item.isRead {
+                                Circle().fill(module.color).frame(width: 7, height: 7)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(age)
+                                .font(.system(size: 12.5))
+                                .monospacedDigit()
+                                .foregroundStyle(ArtaColor.muted)
+                                .lineLimit(1)
+                            if let count = item.bundleCount, count > 1 {
+                                QuietCount(count: count)
+                                    .accessibilityLabel("\(count) avisos juntos")
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(item.isRead ? "" : "Sin leer")
+                if verb != nil || !item.isRead {
+                    HStack(spacing: 8) {
+                        if let verb {
+                            ModuleCapsuleButton(title: verb, module: module, action: onOpen)
+                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
+                        }
+                        if !item.isRead {
+                            Button(action: onMarkRead) {
+                                Text("Leído")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(ArtaColor.muted)
+                                    .padding(.horizontal, 8)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Marcar como leído")
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

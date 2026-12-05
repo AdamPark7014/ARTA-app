@@ -13,6 +13,7 @@ struct InicioView: View {
 
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var activeEntity: ActiveEntity
+    @Environment(\.artaTabActive) private var tabActive
     @ObservedObject private var location = LocationTracker.shared
     @State private var profile: ModulesProfile?
     @State private var myTasks: [ArtaTask] = []
@@ -30,9 +31,13 @@ struct InicioView: View {
     @State private var error: String?
     @State private var refreshError: String?
     @State private var showNewTask = false
+    /// «Ver» de una orden de compra (detalle de solo lectura).
+    @State private var viewingOrder: PurchaseOrderRow?
+    /// La lupa de arriba: busca entre los eventos y las tareas que esta pantalla ya cargó.
+    @State private var showSearch = false
     /// Para volver a contar al regresar a la pantalla (se aprobó algo, se cerró una tarea).
     @State private var lastLoadedAt = Date.distantPast
-    @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 30
+    @ScaledMetric(relativeTo: .largeTitle) private var greetingSize: CGFloat = 32
     @ScaledMetric(relativeTo: .title) private var figureSize: CGFloat = 28
 
     private var isLight: Bool { activeEntity.current == .arta }
@@ -77,28 +82,30 @@ struct InicioView: View {
 
     private var upcoming: [ArtaEvent] { Self.nextSevenDays(activeEvents) }
 
+    // MARK: Cuerpo (revisión 05-12-2026, maqueta aprobada)
+
+    // Inicio abre con lo que te toca (cada pendiente con sus botones en la misma tarjeta), el evento que sigue con su
+    // póster y, abajo, solo los módulos que NO están en la barra de pestañas. Todo sale de lo que esta pantalla ya cargaba.
+
     var body: some View {
-        Group {
-            if !loaded && loading {
-                ModuleSkeletonList(rows: 5)
-            } else if !loaded, let error {
-                ModuleErrorView(message: error) {
-                    Task { await load(showSkeleton: true) }
-                }
-            } else {
-                content
+        ScrollView {
+            VStack(alignment: .leading, spacing: ArtaSpace.m) {
+                topBar
+                greetingBlock
+                bodyContent
             }
+            .padding(.horizontal, ArtaLayout.gutter)
+            .padding(.bottom, ArtaSpace.l)
         }
+        .refreshable { await load() }
+        // El final ya no asoma cortado detrás de la barra de pestañas flotante.
+        .artaTabBarScrim()
         .artaScreenBackground()
+        // El título queda para el botón «atrás» de lo que se abre encima; el encabezado es propio.
         .navigationTitle("Inicio")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // La marca y el chip van en el encabezado de la pantalla, no en la barra.
-            ToolbarItem(placement: .principal) {
-                Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
-            }
-        }
-        .task {
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: tabActive) {
+            guard tabActive else { return }
             if !loaded || Date().timeIntervalSince(lastLoadedAt) > 5 { await load() }
         }
         .sheet(isPresented: $showNewTask) {
@@ -106,47 +113,373 @@ struct InicioView: View {
                 Task { await load() }
             }
         }
+        .sheet(isPresented: $showSearch) {
+            InicioSearchSheet(events: activeEvents, tasks: myTasks) { route in
+                showSearch = false
+                router.open(route)
+            }
+        }
+        // «Ver» de una orden de compra: su detalle, solo para leer (la decisión va por «Autorizar»).
+        .sheet(item: $viewingOrder) { row in
+            PurchaseOrderSheet(
+                row: row,
+                canDecide: false,
+                onDecided: { _ in Task { await load() } },
+                onOpen: { route in
+                    viewingOrder = nil
+                    router.open(route)
+                }
+            )
+        }
     }
 
-    // MARK: Contenido
-
-    private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: ArtaSpace.m) {
-                header
-                    .padding(.bottom, ArtaSpace.xs)
-                // Como el Inicio del panel en el teléfono: tinta con el show que sigue, «Te toca a ti» y lo comprometido.
-                hero
-                // Los módulos a un toque, con su color y su número (04-12-2026), como Inicio de la web.
-                HomeLauncher(user: user, chatUnread: chatUnread)
-                if let problem = location.problem {
-                    LocationNoticeRow(problem: problem)
-                }
-                if let refreshError {
-                    InlineErrorRow(message: refreshError) {
-                        Task { await load() }
-                    }
-                }
-                HomeTurnsCard(turns: turns)
-                if let overview, seesPurchaseOrders {
-                    HomeCommittedCard(overview: overview) { router.open(AppRoute.approvals()) }
-                }
-                if !timeline.isEmpty { todayCard }
-                tasksCard
-                eventsCard
-                if EntityContext.entity == .arta {
-                    CarteleraStrip()
-                        .padding(.top, ArtaSpace.s)
+    @ViewBuilder
+    private var bodyContent: some View {
+        if !loaded && loading {
+            ArtaSkeletonRows(rows: 3)
+        } else if !loaded, let error {
+            ModuleErrorView(message: error) {
+                Task { await load(showSkeleton: true) }
+            }
+            .frame(minHeight: 360)
+        } else {
+            if let problem = location.problem {
+                LocationNoticeRow(problem: problem)
+            }
+            if let refreshError {
+                InlineErrorRow(message: refreshError) {
+                    Task { await load() }
                 }
             }
-            .padding(.horizontal, ArtaLayout.gutter)
-            // La barra de navegación queda vacía (la marca va aquí): el encabezado sube a su altura.
-            .padding(.top, -24)
-            .padding(.bottom, ArtaSpace.l)
+            turnsCard
+            if let show = nextShow { nextEventCard(show) }
+            // Solo lo que no está en la barra: Chat, Eventos y Tareas ya no se repiten aquí.
+            HomeLauncher(user: user, chatUnread: chatUnread, badges: ["/purchase-orders": poApprovals])
         }
-        .refreshable { await load() }
-        // El final (Próximos 7 días) ya no asoma cortado detrás de la barra de pestañas.
-        .artaTabBarScrim()
+    }
+
+    /// La marca, el chip de entidad (solo híbridos cambian) y la campana. Misma altura que el resto de las pestañas.
+    private var topBar: some View {
+        HStack(spacing: ArtaSpace.s) {
+            brandMark
+            Spacer(minLength: 12)
+            EntityChip()
+            ArtaRoundButton(systemImage: "magnifyingglass", label: "Buscar", identifier: "inicio-search") {
+                showSearch = true
+            }
+            NoticesBellButton(unread: noticeUnread)
+        }
+        .frame(minHeight: 44)
+    }
+
+    private var greetingTitle: String {
+        firstName.isEmpty ? HomeText.greeting() : "\(HomeText.greeting()), \(firstName)"
+    }
+
+    /// Lo que espera una decisión: cada orden, anticipo o entrega por aprobar y cada tarea que vence hoy o ya venció.
+    private var waitingCount: Int { approvalItems.count + dueTasks.count }
+
+    /// «Viernes 4 de diciembre · 3 cosas esperan tu decisión».
+    private var greetingSubtitle: String {
+        let date = HomeText.longDate()
+        guard loaded else { return date }
+        switch waitingCount {
+        case 0: return date + " · todo al día"
+        case 1: return date + " · 1 cosa espera tu decisión"
+        default: return date + " · \(waitingCount) cosas esperan tu decisión"
+        }
+    }
+
+    private var greetingBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(greetingTitle)
+                .font(.system(size: greetingSize, weight: .bold))
+                .tracking(-0.8)
+                .foregroundStyle(ArtaColor.text)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("inicio-greeting")
+            Text(greetingSubtitle)
+                .font(.system(size: 15))
+                .foregroundStyle(ArtaColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // Mismo alto de título que las demás pestañas: allá hay una rayita de color entre la barra y el título.
+        .padding(.top, 14)
+        .padding(.bottom, 2)
+    }
+
+    // MARK: Te toca a ti
+
+    private var turnsCard: some View {
+        let items = approvalItems
+        let due = Array(dueTasks.prefix(2))
+        let extras = extraTurns
+        let empty = items.isEmpty && due.isEmpty && extras.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: ArtaSpace.s) {
+                Text("Te toca a ti")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(ArtaColor.text)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: ArtaSpace.s)
+                if !items.isEmpty {
+                    Button {
+                        router.open(AppRoute.approvals())
+                    } label: {
+                        Text("Ver todo")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(ArtaColor.accent)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("inicio-approvals")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+            if empty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Nada espera tu visto bueno.")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(ArtaColor.text)
+                    Text("Las órdenes, formatos y tareas que te toquen aparecen aquí.")
+                        .font(.system(size: 14))
+                        .foregroundStyle(ArtaColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 16)
+            }
+            ForEach(items) { item in
+                ArtaDivider(leading: 16)
+                turnRow(item)
+            }
+            ForEach(due) { task in
+                ArtaDivider(leading: 16)
+                dueRow(task)
+            }
+            ForEach(extras) { turn in
+                ArtaDivider(leading: 16)
+                extraRow(turn)
+            }
+        }
+        .moduleCard()
+        .accessibilityIdentifier("inicio-approvals-card")
+    }
+
+    /// Un pendiente con sus botones en la misma tarjeta: «Autorizar» / «Aprobar» en cápsula del color del tipo y «Ver».
+    private func turnRow(_ item: ApprovalItem) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                router.open(item.route)
+            } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    ModuleGlyph(symbol: item.symbol, module: item.module, size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title)
+                            .font(.system(size: 15.5, weight: .semibold))
+                            .foregroundStyle(ArtaColor.text)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !item.detail.isEmpty {
+                            Text(item.detail)
+                                .font(.system(size: 13))
+                                .foregroundStyle(ArtaColor.muted)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
+                    if let amount = item.amount {
+                        Text(amount)
+                            .font(.system(size: 15, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(ArtaColor.text)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(ArtaPressStyle(scale: 0.99))
+            HStack(spacing: 8) {
+                if let verb = item.verb {
+                    ModuleCapsuleButton(title: verb, module: item.module) { router.open(item.route) }
+                        .accessibilityIdentifier("inicio-approve-\(item.id)")
+                }
+                ModuleCapsuleButton(title: "Ver", module: item.module, filled: false) { view(item) }
+                    .accessibilityIdentifier("inicio-view-\(item.id)")
+            }
+            // Alineados con el texto (ícono de 40 + 12).
+            .padding(.leading, 52)
+            .padding(.top, 6)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    /// «Ver»: la orden de compra se abre en su detalle de solo lectura; lo demás, donde se resuelve.
+    private func view(_ item: ApprovalItem) {
+        if let order = item.order {
+            viewingOrder = order
+        } else {
+            router.open(item.route)
+        }
+    }
+
+    /// La tarea que vence hoy (o ya venció), con su etiqueta roja.
+    private func dueRow(_ task: ArtaTask) -> some View {
+        Button {
+            router.open(AppRoute.task(task.id))
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                ModuleGlyph(symbol: "checkmark.square", module: ModuleTint.style(for: "/tasks"), size: 40)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.title)
+                        .font(.system(size: 15.5, weight: .semibold))
+                        .foregroundStyle(ArtaColor.text)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    FlowLayout(spacing: 6) {
+                        if let due = MDate.dueText(task.dueAt) {
+                            ArtaTag(text: capFirst(due), tone: .danger)
+                        }
+                        if let name = task.event?.name?.moduleTrimmed, !name.isEmpty {
+                            Text(name)
+                                .font(.system(size: 13))
+                                .foregroundStyle(ArtaColor.muted)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
+        .accessibilityIdentifier("inicio-turn-task-\(task.id)")
+    }
+
+    /// Lo que la web cuenta aparte y aquí no tiene un renglón propio (OC sin comprobante, fuera de día de cobro,
+    /// formatos por autorizar): un renglón con su cuenta, que se toca para resolverlo.
+    private var extraTurns: [HomeTurn] {
+        let keep: Set<String> = ["po-no_proof", "po-off_pay_day", "po-paid_no_proof", "formats"]
+        return turns.filter { keep.contains($0.id) }
+    }
+
+    private func extraRow(_ turn: HomeTurn) -> some View {
+        let module = ModuleTint.style(for: turn.id == "formats" ? "/events" : "/purchase-orders")
+        return Button(action: turn.open) {
+            HStack(alignment: .center, spacing: 12) {
+                ModuleGlyph(symbol: turn.id == "formats" ? "list.clipboard" : "doc.text", module: module, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text((turn.count.map { "\($0) " } ?? "") + turn.title)
+                        .font(.system(size: 15.5, weight: .semibold))
+                        .foregroundStyle(ArtaColor.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let sub = turn.sub {
+                        Text(sub)
+                            .font(.system(size: 13))
+                            .foregroundStyle(ArtaColor.muted)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ArtaColor.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
+        .accessibilityIdentifier("inicio-turn-\(turn.id)")
+    }
+
+    // MARK: El evento que sigue
+
+    private struct NextShow {
+        let id: String
+        let name: String
+        let start: Date
+        let line: String
+        let formats: Int?
+        let progress: Double?
+    }
+
+    /// El que sigue: el mismo del mosaico de la web (`analytics/overview`) o, sin él, el próximo de la lista de eventos.
+    private var nextShow: NextShow? {
+        var pick: ArtaEvent? = nextEvent
+        if let hero = heroShow, let match = activeEvents.first(where: { $0.id == hero.id }) { pick = match }
+        guard let event = pick, let start = parseDate(event.startsAt) else { return nil }
+        let health = ((overview?.eventHealth ?? []) + (overview?.upcoming ?? [])).first { $0.id == event.id }
+        return NextShow(
+            id: event.id,
+            name: event.name,
+            start: start,
+            line: EventWebText.shortLine(event),
+            formats: health?.checklistCount,
+            progress: health?.avgProgress?.value
+        )
+    }
+
+    /// «Sigue · en 5 días», «Sigue · hoy», «En curso».
+    private static func sigueText(_ show: NextShow) -> String {
+        let days = HomeText.daysUntil(show.start)
+        if days < 0 { return "En curso" }
+        if days == 0 { return "Sigue · hoy" }
+        if days == 1 { return "Sigue · mañana" }
+        return "Sigue · en \(days) días"
+    }
+
+    private func nextEventCard(_ show: NextShow) -> some View {
+        Button {
+            router.open(AppRoute.event(show.id))
+        } label: {
+            HStack(spacing: 12) {
+                EventPoster(name: show.name, width: 74, height: 98)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Self.sigueText(show))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(ModuleTint.style(for: "/events").ink)
+                    Text(show.name)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(ArtaColor.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(show.line)
+                        .font(.system(size: 13))
+                        .monospacedDigit()
+                        .foregroundStyle(ArtaColor.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    EventFormatsLine(formats: show.formats, progress: show.progress)
+                        .padding(.top, 6)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .moduleCard()
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
+        .accessibilityIdentifier("inicio-event-\(show.id)")
     }
 
     // MARK: Mosaico de arriba (igual que la web)
@@ -467,138 +800,88 @@ struct InicioView: View {
 
     // MARK: Aprobaciones
 
+    /// Un pendiente de decisión (orden, anticipo o entrega), con el color y el verbo de su tipo.
     private struct ApprovalItem: Identifiable {
         let id: String
         let title: String
         let detail: String
         let amount: String?
-        let status: String
-        let tone: PillTone
+        let symbol: String
+        let module: ModuleStyle
+        /// «Autorizar», «Aprobar», «Pagar»; `nil` si todavía no toca (una orden por pagar fuera del día de cobro).
+        let verb: String?
         let route: AppRoute
+        /// Solo las órdenes: «Ver» abre su detalle de solo lectura.
+        let order: PurchaseOrderRow?
     }
 
     private var approvalItems: [ApprovalItem] {
         var out: [ApprovalItem] = []
+        let ordersStyle = ModuleTint.style(for: "/purchase-orders")
+        let moneyStyle = ModuleTint.style(for: "/finanzas")
+        let tasksStyle = ModuleTint.style(for: "/tasks")
         for order in approvalOrders {
-            let rubro = order.rubro?.isEmpty == false ? " · " + POInfo.rubroLabel(order.rubro).lowercased() : ""
+            // «Orden de compra · Sonido Quetzal Pro», «Noche de Boleros · la pidió Mateo R.».
+            var title = "Orden de compra"
+            if let vendor = order.vendorName?.moduleTrimmed, !vendor.isEmpty {
+                title += " · " + vendor
+            } else if let rubro = order.rubro, !rubro.isEmpty {
+                title += " · " + POInfo.rubroLabel(rubro).lowercased()
+            }
+            var who: String?
+            if let name = order.createdBy?.moduleTrimmed, !name.isEmpty { who = "la pidió " + Self.shortName(name) }
+            // Por autorizar, o autorizada que me toca pagar («Pagar» solo en día de cobro, como Android).
+            let verb: String? = order.isPending ? "Autorizar" : (canPayNow ? "Pagar" : nil)
             out.append(ApprovalItem(
                 id: "po-\(order.id)",
-                title: "Orden de compra" + rubro,
-                detail: Self.joined([order.vendorName, order.eventName]),
-                amount: Money.mxn(order.amount?.value),
-                // Por autorizar, o autorizada que me toca pagar («Pagar» solo en día de cobro, como Android).
-                status: order.isPending ? "Autorizar" : (canPayNow ? "Pagar" : "Por pagar"),
-                tone: order.isPending ? .warn : .info,
-                route: .approvals(focus: order.id, web: "/purchase-orders?po=\(order.id)")
+                title: title,
+                detail: Self.joined([order.eventName, who]),
+                amount: order.amount.map { HomeText.money($0.value) },
+                symbol: "doc.text",
+                module: ordersStyle,
+                verb: verb,
+                route: .approvals(focus: order.id, web: "/purchase-orders?po=\(order.id)"),
+                order: order
             ))
         }
         for advance in approvalAdvances {
+            var title = Self.advanceTitle(advance.label)
+            if let name = advance.uploadedBy?.name { title += " · " + Self.shortName(name) }
+            let verb: String? = advance.isPending ? "Aprobar" : (profile?.canMarkPaid == true ? "Pagar" : nil)
             out.append(ApprovalItem(
                 id: "adv-\(advance.id)",
-                title: Self.advanceTitle(advance.label),
-                detail: Self.joined([advance.uploadedBy?.name, advance.event?.name]),
-                amount: Money.mxn(advance.amount?.value),
-                status: advance.isPending ? "Revisar" : "Por pagar",
-                tone: advance.isPending ? .warn : .info,
-                route: .approvals(focus: advance.id, web: "/advances?advance=\(advance.id)")
+                title: title,
+                detail: Self.joined([advance.event?.name, advance.note]),
+                amount: advance.amount.map { HomeText.money($0.value) },
+                symbol: "banknote",
+                module: moneyStyle,
+                verb: verb,
+                route: .approvals(focus: advance.id, web: "/advances?advance=\(advance.id)"),
+                order: nil
             ))
         }
         for task in approvalTasks {
-            // El título de la tarea manda (hasta dos renglones); el tipo y el evento, abajo.
+            // El título de la tarea manda (hasta tres renglones); el tipo y el evento, abajo.
             out.append(ApprovalItem(
                 id: "task-\(task.id)",
                 title: task.title,
                 detail: Self.joined(["Entrega de tarea", task.event?.name]),
                 amount: nil,
-                status: "Revisar",
-                tone: .warn,
-                route: .task(task.id)
+                symbol: "checkmark.square",
+                module: tasksStyle,
+                verb: "Aprobar",
+                route: .task(task.id),
+                order: nil
             ))
         }
         return out
     }
 
-    private var approvalsCard: some View {
-        let items = Array(approvalItems.prefix(4))
-        return PanelCard(
-            title: "Esperan tu visto bueno",
-            trailing: "Ver todo",
-            trailingId: "inicio-approvals-card",
-            trailingAction: { router.open(AppRoute.approvals()) }
-        ) {
-            if items.isEmpty {
-                Text("Nada espera tu visto bueno por ahora.")
-                    .font(.subheadline)
-                    .foregroundStyle(ArtaColor.muted)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(items) { item in
-                        if item.id != items.first?.id {
-                            ArtaDivider()
-                        }
-                        Button {
-                            router.open(item.route)
-                        } label: {
-                            approvalRow(item)
-                        }
-                        .buttonStyle(ArtaPressStyle(scale: 0.99))
-                    }
-                    if approvalItems.count > items.count {
-                        Button {
-                            router.open(AppRoute.approvals())
-                        } label: {
-                            Text("y \(approvalItems.count - items.count) más en Aprobaciones")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(ArtaColor.accent)
-                                .padding(.top, ArtaSpace.s)
-                                .artaHitArea(dx: ArtaSpace.s, dy: ArtaSpace.m)
-                        }
-                        .buttonStyle(ArtaPressStyle(scale: 0.97))
-                        .accessibilityIdentifier("inicio-approvals-more")
-                    }
-                }
-                // Primera y última fila sin aire de más contra el título y el borde.
-                .padding(.vertical, -ArtaSpace.s)
-            }
-        }
-    }
-
-    /// Texto a la izquierda en dos renglones si hace falta; monto arriba y estado abajo a la
-    /// derecha, en su propia columna, para que ninguno le quite el ancho al otro.
-    private func approvalRow(_ item: ApprovalItem) -> some View {
-        HStack(alignment: .top, spacing: ArtaSpace.m) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.subheadline)
-                    .foregroundStyle(ArtaColor.text)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !item.detail.isEmpty {
-                    Text(item.detail)
-                        .font(.caption)
-                        .foregroundStyle(ArtaColor.tertiary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(1)
-            VStack(alignment: .trailing, spacing: 6) {
-                if let amount = item.amount {
-                    Text(amount)
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(ArtaColor.text)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-                StatusPill(text: item.status, tone: item.tone)
-            }
-        }
-        .padding(.vertical, ArtaSpace.m)
-        .contentShape(Rectangle())
+    /// «Mateo Ríos Calderón» → «Mateo R.».
+    private static func shortName(_ full: String) -> String {
+        let words = full.split(separator: " ").map(String.init)
+        guard words.count > 1, let initial = words[1].first else { return full }
+        return words[0] + " " + String(initial).uppercased() + "."
     }
 
     /// «Anticipo de hospedaje» tal cual (sin «Anticipo · Anticipo de…»); si la etiqueta no
@@ -907,5 +1190,131 @@ struct TimelineDot: View {
             .fill(active ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.bg))
             .overlay(Circle().strokeBorder(ArtaColor.accent, lineWidth: 2))
             .frame(width: 9, height: 9)
+    }
+}
+
+/// La lupa de Inicio (revisión 05-12-2026, maqueta aprobada): busca por nombre, artista o recinto entre los eventos y por
+/// título o evento entre tus tareas. Solo usa lo que Inicio ya cargó: no hay búsqueda nueva en el API.
+struct InicioSearchSheet: View {
+    let events: [ArtaEvent]
+    let tasks: [ArtaTask]
+    let onOpen: (AppRoute) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_MX"))
+    }
+
+    private var eventResults: [ArtaEvent] {
+        let q = Self.fold(query.moduleTrimmed)
+        guard !q.isEmpty else { return [] }
+        let found = events.filter { event in
+            Self.fold([event.name, event.artist, event.venue, event.city].compactMap { $0 }.joined(separator: " ")).contains(q)
+        }
+        return Array(found.prefix(8))
+    }
+
+    private var taskResults: [ArtaTask] {
+        let q = Self.fold(query.moduleTrimmed)
+        guard !q.isEmpty else { return [] }
+        let found = tasks.filter { task in
+            Self.fold([task.title, task.event?.name].compactMap { $0 }.joined(separator: " ")).contains(q)
+        }
+        return Array(found.prefix(8))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: ArtaSpace.m) {
+                    ArtaSearchField(prompt: "Buscar eventos y tareas", text: $query, autofocus: true)
+                    if query.moduleTrimmed.isEmpty {
+                        Text("Escribe el nombre de un evento, de un artista, de un recinto o de una tarea.")
+                            .font(.system(size: 15))
+                            .foregroundStyle(ArtaColor.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if eventResults.isEmpty && taskResults.isEmpty {
+                        Text("Nada coincide con «\(query.moduleTrimmed)».")
+                            .font(.system(size: 15))
+                            .foregroundStyle(ArtaColor.muted)
+                    }
+                    if !eventResults.isEmpty {
+                        resultSection("Eventos") {
+                            ForEach(eventResults) { event in
+                                resultRow(
+                                    symbol: "star",
+                                    module: ModuleTint.style(for: "/events"),
+                                    title: event.name,
+                                    detail: EventWebText.shortLine(event)
+                                ) { onOpen(.event(event.id)) }
+                            }
+                        }
+                    }
+                    if !taskResults.isEmpty {
+                        resultSection("Tareas") {
+                            ForEach(taskResults) { task in
+                                resultRow(
+                                    symbol: "checkmark.square",
+                                    module: ModuleTint.style(for: "/tasks"),
+                                    title: task.title,
+                                    detail: task.event?.name?.nonEmpty ?? "Sin evento"
+                                ) { onOpen(.task(task.id)) }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, ArtaLayout.gutter)
+                .padding(.vertical, ArtaSpace.m)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(ArtaColor.bg)
+            .navigationTitle("Buscar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cerrar") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private func resultSection<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: ArtaSpace.s) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(ArtaColor.muted)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) { content() }
+                .moduleCard()
+        }
+    }
+
+    private func resultRow(symbol: String, module: ModuleStyle, title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                ModuleGlyph(symbol: symbol, module: module, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 15.5, weight: .semibold))
+                        .foregroundStyle(ArtaColor.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text(detail)
+                        .font(.system(size: 13))
+                        .foregroundStyle(ArtaColor.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.99))
     }
 }

@@ -406,6 +406,28 @@ enum PersonTone {
             blue: Double(rgb & 0xFF) * 0.62 / 255
         )
     }
+
+    /// Revisión 05-12-2026 (maqueta aprobada): el tono más hondo de la persona, para el final del degradado de su portada.
+    static func deep(for name: String) -> Color {
+        let rgb = tones[toneFor(name)]
+        return Color(
+            red: Double((rgb >> 16) & 0xFF) * 0.38 / 255,
+            green: Double((rgb >> 8) & 0xFF) * 0.38 / 255,
+            blue: Double(rgb & 0xFF) * 0.38 / 255
+        )
+    }
+
+    /// Revisión 05-12-2026: el nombre de quien escribe, en su color y legible sobre la burbuja. En claro es el mismo tono de
+    /// `color(for:)` (≥ 4.5:1 sobre blanco); en oscuro, el tono del sistema aclarado hacia blanco.
+    static func ink(for name: String) -> Color {
+        if ArtaTheme.isLight { return color(for: name) }
+        let rgb = tones[toneFor(name)]
+        func channel(_ shift: UInt32) -> Double {
+            let value = Double((rgb >> shift) & 0xFF)
+            return (value + (255 - value) * 0.38) / 255
+        }
+        return Color(red: channel(16), green: channel(8), blue: channel(0))
+    }
 }
 
 struct CountBadge: View {

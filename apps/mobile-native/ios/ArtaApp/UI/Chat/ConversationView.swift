@@ -8,6 +8,7 @@ struct ConversationView: View {
     @StateObject private var model: ConversationModel
     @EnvironmentObject private var router: AppRouter
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.artaTabActive) private var tabActive
     @ObservedObject private var presence = PresenceStore.shared
     @ObservedObject private var blocks = ChatBlocks.shared
 
@@ -124,7 +125,9 @@ struct ConversationView: View {
                         .presentationDetents([.medium, .large])
                 }
         }
-        .background(ArtaColor.bg)
+        // Revisión 05-12-2026 (maqueta aprobada): el papel cálido de la conversación, sobre el que se ven las burbujas blancas
+        // de los demás y las verdes mías.
+        .background(ArtaColor.chatBackground)
         // Los mensajes que suben no se enciman a la hora ni a las señales.
         .overlay(alignment: .top) { ArtaStatusBarScrim(glow: false) }
         .navigationBarTitleDisplayMode(.inline)
@@ -146,7 +149,12 @@ struct ConversationView: View {
             recorder.cancel()
         }
         .onChange(of: scenePhase) { _, phase in
-            if onScreen { model.onVisible(phase == .active) }
+            if onScreen { model.onVisible(phase == .active && tabActive) }
+        }
+        // Las pestañas ya no se desmontan (revisión 05-12-2026): una conversación abierta en una pestaña que no se ve no
+        // cuenta como leída.
+        .onChange(of: tabActive) { _, active in
+            if onScreen { model.onVisible(active && scenePhase == .active) }
         }
         .alert("Algo falló", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("Entendido", role: .cancel) { model.error = nil }
@@ -326,7 +334,9 @@ struct ConversationView: View {
                         if isPeerOnline { PresenceDot(online: true, size: 10) }
                     }
             } else {
-                Avatar(name: ch.displayName, size: 30, channel: true)
+                // El mismo cuadro de la lista: morado con calendario en un evento, verde azulado con «#» en un canal,
+                // naranja con megáfono en anuncios (revisión 05-12-2026: ya no un «#» gris).
+                ChannelGlyph(kind: ch.isEvent ? .event : (ch.postingRestricted == true ? .announcement : .channel), size: 34)
             }
         }
     }
@@ -863,7 +873,7 @@ struct ConversationView: View {
                 .foregroundStyle(ArtaColor.muted)
                 .frame(maxWidth: .infinity)
                 .padding(14)
-                .background(ArtaColor.bgElev)
+                .background(ArtaColor.chatBackground)
         } else {
             VStack(spacing: 0) {
                 if let q = mentionQuery {
@@ -901,8 +911,7 @@ struct ConversationView: View {
                     composerRow
                 }
             }
-            .background(ArtaColor.surfaceSoft)
-            .overlay(alignment: .top) { Rectangle().fill(ArtaColor.line).frame(height: 1) }
+            .background(ArtaColor.chatBackground)
             .task(id: mentionQuery) { await searchRefs(mentionQuery) }
         }
     }
@@ -939,54 +948,62 @@ struct ConversationView: View {
 
     private var draftIsEmpty: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// Revisión 05-12-2026 (maqueta aprobada): campo redondo con el clip adentro y, aparte, el botón redondo de micrófono
+    /// (o enviar) en el color del Chat. El clip abre el mismo menú de adjuntos de siempre.
     private var composerRow: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            if editing == nil {
-                // Se puede seguir adjuntando mientras sube lo anterior: entra a la cola.
-                Menu {
-                    if CameraPicker.isAvailable {
-                        Button { showCamera = true } label: { Label("Cámara", systemImage: "camera") }
+        let chat = ModuleTint.style(tab: .chats)
+        return HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 8) {
+                if editing == nil {
+                    // Se puede seguir adjuntando mientras sube lo anterior: entra a la cola.
+                    Menu {
+                        if CameraPicker.isAvailable {
+                            Button { showCamera = true } label: { Label("Cámara", systemImage: "camera") }
+                        }
+                        Button { showPhotos = true } label: { Label("Fotos y videos", systemImage: "photo.on.rectangle") }
+                        Button { showFiles = true } label: { Label("Documento", systemImage: "doc") }
+                    } label: {
+                        Image(systemName: "paperclip")
+                            .font(.system(size: 20, weight: .regular))
+                            .foregroundStyle(model.uploading ? chat.ink : ArtaColor.tertiary)
+                            .frame(width: 30, height: 32)
+                            // 44 pt para el dedo sin agrandar la barra.
+                            .artaHitArea(dx: ArtaSpace.xs, dy: ArtaSpace.s)
                     }
-                    Button { showPhotos = true } label: { Label("Fotos y videos", systemImage: "photo.on.rectangle") }
-                    Button { showFiles = true } label: { Label("Documento", systemImage: "doc") }
-                } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.system(size: Self.composerIcon))
-                        .foregroundStyle(model.uploading ? ArtaColor.accent : ArtaColor.muted)
-                        .frame(width: 36, height: 36)
-                        // 44 pt para el dedo sin agrandar la barra.
-                        .artaHitArea(dx: ArtaSpace.xs, dy: ArtaSpace.xs)
+                    .accessibilityLabel("Adjuntar")
                 }
-                .accessibilityLabel("Adjuntar")
+                TextField(inThread ? "Responder en el hilo" : "Mensaje", text: $draft, axis: .vertical)
+                    .lineLimit(1...6)
+                    .focused($composerFocused)
+                    .padding(.vertical, 8)
+                    .foregroundStyle(ArtaColor.text)
+                    .tint(chat.ink)
+                    .onChange(of: draft) { _, value in onDraftChange(value) }
             }
-            TextField(inThread ? "Responder en el hilo" : "Mensaje", text: $draft, axis: .vertical)
-                .lineLimit(1...6)
-                .focused($composerFocused)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(minHeight: 36)
-                .background(RoundedRectangle(cornerRadius: ArtaRadius.composer, style: .continuous).fill(ArtaColor.surface))
-                .overlay(RoundedRectangle(cornerRadius: ArtaRadius.composer, style: .continuous).strokeBorder(ArtaColor.lineStrong, lineWidth: 1))
-                .foregroundStyle(ArtaColor.text)
-                .tint(ArtaColor.accent)
-                .onChange(of: draft) { _, value in onDraftChange(value) }
+            .padding(.leading, editing == nil ? 10 : 16)
+            .padding(.trailing, 14)
+            .frame(minHeight: 44)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ArtaColor.surface))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(ArtaColor.lineStrong, lineWidth: 1))
             if editing == nil && draftIsEmpty {
                 Button(action: startRecording) {
-                    Image(systemName: "mic.circle.fill")
-                        .font(.system(size: Self.composerIcon))
-                        .foregroundStyle(ArtaColor.accent)
-                        .frame(width: 36, height: 36)
-                        .artaHitArea(dx: ArtaSpace.xs, dy: ArtaSpace.xs)
+                    Image(systemName: "mic.fill")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(chat.onFill)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(chat.fill))
                 }
+                .buttonStyle(ArtaPressStyle(scale: 0.94))
                 .accessibilityLabel("Grabar nota de voz")
             } else {
                 Button(action: submit) {
-                    Image(systemName: editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: Self.composerIcon))
-                        .foregroundStyle(draftIsEmpty ? ArtaColor.muted : ArtaColor.accent)
-                        .frame(width: 36, height: 36)
-                        .artaHitArea(dx: ArtaSpace.xs, dy: ArtaSpace.xs)
+                    Image(systemName: editing == nil ? "arrow.up" : "checkmark")
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(draftIsEmpty ? ArtaColor.tertiary : chat.onFill)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(draftIsEmpty ? ArtaColor.surface2 : chat.fill))
                 }
+                .buttonStyle(ArtaPressStyle(scale: 0.94))
                 .disabled(draftIsEmpty)
                 .accessibilityLabel(editing == nil ? "Enviar" : "Guardar")
             }
@@ -1421,9 +1438,10 @@ struct MessageBubble: View {
     private var bubble: some View {
         BubbleStack(spacing: 4) {
             if showName && showAuthor && !mine {
+                // Revisión 05-12-2026 (maqueta aprobada): el nombre de cada persona en su color.
                 Text(message.author.fullName)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(ArtaColor.accent)
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(PersonTone.ink(for: message.author.fullName))
             }
             if message.pinnedAt != nil && !message.isDeleted {
                 Label("Fijado", systemImage: "pin.fill")

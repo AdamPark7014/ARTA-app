@@ -30,8 +30,9 @@ enum ArtaEntity: String, CaseIterable, Identifiable {
     /// Tono profundo del acento (bordes). Mismos valores que Android.
     var accentDeep: Color { self == .arta ? Color(hex: 0x0064C8) : Color(hex: 0x3395FF) }
 
-    /// Burbuja de mis mensajes: gris de sistema (como el panel, sin color de marca).
-    var mineBubble: Color { self == .arta ? Color(hex: 0xE9E9EB) : Color(hex: 0x3A3A3C) }
+    /// Burbuja de mis mensajes. Revisión 05-12-2026 (maqueta aprobada): verde claro a la derecha, como WhatsApp
+    /// (#D8F5EA en claro; verde hondo en Auditorio, con el mismo texto claro de siempre a ≥ 7:1).
+    var mineBubble: Color { self == .arta ? Color(hex: 0xD8F5EA) : Color(hex: 0x14463A) }
 }
 
 /// Copia de la entidad activa que se puede leer desde cualquier hilo: la usan

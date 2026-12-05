@@ -72,6 +72,20 @@ enum EventWebText {
         return cap(base.replacingOccurrences(of: " · ", with: ", "))
     }
 
+    /// Revisión 05-12-2026 (maqueta aprobada): «mié 9 dic · 20:30 · Foro Jardín Quetzal», la misma línea en Inicio y Eventos.
+    /// Sin hora (medianoche) no la repite; sin lugar, tampoco.
+    static func shortLine(_ e: ArtaEvent, now: Date = Date()) -> String {
+        guard let s = parseDate(e.startsAt) else { return "Sin fecha" }
+        let c = cal
+        let base = eventWhen(e, now: now)
+        var parts: [String] = [base.components(separatedBy: " · ").first ?? base]
+        let time = String(format: "%02d:%02d", c.component(.hour, from: s), c.component(.minute, from: s))
+        if time != "00:00" { parts.append(time) }
+        let where_ = place(e)
+        if !where_.isEmpty { parts.append(where_) }
+        return parts.joined(separator: " · ")
+    }
+
     /// Lugar sin repetir la ciudad de casa: «Foro Jardín Quetzal, San Andrés Cholula».
     static func place(_ e: ArtaEvent) -> String {
         let city = e.city?.trimmingCharacters(in: .whitespaces)

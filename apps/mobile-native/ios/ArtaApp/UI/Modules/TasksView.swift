@@ -41,6 +41,7 @@ struct TasksView: View {
     }
 
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.artaTabActive) private var tabActive
     @State private var profile: ModulesProfile?
     @State private var scope: Scope = .mine
     @State private var filter: Filter = .open
@@ -49,48 +50,57 @@ struct TasksView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var showCreate = false
+    /// La lupa de arriba abre el campo de búsqueda.
+    @State private var searchOpen = false
     @State private var flash: String?
     /// La recarga falló con la lista ya en pantalla.
     @State private var refreshError: String?
 
     private var scopes: [Scope] { profile?.seesTeamTasks == true ? Scope.allCases : [.mine, .requested] }
 
+    // MARK: Cuerpo (revisión 05-12-2026, maqueta aprobada)
+
+    // Tareas: segmentado Mías / Las que pedí, el campo «Nueva tarea» (sin el «+» duplicado arriba), secciones Hoy y Esta
+    // semana, y cada tarea con su estado dicho en palabras en una etiqueta. Los demás filtros, en una fila desplazable.
+
+    private var module: ModuleStyle { ModuleTint.style(tab: .tareas) }
+
     var body: some View {
-        content
-            .artaScreenBackground(glow: false)
-            .navigationTitle("Tareas")
-            // Como la web: título grande, «Nueva tarea», el mosaico de hoy y debajo el mosaico de controles.
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    // El API responde 403 a quien no crea tareas (carpetas, practicante, contenido y catering).
-                    if profile?.canCreateTasks != false {
-                        Button {
-                            Haptics.tap()
-                            showCreate = true
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel("Nueva tarea")
-                    }
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: ArtaSpace.m) {
+                header
+                controls
+                rows
             }
-            .sheet(isPresented: $showCreate) {
-                TaskFormSheet(mode: .create(eventId: nil)) { created in
-                    if belongsToScope(created) { tasks.insert(created, at: 0) }
-                    showFlash(created.people.isEmpty
-                        ? "Tarea creada"
-                        : "Tarea asignada a \(created.people.map(\.name).joined(separator: ", "))")
-                }
+            .padding(.horizontal, ArtaLayout.gutter)
+            .padding(.bottom, ArtaSpace.l)
+        }
+        .refreshable { await load() }
+        .artaTabBarScrim(glow: false)
+        .flashToast(flash)
+        .artaScreenBackground(glow: false)
+        // El título queda para el botón «atrás» de la tarea que se abre encima; el encabezado es propio.
+        .navigationTitle("Tareas")
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $showCreate) {
+            TaskFormSheet(mode: .create(eventId: nil)) { created in
+                if belongsToScope(created) { tasks.insert(created, at: 0) }
+                showFlash(created.people.isEmpty
+                    ? "Tarea creada"
+                    : "Tarea asignada a \(created.people.map(\.name).joined(separator: ", "))")
             }
-            .task { await load() }
-            .onChange(of: scope) { _, _ in
-                Haptics.selection()
-                Task { await load(resetting: true) }
-            }
-            // Inicio («Vencen hoy») o `/tasks?filtro=vencidas` piden un filtro: se pone al llegar o si ya estaba abierta.
-            .onAppear { applyPendingFilter() }
-            .onChange(of: router.pendingTasksFilter) { _, _ in applyPendingFilter() }
+        }
+        .task(id: tabActive) {
+            guard tabActive else { return }
+            await load()
+        }
+        .onChange(of: scope) { _, _ in
+            Haptics.selection()
+            Task { await load(resetting: true) }
+        }
+        // Inicio («Vencen hoy») o `/tasks?filtro=vencidas` piden un filtro: se pone al llegar o si ya estaba abierta.
+        .onAppear { applyPendingFilter() }
+        .onChange(of: router.pendingTasksFilter) { _, _ in applyPendingFilter() }
     }
 
     /// Consume `router.pendingTasksFilter` una sola vez.
@@ -100,98 +110,56 @@ struct TasksView: View {
         withAnimation(.snappy(duration: 0.22)) { filter = pending }
     }
 
-    // MARK: Contenido
+    // MARK: Encabezado y controles
 
-    @ViewBuilder
-    private var content: some View {
-        if loading && tasks.isEmpty {
-            ModuleSkeletonList()
-        } else if let error, tasks.isEmpty {
-            ModuleErrorView(message: error) {
-                Task { await load(resetting: true) }
-            }
-        } else {
-            // Tarjetas propias en vez de la lista agrupada del sistema: esquinas de la entidad
-            // (16 en ARTA, 6 en Auditorio) y encabezados «cap» con su contador, como el resto.
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if let refreshError {
-                        InlineErrorRow(message: refreshError) {
-                            Task { await load() }
-                        }
-                    }
-                    if profile?.canCreateTasks != false {
-                        quickAdd
-                    }
-                    // Sin el mosaico «Para hoy / N»: repetía la cabecera del grupo y los filtros (revisión 05-12-2026).
-                    header
-                    ForEach(groups, id: \.bucket) { group in
-                        CardSection(title: group.bucket.title, count: group.tasks.count, alert: group.bucket == .overdue,
-                                    items: group.tasks, dividerInset: 36, rowPadding: ArtaSpace.s) { task in
-                            Button {
-                                router.open(AppRoute.task(task.id))
-                            } label: {
-                                TaskRow(task: task)
-                            }
-                            .buttonStyle(ArtaPressStyle(scale: 0.99))
-                            // Para la prueba de interfaz de las capturas (detalle de tarea).
-                            .accessibilityIdentifier("task-row-\(task.id)")
-                        }
-                    }
-                    if groups.isEmpty {
-                        emptyView
-                            .frame(minHeight: 360)
-                    }
+    /// «4 abiertas · 1 vence hoy».
+    private var headerSubtitle: String? {
+        guard !loading || !tasks.isEmpty else { return nil }
+        let open = tasks.filter { !$0.isDone }.count
+        if open == 0 { return "Sin pendientes" }
+        var parts: [String] = ["\(open) \(open == 1 ? "abierta" : "abiertas")"]
+        let overdue = tasks.filter { DueBucket.of($0) == .overdue }.count
+        let today = tasks.filter { DueBucket.of($0) == .today }.count
+        if overdue > 0 { parts.append("\(overdue) \(overdue == 1 ? "vencida" : "vencidas")") }
+        if today > 0 { parts.append("\(today) \(today == 1 ? "vence" : "vencen") hoy") }
+        return parts.joined(separator: " · ")
+    }
+
+    private var header: some View {
+        ArtaScreenHeader("Tareas", subtitle: headerSubtitle, module: module) {
+            ArtaRoundButton(
+                systemImage: (searchOpen || !query.isEmpty) ? "xmark" : "magnifyingglass",
+                label: (searchOpen || !query.isEmpty) ? "Cerrar búsqueda" : "Buscar tarea",
+                identifier: "tasks-search"
+            ) {
+                if searchOpen || !query.isEmpty {
+                    query = ""
+                    searchOpen = false
+                } else {
+                    searchOpen = true
                 }
-                .padding(.horizontal, ArtaLayout.gutter)
-                .padding(.top, ArtaSpace.s)
-                .padding(.bottom, ArtaSpace.l)
             }
-            .refreshable { await load() }
-            .artaTabBarScrim(glow: false)
-            .flashToast(flash)
         }
     }
 
-    /// El mosaico blanco de controles de la web (`.tk-bar`): segmentado, búsqueda y filtros con su cuenta.
-    private var header: some View {
-        VStack(spacing: 8) {
-            if scopes.count > 1 {
-                Picker("Vista", selection: $scope) {
-                    ForEach(scopes) { s in
-                        Text(s.title).tag(s)
-                    }
-                }
-                .pickerStyle(.segmented)
-            }
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(ArtaColor.tertiary)
-                TextField("Buscar tarea o persona", text: $query)
-                    .font(.system(size: 17))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(ArtaColor.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Borrar búsqueda")
-                }
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(ArtaColor.lineStrong, lineWidth: 1))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(Filter.allCases) { f in
-                        chip(f)
-                    }
-                }
-            }
+    @ViewBuilder
+    private var controls: some View {
+        if scopes.count > 1 {
+            ArtaSegmented(
+                options: scopes,
+                selection: $scope,
+                title: { $0.title },
+                identifier: { "tasks-scope-\($0.rawValue)" }
+            )
         }
-        .padding(8)
-        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        // El API responde 403 a quien no crea tareas (carpetas, practicante, contenido y catering).
+        if profile?.canCreateTasks != false {
+            quickAdd
+        }
+        if searchOpen || !query.isEmpty {
+            ArtaSearchField(prompt: "Buscar tarea o persona", text: $query, autofocus: true)
+        }
+        filterChips
     }
 
     /// «Nueva tarea: escribe qué hay que hacer», el campo de arriba de la web; abre el formulario.
@@ -200,22 +168,43 @@ struct TasksView: View {
             Haptics.tap()
             showCreate = true
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(ArtaColor.tertiary)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(module.onFill)
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(module.fill))
                 Text("Nueva tarea: escribe qué hay que hacer")
-                    .font(.system(size: 16))
-                    .foregroundStyle(ArtaColor.tertiary)
-                    .lineLimit(1)
+                    .font(.system(size: 15))
+                    .foregroundStyle(ArtaColor.muted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 14)
             .frame(minHeight: 52)
             .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(ArtaColor.line, lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.99))
         .accessibilityLabel("Nueva tarea")
+        .accessibilityIdentifier("tasks-quick-add")
+    }
+
+    /// Los demás filtros (Pendientes, Vencidas, Por aprobar…) en una fila desplazable con desvanecido al borde.
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Filter.allCases) { f in
+                    chip(f)
+                }
+            }
+            .padding(.horizontal, ArtaLayout.gutter)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .artaHorizontalEdgeFade(ArtaLayout.gutter)
+        .padding(.horizontal, -ArtaLayout.gutter)
     }
 
     private func count(_ f: Filter) -> Int {
@@ -229,73 +218,84 @@ struct TasksView: View {
         }
     }
 
-    /// El dato que manda (mosaico de tinta de la web): lo que vence hoy o ya venció; en «Las que pedí»,
-    /// las entregas que esperan tu visto bueno.
-    private var inkTile: some View {
-        let overdue = tasks.filter { DueBucket.of($0) == .overdue }.count
-        let today = tasks.filter { DueBucket.of($0) == .today }.count
-        let open = tasks.filter { !$0.isDone }.count
-        let review = tasks.filter { $0.isPendingApproval }.count
-        let requested = scope == .requested
-        let value = requested ? review : overdue + today
-        return HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(requested ? "Por aprobar" : "Para hoy")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
-                Group {
-                    if requested {
-                        Text(review == 0 ? "Ninguna entrega espera tu visto bueno" : review == 1 ? "Una entrega espera tu visto bueno" : "\(review) entregas esperan tu visto bueno")
-                    } else if overdue > 0 || today > 0 {
-                        (overdue > 0 ? Text(overdue == 1 ? "1 vencida" : "\(overdue) vencidas").foregroundColor(Color(hex: 0xFF6961)) : Text(""))
-                            + Text(overdue > 0 && today > 0 ? " y " : "")
-                            + Text(today > 0 ? "\(today) de hoy" : "")
-                    } else {
-                        Text(open > 0 ? "Nada vence hoy. \(open) \(open == 1 ? "pendiente" : "pendientes") en total" : "Nada vence hoy")
-                    }
-                }
-                .font(.system(size: 15))
-                .foregroundStyle(EventsInk.muted)
-            }
-            Spacer(minLength: 8)
-            Text("\(value)")
-                .font(.system(size: 28, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(EventsInk.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Píldora de filtro de la web: blanca con filete; la elegida con filete oscuro. La cuenta de vencidas en rojo.
+    /// Chip del filtro: el elegido, relleno del color del módulo; la cuenta de vencidas, en rojo.
     private func chip(_ f: Filter) -> some View {
         let n = count(f)
-        let on = f == filter
-        return Button {
+        return ArtaChip(
+            title: f.title,
+            isOn: f == filter,
+            module: module,
+            count: n > 0 ? "\(n)" : nil,
+            countColor: f == .overdue ? ArtaColor.danger : nil
+        ) {
             withAnimation(.snappy(duration: 0.22)) { filter = f }
-            Haptics.selection()
-        } label: {
-            HStack(spacing: 8) {
-                Text(f.title)
-                    .font(.system(size: 16, weight: on ? .semibold : .regular))
-                    .foregroundStyle(ArtaColor.text)
-                if n > 0 {
-                    Text("\(n)")
-                        .font(.system(size: 14, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(f == .overdue ? Color(hex: 0xC4170C) : ArtaColor.muted)
+        }
+        .accessibilityIdentifier("tasks-filter-\(f.rawValue)")
+    }
+
+    // MARK: Lista
+
+    @ViewBuilder
+    private var rows: some View {
+        if loading && tasks.isEmpty {
+            ArtaSkeletonRows(rows: 4, leading: .circle)
+        } else if let error, tasks.isEmpty {
+            ModuleErrorView(message: error) {
+                Task { await load(resetting: true) }
+            }
+            .frame(minHeight: 320)
+        } else {
+            if let refreshError {
+                InlineErrorRow(message: refreshError) {
+                    Task { await load() }
                 }
             }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .background(on ? ArtaColor.surface2.opacity(0.5) : ArtaColor.bgElev, in: Capsule())
-            .overlay(Capsule().stroke(on ? EventsInk.ink : ArtaColor.line, lineWidth: on ? 1.5 : 1))
+            ForEach(groups, id: \.bucket) { group in
+                groupCard(group)
+            }
+            if groups.isEmpty {
+                emptyView
+                    .frame(minHeight: 320)
+            }
         }
-        .buttonStyle(ArtaPressStyle(scale: 0.97))
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("tasks-filter-\(f.rawValue)")
+    }
+
+    /// «Hoy» y «Esta semana» como la maqueta; lo demás, con las palabras de siempre.
+    private static func sectionTitle(_ bucket: DueBucket) -> String {
+        bucket == .today ? "Hoy" : bucket.title
+    }
+
+    private func groupCard(_ group: DueGroup) -> some View {
+        VStack(alignment: .leading, spacing: ArtaSpace.s) {
+            HStack(spacing: ArtaSpace.s) {
+                Text(Self.sectionTitle(group.bucket))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(group.bucket == .overdue ? ArtaColor.danger : ArtaColor.muted)
+                    .accessibilityAddTraits(.isHeader)
+                Text("\(group.tasks.count)")
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(group.bucket == .overdue ? ArtaColor.danger : ArtaColor.muted)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 4)
+            VStack(spacing: 0) {
+                ForEach(group.tasks) { task in
+                    if task.id != group.tasks.first?.id {
+                        ArtaDivider(leading: 52)
+                    }
+                    Button {
+                        router.open(AppRoute.task(task.id))
+                    } label: {
+                        TaskListRow(task: task)
+                    }
+                    .buttonStyle(ArtaPressStyle(scale: 0.99))
+                    // Para la prueba de interfaz de las capturas (detalle de tarea).
+                    .accessibilityIdentifier("task-row-\(task.id)")
+                }
+            }
+            .moduleCard()
+        }
     }
 
     @ViewBuilder
@@ -502,6 +502,116 @@ struct TaskRow: View {
         .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
+}
+
+// MARK: - Fila de la maqueta (revisión 05-12-2026)
+
+/// La fila de Tareas y del perfil: círculo de estado claro, título de hasta tres renglones y, debajo, el estado dicho en
+/// palabras en una etiqueta (roja «Vence hoy 23:00», ámbar «Entregada · espera visto bueno», gris con la fecha) y el
+/// evento, sin cortar a media palabra. Sin el avatar de quien la tiene: en «Mías» siempre eres tú.
+struct TaskListRow: View {
+    let task: ArtaTask
+    var showEvent = true
+
+    private var module: ModuleStyle { ModuleTint.style(for: "/tasks") }
+    private var bucket: DueBucket { DueBucket.of(task) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            stateCircle
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(task.title)
+                    .strikethrough(task.isDone, color: ArtaColor.tertiary)
+                    .font(.system(size: 15.5, weight: .semibold))
+                    .foregroundStyle(task.isDone ? ArtaColor.muted : ArtaColor.text)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                FlowLayout(spacing: 6) {
+                    meta
+                }
+                if !task.isDone, let note = task.rejectionNote, !note.isEmpty {
+                    Text("Corrección: \(note)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(ArtaColor.danger)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
+    /// Hecha, entregada (espera visto bueno), bloqueada o abierta: se distinguen por forma y color, no solo por color.
+    @ViewBuilder
+    private var stateCircle: some View {
+        if task.isDone {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(ArtaColor.ok)
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+        } else if task.isPendingApproval {
+            Circle()
+                .strokeBorder(module.ink, lineWidth: 2)
+                .background(Circle().fill(module.soft))
+                .overlay(Circle().fill(module.ink).frame(width: 8, height: 8))
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+        } else {
+            Circle()
+                .strokeBorder(task.status == "BLOCKED" ? ArtaColor.danger : ArtaColor.lineStrong, lineWidth: 2)
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var meta: some View {
+        if task.isDone {
+            ArtaTag(text: "Hecha", tone: .neutral)
+        } else if task.isPendingApproval {
+            ArtaTag(text: "Entregada · espera visto bueno", tone: .warn)
+            if let day = Self.day(task.dueAt) {
+                Text(day).font(.system(size: 13)).foregroundStyle(ArtaColor.muted)
+            }
+        } else if task.status == "BLOCKED" {
+            ArtaTag(text: "Bloqueada", tone: .warn)
+        } else if let due = MDate.dueText(task.dueAt), bucket == .overdue || bucket == .today {
+            ArtaTag(text: capFirst(due), tone: .danger)
+        } else if let day = Self.day(task.dueAt) {
+            ArtaTag(text: day, tone: .neutral)
+        } else {
+            ArtaTag(text: "Sin fecha", tone: .neutral)
+        }
+        if showEvent {
+            Text(task.event?.name?.moduleTrimmed.nonEmpty ?? "Sin evento")
+                .font(.system(size: 13))
+                .foregroundStyle(ArtaColor.muted)
+        }
+        if !task.isDone, let state = TaskInfo.webState(task), !(task.isPendingApproval && state.label == "Por aprobar"), state.label != "Bloqueada" {
+            if state.plain {
+                Text(state.label).font(.system(size: 13)).foregroundStyle(ArtaColor.muted)
+            } else {
+                ArtaTag(text: state.label, tone: state.tone == .warn ? .warn : .neutral)
+            }
+        }
+    }
+
+    /// «lun 7 dic».
+    private static func day(_ iso: String?) -> String? {
+        let text = MDate.dayShort(iso)
+        return text.isEmpty ? nil : text
+    }
+}
+
+extension String {
+    /// `nil` si no hay nada que enseñar (vacío o solo espacios).
+    var nonEmpty: String? { moduleTrimmed.isEmpty ? nil : moduleTrimmed }
 }
 
 // MARK: - Crear / editar

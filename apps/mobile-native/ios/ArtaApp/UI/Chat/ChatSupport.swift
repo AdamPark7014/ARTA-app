@@ -194,6 +194,67 @@ struct StackedAvatars: View {
     }
 }
 
+/// Revisión 05-12-2026 (maqueta aprobada): el ícono de un canal que no es persona, el mismo en la lista y en el encabezado
+/// de la conversación: evento = cuadro morado con calendario, canal = cuadro verde azulado con «#», anuncios = cuadro
+/// naranja con megáfono.
+struct ChannelGlyph: View {
+    enum Kind { case event, announcement, channel }
+
+    let kind: Kind
+    var size: CGFloat = 48
+
+    private var module: ModuleStyle {
+        switch kind {
+        case .event: return ModuleTint.style(for: "/events")
+        case .announcement: return ModuleTint.style(for: "/tasks")
+        case .channel: return ModuleTint.style(for: "/chat")
+        }
+    }
+
+    var body: some View {
+        Group {
+            switch kind {
+            case .event:
+                Image(systemName: "calendar").font(.system(size: size * 0.42, weight: .semibold))
+            case .announcement:
+                Image(systemName: "megaphone.fill").font(.system(size: size * 0.4, weight: .semibold))
+            case .channel:
+                Text("#").font(.system(size: size * 0.46, weight: .bold))
+            }
+        }
+        .foregroundStyle(Color.white)
+        .frame(width: size, height: size)
+        .background(module.color, in: RoundedRectangle(cornerRadius: size * 0.29, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// La foto de una conversación en la lista: directos con su foto de color por persona (y punto verde si está en línea),
+/// grupos con dos caras encimadas y los demás canales con su `ChannelGlyph`.
+struct ChannelAvatar: View {
+    let channel: ChannelSummary
+    var online = false
+    var size: CGFloat = 48
+
+    var body: some View {
+        if channel.isGroup {
+            StackedAvatars(names: groupMemberNames(channel.name), size: size)
+        } else if channel.isDirect {
+            Text(initials(of: channel.displayName))
+                .font(.system(size: size * 0.36, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: size, height: size)
+                .background(PersonTone.color(for: channel.displayName), in: Circle())
+                .overlay(alignment: .bottomTrailing) {
+                    if online { PresenceDot(online: true, size: 13) }
+                }
+                .accessibilityHidden(true)
+        } else {
+            ChannelGlyph(kind: channel.isEvent ? .event : (channel.isAnnouncement ? .announcement : .channel), size: size)
+        }
+    }
+}
+
 /// Nombre de un canal de evento. El API lo arma como «Artista · Evento» (`chat.service.ts`):
 /// el evento va de título y el artista aparte, en vez de un renglón cortado con «…».
 struct EventChannelName {

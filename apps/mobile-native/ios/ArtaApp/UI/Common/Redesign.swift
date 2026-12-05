@@ -1,0 +1,586 @@
+import SwiftUI
+import UIKit
+
+// Revisión 05-12-2026 (maqueta aprobada por Adam: `datos/proyectos-claude/arta-producciones/rediseno-apps-2026-12-05`).
+// Piezas compartidas del rediseño de iOS: color por módulo, encabezado de pestaña, botones redondos, segmentado,
+// buscador, etiquetas, póster de evento, esqueleto y las dos llaves de entorno que usa `HomeView`.
+// El mapa de color por módulo es uno solo: `ModuleTint.hex(for:)` (UI/More/MoreView.swift).
+
+// MARK: - Color por módulo
+
+/// Un módulo con los cuatro usos de su color, siempre legibles en la entidad activa (clara u oscura):
+/// - `color`: marca, cuadro de ícono, barra de avance (el color pleno de la maqueta).
+/// - `fill` / `onFill`: relleno de botones y chips seleccionados con su texto (≥ 4.5:1 en las dos entidades).
+/// - `ink`: texto e íconos sueltos sobre el fondo de la pantalla o de una tarjeta (≥ 4.5:1).
+/// - `soft`: fondo suave del mismo color (pestaña activa, etiquetas).
+struct ModuleStyle {
+    let base: UInt32
+
+    var color: Color { Color(hex: base) }
+
+    var fill: Color {
+        ArtaTheme.isLight ? ModuleTint.mix(base, 0x000000, 0.08) : ModuleTint.mix(base, 0xFFFFFF, 0.45)
+    }
+
+    var onFill: Color { ArtaTheme.isLight ? Color.white : Color(hex: 0x0A0A0B) }
+
+    var ink: Color {
+        ArtaTheme.isLight ? ModuleTint.mix(base, 0x000000, 0.12) : ModuleTint.mix(base, 0xFFFFFF, 0.45)
+    }
+
+    var soft: Color { Color(hex: base, opacity: ArtaTheme.isLight ? 0.12 : 0.24) }
+}
+
+extension ModuleTint {
+    /// Mezcla dos colores `#RRGGBB` (`t` = 0 → `a`, 1 → `b`).
+    static func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> Color {
+        func channel(_ shift: UInt32) -> Double {
+            let from = Double((a >> shift) & 0xFF)
+            let to = Double((b >> shift) & 0xFF)
+            return (from + (to - from) * t) / 255
+        }
+        return Color(.sRGB, red: channel(16), green: channel(8), blue: channel(0), opacity: 1)
+    }
+
+    static func style(for path: String) -> ModuleStyle { ModuleStyle(base: hex(for: path)) }
+
+    /// El color de cada pestaña de la barra: Inicio azul, Eventos morado, Tareas naranja, Chat verde azulado; «Todo», grafito.
+    static func style(tab: AppTab) -> ModuleStyle {
+        switch tab {
+        case .inicio: return style(for: "/dashboard")
+        case .eventos: return style(for: "/events")
+        case .tareas: return style(for: "/tasks")
+        case .chats: return style(for: "/chat")
+        case .mas: return ModuleStyle(base: 0x3C4043)
+        }
+    }
+}
+
+extension ArtaColor {
+    /// Fondo de la conversación: el papel cálido de la maqueta en ARTA; el fondo de siempre en Auditorio.
+    static var chatBackground: Color { ArtaTheme.isLight ? Color(hex: 0xECE9E2) : Color(hex: 0x1C1C1E) }
+}
+
+/// «Vence hoy», no «vence hoy».
+func capFirst(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
+
+// MARK: - Llaves de entorno
+
+private struct ArtaTabActiveKey: EnvironmentKey { static let defaultValue = true }
+private struct ArtaBarReservedKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+
+extension EnvironmentValues {
+    /// La pestaña de esta pantalla es la que se ve. Las demás siguen vivas (con su pila y su desplazamiento) pero
+    /// invisibles: recargan al volver a ser la activa con `.task(id:)`.
+    var artaTabActive: Bool {
+        get { self[ArtaTabActiveKey.self] }
+        set { self[ArtaTabActiveKey.self] = newValue }
+    }
+
+    /// Lo que ocupa la barra de pestañas flotante abajo (0 si está oculta o sube el teclado).
+    var artaBarReserved: CGFloat {
+        get { self[ArtaBarReservedKey.self] }
+        set { self[ArtaBarReservedKey.self] = newValue }
+    }
+}
+
+/// Deja libre abajo el espacio de la barra flotante: el contenido (y su desplazamiento) termina arriba de ella.
+private struct ArtaBarInset: ViewModifier {
+    @Environment(\.artaBarReserved) private var reserved
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: reserved)
+        }
+    }
+}
+
+extension View {
+    func artaBarInset() -> some View { modifier(ArtaBarInset()) }
+
+    /// Tarjeta de la maqueta aprobada: radio 18, sin relleno interior (cada fila trae el suyo).
+    func moduleCard() -> some View {
+        self
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ArtaCardBackground(radius: 18))
+    }
+}
+
+// MARK: - Encabezado de pestaña
+
+/// Encabezado igual en todas las pestañas: botones redondos a la derecha, la rayita del color del módulo y el título
+/// grande, siempre a la misma altura (sin franja vacía entre la hora y el título). Va dentro del desplazamiento.
+struct ArtaScreenHeader<Trailing: View>: View {
+    let title: String
+    var subtitle: String?
+    let module: ModuleStyle
+    var titleIdentifier: String?
+    let trailing: Trailing
+
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 32
+
+    init(
+        _ title: String,
+        subtitle: String? = nil,
+        module: ModuleStyle,
+        titleIdentifier: String? = nil,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.module = module
+        self.titleIdentifier = titleIdentifier
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                trailing
+            }
+            .frame(minHeight: 44)
+            Capsule()
+                .fill(module.color)
+                .frame(width: 44, height: 4)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.system(size: titleSize, weight: .bold))
+                .tracking(-0.8)
+                .foregroundStyle(ArtaColor.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.top, 8)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(titleIdentifier ?? "")
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.system(size: 15))
+                    .foregroundStyle(ArtaColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
+        }
+        .padding(.bottom, 12)
+    }
+}
+
+extension ArtaScreenHeader where Trailing == EmptyView {
+    init(_ title: String, subtitle: String? = nil, module: ModuleStyle, titleIdentifier: String? = nil) {
+        self.init(title, subtitle: subtitle, module: module, titleIdentifier: titleIdentifier) { EmptyView() }
+    }
+}
+
+// MARK: - Botones redondos
+
+/// Globo rojo de pendientes (campana, pestaña Chat).
+struct ArtaBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(count > 99 ? "99+" : "\(count)")
+            .font(.system(size: 11, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 18, minHeight: 18)
+            .background(Capsule().fill(Color(hex: 0xD70015)))
+            .overlay(Capsule().strokeBorder(ArtaColor.bg, lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// La cara de un botón redondo de 40 (el toque mide 44): blanco con filo a 3:1, o relleno del color del módulo.
+struct ArtaRoundLabel: View {
+    let systemImage: String
+    var fill: Color? = nil
+    var glyph: Color? = nil
+    var badge = 0
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(glyph ?? ArtaColor.text)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(fill ?? ArtaColor.bgElev))
+            .overlay(Circle().strokeBorder(fill == nil ? ArtaColor.lineStrong : Color.clear, lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                if badge > 0 { ArtaBadge(count: badge).offset(x: 5, y: -4) }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+struct ArtaRoundButton: View {
+    let systemImage: String
+    let label: String
+    var fill: Color? = nil
+    var glyph: Color? = nil
+    var badge = 0
+    var identifier: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            ArtaRoundLabel(systemImage: systemImage, fill: fill, glyph: glyph, badge: badge)
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.94))
+        .accessibilityLabel(badge > 0 ? "\(label), \(badge) sin leer" : label)
+        .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+/// Botón en cápsula del color del módulo («Autorizar», «Aprobar», «Abrir tarea») o con borde («Ver»).
+struct ModuleCapsuleButton: View {
+    let title: String
+    let module: ModuleStyle
+    var filled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(filled ? module.onFill : ArtaColor.text)
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(filled ? module.fill : ArtaColor.bgElev))
+                .overlay(Capsule().strokeBorder(filled ? Color.clear : ArtaColor.lineStrong, lineWidth: 1))
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.96))
+    }
+}
+
+/// Chip de filtro: seleccionado, relleno del color del módulo; los demás, blancos con filo.
+struct ArtaChip: View {
+    let title: String
+    let isOn: Bool
+    let module: ModuleStyle
+    var count: String? = nil
+    var countColor: Color? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Text(title)
+                if let count {
+                    Text(count)
+                        .monospacedDigit()
+                        .foregroundStyle(isOn ? module.onFill : (countColor ?? ArtaColor.muted))
+                }
+            }
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(isOn ? module.onFill : ArtaColor.text)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(isOn ? module.fill : ArtaColor.bgElev))
+            .overlay(Capsule().strokeBorder(isOn ? Color.clear : ArtaColor.lineStrong, lineWidth: 1))
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ArtaPressStyle(scale: 0.96))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Cuadro de color con el ícono blanco (módulos, avisos, tipo de pendiente).
+struct ModuleGlyph: View {
+    let symbol: String
+    let module: ModuleStyle
+    var size: CGFloat = 40
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.5, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .frame(width: size, height: size)
+            .background(module.color, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Segmentado y buscador
+
+/// Segmentado de la maqueta: riel gris con la opción activa blanca. Cada opción es un botón con su identificador.
+struct ArtaSegmented<Option: Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let title: (Option) -> String
+    var identifier: ((Option) -> String)? = nil
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(options, id: \.self) { option in
+                segment(option)
+            }
+        }
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(track))
+    }
+
+    private var track: Color { ArtaTheme.isLight ? Color(hex: 0xE7E5E0) : ArtaColor.surface2 }
+
+    private func segment(_ option: Option) -> some View {
+        let on = option == selection
+        return Button {
+            guard !on else { return }
+            Haptics.selection()
+            withAnimation(.snappy(duration: 0.2)) { selection = option }
+        } label: {
+            Text(title(option))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(on ? ArtaColor.text : ArtaColor.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background {
+                    if on {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(ArtaTheme.isLight ? Color.white : Color(hex: 0x636366))
+                            .shadow(color: Color.black.opacity(ArtaTheme.isLight ? 0.10 : 0), radius: 2, x: 0, y: 1)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(identifier?(option) ?? "")
+    }
+}
+
+/// Buscador redondo («Buscar chats y mensajes»). Con `autofocus`, abre el teclado al aparecer.
+struct ArtaSearchField: View {
+    let prompt: String
+    @Binding var text: String
+    var autofocus = false
+
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(ArtaColor.tertiary)
+                .accessibilityHidden(true)
+            TextField("", text: $text, prompt: Text(prompt).foregroundColor(ArtaColor.tertiary))
+                .font(.system(size: 16))
+                .foregroundStyle(ArtaColor.text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($focused)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(ArtaColor.tertiary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Borrar búsqueda")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 48)
+        .background(Capsule().fill(ArtaColor.surface2))
+        .onAppear {
+            if autofocus { focused = true }
+        }
+    }
+}
+
+// MARK: - Etiquetas
+
+enum ArtaTagTone { case danger, warn, neutral }
+
+/// Etiqueta de estado de la maqueta: roja («Vence hoy 23:00»), ámbar («Entregada · espera visto bueno») o gris (fecha).
+/// Texto ≥ 4.5:1 sobre su fondo, en las dos entidades.
+struct ArtaTag: View {
+    let text: String
+    var tone: ArtaTagTone = .neutral
+
+    private var foreground: Color {
+        switch tone {
+        case .danger: return ArtaTheme.isLight ? Color(hex: 0xC62828) : Color(hex: 0xFF8A80)
+        case .warn: return ArtaTheme.isLight ? Color(hex: 0x9A4A00) : Color(hex: 0xFFB74D)
+        case .neutral: return ArtaTheme.isLight ? Color(hex: 0x3C4A5E) : Color(hex: 0xC2C2C8)
+        }
+    }
+
+    private var background: Color {
+        switch tone {
+        case .danger: return ArtaTheme.isLight ? Color(hex: 0xFDECEA) : Color(hex: 0xFF8A80, opacity: 0.16)
+        case .warn: return ArtaTheme.isLight ? Color(hex: 0xFFF4E5) : Color(hex: 0xFFB74D, opacity: 0.16)
+        case .neutral: return ArtaTheme.isLight ? Color(hex: 0xEEF1F6) : Color(hex: 0xFFFFFF, opacity: 0.10)
+        }
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+// MARK: - Póster y avance de un evento
+
+/// Póster del evento. El API de eventos no manda imagen: queda un bloque de color con el nombre (el color sale del
+/// nombre, siempre el mismo para el mismo evento). Si algún día llega `imagePath`, se enseña la imagen.
+struct EventPoster: View {
+    let name: String
+    var width: CGFloat = 58
+    var height: CGFloat = 76
+    var imagePath: String? = nil
+
+    private struct Palette {
+        let from: UInt32
+        let to: UInt32
+        let text: UInt32
+    }
+
+    private static let palettes: [Palette] = [
+        Palette(from: 0x5B2C0E, to: 0x1A0F08, text: 0xF6D8A8),
+        Palette(from: 0x0F3A2A, to: 0x06140F, text: 0xBFE8CF),
+        Palette(from: 0x1D2B5B, to: 0x090D1D, text: 0xC5D0FF),
+        Palette(from: 0x4A1A5E, to: 0x150820, text: 0xECC9F7),
+        Palette(from: 0x5E1A2B, to: 0x1A080D, text: 0xF7C9D3),
+    ]
+
+    private var palette: Palette { Self.palettes[toneFor(name) % Self.palettes.count] }
+
+    var body: some View {
+        Group {
+            if let imagePath, !imagePath.isEmpty {
+                ShowPosterImage(path: imagePath)
+                    .frame(width: width, height: height)
+                    .clipped()
+            } else {
+                ZStack(alignment: .bottomLeading) {
+                    LinearGradient(
+                        colors: [Color(hex: palette.from), Color(hex: palette.to)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    Text(name)
+                        .font(.system(size: max(10, width * 0.16), weight: .bold))
+                        .foregroundStyle(Color(hex: palette.text))
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.leading)
+                        .padding(width * 0.12)
+                }
+                .frame(width: width, height: height)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+/// «8 formatos · 38 %» con su barra morada; sin formatos, «Sin formatos todavía» y sin barra.
+/// `formats` y `progress` salen de `analytics/overview` (`checklistCount` y `avgProgress`, 0–100).
+struct EventFormatsLine: View {
+    let formats: Int?
+    let progress: Double?
+
+    var body: some View {
+        let pct = min(100, max(0, progress ?? 0))
+        let count = formats ?? (pct > 0 ? 1 : 0)
+        let noun = count == 1 ? "1 formato" : "\(count) formatos"
+        let label = (formats == nil ? "Formatos" : noun) + " · " + String(Int(pct.rounded())) + " %"
+        if count > 0 {
+            HStack(spacing: 8) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(ArtaColor.surface2)
+                        if pct > 0 {
+                            Capsule()
+                                .fill(ModuleTint.style(for: "/events").color)
+                                .frame(width: max(6, geo.size.width * CGFloat(pct / 100)))
+                        }
+                    }
+                }
+                .frame(height: 6)
+                .accessibilityHidden(true)
+                Text(label)
+                    .font(.system(size: 12.5))
+                    .monospacedDigit()
+                    .foregroundStyle(ArtaColor.muted)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        } else {
+            Text("Sin formatos todavía")
+                .font(.system(size: 12.5))
+                .foregroundStyle(ArtaColor.muted)
+        }
+    }
+}
+
+// MARK: - Esqueleto
+
+/// Esqueleto de la maqueta: tarjetas con marcador de ícono y dos barras, con brillo. Va dentro de la pantalla, debajo
+/// del encabezado, para que nunca quede una pantalla vacía (tampoco al cambiar de entidad).
+struct ArtaSkeletonRows: View {
+    enum Leading { case tile, circle, poster }
+
+    var rows = 4
+    var leading: Leading = .tile
+
+    var body: some View {
+        VStack(spacing: ArtaSpace.m) {
+            ForEach(0..<rows, id: \.self) { i in
+                HStack(spacing: ArtaSpace.m) {
+                    marker
+                    VStack(alignment: .leading, spacing: ArtaSpace.s) {
+                        SkeletonBar(width: CGFloat(150 + (i * 41) % 90), height: 12)
+                        SkeletonBar(width: CGFloat(90 + (i * 29) % 70), height: 8)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(ArtaSpace.m)
+                .background(ArtaCardBackground(radius: 18))
+            }
+        }
+        .artaShimmer()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cargando")
+    }
+
+    @ViewBuilder
+    private var marker: some View {
+        switch leading {
+        case .tile:
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ArtaColor.surface2).frame(width: 44, height: 44)
+        case .circle:
+            Circle().fill(ArtaColor.surface2).frame(width: 24, height: 24)
+        case .poster:
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ArtaColor.surface2).frame(width: 58, height: 76)
+        }
+    }
+}

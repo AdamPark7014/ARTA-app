@@ -581,5 +581,7 @@ struct HomeOverview: Decodable {
         var startsAt: String?
         var avgProgress: FlexDouble?
         var reviewChecklists: Int?
+        /// Cuántos formatos tiene el evento (`checklistCount` del API; falta en el API viejo). Con 0, «Sin formatos todavía».
+        var checklistCount: Int?
     }
 }

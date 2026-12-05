@@ -11,15 +11,25 @@ struct EventsView: View {
         case past = "Pasados"
         case all = "Todos"
         var id: String { rawValue }
+
+        /// Revisión 05-12-2026 (maqueta aprobada): «Próximos / Pasados / Todos».
+        var title: String { self == .active ? "Próximos" : rawValue }
     }
 
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.artaTabActive) private var tabActive
+    /// La pestaña Eventos (encabezado propio); `false` cuando se abre encima de otra pantalla (calendario de Inicio, Todo).
+    let isRoot: Bool
     @State private var mode: Mode = .list
     @State private var scope: Scope = .active
     @State private var query = ""
     @State private var searchOpen = false
     /// Avance de formatos por evento (`analytics/overview`); complemento: si falla, la lista ya está.
     @State private var progress: [String: Double] = [:]
+    /// Cuántos formatos tiene cada evento (`analytics/overview`, `checklistCount`).
+    @State private var formatCounts: [String: Int] = [:]
+    /// Órdenes por autorizar por evento (solo para quien las autoriza).
+    @State private var pendingOrders: [String: Int] = [:]
     @State private var profile: ModulesProfile?
     @State private var events: [ArtaEvent] = []
     @State private var loading = true
@@ -33,7 +43,8 @@ struct EventsView: View {
     @State private var editingNote: NoteDraft?
 
     /// `scope`: active | past (como `/events?scope=`); `calendar`: abre en el mes en vez de la lista.
-    init(scope: String? = nil, calendar: Bool = false) {
+    init(scope: String? = nil, calendar: Bool = false, isRoot: Bool = false) {
+        self.isRoot = isRoot
         _mode = State(initialValue: calendar ? .calendar : .list)
         _scope = State(initialValue: scope == "past" ? .past : scope == "all" ? .all : .active)
     }
@@ -61,76 +72,54 @@ struct EventsView: View {
         return rows.sorted(by: byStart)
     }
 
+    // MARK: Cuerpo (revisión 05-12-2026, maqueta aprobada)
+
+    // Eventos: segmentado Próximos / Pasados / Todos, secciones «Esta semana» y «Después», cada evento con su póster, su
+    // fecha, su avance de formatos y, si aplica, «1 orden por autorizar»; el «+» morado de arriba abre el alta que ya existe.
+    // En la pestaña (`isRoot`) el encabezado es propio; abierto encima de otra pantalla (el calendario de Inicio), conserva
+    // la barra de navegación con su botón «atrás».
+
+    private var module: ModuleStyle { ModuleTint.style(tab: .eventos) }
+
+    /// Puede crear eventos: el alta vive en la web (`/events/new`), como en el menú de «Todo».
+    private var canCreateEvent: Bool {
+        profile?.activeEventEntity != nil && profile?.can("event.create") == true
+    }
+
+    private func openNewEvent() {
+        Haptics.tap()
+        router.open(AppRoute.web(path: "/events/new", title: "Nuevo evento"))
+    }
+
     var body: some View {
         Group {
-            if !loaded && loading {
-                ModuleSkeletonList()
-            } else if !loaded, let error {
-                ModuleErrorView(message: error) {
-                    Task { await load(showSkeleton: true) }
-                }
-            } else if mode == .list {
-                listContent
-            } else {
+            if mode == .calendar && loaded {
                 calendarContent
+            } else {
+                listShell
             }
         }
         .artaScreenBackground(glow: false)
-        .safeAreaInset(edge: .top) {
-            if mode == .list && loaded {
-                // Segmentado y lupa de 44, como `.ev-tools` del panel en el teléfono.
-                VStack(spacing: ArtaSpace.s) {
-                    HStack(spacing: 12) {
-                        Picker("Qué eventos ver", selection: $scope) {
-                            ForEach(Scope.allCases) { s in
-                                Text(s.rawValue).tag(s)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        EventsSearchToggle(open: searchOpen || !query.isEmpty) {
-                            Haptics.selection()
-                            if searchOpen || !query.isEmpty {
-                                query = ""
-                                searchOpen = false
-                            } else {
-                                searchOpen = true
-                            }
-                        }
-                    }
-                    if searchOpen || !query.isEmpty {
-                        HStack(spacing: 8) {
-                            Image(systemName: "magnifyingglass").foregroundStyle(ArtaColor.tertiary)
-                            TextField("Buscar por evento, artista o recinto…", text: $query)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .submitLabel(.search)
-                        }
-                        .font(.system(size: 17))
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
-                }
-                .padding(.horizontal, ArtaLayout.gutter)
-                .padding(.vertical, ArtaSpace.s)
-                .background(ArtaColor.bg)
-            }
-        }
-        // El acceso que abre el mes dice «Calendario»: la pantalla se llama igual.
+        // El título queda para el botón «atrás» de lo que se abre encima; en la pestaña el encabezado es propio.
         .navigationTitle(mode == .list ? "Eventos" : "Calendario")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(isRoot ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Haptics.selection()
-                    withAnimation(.snappy(duration: 0.22)) { mode = mode == .list ? .calendar : .list }
-                } label: {
-                    Image(systemName: mode == .list ? "calendar" : "list.bullet")
+                // Solo cuando se abre encima de otra pantalla (calendario de Inicio): en la pestaña no hay barra.
+                if !isRoot {
+                    Button {
+                        Haptics.selection()
+                        withAnimation(.snappy(duration: 0.22)) { mode = mode == .list ? .calendar : .list }
+                    } label: {
+                        Image(systemName: mode == .list ? "calendar" : "list.bullet")
+                    }
+                    .accessibilityLabel(mode == .list ? "Ver calendario" : "Ver lista")
                 }
-                .accessibilityLabel(mode == .list ? "Ver calendario" : "Ver lista")
             }
         }
-        .task {
+        .task(id: tabActive) {
+            guard tabActive else { return }
             if !loaded { await load() }
         }
         .sheet(item: $editingNote) { draft in
@@ -153,53 +142,207 @@ struct EventsView: View {
 
     // MARK: Lista
 
-    @ViewBuilder
-    private var listContent: some View {
-        let rows = scoped
-        if rows.isEmpty {
-            ScrollView {
-                ModuleEmptyView(icon: "calendar", title: emptyTitle, message: emptyMessage)
-                    .frame(minHeight: 420)
+    private var listShell: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: ArtaSpace.m) {
+                if isRoot { rootHeader }
+                if loaded { controls }
+                stateOrRows
             }
-            .refreshable { await load() }
-        } else {
-            // Una tarjeta de la entidad (16 en ARTA, 6 en Auditorio), no la lista agrupada del sistema.
-            ScrollView {
-                VStack(alignment: .leading, spacing: ArtaSpace.m) {
-                    if let refreshError {
-                        InlineErrorRow(message: refreshError) {
-                            Task { await load() }
-                        }
-                    }
-                    Text(rows.count == 1 ? "1 evento" : "\(rows.count) eventos")
-                        .font(.system(size: 16))
-                        .foregroundStyle(ArtaColor.muted)
-                    // El dato que manda, como en la web: en actuales y sin buscar, el show más cercano en tinta.
-                    let lead = (scope == .active && query.moduleTrimmed.isEmpty) ? leadEvent(rows) : nil
-                    if let lead {
-                        EventsLeadCard(event: lead, progress: progress[lead.id]) {
-                            router.open(AppRoute.event(lead.id))
-                        }
-                    }
-                    let rest = rows.filter { $0.id != lead?.id }
-                    if !rest.isEmpty {
-                        EventsListTile(
-                            title: lead == nil ? nil : "Después",
-                            groups: listGroups(rest),
-                            progress: progress,
-                            showProgress: scope != .past
-                        ) { event in
-                            router.open(AppRoute.event(event.id))
-                        }
-                    }
-                }
-                .padding(.horizontal, ArtaLayout.gutter)
-                .padding(.top, ArtaSpace.s)
-                .padding(.bottom, ArtaSpace.l)
-            }
-            .refreshable { await load() }
-            .artaTabBarScrim(glow: false)
+            .padding(.horizontal, ArtaLayout.gutter)
+            .padding(.top, isRoot ? 0 : ArtaSpace.s)
+            .padding(.bottom, ArtaSpace.l)
         }
+        .refreshable { await load() }
+        .artaTabBarScrim(glow: false)
+    }
+
+    /// «2 próximos · 1 esta semana».
+    private var headerSubtitle: String? {
+        guard loaded else { return nil }
+        let upcoming = events.filter { !EventWebText.isPast($0) && $0.status != "CANCELLED" }
+        if upcoming.isEmpty { return "Sin eventos próximos" }
+        let week = upcoming.filter { Self.isThisWeek($0) }.count
+        return "\(upcoming.count) \(upcoming.count == 1 ? "próximo" : "próximos") · \(week) esta semana"
+    }
+
+    private var rootHeader: some View {
+        ArtaScreenHeader("Eventos", subtitle: headerSubtitle, module: module) {
+            ArtaRoundButton(
+                systemImage: (searchOpen || !query.isEmpty) ? "xmark" : "magnifyingglass",
+                label: (searchOpen || !query.isEmpty) ? "Cerrar búsqueda" : "Buscar evento",
+                identifier: "events-search"
+            ) {
+                if searchOpen || !query.isEmpty {
+                    query = ""
+                    searchOpen = false
+                } else {
+                    searchOpen = true
+                }
+            }
+            if canCreateEvent {
+                ArtaRoundButton(systemImage: "plus", label: "Nuevo evento", fill: module.fill, glyph: module.onFill, identifier: "events-new") {
+                    openNewEvent()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        if mode == .list {
+            ArtaSegmented(
+                options: Scope.allCases,
+                selection: $scope,
+                title: { $0.title },
+                identifier: { "events-scope-\($0.id)" }
+            )
+            if searchOpen || !query.isEmpty {
+                ArtaSearchField(prompt: "Buscar por evento, artista o recinto", text: $query, autofocus: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var stateOrRows: some View {
+        if !loaded && loading {
+            ArtaSkeletonRows(rows: 3, leading: .poster)
+        } else if !loaded, let error {
+            ModuleErrorView(message: error) {
+                Task { await load(showSkeleton: true) }
+            }
+            .frame(minHeight: 360)
+        } else {
+            listRows
+        }
+    }
+
+    @ViewBuilder
+    private var listRows: some View {
+        let rows = scoped
+        if let refreshError {
+            InlineErrorRow(message: refreshError) {
+                Task { await load() }
+            }
+        }
+        if rows.isEmpty {
+            if canCreateEvent && query.moduleTrimmed.isEmpty && scope != .past {
+                EmptyState(
+                    icon: "calendar",
+                    title: emptyTitle,
+                    message: emptyMessage,
+                    actionTitle: "Nuevo evento",
+                    action: { openNewEvent() }
+                )
+                .frame(minHeight: 360)
+            } else {
+                ModuleEmptyView(icon: "calendar", title: emptyTitle, message: emptyMessage)
+                    .frame(minHeight: 360)
+            }
+        } else {
+            ForEach(sections(for: rows)) { section in
+                eventSection(section)
+            }
+        }
+    }
+
+    private struct EventSectionData: Identifiable {
+        let title: String?
+        let rows: [ArtaEvent]
+
+        var id: String { title ?? "todos" }
+    }
+
+    /// En curso o dentro de los próximos 7 días (y que no se ha ido).
+    private static func isThisWeek(_ event: ArtaEvent) -> Bool {
+        guard !EventWebText.isPast(event), let start = parseDate(event.startsAt) else { return false }
+        return MDate.daysFromToday(start) <= 7
+    }
+
+    /// «Esta semana» y «Después»; en «Todos», lo que ya pasó al final; en «Pasados», los cancelados aparte.
+    private func sections(for rows: [ArtaEvent]) -> [EventSectionData] {
+        var out: [EventSectionData] = []
+        if scope == .past {
+            let done: [ArtaEvent] = rows.filter { $0.status != "CANCELLED" }
+            let cancelled: [ArtaEvent] = rows.filter { $0.status == "CANCELLED" }
+            if !done.isEmpty { out.append(EventSectionData(title: nil, rows: done)) }
+            if !cancelled.isEmpty { out.append(EventSectionData(title: "Cancelados", rows: cancelled)) }
+            return out
+        }
+        let week: [ArtaEvent] = rows.filter { Self.isThisWeek($0) }
+        let later: [ArtaEvent] = rows.filter { !Self.isThisWeek($0) && !EventWebText.isPast($0) }
+        let past: [ArtaEvent] = rows.filter { EventWebText.isPast($0) }
+        if !week.isEmpty { out.append(EventSectionData(title: "Esta semana", rows: week)) }
+        if !later.isEmpty { out.append(EventSectionData(title: "Después", rows: later)) }
+        if !past.isEmpty { out.append(EventSectionData(title: "Pasados", rows: past)) }
+        return out
+    }
+
+    private func eventSection(_ section: EventSectionData) -> some View {
+        VStack(alignment: .leading, spacing: ArtaSpace.s) {
+            if let title = section.title {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(ArtaColor.muted)
+                    .padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0) {
+                ForEach(section.rows) { event in
+                    if event.id != section.rows.first?.id {
+                        ArtaDivider(leading: 82)
+                    }
+                    Button {
+                        router.open(AppRoute.event(event.id))
+                    } label: {
+                        eventCard(event)
+                    }
+                    .buttonStyle(ArtaPressStyle(scale: 0.99))
+                    .accessibilityIdentifier("events-row-\(event.id)")
+                }
+            }
+            .moduleCard()
+        }
+    }
+
+    /// Póster, nombre, «mié 9 dic · 20:30 · Foro Jardín Quetzal», avance de formatos y lo que espera tu autorización.
+    private func eventCard(_ e: ArtaEvent) -> some View {
+        let known = formatCounts[e.id] != nil || progress[e.id] != nil
+        let showProgress = known && scope != .past && e.status != "CANCELLED" && !EventWebText.isPast(e)
+        let waiting = pendingOrders[e.id] ?? 0
+        return HStack(alignment: .center, spacing: 12) {
+            EventPoster(name: e.name, width: 58, height: 76)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.name)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(ArtaColor.text)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(EventWebText.shortLine(e))
+                    .font(.system(size: 13))
+                    .monospacedDigit()
+                    .foregroundStyle(ArtaColor.muted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showProgress {
+                    EventFormatsLine(formats: formatCounts[e.id], progress: progress[e.id])
+                        .padding(.top, 6)
+                }
+                if waiting > 0 {
+                    ArtaTag(text: waiting == 1 ? "1 orden por autorizar" : "\(waiting) órdenes por autorizar", tone: .warn)
+                        .padding(.top, 6)
+                }
+                if let status = e.status, ["DRAFT", "CLOSED", "CANCELLED"].contains(status) {
+                    StatusPill(text: EventInfo.statusLabel(status), tone: EventInfo.statusTone(status))
+                        .padding(.top, 6)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(12)
+        .contentShape(Rectangle())
     }
 
     /// Pasados: los cancelados al final, en su propio grupo (como la web).
@@ -451,7 +594,25 @@ struct EventsView: View {
 
     private func loadProgress(entity: String) async {
         guard let o = try? await ApiClient.shared.homeOverview(entity: entity) else { return }
-        progress = Dictionary((o.eventHealth ?? []).map { ($0.id, $0.avgProgress?.value ?? 0) }, uniquingKeysWith: { a, _ in a })
+        let health = o.eventHealth ?? []
+        progress = Dictionary(health.map { ($0.id, $0.avgProgress?.value ?? 0) }, uniquingKeysWith: { a, _ in a })
+        formatCounts = Dictionary(
+            health.compactMap { event in event.checklistCount.map { (event.id, $0) } },
+            uniquingKeysWith: { a, _ in a }
+        )
+    }
+
+    /// «1 orden por autorizar»: solo a quien las autoriza (mismo candado que Inicio y Aprobaciones). Si falla, no se enseña.
+    private func loadPendingOrders(_ me: ModulesProfile, entity: String) async {
+        guard me.authorizesPO(entity: entity), let rows = try? await ApiClient.shared.purchaseOrders(entity: entity) else {
+            pendingOrders = [:]
+            return
+        }
+        var counts: [String: Int] = [:]
+        for row in rows where row.isPending && !row.isEventClosed {
+            if let eventId = row.eventId { counts[eventId, default: 0] += 1 }
+        }
+        pendingOrders = counts
     }
 
     private func load(showSkeleton: Bool = false) async {
@@ -465,6 +626,7 @@ struct EventsView: View {
             if let entity = me.activeEventEntity {
                 events = try await ApiClient.shared.events(scope: "all", entity: entity)
                 Task { await loadProgress(entity: entity) }
+                Task { await loadPendingOrders(me, entity: entity) }
             } else {
                 events = []
             }

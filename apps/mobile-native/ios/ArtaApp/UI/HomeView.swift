@@ -26,8 +26,9 @@ struct SignedInView: View {
                 .id(activeEntity.current)
                 // Cambio de entidad: la app vieja se va rápido y la nueva entra suave, sin que
                 // las dos se vean encimadas a media transición.
+                // Revisión 05-12-2026: sin retraso al entrar; la pantalla nueva nace con su encabezado y su esqueleto, nunca negra.
                 .transition(.asymmetric(
-                    insertion: .opacity.animation(.easeOut(duration: 0.26).delay(0.1)),
+                    insertion: .opacity.animation(.easeOut(duration: 0.2)),
                     removal: .opacity.animation(.easeIn(duration: 0.12))
                 ))
         }
@@ -62,14 +63,16 @@ struct HomeView: View {
     @State private var noticeUnread = 0
     @State private var lastInicioTap = Date.distantPast
     @State private var countsTask: Task<Void, Never>?
+    /// Revisión 05-12-2026 (maqueta aprobada): barra de pestañas flotante propia. Cada pestaña se crea al abrirla por
+    /// primera vez y queda viva (con su pila y su desplazamiento), como en `TabView`; las demás no se ven.
+    @State private var visited: Set<AppTab> = [.inicio]
+    @State private var keyboardUp = false
 
     /// Tocar la pestaña ya activa vuelve a su raíz (`AppRouter.select`); dos toques
     /// seguidos en Inicio cambian de entidad.
-    private var tabSelection: Binding<AppRouter.Tab> {
-        Binding(get: { router.tab }, set: { tab in
-            if tab == .inicio { inicioTapped() }
-            router.select(tab)
-        })
+    private func select(_ tab: AppRouter.Tab) {
+        if tab == .inicio { inicioTapped() }
+        router.select(tab)
     }
 
     /// Doble toque en la casita (como Facebook): Arta ⇄ Auditorio, solo para híbridos.
@@ -81,64 +84,33 @@ struct HomeView: View {
         if isDouble { activeEntity.toggle() }
     }
 
+    /// Dentro de una conversación, como WhatsApp: sin barra de pestañas.
+    private var barHidden: Bool { router.tab == .chats && !router.chatPath.isEmpty }
+
+    /// Lo que se le deja libre al contenido abajo: la barra flotante y su aire; con el teclado arriba, nada.
+    private var barReserved: CGFloat { (barHidden || keyboardUp) ? 0 : ArtaFloatingTabBar.reserved }
+
     var body: some View {
-        TabView(selection: tabSelection) {
-            NavigationStack(path: $router.inicioPath) {
-                InicioView(user: user, chatUnread: chatUnread, noticeUnread: noticeUnread)
-                    .navigationDestination(for: AppRoute.self) { destination($0) }
-            }
-            // Identificadores en la etiqueta de cada pestaña para la prueba de
-            // interfaz de las capturas. Solo en la etiqueta: puestos sobre la
-            // pila de navegación pisarían los de todas las pantallas de dentro.
-            .tabItem { Label("Inicio", systemImage: "house").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-inicio") }
-            .tag(AppRouter.Tab.inicio)
-
-            // Mismas pestañas y en el mismo orden que la barra del panel en teléfono (`BottomNav.tsx`),
-            // con los iconos de contorno de la web (sin la variante rellena que pone iOS).
-            NavigationStack(path: $router.eventosPath) {
-                EventsView()
-                    .noticesBell(unread: noticeUnread)
-                    .navigationDestination(for: AppRoute.self) { destination($0) }
-            }
-            .tabItem { Label("Eventos", systemImage: "star").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-eventos") }
-            .tag(AppRouter.Tab.eventos)
-
-            NavigationStack(path: $router.tareasPath) {
-                TasksView()
-                    .noticesBell(unread: noticeUnread)
-                    .navigationDestination(for: AppRoute.self) { destination($0) }
-            }
-            .tabItem { Label("Tareas", systemImage: "checkmark.square").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-tareas") }
-            .tag(AppRouter.Tab.tareas)
-
-            NavigationStack(path: $router.chatPath) {
-                ChatListView()
-                    .navigationDestination(for: ChatRoute.self) { route in
-                        switch route {
-                        case let .conversation(channelId, focus):
-                            ConversationView(channelId: channelId, parentId: nil, focusMessageId: focus)
-                        case let .thread(channelId, rootId):
-                            ConversationView(channelId: channelId, parentId: rootId, focusMessageId: nil)
-                        case let .channelInfo(channelId):
-                            ChannelInfoView(channelId: channelId)
-                        case .saved:
-                            SavedMessagesView()
-                        }
-                    }
-            }
-            .tabItem { Label("Chat", systemImage: "bubble.left").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-chats") }
-            .badge(chatUnread)
-            .tag(AppRouter.Tab.chats)
-
-            NavigationStack(path: $router.masPath) {
-                MoreView(user: user, chatUnread: chatUnread)
-                    .noticesBell(unread: noticeUnread)
-                    .navigationDestination(for: AppRoute.self) { destination($0) }
-            }
-            // «Todo» (Adam, 04-12-2026): cada módulo a un toque; el id se queda `tab-mas` por las pruebas de interfaz.
-            .tabItem { Label("Todo", systemImage: "square.grid.2x2").environment(\.symbolVariants, .none).accessibilityIdentifier("tab-mas") }
-            .tag(AppRouter.Tab.mas)
+        ZStack {
+            page(.inicio) { inicioStack }
+            page(.eventos) { eventosStack }
+            page(.tareas) { tareasStack }
+            page(.chats) { chatStack }
+            page(.mas) { masStack }
         }
+        .environment(\.artaBarReserved, barReserved)
+        .overlay(alignment: .bottom) {
+            if !barHidden && !keyboardUp {
+                ArtaFloatingTabBar(selection: router.tab, chatUnread: chatUnread) { select($0) }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, ArtaFloatingTabBar.bottomGap)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: barHidden)
+        .onChange(of: router.tab, initial: true) { _, tab in visited.insert(tab) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .task {
             // Personas bloqueadas en el chat: el socket ignora lo que manden (docs/chat-reportar-bloquear.md).
             ChatBlocks.shared.refresh(force: true)
@@ -154,6 +126,74 @@ struct HomeView: View {
         }
         .onReceive(RealtimeClient.shared.connected.filter { $0 }) { _ in Task { await loadCounts() } }
         .onChange(of: chatUnread + noticeUnread) { _, total in PushManager.shared.setBadge(total) }
+    }
+
+    /// Una pestaña: viva desde que se abre, visible solo si es la activa. Las demás no reciben toques ni las lee VoiceOver.
+    @ViewBuilder
+    private func page<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
+        if visited.contains(tab) || router.tab == tab {
+            let active = router.tab == tab
+            content()
+                .environment(\.artaTabActive, active)
+                .opacity(active ? 1 : 0)
+                .allowsHitTesting(active)
+                .accessibilityHidden(!active)
+                .zIndex(active ? 1 : 0)
+        }
+    }
+
+    // Mismas pestañas y en el mismo orden que la barra del panel en teléfono (`BottomNav.tsx`). Cada raíz dibuja su propio
+    // encabezado (`ArtaScreenHeader`): la barra de navegación del sistema solo aparece en las pantallas que se abren encima.
+
+    private var inicioStack: some View {
+        NavigationStack(path: $router.inicioPath) {
+            InicioView(user: user, chatUnread: chatUnread, noticeUnread: noticeUnread)
+                .artaBarInset()
+                .navigationDestination(for: AppRoute.self) { destination($0) }
+        }
+    }
+
+    private var eventosStack: some View {
+        NavigationStack(path: $router.eventosPath) {
+            EventsView(isRoot: true)
+                .artaBarInset()
+                .navigationDestination(for: AppRoute.self) { destination($0) }
+        }
+    }
+
+    private var tareasStack: some View {
+        NavigationStack(path: $router.tareasPath) {
+            TasksView()
+                .artaBarInset()
+                .navigationDestination(for: AppRoute.self) { destination($0) }
+        }
+    }
+
+    private var chatStack: some View {
+        NavigationStack(path: $router.chatPath) {
+            ChatListView()
+                .artaBarInset()
+                .navigationDestination(for: ChatRoute.self) { route in
+                    switch route {
+                    case let .conversation(channelId, focus):
+                        ConversationView(channelId: channelId, parentId: nil, focusMessageId: focus)
+                    case let .thread(channelId, rootId):
+                        ConversationView(channelId: channelId, parentId: rootId, focusMessageId: nil)
+                    case let .channelInfo(channelId):
+                        ChannelInfoView(channelId: channelId)
+                    case .saved:
+                        SavedMessagesView()
+                    }
+                }
+        }
+    }
+
+    private var masStack: some View {
+        NavigationStack(path: $router.masPath) {
+            MoreView(user: user, chatUnread: chatUnread)
+                .artaBarInset()
+                .navigationDestination(for: AppRoute.self) { destination($0) }
+        }
     }
 
     /// Globos de Chats y Avisos: solo la entidad activa (`?entity=` en `ApiClient`).
@@ -181,8 +221,9 @@ struct HomeView: View {
     @ViewBuilder
     private func destination(_ route: AppRoute) -> some View {
         // La barra de navegación se vuelve sólida al desplazar: sin ella el contenido pasaba por detrás del título y
-        // del botón atrás (revisión 05-12-2026).
+        // del botón atrás (revisión 05-12-2026). Con el aire que ocupa la barra de pestañas flotante abajo.
         destinationContent(route)
+            .artaBarInset()
             .toolbarBackground(ArtaColor.bg, for: .navigationBar)
     }
 
@@ -222,8 +263,9 @@ struct HomeView: View {
     }
 }
 
-/// La campana de avisos, como en la barra superior del panel: abre la bandeja encima de la
-/// pestaña actual y lleva el número de sin leer (el rojo del panel). En Inicio va en el encabezado.
+/// La campana de avisos, como en la barra superior del panel: abre la bandeja encima de la pestaña actual y lleva el
+/// número de sin leer (el rojo del panel). Revisión 05-12-2026 (maqueta aprobada): botón redondo; vive en el
+/// encabezado de Inicio.
 struct NoticesBellButton: View {
     let unread: Int
     @EnvironmentObject private var router: AppRouter
@@ -233,25 +275,9 @@ struct NoticesBellButton: View {
             Haptics.selection()
             router.openNotices()
         } label: {
-            Image(systemName: "bell")
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(ArtaColor.text)
-                .frame(width: 44, height: 44)
-                .overlay(alignment: .topTrailing) {
-                    if unread > 0 {
-                        Text(unread > 99 ? "99+" : "\(unread)")
-                            .font(.system(size: 11, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .frame(minWidth: 18, minHeight: 18)
-                            .background(Capsule().fill(Color(hex: 0xD70015)))
-                            .offset(x: -2, y: 4)
-                    }
-                }
-                .contentShape(Rectangle())
+            ArtaRoundLabel(systemImage: "bell", badge: unread)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ArtaPressStyle(scale: 0.94))
         .accessibilityIdentifier("tab-avisos")
         .accessibilityLabel(unread > 0 ? "Avisos, \(unread) sin leer" : "Avisos")
     }
@@ -272,4 +298,85 @@ private struct NoticesBell: ViewModifier {
 
 extension View {
     func noticesBell(unread: Int) -> some View { modifier(NoticesBell(unread: unread)) }
+}
+
+// MARK: - Barra de pestañas flotante
+
+/// Revisión 05-12-2026 (maqueta aprobada): cápsula flotante con la pestaña activa en el color de su módulo y un fondo
+/// suave de ese color. Mismos identificadores de siempre (`tab-inicio`, `tab-eventos`, `tab-tareas`, `tab-chats`,
+/// `tab-mas`) para las pruebas de capturas.
+struct ArtaFloatingTabBar: View {
+    let selection: AppTab
+    let chatUnread: Int
+    let onSelect: (AppTab) -> Void
+
+    static let height: CGFloat = 62
+    static let bottomGap: CGFloat = 8
+    /// Lo que se le deja libre al contenido: la barra y su aire con el borde de abajo.
+    static var reserved: CGFloat { height + bottomGap }
+
+    private struct Item: Identifiable {
+        let tab: AppTab
+        let title: String
+        let symbol: String
+        let identifier: String
+
+        var id: String { identifier }
+    }
+
+    private static let items: [Item] = [
+        Item(tab: .inicio, title: "Inicio", symbol: "house", identifier: "tab-inicio"),
+        Item(tab: .eventos, title: "Eventos", symbol: "star", identifier: "tab-eventos"),
+        Item(tab: .tareas, title: "Tareas", symbol: "checkmark.square", identifier: "tab-tareas"),
+        Item(tab: .chats, title: "Chat", symbol: "bubble.left", identifier: "tab-chats"),
+        Item(tab: .mas, title: "Todo", symbol: "square.grid.2x2", identifier: "tab-mas"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Self.items) { item in
+                tabButton(item)
+            }
+        }
+        .padding(.horizontal, 6)
+        .frame(height: Self.height)
+        .background(Capsule().fill(ArtaTheme.isLight ? Color.white.opacity(0.96) : Color(hex: 0x2A2A2D, opacity: 0.96)))
+        .overlay(Capsule().strokeBorder(ArtaTheme.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.10), lineWidth: 0.5))
+        .shadow(color: Color.black.opacity(ArtaTheme.isLight ? 0.16 : 0.5), radius: 14, x: 0, y: 8)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func tabButton(_ item: Item) -> some View {
+        let on = item.tab == selection
+        let module = ModuleTint.style(tab: item.tab)
+        let unread = item.tab == .chats ? chatUnread : 0
+        return Button {
+            onSelect(item.tab)
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 22, weight: .regular))
+                    .frame(height: 26)
+                    .overlay(alignment: .topTrailing) {
+                        if unread > 0 { ArtaBadge(count: unread).offset(x: 12, y: -6) }
+                    }
+                Text(item.title)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(on ? module.ink : ArtaColor.tertiary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(module.soft)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(item.identifier)
+        .accessibilityLabel(unread > 0 ? "\(item.title), \(unread) sin leer" : item.title)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
 }

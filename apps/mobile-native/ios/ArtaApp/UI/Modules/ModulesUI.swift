@@ -530,6 +530,12 @@ enum MDate {
         }
     }
 
+    /// Revisión 05-12-2026 (maqueta aprobada): el día corto de un vencimiento, «lun 7 dic». Vacío sin fecha.
+    static func dayShort(_ iso: String?) -> String {
+        guard let day = dueDay(iso) else { return "" }
+        return weekdayDayMonth.string(from: day).replacingOccurrences(of: ".", with: "")
+    }
+
     /// Cuándo es un evento: «Hoy · 20:00», «Mañana», «Sáb 12 sept · 21:00 – 13 sept».
     static func eventWhen(_ startsAt: String?, _ endsAt: String?) -> String {
         guard let start = parseDate(startsAt) else { return "Sin fecha" }

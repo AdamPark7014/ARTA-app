@@ -167,15 +167,29 @@ struct ChatRefCard: View {
                 }
             }
         }
-        .artaCard(padding: ArtaSpace.m)
+        // Revisión 05-12-2026 (maqueta aprobada): tarjeta con borde del color de su módulo (una OC, el de Órdenes).
+        .padding(ArtaSpace.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ArtaColor.surface))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(module.color, lineWidth: 1.5))
+    }
+
+    /// El módulo de lo arrobado: tarea → Tareas, evento y formato → Eventos, OC → Órdenes, documento → Carpetas,
+    /// anticipo → Finanzas.
+    private var module: ModuleStyle {
+        switch ChatRefKind(rawValue: ref.kind) {
+        case .task: return ModuleTint.style(for: "/tasks")
+        case .event, .format: return ModuleTint.style(for: "/events")
+        case .po: return ModuleTint.style(for: "/purchase-orders")
+        case .doc: return ModuleTint.style(for: "/folders")
+        case .advance: return ModuleTint.style(for: "/finanzas")
+        case .none: return ModuleTint.style(for: "/chat")
+        }
     }
 
     private var summary: some View {
         HStack(alignment: .top, spacing: ArtaSpace.s) {
-            Image(systemName: ref.symbol)
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(ref.wantsAction ? ArtaColor.text : ArtaColor.tertiary)
-                .frame(width: 22, height: 20)
+            ModuleGlyph(symbol: ref.symbol, module: module, size: 30)
             VStack(alignment: .leading, spacing: ArtaSpace.xs) {
                 Text(ref.displayTitle)
                     .font(.subheadline.weight(.semibold))
