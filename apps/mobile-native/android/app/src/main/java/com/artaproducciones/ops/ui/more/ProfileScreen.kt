@@ -339,7 +339,7 @@ private fun Stat(label: String, value: String, alert: Boolean, modifier: Modifie
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(value, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = if (alert) ArtaColors.Danger else ArtaColors.Text, maxLines = 1)
-        Text(label, fontSize = 13.sp, color = ArtaColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 13.sp, lineHeight = 16.sp, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

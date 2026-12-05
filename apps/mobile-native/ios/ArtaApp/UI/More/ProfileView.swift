@@ -256,7 +256,7 @@ struct ProfileView: View {
                         .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text(item.label).font(.system(size: 13)).foregroundStyle(ArtaColor.muted).lineLimit(1)
+                    Text(item.label).font(.system(size: 13)).foregroundStyle(ArtaColor.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)

@@ -185,7 +185,7 @@ fun LoginScreen() {
                 Modifier.widthIn(max = 440.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LogoWindow(Modifier.widthIn(max = 300.dp).fillMaxWidth())
+                LogoWindow(Modifier.widthIn(max = 240.dp).fillMaxWidth())
                 Spacer(Modifier.height(16.dp))
                 Text(
                     "La experiencia del Show.",
