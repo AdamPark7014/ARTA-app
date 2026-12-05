@@ -471,6 +471,10 @@ try:
     tocar(lambda n: n.get('content-desc', '').startswith('Avisos'), 'campana de avisos', intentos=10)
     time.sleep(14)
     captura_ajustada('15-avisos')
+    # R8 (defecto 2): con «Todos» salen también las ya leídas, con su grupo «Ayer» (la mención de ayer 14:08, del fixture de iOS).
+    tocar(lambda n: n.get('text', '') == 'Todos' and n.get('clickable', '') == 'true' or n.get('text', '').startswith('Todos'), 'filtro «Todos»', intentos=6)
+    time.sleep(4)
+    captura_ajustada('15b-avisos-todos', alinear=False)
 except SystemExit as e:
     print(e, flush=True)
 # Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación

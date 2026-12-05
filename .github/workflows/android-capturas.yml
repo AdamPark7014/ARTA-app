@@ -39,6 +39,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -timezone America/Mexico_City
+          # R8: el emulador del runner murió en dos corridas al abrir la ficha del evento (después de 15-avisos): más RAM y heap.
+          ram-size: 3072M
+          heap-size: 576M
           disable-animations: false
           working-directory: apps/mobile-native/android
           script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas"

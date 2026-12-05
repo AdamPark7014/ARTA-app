@@ -132,8 +132,9 @@ internal class DemoInterceptor(context: Context) : Interceptor {
 
     /** Globos de chat y avisos de una sola entidad: se cuentan sobre las listas filtradas. */
     private fun entityCount(path: String, entity: String): String? = when (path) {
-        // El globo del demo cuenta chats con algo sin leer (así lo graban los fixtures: ARTA 3, EXPLANADA 2), no mensajes.
-        "chat/unread" -> JSONObject().put("total", entityItems("chat/channels", entity).count { it.optInt("unreadCount") > 0 }).toString()
+        // R8 (defecto 14): el globo cuenta mensajes sin leer, como el API (`unreadTotal`: suma por canal, sin los silenciados), no chats:
+        // ARTA 4 (1 + 2 + 1, igual que la suma de las filas y que el fixture), EXPLANADA 2. Antes contaba chats (3) y no cuadraba.
+        "chat/unread" -> JSONObject().put("total", entityItems("chat/channels", entity).filter { !it.optBoolean("muted") }.sumOf { it.optInt("unreadCount") }).toString()
         "notifications/unread-count" -> JSONObject().put("count", entityItems("notifications", entity).count { it.isNull("readAt") }).toString()
         else -> null
     }

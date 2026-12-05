@@ -413,11 +413,12 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
         // Solo híbridos: un segmentado neutro con palomita (R6: nada de azul primario en una pantalla neutra). R7 (defectos 9 y 11):
         // aquí vive el cambio de productora (salió del Inicio) y sin el rótulo «Entidad», que es jerga: los nombres se explican solos.
         if (ActiveEntity.isHybrid) {
-            // R8 (defecto 11): sin rótulo la persona no sabe qué elige; «Productora» es lo que son Arta y Auditorio.
+            // R8 (defecto 11): sin rótulo la persona no sabe qué elige; «Productora» es lo que son Arta y Auditorio. El rótulo va a la
+            // izquierda del selector (en el mismo renglón) para no robarle una fila a «Todo».
             item(key = "entity") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text("Productora", color = ArtaColors.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-                    EntitySelector()
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Productora", color = ArtaColors.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 4.dp, end = 12.dp))
+                    EntitySelector(Modifier.weight(1f))
                 }
             }
         }
