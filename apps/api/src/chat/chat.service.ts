@@ -434,6 +434,16 @@ export class ChatService {
     });
     const unread = await this.unreadByChannel(user.id);
     const now = Date.now();
+    // Quién escribió lo último (rediseño 05-12-2026: «Mateo: …» / «Tú: …» en la lista, como WhatsApp).
+    const ids = channels.map((c) => c.id);
+    const lastAuthors = ids.length
+      ? await this.prisma.$queryRaw<Array<{ channelId: string; senderId: string; fullName: string }>>`
+          SELECT DISTINCT ON (m."channelId") m."channelId", m."senderId", u."fullName"
+          FROM "ChatMessage" m JOIN "User" u ON u."id" = m."senderId"
+          WHERE m."channelId" = ANY(${ids}::text[]) AND m."deletedAt" IS NULL AND m."parentId" IS NULL
+          ORDER BY m."channelId", m."createdAt" DESC`.catch(() => [])
+      : [];
+    const authorOf = new Map(lastAuthors.map((r) => [r.channelId, r]));
 
     return channels
       // Un directo sin mensajes no estorba en la lista (se abre desde «Nuevo mensaje»).
@@ -460,6 +470,8 @@ export class ChatService {
           canPost: !ch.postingRestricted || this.canModerate(user, membership?.role),
           lastMessageAt: ch.lastMessageAt?.toISOString() ?? null,
           lastMessagePreview: ch.lastMessagePreview,
+          lastMessageAuthorId: authorOf.get(ch.id)?.senderId ?? null,
+          lastMessageAuthor: authorOf.get(ch.id)?.fullName ?? null,
           unreadCount: membership ? (unread.get(ch.id) ?? 0) : 0,
           muted: Boolean(membership?.mutedUntil && membership.mutedUntil.getTime() > now),
           mutedUntil: membership?.mutedUntil?.toISOString() ?? null,
