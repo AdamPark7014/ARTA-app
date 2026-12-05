@@ -69,6 +69,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -127,6 +129,28 @@ private fun ShowPoster(
                 modifier = Modifier.fillMaxWidth(0.6f),
             )
         }
+    }
+}
+
+/**
+ * El póster entero (Fit) sobre el mismo póster desenfocado (R8, defecto 10): los angostos (Allison, ≈ 9:16 en una caja 4:5) ya no
+ * llevan barras negras a los lados y todos llenan la tarjeta. Sin póster, la marca sobre tinta de [ShowPoster].
+ */
+@Composable
+private fun FramedPoster(show: PublicShowDto, modifier: Modifier = Modifier) {
+    val url = posterUrl(show.coverUrl)
+    if (url == null) {
+        ShowPoster(show, modifier, ContentScale.Fit, Alignment.Center)
+        return
+    }
+    Box(modifier) {
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize().blur(24.dp, BlurredEdgeTreatment.Rectangle),
+            contentScale = ContentScale.Crop,
+        )
+        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
     }
 }
 
@@ -241,7 +265,7 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
                                             .background(INK)
                                             .clickable { selected = show },
                                     ) {
-                                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
+                                        FramedPoster(show, Modifier.matchParentSize())
                                     }
                                 }
                             }
@@ -265,7 +289,8 @@ private fun CarteleraBar(title: String, onBack: () -> Unit, scroll: TopAppBarScr
         scrollBehavior = scroll,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ArtaColors.Bg,
-            scrolledContainerColor = ArtaColors.BgElev,
+            // R8 (defecto 6): la misma barra #F5F5F7 en reposo y al desplazar, como en el resto de la app (antes pasaba a blanco).
+            scrolledContainerColor = ArtaColors.Bg,
             titleContentColor = ArtaColors.Text,
             navigationIconContentColor = ArtaColors.Text,
         ),
@@ -312,7 +337,7 @@ private fun ShowTile(show: PublicShowDto, onOpen: () -> Unit) {
                 .background(INK),
             contentAlignment = Alignment.Center,
         ) {
-            ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
+            FramedPoster(show, Modifier.matchParentSize())
         }
         Text(
             listOfNotNull(CarteleraRules.dayMonth(show), CarteleraRules.timeLabel(show)).joinToString(" · "),
@@ -478,7 +503,7 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
                 ) {
                     // Misma proporción 4:5 y mismo recorte que la lista de la Cartelera.
                     Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(INK)) {
-                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
+                        FramedPoster(show, Modifier.matchParentSize())
                     }
                     Text(
                         CarteleraRules.dayMonth(show).orEmpty(),

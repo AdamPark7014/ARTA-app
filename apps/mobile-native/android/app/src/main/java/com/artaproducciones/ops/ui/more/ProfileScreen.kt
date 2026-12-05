@@ -46,6 +46,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -86,7 +88,7 @@ import com.artaproducciones.ops.ui.modules.ErrorState
 import com.artaproducciones.ops.ui.modules.TaskCheckRow
 import com.artaproducciones.ops.ui.modules.bottomInset
 import com.artaproducciones.ops.ui.modules.dueDate
-import com.artaproducciones.ops.ui.modules.money
+import com.artaproducciones.ops.ui.modules.moneyShort
 import com.artaproducciones.ops.ui.modules.SkeletonBlock
 import com.artaproducciones.ops.ui.modules.toast
 import com.artaproducciones.ops.ui.theme.ArtaBlue
@@ -172,8 +174,15 @@ fun ProfileScreen(
     val online by ChatPresence.online.collectAsState()
     LaunchedEffect(Unit) { ChatPresence.ensureStarted() }
     val p = profile
-    // La portada es oscura: la hora y los íconos de la barra de estado van en blanco mientras se ve (R6, defecto 12).
-    LightStatusIconsOverCover(p != null)
+    // La portada es oscura: la hora y los íconos de la barra de estado van en blanco mientras se ve (R6, defecto 12). R8 (defecto 3):
+    // solo mientras la portada sigue bajo la barra; al salir (scroll ≥ alto de la portada − barra) vuelven los íconos oscuros y una
+    // franja del color de la pantalla tapa lo que sube por debajo (antes: íconos blancos sobre #F5F5F7 a 1.09:1 y el nombre debajo).
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val statusBarPx = WindowInsets.statusBars.getTop(density)
+    val coverPx = statusBarPx + with(density) { COVER_BODY.toPx() }
+    val overCover by remember { derivedStateOf { scroll.value < coverPx - statusBarPx } }
+    LightStatusIconsOverCover(p != null && overCover)
     Box(Modifier.fillMaxSize().background(ArtaColors.Bg)) {
         when {
             p == null && error != null -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -185,12 +194,12 @@ fun ProfileScreen(
                 BackBar(onBack, tint = Color.White, modifier = Modifier.statusBarsPadding())
             }
             else -> Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset()),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = bottomInset()),
             ) {
                 // Portada con el color de la persona (degradado en diagonal) y la foto montada encima: sube hasta la barra
                 // de estado, y la foto se asoma 46 dp por debajo de ella.
                 val tone = personColor(p.fullName)
-                val coverHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 104.dp
+                val coverHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + COVER_BODY
                 Box(Modifier.fillMaxWidth().height(coverHeight + 46.dp)) {
                     Box(
                         Modifier
@@ -270,9 +279,10 @@ fun ProfileScreen(
                 val stats = buildList {
                     add(Triple("Tareas abiertas", s.openTasks.toString(), false))
                     add(Triple(if (s.overdueTasks == 1) "Vencida" else "Vencidas", s.overdueTasks.toString(), s.overdueTasks > 0))
-                    add(Triple("Hechas en 30 días", s.doneTasks30.toString(), false))
+                    // R8 (defecto 19): en un renglón (con espacios duros) como las otras dos; «en» sobraba.
+                    add(Triple("Hechas · 30 días", s.doneTasks30.toString(), false))
                     if (s.authorizedThisMonth > 0 || (s.authorizedAmountThisMonth ?: 0.0) > 0.0) {
-                        add(Triple("Autorizó este mes", s.authorizedAmountThisMonth?.let { money(it) } ?: "${s.authorizedThisMonth} órdenes", false))
+                        add(Triple("Autorizó este mes", s.authorizedAmountThisMonth?.let { moneyShort(it) } ?: "${s.authorizedThisMonth} órdenes", false))
                     }
                 }
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -358,8 +368,22 @@ fun ProfileScreen(
                 }
             }
         }
+        // Franja del color de la pantalla bajo la barra de estado cuando la portada ya salió: lo que sube no se dibuja debajo
+        // de la hora ni de los íconos (que vuelven a ser oscuros). Solo con el perfil cargado.
+        if (p != null && !overCover) {
+            Box(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .height(with(density) { statusBarPx.toDp() })
+                    .background(ArtaColors.Bg),
+            )
+        }
     }
 }
+
+/** Alto de la portada bajo la barra de estado. */
+private val COVER_BODY = 104.dp
 
 /** Íconos claros en la barra de estado mientras [enabled]; al salir devuelve el estilo que tenía. */
 @Composable
@@ -435,7 +459,7 @@ private fun Action(icon: ImageVector, label: String, modifier: Modifier = Modifi
 @Composable
 private fun Stat(label: String, value: String, alert: Boolean, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(ArtaColors.BgElev).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(ArtaColors.BgElev).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
@@ -444,7 +468,7 @@ private fun Stat(label: String, value: String, alert: Boolean, modifier: Modifie
             color = if (alert) ArtaColors.Danger else ArtaColors.Text,
             maxLines = 1,
         )
-        Text(label, fontSize = 12.5.sp, lineHeight = 16.sp, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 12.sp, lineHeight = 16.sp, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -91,6 +91,7 @@ import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TextButton
 import com.artaproducciones.ops.ui.theme.asText
+import com.artaproducciones.ops.ui.theme.chatTealText
 import com.artaproducciones.ops.ui.theme.fadingEdges
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -481,7 +482,8 @@ private fun ChannelRow(
                 Spacer(Modifier.width(Space.S))
                 Text(
                     relativeTime(c.lastMessageAt),
-                    color = if (loud) accent.asText() else ArtaColors.Muted,
+                    // R8 (defecto 8): #00695C sobre el fondo de la lista (antes accent.asText() medía el contraste contra blanco: 4.34:1).
+                    color = if (loud) chatTealText() else ArtaColors.Muted,
                     style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontFeatureSettings = TABULAR, fontWeight = if (loud) FontWeight.Bold else FontWeight.Normal),
                     maxLines = 1,
                 )
@@ -506,7 +508,8 @@ private fun ChannelRow(
                     overflow = TextOverflow.Ellipsis,
                     inlineContent = mapOf(
                         ticks to InlineTextContent(Placeholder(16.sp, 16.sp, PlaceholderVerticalAlign.TextCenter)) {
-                            Icon(Icons.Outlined.DoneAll, contentDescription = "Entregado", tint = ArtaColors.Muted, modifier = Modifier.size(16.dp))
+                            // R8 (defecto 17): las mismas palomitas que en el hilo (antes grises en la lista y de otro color dentro).
+                            Icon(Icons.Outlined.DoneAll, contentDescription = "Entregado", tint = chatTealText(), modifier = Modifier.size(16.dp))
                         },
                     ),
                     modifier = Modifier.weight(1f),

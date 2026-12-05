@@ -173,6 +173,7 @@ import com.artaproducciones.ops.ui.common.parseInstant
 import com.artaproducciones.ops.ui.common.plainText
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.asText
+import com.artaproducciones.ops.ui.theme.chatTealText
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.solid
@@ -765,6 +766,18 @@ fun ConversationScreen(
                         }
                     }
                 }
+                // Píldora flotante con el día de lo de arriba mientras su separador no se ve (como WhatsApp).
+                val rowIndexByKey = remember(rows) { rows.withIndex().associate { it.value.key to it.index } }
+                val rowIsDay = remember(rows) { rows.map { it is ListRow.Day } }
+                val floatingDay by remember(rows) {
+                    derivedStateOf {
+                        hiddenDaySeparator(rowIsDay, listState.layoutInfo.visibleItemsInfo.mapNotNull { rowIndexByKey[it.key] })
+                            ?.let { (rows[it] as ListRow.Day).label }
+                    }
+                }
+                if (messages.isNotEmpty()) floatingDay?.let { label ->
+                    DayPill(label, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                }
                 val pastThird by remember { derivedStateOf { listState.firstVisibleItemIndex > 3 } }
                 val showJump = messages.isNotEmpty() && (pastThird || state.hasNewer)
                 if (showJump) {
@@ -1096,11 +1109,26 @@ private fun LoadingRow() {
 
 @Composable
 private fun DaySeparator(label: String) {
-    Box(Modifier.fillMaxWidth().padding(vertical = Space.M), contentAlignment = Alignment.Center) {
-        Surface(color = ArtaColors.BgElev, shape = RoundedCornerShape(8.dp)) {
-            Text(label, color = ArtaColors.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Space.M, vertical = Space.XS))
-        }
+    Box(Modifier.fillMaxWidth().padding(vertical = Space.M), contentAlignment = Alignment.Center) { DayPill(label) }
+}
+
+@Composable
+private fun DayPill(label: String, modifier: Modifier = Modifier) {
+    Surface(color = ArtaColors.BgElev, shape = RoundedCornerShape(8.dp), modifier = modifier) {
+        Text(label, color = ArtaColors.Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Space.M, vertical = Space.XS))
     }
+}
+
+/**
+ * Posición del separador de día que hay que repetir arriba (R8, defecto 12: los mensajes de «Ayer» se leían como de hoy porque la
+ * píldora quedaba fuera de vista). [isDay] marca las filas que son separador, de lo más nuevo a lo más viejo: el separador de un
+ * día está después de sus mensajes, así que el del mensaje más alto que se ve es el primero desde su posición. Null si ese
+ * separador ya se ve (no se repite) o si no hay ninguno.
+ */
+internal fun hiddenDaySeparator(isDay: List<Boolean>, visibleRowIndexes: List<Int>): Int? {
+    val top = visibleRowIndexes.maxOrNull() ?: return null
+    val dayIdx = (top until isDay.size).firstOrNull { isDay[it] } ?: return null
+    return dayIdx.takeIf { it !in visibleRowIndexes }
 }
 
 @Composable
@@ -1278,14 +1306,19 @@ private fun MessageBubble(
                             m.reactions.forEach { r ->
                                 ReactionChip(r, reacted = myId in r.userIds, onClick = { onReact(r.emoji) }, onLongClick = onWhoReacted)
                             }
-                            Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+                            // R8 (defecto 15): el toque va en la caja de 48 dp (`minimumInteractiveComponentSize` antes de `clickable`); el
+                            // chip de 28 dp solo se dibuja dentro. Antes el `clickable` estaba en el chip y medía 27 dp.
+                            Box(
+                                Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .clickable(role = Role.Button, onClickLabel = "Agregar reacción", onClick = onMoreReactions),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Surface(
                                     color = ArtaColors.Surface2,
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(1.dp, ArtaColors.Line),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable(role = Role.Button, onClickLabel = "Agregar reacción", onClick = onMoreReactions),
                                 ) {
                                     Icon(
                                         Icons.Outlined.AddReaction,
@@ -1414,7 +1447,7 @@ private fun MetaRow(m: ChatMessage, ticks: Ticks) {
             Ticks.Sent -> Icon(Icons.Outlined.Done, "Enviado", tint = ArtaColors.Muted, modifier = Modifier.size(15.dp))
             Ticks.ReadSome -> Icon(Icons.Outlined.DoneAll, "Visto por algunos", tint = ArtaColors.Muted, modifier = Modifier.size(15.dp))
             // R7 (defecto 6): las palomitas de «visto» van en el verde azulado del Chat, no en un azul ajeno al módulo.
-            Ticks.ReadAll -> Icon(Icons.Outlined.DoneAll, "Visto", tint = LocalArtaTokens.current.accent, modifier = Modifier.size(15.dp))
+            Ticks.ReadAll -> Icon(Icons.Outlined.DoneAll, "Visto", tint = chatTealText(), modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -1495,14 +1528,18 @@ private fun LinkPreviewCard(url: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReactionChip(r: ChatReaction, reacted: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+    // R8 (defecto 15): el toque (y el toque largo) en la caja de 48 dp, no en el chip de 28.
+    Box(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(24.dp))
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
+        contentAlignment = Alignment.Center,
+    ) {
         Surface(
             color = if (reacted) ArtaColors.GoldSoft else ArtaColors.Surface2,
             shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, if (reacted) ArtaColors.Gold else ArtaColors.Line),
-            modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
         ) {
             Text(
                 "${r.emoji} ${r.count}",
@@ -1566,7 +1603,8 @@ private fun Composer(
         Modifier
             .fillMaxWidth()
             .background(if (t.isDark) t.bg else Color(0xFFEFEAE2))
-            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+            // R8 (defecto 12): 16 dp a cada lado, el mismo margen de las burbujas (antes 10: el campo llegaba más afuera que ellas).
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
             .navigationBarsPadding(),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -194,6 +194,15 @@ val ArtaBlue = Color(0xFF0B57D0)
 val ChatTeal = Color(0xFF008274)
 val ChatTealText = Color(0xFF00695C)
 
+/**
+ * El verde azulado del Chat como texto o palomita (R8, defectos 8 y 17): [ChatTealText] sobre los fondos claros (6.1:1 sobre
+ * #F5F5F7, 5.5:1 sobre el fondo del chat y sobre mis burbujas) y el acento claro del tema oscuro. La lista y el hilo lo usan
+ * igual para la hora de lo no leído y las palomitas de «visto».
+ */
+@Composable
+@ReadOnlyComposable
+fun chatTealText(): Color = LocalArtaTokens.current.let { if (it.isDark) it.accent else ChatTealText }
+
 val LocalArtaTokens = staticCompositionLocalOf { ArtaTokens.ARTA }
 
 /** Entidad activa para las pantallas (la provee [ArtaTheme]). */

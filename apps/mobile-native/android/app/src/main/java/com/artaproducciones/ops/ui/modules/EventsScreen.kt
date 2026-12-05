@@ -98,7 +98,17 @@ internal fun EventSummaryDto.occursOn(day: LocalDate): Boolean {
     return !day.isBefore(start) && !day.isAfter(end)
 }
 
-/** «Próximos 7 días» (R6, defecto 23; antes «Esta semana»): ya empezó y sigue, o empieza en los próximos 7 días. */
+/** El subtítulo de la barra de Eventos: «4 próximos · 1 esta semana». */
+internal fun eventsSubtitle(upcoming: Int, thisWeek: Int): String = when {
+    upcoming == 0 -> "Sin eventos próximos"
+    thisWeek > 0 -> "${if (upcoming == 1) "1 próximo" else "$upcoming próximos"} · $thisWeek esta semana"
+    else -> if (upcoming == 1) "1 próximo" else "$upcoming próximos"
+}
+
+/**
+ * «Esta semana» (R8, defecto 16: «1 en 7 días» se leía como un evento a siete días y la maqueta dice «1 esta semana»): ya empezó
+ * y sigue, o empieza hoy o en los 6 días siguientes.
+ */
 private fun EventSummaryDto.isThisWeek(today: LocalDate): Boolean {
     val start = startDay() ?: return false
     val end = endDay() ?: start
@@ -108,7 +118,7 @@ private fun EventSummaryDto.isThisWeek(today: LocalDate): Boolean {
 }
 
 /**
- * Eventos con la barra superior de Material 3, chips con palomita (Próximos / Pasados / Todos), secciones «Próximos 7 días» y
+ * Eventos con la barra superior de Material 3, chips con palomita (Próximos / Pasados / Todos), secciones «Esta semana» y
  * «Después», póster en cada evento y el botón flotante «Nuevo evento» (revisión 05-12-2026, maqueta aprobada).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -191,15 +201,10 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                     it.venue.orEmpty().lowercase().contains(n) || it.city.orEmpty().lowercase().contains(n)
             }
     }
-    // «2 próximos · 1 en 7 días»: cuenta sobre todos los eventos, no sobre lo filtrado.
+    // «4 próximos · 1 esta semana»: cuenta sobre todos los eventos, no sobre lo filtrado.
     val upcomingCount = remember(events) { events.orEmpty().count { !it.isPast(today) } }
     val weekCount = remember(events) { events.orEmpty().count { !it.isPast(today) && it.isThisWeek(today) } }
-    val subtitle = when {
-        events == null -> null
-        upcomingCount == 0 -> "Sin eventos próximos"
-        weekCount > 0 -> "${if (upcomingCount == 1) "1 próximo" else "$upcomingCount próximos"} · $weekCount en 7 días"
-        else -> if (upcomingCount == 1) "1 próximo" else "$upcomingCount próximos"
-    }
+    val subtitle = if (events == null) null else eventsSubtitle(upcomingCount, weekCount)
     val canCreate = perms?.let { it.opsEntity != null && it.has("event.create") } == true
 
     val listState = rememberLazyListState()
@@ -324,7 +329,7 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                                 val week = upcoming.filter { it.isThisWeek(today) }
                                 val later = upcoming.filter { !it.isThisWeek(today) }
                                 if (week.isNotEmpty()) {
-                                    item(key = "h-week") { ArtaSectionLabel("Próximos 7 días") }
+                                    item(key = "h-week") { ArtaSectionLabel("Esta semana") }
                                     item(key = "g-week") { EventsGroupCard(week, overview, ordersByEvent, showFormats = true, onOpen = open) }
                                 }
                                 if (later.isNotEmpty()) {

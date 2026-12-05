@@ -81,8 +81,6 @@ internal fun waitingText(n: Int): String = when (n) {
     else -> "$n cosas esperan tu decisión"
 }
 
-internal fun moneyShort(amount: Double): String = money(amount).replace(Regex("\\.00$"), "")
-
 /** «Mateo Ríos Calderón» → «Mateo R.» (como en la maqueta: «la pidió Mateo R.»). */
 internal fun shortWho(full: String?): String? {
     val parts = full?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }.orEmpty()
@@ -112,8 +110,8 @@ internal class Turn(val key: String, val title: String, val count: Int?, val sub
 private fun joinDetail(vararg parts: String?): String? = parts.filterNotNull().filter { it.isNotBlank() }.joinToString(" · ").ifBlank { null }
 
 /**
- * «Te toca a ti» con cada pendiente en su fila: entregas por revisar, OC por autorizar, anticipos por aprobar o pagar, OC
- * por pagar y mis tareas que vencen hoy o ya vencieron. Los botones llevan al mismo lugar donde se decide
+ * «Te toca a ti» con cada pendiente en su fila, en el orden de iOS (R8): entregas por revisar, OC por autorizar, anticipos
+ * por aprobar o pagar, mis tareas que vencen hoy o ya vencieron y, al final, las OC por pagar. Los botones llevan al mismo lugar donde se decide
  * (Aprobaciones con esa tarjeta abierta); «Ver» abre el detalle en su página.
  */
 internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDto>?, today: LocalDate, nav: ModuleNav): List<TurnRow> = buildList {
@@ -157,21 +155,6 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
             ),
         )
     }
-    a?.toPay(p)?.forEach { o ->
-        val r = o.row
-        add(
-            TurnRow(
-                key = "pay-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
-                title = r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro),
-                detail = joinDetail("Orden de compra", r.eventName, "por pagar"),
-                amount = moneyShort(r.amount),
-                onClick = { nav.openApproval(poId = r.id) },
-                // Fuera de la ventana de pagos no hay nada que hacer todavía: la fila solo informa.
-                primary = if (a.canPayNow) "Pagar" else null,
-                see = if (a.canPayNow) ({ nav.openWeb("/purchase-orders/${r.id}", "Orden de compra") }) else null,
-            ),
-        )
-    }
     // Mis tareas que vencen hoy o ya vencieron: las vencidas primero, luego las de hoy por hora.
     myTasks.orEmpty()
         .filter { it.status in ACTIONABLE && (it.bucket(today) == DueBucket.OVERDUE || it.bucket(today) == DueBucket.TODAY) }
@@ -187,6 +170,21 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
                 ),
             )
         }
+    a?.toPay(p)?.forEach { o ->
+        val r = o.row
+        add(
+            TurnRow(
+                key = "pay-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
+                title = r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro),
+                detail = joinDetail("Orden de compra", r.eventName, "por pagar"),
+                amount = moneyShort(r.amount),
+                onClick = { nav.openApproval(poId = r.id) },
+                // Fuera de la ventana de pagos no hay nada que hacer todavía: la fila solo informa.
+                primary = if (a.canPayNow) "Pagar" else null,
+                see = if (a.canPayNow) ({ nav.openWeb("/purchase-orders/${r.id}", "Orden de compra") }) else null,
+            ),
+        )
+    }
 }
 
 /**

@@ -103,13 +103,28 @@ class FormatRulesTest {
 
     @Test
     fun marchSpellsItsMonthWhenTheWeekdayIsAlsoMar() {
-        // R7, defecto 12: «mar 2 mar» (martes 2 de marzo) se leía con dos «mar» pegados.
+        // R7, defecto 12: «mar 2 mar» (martes 2 de marzo) se leía con dos «mar» pegados. R8, defecto 9: se escribe el día completo
+        // y el mes corto («martes 2 mar 2027»), con el orden de las demás fechas, no «mar 2 de marzo».
         val tuesday = LocalDate.of(2027, 3, 2)
-        assertEquals("mar 2 de marzo", dateShort(tuesday))
-        assertEquals("mar 2 de marzo 2027", dateShort(tuesday, LocalDate.of(2026, 12, 5)))
+        assertEquals("martes 2 mar", dateShort(tuesday))
+        assertEquals("martes 2 mar 2027", dateShort(tuesday, LocalDate.of(2026, 12, 5)))
         // Los demás días de marzo y los martes de otros meses siguen en el formato corto de siempre.
         assertEquals("mié 3 mar", dateShort(LocalDate.of(2027, 3, 3)))
         assertEquals("mar 1 dic", dateShort(LocalDate.of(2026, 12, 1)))
+    }
+
+    @Test
+    fun noPersonToneIsTheErrorRed() {
+        // R8, defecto 17: Valeria iba en #B3261E, el mismo rojo de errores y vencimientos; en un chat suena a alerta.
+        val names = (0 until 400).map { "Persona $it Apellido" }
+        names.forEach { name ->
+            val c = personColor(name)
+            val h = hue(c)
+            val chroma = maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)
+            assertTrue("$name cae en rojo (matiz $h)", chroma < 0.2f || h in 25f..335f)
+        }
+        // Y los ocho tonos se usan (el índice sigue siendo el de la web).
+        assertEquals(8, names.map { toneFor(it) }.toSet().size)
     }
 
     @Test

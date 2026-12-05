@@ -108,6 +108,12 @@ internal data class ApprovalsData(
     val actionableAdvances: List<AdvanceDto>
         get() = advances.filter { it.isActionable() }.sortedWith(compareBy({ it.advanceStatus != "PENDING" }, { it.createdAt ?: "" }))
 
+    /**
+     * El globo del mosaico «Órdenes» en Inicio y en Todo: lo que espera mi autorización más lo que espera mi pago. Un solo
+     * cálculo para las dos pantallas (R8, defecto 4: Inicio decía 1 y Todo 2).
+     */
+    fun ordersBadge(p: ModulesPerms) = toAuthorize(p).size + toPay(p).size
+
     fun pendingCount(p: ModulesPerms) = tasksToReview.size + toAuthorize(p).size + toPay(p).size + actionableAdvances.size
 }
 
@@ -449,7 +455,7 @@ private fun PendingList(
         if (toAuthorize.isNotEmpty()) {
             item {
                 SectionTitle("Órdenes por autorizar", count = toAuthorize.size) {
-                    Text(money(toAuthorize.sumOf { it.row.amount }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
+                    Text(moneyShort(toAuthorize.sumOf { it.row.amount }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
                 }
             }
             items(toAuthorize, key = { "a-${it.row.id}" }) { PoCard(it, onClick = { onOpenPo(it) }, modifier = Modifier.animateItem()) }
@@ -457,7 +463,7 @@ private fun PendingList(
         if (toPay.isNotEmpty()) {
             item {
                 SectionTitle("Órdenes por pagar", count = toPay.size) {
-                    Text(money(toPay.sumOf { it.row.amount }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
+                    Text(moneyShort(toPay.sumOf { it.row.amount }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
                 }
             }
             if (!data.canPayNow) {
@@ -475,7 +481,7 @@ private fun PendingList(
         if (advances.isNotEmpty()) {
             item {
                 SectionTitle("Anticipos", count = advances.size) {
-                    Text(money(advances.sumOf { advanceAmount(it.amount) ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
+                    Text(moneyShort(advances.sumOf { advanceAmount(it.amount) ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
                 }
             }
             items(advances, key = { "adv-${it.id}" }) { a ->
@@ -584,7 +590,7 @@ private fun PoCard(item: PoItem, onClick: () -> Unit, modifier: Modifier = Modif
         Row(verticalAlignment = Alignment.Top) {
             Text(r.vendorName ?: "Sin proveedor", fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
-            Text(money(r.amount), fontWeight = FontWeight.SemiBold, color = ArtaColors.Text, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR), maxLines = 1)
+            Text(moneyShort(r.amount), fontWeight = FontWeight.SemiBold, color = ArtaColors.Text, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR), maxLines = 1)
         }
         Text("${poRubroLabel(r.rubro)} · ${r.eventName}", style = MaterialTheme.typography.bodySmall, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
@@ -695,7 +701,7 @@ private fun PoSheet(
                 )
                 Pill(poStatusLabel(status), poStatusColor(status))
             }
-            Text(money(d?.amount?.toDoubleOrNull() ?: row.amount), style = ArtaType.Kpi, color = ArtaColors.Text)
+            Text(moneyShort(d?.amount?.toDoubleOrNull() ?: row.amount), style = ArtaType.Kpi, color = ArtaColors.Text)
             Text(
                 row.eventName,
                 color = ArtaColors.Gold,
@@ -716,7 +722,7 @@ private fun PoSheet(
                     if (d.paymentMethod == "ADENDUM") {
                         d.adendumPerson?.takeIf { it.isNotBlank() }?.let { InfoLine("Persona", it) }
                         d.adendumAccount?.takeIf { it.isNotBlank() }?.let { InfoLine("Cuenta", it) }
-                        InfoLine("Monto", money(d.amount?.toDoubleOrNull() ?: row.amount))
+                        InfoLine("Monto", moneyShort(d.amount?.toDoubleOrNull() ?: row.amount))
                         d.adendumFileUrl?.takeIf { it.isNotBlank() }?.let { file ->
                             Row(
                                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Abrir el archivo de la adenda") {
@@ -751,16 +757,16 @@ private fun PoSheet(
                                     }
                                 }
                                 Spacer(Modifier.width(12.dp))
-                                l.total?.toDoubleOrNull()?.let { Text(money(it), style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR)) }
+                                l.total?.toDoubleOrNull()?.let { Text(moneyShort(it), style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR)) }
                             }
                         }
                         val total = d.amount?.toDoubleOrNull() ?: row.amount
                         val subtotal = d.lines.sumOf { it.total?.toDoubleOrNull() ?: 0.0 }
                         if (d.withIva == true) {
-                            InfoLine("Subtotal", money(subtotal))
-                            InfoLine("IVA", money(total - subtotal))
+                            InfoLine("Subtotal", moneyShort(subtotal))
+                            InfoLine("IVA", moneyShort(total - subtotal))
                         }
-                        InfoLine("Total", money(total))
+                        InfoLine("Total", moneyShort(total))
                     }
 
                     HorizontalDivider(color = ArtaColors.Line)
@@ -774,7 +780,7 @@ private fun PoSheet(
                             Icon(Icons.Default.AttachFile, contentDescription = null, tint = ArtaColors.Gold)
                             Spacer(Modifier.width(8.dp))
                             Text(proof.label ?: proof.fileUrl.substringAfterLast('/'), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            proof.amount?.toDoubleOrNull()?.let { Text(money(it), color = ArtaColors.Muted, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR)) }
+                            proof.amount?.toDoubleOrNull()?.let { Text(moneyShort(it), color = ArtaColors.Muted, style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR)) }
                         }
                     }
 
@@ -821,7 +827,7 @@ private fun PoSheet(
     when (confirm) {
         "REJECTED" -> ConfirmDialog(
             title = "¿Rechazar la orden?",
-            text = "La orden de ${row.vendorName ?: "este proveedor"} por ${money(row.amount)} queda rechazada y quien la pidió recibe el aviso. Si sigue haciendo falta, tendrá que crear otra.",
+            text = "La orden de ${row.vendorName ?: "este proveedor"} por ${moneyShort(row.amount)} queda rechazada y quien la pidió recibe el aviso. Si sigue haciendo falta, tendrá que crear otra.",
             confirmLabel = "Rechazar",
             danger = true,
             onConfirm = { setStatus("REJECTED") },
@@ -829,7 +835,7 @@ private fun PoSheet(
         )
         "PAID" -> ConfirmDialog(
             title = "¿Marcar pagada?",
-            text = "${row.vendorName ?: "Sin proveedor"} · ${money(row.amount)} · ${poPaymentLabel(po?.paymentMethod ?: row.paymentMethod)}",
+            text = "${row.vendorName ?: "Sin proveedor"} · ${moneyShort(row.amount)} · ${poPaymentLabel(po?.paymentMethod ?: row.paymentMethod)}",
             confirmLabel = "Marcar pagada",
             onConfirm = { setStatus("PAID") },
             onDismiss = { confirm = null },

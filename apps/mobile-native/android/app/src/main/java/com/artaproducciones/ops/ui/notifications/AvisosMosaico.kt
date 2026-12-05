@@ -22,7 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -208,10 +208,12 @@ internal fun NoticeCard(
         Column(
             Modifier
                 .fillMaxWidth()
-                // R7 (defecto 15): ya no hay un fondo de color distinto por fila (parecían cuatro bandas pegadas). Todas las filas
-                // son blancas; las no leídas llevan una sola tinta neutra, título en seminegrita, el punto en su columna fija y
-                // «Sin leer» para el lector de pantalla (R6, defecto 24: el punto solo se diferenciaba por color).
-                .background(if (unread) t.fill.copy(alpha = 0.35f).compositeOver(t.surface) else t.surface)
+                // R7 (defecto 15) y R8 (defecto 2): todas las filas son blancas (`t.surface`) para que la tarjeta se distinga
+                // del fondo de la pantalla; la tinta gris de las no leídas la fundía con él (1.01:1). Lo no leído se marca con
+                // título en seminegrita, el punto en su columna fija, una barra de 4 dp a la izquierda en el color del módulo
+                // y «Sin leer» para el lector de pantalla (el punto solo se diferenciaba por color).
+                .background(t.surface)
+                .drawBehind { if (unread) drawRect(tint, size = androidx.compose.ui.geometry.Size(UNREAD_BAR.toPx(), size.height)) }
                 .semantics {
                     if (unread) {
                         stateDescription = "Sin leer"
@@ -282,6 +284,9 @@ internal fun NoticeCard(
         }
     }
 }
+
+/** Ancho de la barra de lo no leído, a la izquierda de la fila. */
+private val UNREAD_BAR = 4.dp
 
 /** Si «Ver» lleva a otro lugar que el verbo (la OC en su página web y no en Aprobaciones), la liga de «Ver»; si no, null. */
 internal fun noticeSeeLink(n: NotificationDto): DeepLink? {

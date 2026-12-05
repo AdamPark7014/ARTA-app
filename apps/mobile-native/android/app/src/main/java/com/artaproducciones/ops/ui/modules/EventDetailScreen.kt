@@ -379,7 +379,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 item {
                                     SectionTitle("Adenda", count = rows.size.takeIf { it > 0 }) {
                                         if (rows.isNotEmpty()) {
-                                            Text(money(rows.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
+                                            Text(moneyShort(rows.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
                                         }
                                     }
                                 }
@@ -538,7 +538,7 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
             }
             Spacer(Modifier.width(12.dp))
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(money(po.amount?.toDoubleOrNull()), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR), fontWeight = FontWeight.SemiBold)
+                Text(moneyShort(po.amount?.toDoubleOrNull()), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR), fontWeight = FontWeight.SemiBold)
                 Pill(poStatusLabel(po.status), poStatusColor(po.status))
             }
         }
@@ -653,6 +653,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                         if (todo > 0) "$todo por terminar" else if (review > 0) "$review por autorizar" else "Todos terminados",
                         warn = false, onClick = { openWeb("checklists", "Formatos") }, modifier = m,
                         progress = ready.toFloat() / checklists.size,
+                        footnote = nextFormatLine(checklists, closed),
                     )
                 }
                 if (seesPo) {
@@ -662,8 +663,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                         "Órdenes de compra",
                         when {
                             orders.isEmpty() -> null
-                            pending > 0 -> money(pendingSum)
-                            toPay > 0 -> money(toPay)
+                            pending > 0 -> moneyShort(pendingSum)
+                            toPay > 0 -> moneyShort(toPay)
                             else -> "${orders.size}"
                         },
                         when {

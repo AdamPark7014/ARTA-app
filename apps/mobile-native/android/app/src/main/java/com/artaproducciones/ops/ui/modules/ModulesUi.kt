@@ -350,6 +350,12 @@ fun eventWhenLabel(startIso: String?, endIso: String?): String {
 private val MONEY = NumberFormat.getCurrencyInstance(ES_MX)
 fun money(amount: Double?): String = if (amount == null) "—" else synchronized(MONEY) { MONEY.format(amount) }
 
+/**
+ * El importe como se escribe en toda la app: sin los «.00» de los pesos enteros («$37,700»), con centavos solo si los lleva
+ * («$1,234.50»). R8 (defecto 7): el evento escribía «$37,700.00» y todo lo demás «$37,700»; este es el que se usa por omisión.
+ */
+fun moneyShort(amount: Double?): String = money(amount).replace(Regex("\\.00$"), "")
+
 fun eventStatusLabel(status: String): String? = when (status) {
     "DRAFT" -> "Borrador"
     "CLOSED" -> "Cerrado"

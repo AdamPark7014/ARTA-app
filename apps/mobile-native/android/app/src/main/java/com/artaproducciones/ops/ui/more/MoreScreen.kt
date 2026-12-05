@@ -105,6 +105,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -386,22 +387,22 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     val listState = rememberLazyListState()
     // Lo que espera mi autorización (lo último cargado por Inicio o Aprobaciones): el globo rojo de Órdenes.
     // Ronda 5: el mismo número que en Inicio. Si Inicio aún no cargó lo que espera mi autorización, se pide aquí.
-    // R7 (defecto 11): el globo de Órdenes cuenta lo mismo que Inicio: por autorizar más por pagar (antes solo las primeras).
+    // R8 (defecto 4): el globo de Órdenes sale de `ApprovalsData.ordersBadge`, el mismo cálculo que usa Inicio.
     var poBadge by remember {
-        mutableIntStateOf(ModulesStore.approvals?.let { a -> ModulesStore.perms?.let { p -> a.toAuthorize(p).size + a.toPay(p).size } } ?: 0)
+        mutableIntStateOf(ModulesStore.approvals?.let { a -> ModulesStore.perms?.let { p -> a.ordersBadge(p) } } ?: 0)
     }
     LaunchedEffect(user.id, entity) {
         val p = ModulesStore.perms ?: runCatching { ModulesPerms(ModulesSession.me(expectedId = user.id)) }.getOrNull()?.also { ModulesStore.perms = it }
         if (p != null && (p.canAuthorizePo || p.canMarkPaid)) {
             val a = ModulesStore.approvals ?: runCatching { loadApprovals(p) }.getOrNull()?.also { ModulesStore.approvals = it }
-            poBadge = a?.let { it.toAuthorize(p).size + it.toPay(p).size } ?: 0
+            poBadge = a?.ordersBadge(p) ?: 0
         }
     }
     // R6 (defecto 6): siempre en tres grupos con su encabezado (Dinero, Eventos, Equipo y sitio), con todo a la vista y cuatro
     // por renglón, como la maqueta. La tarjeta única «Módulos» de la ronda 5 dejaba a «Carpetas» huérfano en una segunda fila.
     val todoGroups = remember(modules) {
-        modules.filter { !it.hidden && !isInTabBar(it) }
-            .groupBy(::todoGroupOf).toList().sortedBy { (g, _) -> TODO_GROUP_ORDER.indexOf(g) }
+        todoOrdered(modules.filter { !it.hidden && !isInTabBar(it) })
+            .groupBy(::todoGroupOf).toList()
     }
     Column(Modifier.fillMaxSize()) {
     ArtaTopBar("Todo")
@@ -412,7 +413,13 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
         // Solo híbridos: un segmentado neutro con palomita (R6: nada de azul primario en una pantalla neutra). R7 (defectos 9 y 11):
         // aquí vive el cambio de productora (salió del Inicio) y sin el rótulo «Entidad», que es jerga: los nombres se explican solos.
         if (ActiveEntity.isHybrid) {
-            item(key = "entity") { EntitySelector(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            // R8 (defecto 11): sin rótulo la persona no sabe qué elige; «Productora» es lo que son Arta y Auditorio.
+            item(key = "entity") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text("Productora", color = ArtaColors.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                    EntitySelector()
+                }
+            }
         }
 
         // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción… hay que buscar las
@@ -432,13 +439,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
             item(key = "more-tools") {
                 Column(Modifier.padding(top = 16.dp)) {
                     MoreCard {
-                        MoreRow(
-                            icon = if (showMore) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            label = if (showMore) "Ocultar herramientas" else "Más herramientas (${hiddenModules.size})",
-                            tile = SysGray,
-                            chevron = false,
-                            onClick = { showMore = !showMore },
-                        )
+                        MoreToolsToggle(open = showMore, count = hiddenModules.size, onClick = { showMore = !showMore })
                         if (showMore) {
                             hiddenModules.forEach { module ->
                                 MoreRow(icon = module.icon, label = module.label, tile = moduleColor(module.path), divider = true, onClick = { nav.openWeb(module.path, module.label) })
@@ -664,17 +665,21 @@ internal fun isInTabBar(m: WebModule): Boolean {
     return base == "/dashboard" || base == "/chat" || base == "/tasks" || base == "/events" || base == "/events/new"
 }
 
+/** Cuántos mosaicos lleva Inicio: cuatro, como la maqueta (los demás viven en «Todo»). */
+internal const val INICIO_TILES = 4
+
 /**
- * Los módulos de Inicio (maqueta): los mismos de todos los días que da `WebModules.launcherFor` (sin Inicio, «Nuevo evento»
- * ni «Eventos pasados») pero sin los que ya son pestaña de la barra inferior (Chat, Eventos y Tareas). Se arma desde la
- * lista completa para que el tope de 8 se cuente después de quitarlos.
+ * Los módulos de Inicio (maqueta): los primeros [INICIO_TILES] de «Todo», con el mismo orden y las mismas etiquetas (R8,
+ * defecto 18: antes eran 8 en otro orden). Sin Inicio, «Nuevo evento», «Eventos pasados» ni lo que ya es pestaña de la barra
+ * inferior (Chat, Eventos y Tareas): el tope se cuenta después de quitarlos.
  */
 internal fun inicioLauncherFor(user: UserDto, entity: String): List<WebModule> =
-    WebModules.visibleFor(user, entity, includeNative = true)
-        .filter { !it.hidden && it.path != "/dashboard" && !it.path.startsWith("/events/new") && !it.path.contains("scope=past") && !isInTabBar(it) }
-        .take(8)
+    todoOrdered(
+        WebModules.visibleFor(user, entity, includeNative = true)
+            .filter { !it.hidden && it.path != "/dashboard" && !it.path.startsWith("/events/new") && !it.path.contains("scope=past") && !isInTabBar(it) },
+    ).take(INICIO_TILES)
 
-private fun todoGroupOf(m: WebModule): String {
+internal fun todoGroupOf(m: WebModule): String {
     val base = m.path.substringBefore('?')
     return when {
         base == "/finanzas" || base == "/purchase-orders" || m.group == "Dinero" -> "Dinero"
@@ -683,14 +688,37 @@ private fun todoGroupOf(m: WebModule): String {
     }
 }
 
+/**
+ * Orden de los mosaicos dentro de cada sección de «Todo», el de la maqueta aprobada (R8, defecto 11): Dinero → Finanzas,
+ * Órdenes; Eventos → Calendario, Campañas, Boletera, Carpetas; Equipo y sitio → Ubicación, Studio, Sitio web, Seguridad.
+ * Lo que no está en la lista va al final de su sección, en el orden de la web.
+ */
+private val TODO_TILE_ORDER = listOf(
+    "/finanzas", "/purchase-orders",
+    "/calendar", "/campaigns", "/ticketing", "/folders",
+    "/ubicacion", "/studio", "/site", "/security",
+)
+
+/** Las secciones en su orden y, dentro de cada una, los mosaicos en el de la maqueta. Lo usan «Todo» e Inicio. */
+internal fun todoOrdered(modules: List<WebModule>): List<WebModule> =
+    modules.sortedWith(
+        compareBy<WebModule>(
+            { TODO_GROUP_ORDER.indexOf(todoGroupOf(it)) },
+            { TODO_TILE_ORDER.indexOf(it.path.substringBefore('?')).let { i -> if (i < 0) TODO_TILE_ORDER.size else i } },
+        ),
+    )
+
 /** Etiqueta corta para la rejilla (cabe en dos renglones de 12), como `SHORT` de `ModuleLauncher.tsx`. */
 private val SHORT_LABEL = mapOf(
     "Órdenes de compra" to "Órdenes",
     "Eventos pasados" to "Pasados",
-    "Ver sitio Arta" to "Sitio",
+    "Ver sitio Arta" to "Sitio web",
     "Studio web" to "Studio",
     "Carpetas generales" to "Carpetas",
 )
+
+/** El nombre de un mosaico en Inicio y en «Todo»: el mismo en las dos pantallas. */
+internal fun tileLabel(m: WebModule): String = SHORT_LABEL[m.label] ?: m.label
 
 /**
  * Rejilla de módulos: cuadro de color de 60 con ícono blanco y nombre abajo, cuatro por renglón, con su número en rojo
@@ -746,7 +774,7 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
                             }
                         }
                         Text(
-                            SHORT_LABEL[module.label] ?: module.label,
+                            tileLabel(module),
                             color = ArtaColors.Text,
                             fontSize = 12.sp,
                             lineHeight = 15.sp,
@@ -877,6 +905,32 @@ internal fun moduleColor(path: String): Color {
         "settings" -> Color(0xFF546E7A)
         "maintenance" -> Color(0xFF546E7A)
         else -> Color(0xFF546E7A)
+    }
+}
+
+/**
+ * Fila del acordeón «Más herramientas». R8 (defecto 11): sin el cuadro gris con flecha blanca (2.8:1); la flecha va en el
+ * texto secundario (#515154, 7.9:1 sobre blanco) y el estado se anuncia como «Abierto» o «Cerrado».
+ */
+@Composable
+private fun MoreToolsToggle(open: Boolean, count: Int, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { stateDescription = if (open) "Abierto" else "Cerrado" }
+            .heightIn(min = 52.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            contentDescription = null,
+            tint = ArtaColors.Muted,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(if (open) "Ocultar herramientas" else "Más herramientas ($count)", color = ArtaColors.Text, fontSize = 17.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
     }
 }
 

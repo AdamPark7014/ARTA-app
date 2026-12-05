@@ -267,7 +267,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                         item(key = "launcher") {
                             val launch = remember(user, entity) { inicioLauncherFor(user, entity.key) }
                             if (launch.isNotEmpty()) {
-                                val poBadge = d.approvals?.toAuthorize(p)?.size ?: 0
+                                val poBadge = d.approvals?.ordersBadge(p) ?: 0
                                 Box(Modifier.animateItem().padding(bottom = 12.dp)) {
                                     FlatCard(Modifier.padding(horizontal = 16.dp)) {
                                         Box(Modifier.padding(vertical = 14.dp)) {

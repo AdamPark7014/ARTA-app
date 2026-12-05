@@ -72,10 +72,11 @@ fun dateLong(d: LocalDate): String =
     "${WEEKDAYS_LONG[d.dayOfWeek.value - 1]} ${d.dayOfMonth} de ${MONTHS_LONG[d.monthValue - 1]} de ${d.year}"
 
 fun dateShort(d: LocalDate, today: LocalDate? = null): String {
-    val day = WEEKDAYS_SHORT[d.dayOfWeek.value - 1]
     val month = MONTHS_SHORT[d.monthValue - 1]
-    // R7 (defecto 12): «mar 2 mar» (martes, marzo) se lee con dos «mar» pegados; en ese caso el mes va completo: «mar 2 de marzo».
-    val date = if (day == month) "$day ${d.dayOfMonth} de ${MONTHS_LONG[d.monthValue - 1]}" else "$day ${d.dayOfMonth} $month"
+    // R7 (defecto 12) y R8 (defecto 9): «mar 2 mar» (martes, marzo) se lee con dos «mar» pegados; en ese caso el día va completo y
+    // el mes sigue corto, con el mismo orden de todas las demás fechas: «martes 2 mar» (antes «mar 2 de marzo», que rompía el patrón).
+    val day = if (WEEKDAYS_SHORT[d.dayOfWeek.value - 1] == month) WEEKDAYS_LONG[d.dayOfWeek.value - 1] else WEEKDAYS_SHORT[d.dayOfWeek.value - 1]
+    val date = "$day ${d.dayOfMonth} $month"
     return date + if (today != null && d.year != today.year) " ${d.year}" else ""
 }
 
@@ -169,12 +170,12 @@ fun toneFor(name: String): Int {
 /**
  * Ocho tonos de persona con tonos bien separados (R7, defecto 14: Mateo `#004C9E` y Valeria `#373585` eran dos azules casi
  * iguales). Todos dan al menos 4.5:1 con las iniciales blancas y sobre el fondo del chat; el verde azulado del Chat queda
- * reservado a «yo». El índice sigue el de [toneFor] (mismo nombre, mismo tono entre pantallas).
+ * reservado a «yo» y ninguno es rojo (el rojo es de errores y vencimientos). El índice sigue el de [toneFor] (mismo nombre, mismo tono entre pantallas).
  */
 private val PERSON_TONES = listOf(
     0x6D338A, // 0 morado
     0x0B57D0, // 1 azul
-    0xB3261E, // 2 rojo
+    0x4F46B8, // 2 índigo (R8, defecto 17: era el rojo de error #B3261E, que en un chat suena a alerta)
     0x9A5B00, // 3 ámbar
     0x2E7D32, // 4 verde
     0xA0185E, // 5 magenta

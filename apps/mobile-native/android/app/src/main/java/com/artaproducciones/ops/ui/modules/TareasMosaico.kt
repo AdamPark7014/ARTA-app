@@ -154,7 +154,14 @@ internal fun TaskCheckRow(
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TaskCircle(t) }
+        // R8 (defecto 15): la caja de 48 dp es el control (casilla), no solo el aire alrededor del círculo de 24.
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Checkbox, onClickLabel = "Abrir tarea", onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { TaskCircle(t) }
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
                 t.title,

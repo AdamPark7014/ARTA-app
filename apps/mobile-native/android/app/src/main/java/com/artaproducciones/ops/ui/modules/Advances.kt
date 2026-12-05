@@ -53,7 +53,7 @@ internal const val ADVANCE_REASON_MIN = 3
 fun advanceAmount(raw: String?): Double? =
     raw?.trim()?.replace(",", "")?.takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()?.toDouble()
 
-fun advanceAmountLabel(raw: String?): String = money(advanceAmount(raw))
+fun advanceAmountLabel(raw: String?): String = moneyShort(advanceAmount(raw))
 
 /** Para enseñar: sin monto no se pinta nada, ni una raya suelta. */
 fun advanceAmountOrNull(raw: String?): String? = advanceAmount(raw)?.let(::money)
