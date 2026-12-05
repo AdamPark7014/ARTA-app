@@ -65,6 +65,11 @@ enum DemoBackend {
         }
         let key = DemoFixtures.key(path: path, queryItems: items)
         if let data = DemoFixtures.data(forKey: key) ?? DemoFixtures.data(forKey: path) {
+            // Cada entidad ve lo suyo (revisión 05-12-2026: en Auditorio salían chats y tareas de Arta).
+            if let entity = items.first(where: { $0.name == "entity" })?.value, !entity.isEmpty,
+               ["chat/channels", "tasks/mine", "tasks/requested"].contains(path) {
+                return Reply(status: 200, data: DemoClock.shift(filterByEntity(data, entity: entity)))
+            }
             return Reply(status: 200, data: DemoClock.shift(data))
         }
         // Reportar y bloquear (docs/chat-reportar-bloquear.md): sin fixture, nadie bloqueado.
@@ -116,6 +121,27 @@ enum DemoBackend {
         let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
         let match = list.first(where: { ($0["eventId"] as? String) == eventId })
         return match?["id"] as? String
+    }
+
+    /// Entidad de cada evento grabado (`events`), para separar Arta y Auditorio en la muestra.
+    private static var eventEntities: [String: String] {
+        guard let data = DemoFixtures.data(forKey: "events"),
+              let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [:] }
+        var map: [String: String] = [:]
+        for e in list { if let id = e["id"] as? String, let ent = e["entity"] as? String { map[id] = ent } }
+        return map
+    }
+
+    /// Canales y tareas de otra entidad fuera; lo que no es de un evento (general, directos) se queda.
+    private static func filterByEntity(_ data: Data, entity: String) -> Data {
+        guard let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return data }
+        let entities = eventEntities
+        let kept = list.filter { row in
+            let eventId = (row["eventId"] as? String) ?? ((row["event"] as? [String: Any])?["id"] as? String)
+            guard let eventId, let owner = entities[eventId] else { return true }
+            return owner == entity
+        }
+        return (try? JSONSerialization.data(withJSONObject: kept)) ?? data
     }
 
     private static func profile(_ id: String) -> Reply? {
@@ -298,7 +324,7 @@ private enum DemoNotices {
     private static func sentRows(entity: String) -> [[String: Any]] {
         // El canal «general» no es de ninguna entidad: sale en las dos.
         var rows = [
-            sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 8, [
+            sentRow("chat.mention", "Mencionaste a Mateo R. y Valeria O. en general", "/chat?channel=c7f77b485b329c6ecd8b7dfba", minutes: 129, [
                 person(mateo), person(valeria),
             ]),
         ]
@@ -315,7 +341,7 @@ private enum DemoNotices {
                     "chat.mention",
                     "Mencionaste a Lucía M., Mateo R. y 1 más en Trío Luna de Plata · Noche de Boleros",
                     "/chat?channel=c65090e75d0dc02ce58fd8254",
-                    minutes: 55,
+                    minutes: 175,
                     [person(lucia, seen: 12), person(mateo, read: 40), person(valeria)]
                 ),
                 sentRow(
