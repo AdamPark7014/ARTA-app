@@ -12,6 +12,11 @@
   Capturas: iOS run 47413702450 (8, con Todo y perfil), Android run 47413708612. Láminas en
   `C:\dev\datos\proyectos-claude\arta-producciones\novedades-2026-12-04` (ios-v2.png, android-v2.png). Adam rechazó las
   primeras («no se ve como lo que me enseñaste… Inicio»); estas esperan su OK para subir capturas y mandar a revisión.
+- **Publicar (cuando Adam diga sí a las capturas v2):** iOS: 1.0.6 está en PREPARE_FOR_SUBMISSION con el build 18 del 02-12
+  (viejo). Pasos: `ios-testflight.yml` version 1.0.6 (build nuevo) → `python scripts/asc_version.py preparar 1.0.6 <build>
+  "<novedades>"` → subir capturas (no hay script todavía: hacer uno con la API de ASC, appScreenshotSets) → `enviar 1.0.6`.
+  Android: `android-play.yml` nunca se ha corrido en este repo (version_name 1.0.6). `scripts/asc_version.py` está sin commitear
+  (de otra sesión; no lo subí).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
 ## Turno claude-code — 04-12-2026 (tarde): app nativa en Android e iOS, ícono 3D
