@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.artaNow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,7 +80,7 @@ internal class TaskLine(val tags: List<Pair<String, TagTone>>, val plain: String
  * («sáb 5 dic», con la hora si la trae: «sáb 5 dic 10:00») para todas las filas. [canReview]: quien ve la tarea es quien da el
  * visto bueno (entonces «Por aprobar»; para los demás, «Entregada»).
  */
-internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean, now: Instant = Instant.now()): TaskLine {
+internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean, now: Instant = artaNow()): TaskLine {
     val where = t.event?.name?.takeIf { it.isNotBlank() } ?: t.module?.takeIf { it.isNotBlank() } ?: "Sin evento"
     if (t.status == "DONE") return TaskLine(listOf("Hecha" to TagTone.Neutral), where)
     val due = dueDate(t.dueAt)

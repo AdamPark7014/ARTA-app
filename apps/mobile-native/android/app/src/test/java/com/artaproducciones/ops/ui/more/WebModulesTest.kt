@@ -16,6 +16,25 @@ class WebModulesTest {
     private fun paths(role: String, entity: String = "ARTA", extra: List<String> = emptyList()) =
         menu(role, entity, extra).map { it.path }.toSet()
 
+    /** El usuario del demo (`auth__me.json`): rol de enlace con los permisos extra que abren Finanzas, Campañas y Boletera en Todo. */
+    @Test
+    fun theDemoRoleWithExtraPermissionsSeesFinanceCampaignsAndTicketing() {
+        val demo = WebModules.visibleFor(
+            UserDto(id = "d", roleKey = "enlace_gobierno", entities = both, permissions = listOf("po.authorize", "finanzas.view", "campaign.view", "ticketing.view")),
+            "ARTA",
+            includeNative = true,
+        ).filter { !it.hidden }.map { it.path }.toSet()
+        for (path in listOf("/finanzas", "/purchase-orders", "/calendar", "/campaigns", "/ticketing", "/folders", "/site", "/security")) {
+            assertTrue("$path debe verse en Todo", path in demo)
+        }
+        // Sin los permisos extra, Finanzas, Campañas y Boletera no salen.
+        val bare = WebModules.visibleFor(UserDto(id = "d", roleKey = "enlace_gobierno", entities = both, permissions = listOf("po.authorize")), "ARTA", includeNative = true)
+            .filter { !it.hidden }.map { it.path }.toSet()
+        assertFalse("/finanzas" in bare)
+        assertFalse("/campaigns" in bare)
+        assertFalse("/ticketing" in bare)
+    }
+
     @Test
     fun campaignsAndCorridasOnlyInArta() {
         assertTrue("/campaigns" in paths("dir_general", "ARTA"))

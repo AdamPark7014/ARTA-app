@@ -19,6 +19,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.artaproducciones.ops.demo.DemoClock
+import com.artaproducciones.ops.demo.DemoMode
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import java.time.Instant
 import java.time.LocalDate
@@ -45,11 +47,22 @@ private val MONTHS_LONG = listOf(
  */
 val ArtaZone: ZoneId = ZoneId.of("America/Mexico_City")
 
+/**
+ * El «ahora» de toda la interfaz (R6, 05-12-2026, igual que `artaNow()` de iOS): con el modo demo activo es el reloj congelado de
+ * la demo (sábado 5 de diciembre de 2026, 09:41 de México, más las semanas enteras que hayan pasado); en la app real, el del
+ * sistema. Todo texto relativo («hace 21 min», «En 4 días», «Vence hoy», «Buenos días») sale de aquí y no de `Instant.now()`.
+ * Lo que mide intervalos (escribiendo, ventana de edición, cachés) sigue con el reloj real.
+ */
+fun artaNow(): Instant = if (DemoMode.isActive) DemoClock.now() else Instant.now()
+
+/** Zona de las horas de los mensajes y avisos: la del aparato; en el demo, la de ARTA para que se vea igual en cualquier teléfono. */
+fun deviceZone(): ZoneId = if (DemoMode.isActive) ArtaZone else ZoneId.systemDefault()
+
 /** Hoy en la zona de los eventos. */
-fun todayInArta(): LocalDate = LocalDate.now(ArtaZone)
+fun todayInArta(): LocalDate = artaNow().atZone(ArtaZone).toLocalDate()
 
 /** Ahora en la zona de los eventos. */
-fun nowInArta(): ZonedDateTime = ZonedDateTime.now(ArtaZone)
+fun nowInArta(): ZonedDateTime = artaNow().atZone(ArtaZone)
 
 /**
  * Los dos únicos formatos de fecha de la app (R6, defecto 16). Largo: «miércoles 9 de diciembre de 2026». Corto: «mié 9 dic»
@@ -85,26 +98,27 @@ fun parseInstant(iso: String?): Instant? = iso?.let { runCatching { Instant.pars
 /** Hora de la lista de chats, como WhatsApp: hoy «14:05», ayer «Ayer», esta semana el día, luego la fecha. */
 fun relativeTime(iso: String?): String {
     val instant = parseInstant(iso) ?: return ""
-    val zone = ZoneId.systemDefault()
+    val zone = deviceZone()
+    val today = artaNow().atZone(zone).toLocalDate()
     val date = instant.atZone(zone).toLocalDate()
-    val days = ChronoUnit.DAYS.between(date, LocalDate.now(zone))
+    val days = ChronoUnit.DAYS.between(date, today)
     return when {
         days <= 0L -> HM.format(instant.atZone(zone))
         days == 1L -> "Ayer"
         // «mié», no «Miércoles» (ronda 5): el día abreviado como en el resto de la app.
         days < 7L -> WEEKDAYS_SHORT[date.dayOfWeek.value - 1]
         // R6: un solo formato corto («mié 9 dic»), no «09/12/26».
-        else -> dateShort(date, LocalDate.now(zone))
+        else -> dateShort(date, today)
     }
 }
 
-fun messageTime(iso: String?): String = parseInstant(iso)?.let { HM.format(it.atZone(ZoneId.systemDefault())) }.orEmpty()
+fun messageTime(iso: String?): String = parseInstant(iso)?.let { HM.format(it.atZone(deviceZone())) }.orEmpty()
 
-fun dayKey(iso: String?): LocalDate? = parseInstant(iso)?.atZone(ZoneId.systemDefault())?.toLocalDate()
+fun dayKey(iso: String?): LocalDate? = parseInstant(iso)?.atZone(deviceZone())?.toLocalDate()
 
 /** Separador de día en la conversación. */
 fun dayLabel(date: LocalDate): String {
-    val today = LocalDate.now()
+    val today = artaNow().atZone(deviceZone()).toLocalDate()
     return when (date) {
         today -> "Hoy"
         today.minusDays(1) -> "Ayer"

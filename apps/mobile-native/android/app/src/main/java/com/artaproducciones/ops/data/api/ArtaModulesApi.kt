@@ -153,6 +153,8 @@ data class EventSummaryDto(
     val id: String,
     val name: String = "",
     val artist: String? = null,
+    /** Póster del evento si el API lo trae (en el demo: `fixtures/posters/x.jpg`); si no, se busca por nombre en la cartelera. */
+    val posterUrl: String? = null,
     val venue: String? = null,
     val city: String? = null,
     val status: String = "DRAFT",
@@ -213,6 +215,8 @@ data class EventDetailDto(
     val id: String,
     val name: String = "",
     val artist: String? = null,
+    /** Póster del evento si el API lo trae (en el demo: `fixtures/posters/x.jpg`); si no, se busca por nombre en la cartelera. */
+    val posterUrl: String? = null,
     val promoter: String? = null,
     val venue: String? = null,
     val city: String? = null,
@@ -296,6 +300,8 @@ data class OverviewEventDto(
     val id: String,
     val name: String = "",
     val artist: String? = null,
+    /** Póster del evento si el API lo trae (en el demo: `fixtures/posters/x.jpg`); si no, se busca por nombre en la cartelera. */
+    val posterUrl: String? = null,
     val startsAt: String? = null,
     val avgProgress: Double = 0.0,
     val reviewChecklists: Int = 0,

@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.ModulesClient
+import com.artaproducciones.ops.demo.DemoMode
 import com.artaproducciones.ops.ui.more.moduleColor
 import java.text.Normalizer
 
@@ -493,12 +494,23 @@ object EventPosters {
     }
 
     fun urlFor(eventName: String): String? = byName[key(eventName)]
+
+    /**
+     * Lo que se le da a Coil para el póster de un evento: el `posterUrl` que traiga el propio evento (en el demo,
+     * `fixtures/posters/x.jpg` que va dentro de la app como asset) y, si no, el show de la cartelera con el mismo nombre.
+     */
+    fun modelFor(eventName: String, posterUrl: String?): String? =
+        posterUrl?.takeIf { it.isNotBlank() }?.let(::resolve) ?: urlFor(eventName)
+
+    private fun resolve(path: String): String =
+        if (DemoMode.isActive && !path.startsWith("http") && !path.startsWith("/")) "file:///android_asset/$path"
+        else ApiClient.resolveUrl(path)
 }
 
 /** Póster vertical del evento: la imagen si existe y, si no, un bloque morado con un calendario (el nombre ya va al lado). */
 @Composable
-fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, height: Dp = 76.dp) {
-    val url = EventPosters.urlFor(name)
+fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, height: Dp = 76.dp, posterUrl: String? = null) {
+    val url = EventPosters.modelFor(name, posterUrl)
     val shape = RoundedCornerShape(10.dp)
     if (url != null) {
         AsyncImage(

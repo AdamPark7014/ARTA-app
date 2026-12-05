@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.demo
 
+import com.artaproducciones.ops.ui.common.artaNow
 import android.content.Context
 import android.util.Log
 import com.artaproducciones.ops.data.api.ApiClient
@@ -107,7 +108,7 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             s.size == 4 && s[0] == "chat" && s[1] == "channels" && s[3] == "pins" -> """{"messages":[]}"""
             path == "analytics/purchase-orders" -> """{"orders":[]}"""
             path == DemoNotices.PREFS_KEY -> DemoNotices.DEFAULT_PREFS
-            path == DemoNotices.SENT_PATH -> DemoNotices.sent(Instant.now(), entity)
+            path == DemoNotices.SENT_PATH -> DemoNotices.sent(artaNow(), entity)
             path in LISTS || path.startsWith("tasks/event/") -> "[]"
             else -> null
         }
@@ -223,7 +224,8 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         return runCatching { JSONObject(text) }.getOrDefault(JSONObject())
     }
 
-    private fun now(): String = Instant.now().toString()
+    /** La hora del mundo congelado de la demo: lo que se crea en la sesión («Tú: …», una tarea nueva) queda a las 09:41, no en el día real. */
+    private fun now(): String = artaNow().toString()
 
     private fun newId(): String = "demo" + UUID.randomUUID().toString().replace("-", "").take(20)
 
@@ -513,7 +515,10 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         return t.toString()
     }
 
-    /** `users/:id/profile` armado con el directorio y las tareas grabadas (la demo no tiene esa ruta grabada). */
+    /**
+     * `users/:id/profile` armado con el directorio y las tareas grabadas. Solo es el respaldo: `read` busca primero el fixture
+     * `users/<id>/profile` (Lucía con 5 abiertas, 1 vencida, 12 hechas, teléfono y su lista «Lo que le toca»).
+     */
     private fun profile(id: String): String {
         val me = me()
         val u = store.arr("users/directory").objects().firstOrNull { it.optString("id") == id }

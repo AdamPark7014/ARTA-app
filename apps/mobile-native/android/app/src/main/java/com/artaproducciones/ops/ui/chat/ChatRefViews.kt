@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.chat
 
+import com.artaproducciones.ops.ui.common.todayInArta
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -507,7 +508,7 @@ fun ChatTaskSheet(
 
     if (pickDate) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = (due ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            initialSelectedDateMillis = (due ?: todayInArta()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
         DatePickerDialog(
             onDismissRequest = { pickDate = false },

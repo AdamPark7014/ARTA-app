@@ -159,7 +159,7 @@ internal fun EventCardRow(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        EventPoster(e.name)
+        EventPoster(e.name, posterUrl = e.posterUrl)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 e.name,

@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.notifications
 
+import com.artaproducciones.ops.ui.common.artaNow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -178,10 +179,10 @@ fun NotificationsScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var moreFailed by remember { mutableStateOf(false) }
     // «hace 5 min» sigue siendo cierto aunque la pantalla se quede abierta.
-    val now by produceState(Instant.now()) {
+    val now by produceState(artaNow()) {
         while (true) {
             delay(MINUTE_MS)
-            value = Instant.now()
+            value = artaNow()
         }
     }
 

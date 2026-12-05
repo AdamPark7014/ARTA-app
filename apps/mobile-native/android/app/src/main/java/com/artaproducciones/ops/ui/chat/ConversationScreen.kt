@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.chat
 
+import com.artaproducciones.ops.ui.common.artaNow
 import com.artaproducciones.ops.ui.theme.ConceptIcon
 import android.Manifest
 import android.app.Application
@@ -1756,7 +1757,7 @@ private fun MessageActions(
     // Reportar y bloquear: solo en mensajes de otra persona (no de sistema ni sin autor).
     val moderable = !mine && m.kind != "SYSTEM" && m.author.id.isNotBlank()
     val editable = mine && m.attachment == null &&
-        (parseInstant(m.createdAt)?.let { Instant.now().toEpochMilli() - it.toEpochMilli() < ConversationViewModel.EDIT_WINDOW_MS } == true)
+        (parseInstant(m.createdAt)?.let { artaNow().toEpochMilli() - it.toEpochMilli() < ConversationViewModel.EDIT_WINDOW_MS } == true)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ArtaColors.BgElev) {
         QuickReactionRow(onReact = { onReact(it); onDismiss() }, onMore = { onMoreReactions(); onDismiss() })
         HorizontalDivider(color = ArtaColors.Line, modifier = Modifier.padding(top = Space.XS))

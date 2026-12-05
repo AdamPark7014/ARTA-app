@@ -1,5 +1,7 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.common.artaNow
+import com.artaproducciones.ops.ui.common.deviceZone
 import android.content.Context
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -255,13 +257,13 @@ fun dueInstant(iso: String?): Instant? =
     if (dueHasTime(iso)) parseIso(iso) ?: runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull() else null
 
 /** ¿Ya pasó la hora del vencimiento? Solo con hora: un vencimiento de solo el día vence al terminar el día. */
-fun dueTimePassed(iso: String?, now: Instant = Instant.now()): Boolean = dueInstant(iso)?.isBefore(now) == true
+fun dueTimePassed(iso: String?, now: Instant = artaNow()): Boolean = dueInstant(iso)?.isBefore(now) == true
 
 /**
  * Grupo de una tarea. R6 (defecto 9): una tarea de hoy cuya hora ya pasó está vencida, no «Para hoy»; así «2 vencen hoy» nunca
  * cuenta una que ya venció.
  */
-fun TaskDto.bucket(today: LocalDate = todayInArta(), zone: ZoneId = ArtaZone, now: Instant = Instant.now()): DueBucket {
+fun TaskDto.bucket(today: LocalDate = todayInArta(), zone: ZoneId = ArtaZone, now: Instant = artaNow()): DueBucket {
     if (status == "DONE") return DueBucket.DONE
     val d = dueDate(dueAt, zone) ?: return DueBucket.NONE
     val diff = daysUntil(d, today)
@@ -287,7 +289,7 @@ fun shortDate(d: LocalDate, today: LocalDate = todayInArta()): String = dateShor
 fun monthYearLabel(d: LocalDate): String = MONTH_YEAR.format(d).replaceFirstChar { it.titlecase(ES_MX) }
 
 /** «Vence hoy», «Vence mañana», «Vence en 3 días», «Venció hace 2 días», «Vence el 12 oct». */
-fun dueLabel(iso: String?, today: LocalDate = todayInArta(), now: Instant = Instant.now()): String {
+fun dueLabel(iso: String?, today: LocalDate = todayInArta(), now: Instant = artaNow()): String {
     val d = dueDate(iso) ?: return "Sin fecha"
     val diff = daysUntil(d, today)
     return when {
@@ -308,8 +310,8 @@ fun localDateOf(iso: String?): LocalDate? = parseIso(iso)?.atZone(ArtaZone)?.toL
 /** «hoy 16:00», «ayer 09:12», «mié 9 dic 18:30». Marca de cuándo pasó algo: sigue la zona del aparato, como los mensajes. */
 fun stampLabel(iso: String?): String {
     val instant = parseIso(iso) ?: return ""
-    val zdt = instant.atZone(ZoneId.systemDefault())
-    val today = LocalDate.now(zdt.zone)
+    val zdt = instant.atZone(deviceZone())
+    val today = artaNow().atZone(zdt.zone).toLocalDate()
     val day = when (zdt.toLocalDate()) {
         today -> "hoy"
         today.minusDays(1) -> "ayer"

@@ -69,6 +69,11 @@
 - **Capturas:** `scripts/capturas-cartelera.py` deja el emulador en America/Mexico_City a las 09:41 y activa el modo demo de
   SystemUI (09:41, batería 100, sin avisos); `android-capturas.yml` arranca el emulador con `-timezone America/Mexico_City`.
 - **Pruebas:** 224 unitarias de Android en verde (nuevas: `FormatRulesTest`, `waitingCount`, `withoutCardTokens`, vencida por hora).
+- **Mundo congelado en Android (05-12 noche, 2.ª parte):** `DemoClock.BASE_NOW` = sáb 5-dic-2026 09:41 México; `artaNow()` (ui/common/Format.kt)
+  da ese reloj con el demo activo y `Instant.now()` en la app real; `todayInArta()`, «hace N min», «Vence hoy», «Hoy/Ayer» y lo que se
+  crea en la sesión salen de ahí; `DemoStore` solo corre semanas enteras (casi siempre cero). `deviceZone()` = ArtaZone en el demo.
+  Pósters: los DTO de evento traen `posterUrl` (`fixtures/posters/x.jpg` → `file:///android_asset/…`) y `EventPoster`/héroe del
+  detalle lo usan antes de buscar por nombre en la cartelera. Perfil del demo: el fixture `users/<id>/profile` manda.
 - **Pendiente (fixtures, dueño: el agente de iOS):** pósters y formatos 3/8 y 1/8 en eventos, tercer evento, rol con todos los
   módulos en `auth__me.json`, 6 tareas y 6 chats (DM de Mateo con «Tú: …✓✓»), perfil con tareas abiertas y correo de la productora,
   aviso «Orden autorizada: …», un solo Daniel Boaventura. El título «Tombocho · Edición Especial» de la Cartelera sale de los

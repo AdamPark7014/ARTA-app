@@ -365,7 +365,7 @@ internal fun NextEventCard(
     val place = summary?.let { eventPlaceText(it) }.orEmpty()
     FlatCard(Modifier.padding(horizontal = 16.dp), onClick = onOpen) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EventPoster(show.name, width = 74.dp, height = 98.dp)
+            EventPoster(show.name, width = 74.dp, height = 98.dp, posterUrl = show.posterUrl)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     eventLeadLabel(show.startsAt, summary?.endsAt, today),

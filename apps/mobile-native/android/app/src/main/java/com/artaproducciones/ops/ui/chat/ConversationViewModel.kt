@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.chat
 
+import com.artaproducciones.ops.ui.common.artaNow
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -526,7 +527,7 @@ class ConversationViewModel(
             parentId = parentId,
             body = text,
             attachment = attachment?.let { ChatAttachment(it.url, it.name, it.mime, it.size) },
-            createdAt = Instant.now().toString(),
+            createdAt = artaNow().toString(),
             author = ChatAuthor(me?.id.orEmpty(), me?.fullName.orEmpty()),
             replyTo = replyTo?.let(::replyRefOf),
             // Lo elegido ya trae su tarjeta: se ve al instante, sin esperar al API.

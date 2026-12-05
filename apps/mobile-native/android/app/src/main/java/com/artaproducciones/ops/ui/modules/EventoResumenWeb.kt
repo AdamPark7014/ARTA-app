@@ -194,7 +194,7 @@ internal fun eventNextSteps(
 @Composable
 internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
     androidx.compose.runtime.LaunchedEffect(Unit) { EventPosters.ensureLoaded() }
-    val poster = EventPosters.urlFor(ev.name)
+    val poster = EventPosters.modelFor(ev.name, ev.posterUrl)
     val day = eventDateWeb(ev.startsAt)
     val schedule = ev.schedule?.trim()?.takeIf { it.isNotEmpty() }
     val until = if (closed) "" else daysUntilLabel(ev.startsAt).takeIf { !it.startsWith("Hace") && it != "Ayer" }.orEmpty()

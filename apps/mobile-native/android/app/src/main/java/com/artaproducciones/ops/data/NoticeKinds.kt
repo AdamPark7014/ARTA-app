@@ -1,5 +1,7 @@
 package com.artaproducciones.ops.data
 
+import com.artaproducciones.ops.ui.common.artaNow
+import com.artaproducciones.ops.ui.common.deviceZone
 import com.artaproducciones.ops.data.api.NotificationDto
 import com.artaproducciones.ops.data.api.NotificationPrefsDto
 import com.artaproducciones.ops.data.api.SentRecipientDto
@@ -129,7 +131,7 @@ object NoticeKinds {
     }
 
     /** «ahora», «hace 5 min», «hace 3 h»; de días pasados, la fecha. */
-    fun age(iso: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+    fun age(iso: String?, now: Instant = artaNow(), zone: ZoneId = deviceZone()): String {
         val at = iso?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return ""
         val minutes = ((now.toEpochMilli() - at.toEpochMilli()) / 60_000.0).roundToLong()
         if (minutes < 1) return "ahora"
@@ -142,7 +144,7 @@ object NoticeKinds {
     }
 
     /** Días de calendario, no 24 horas: lo de anoche es «Ayer» aunque haya sido hace 3 horas. */
-    fun dayOf(iso: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): NoticeDay {
+    fun dayOf(iso: String?, now: Instant = artaNow(), zone: ZoneId = deviceZone()): NoticeDay {
         val at = iso?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return NoticeDay.EARLIER
         val diff = ChronoUnit.DAYS.between(at.atZone(zone).toLocalDate(), now.atZone(zone).toLocalDate())
         return when {
@@ -155,8 +157,8 @@ object NoticeKinds {
     fun <T> group(
         items: List<T>,
         createdAt: (T) -> String?,
-        now: Instant = Instant.now(),
-        zone: ZoneId = ZoneId.systemDefault(),
+        now: Instant = artaNow(),
+        zone: ZoneId = deviceZone(),
     ): List<NoticeGroup<T>> {
         val groups = mutableListOf<NoticeGroup<T>>()
         for (item in items) {
@@ -203,11 +205,11 @@ object NoticeKinds {
     }
 
     /** «Visto hace 5 min», «Visto el 20 oct» o «Sin ver». */
-    fun recipientStatus(r: SentRecipientDto, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String =
+    fun recipientStatus(r: SentRecipientDto, now: Instant = artaNow(), zone: ZoneId = deviceZone()): String =
         if (wasSeen(r)) stamped("Visto", r.seenAt ?: r.readAt, now, zone) else "Sin ver"
 
     /** «Mandado hace 3 h» o «Mandado el 20 oct». */
-    fun sentAge(iso: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String =
+    fun sentAge(iso: String?, now: Instant = artaNow(), zone: ZoneId = deviceZone()): String =
         stamped("Mandado", iso, now, zone)
 
     private fun stamped(label: String, iso: String?, now: Instant, zone: ZoneId): String {

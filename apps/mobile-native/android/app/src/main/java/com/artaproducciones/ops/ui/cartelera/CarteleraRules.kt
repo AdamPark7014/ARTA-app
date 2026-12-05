@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.cartelera
 
+import com.artaproducciones.ops.ui.common.artaNow
 import com.artaproducciones.ops.data.api.PublicShowDto
 import com.artaproducciones.ops.ui.common.dateLong
 import com.artaproducciones.ops.ui.common.dateShort
@@ -25,7 +26,7 @@ object CarteleraRules {
 
     private val TIME = Regex("^([0-9]{2}):([0-9]{2})$")
 
-    fun today(): LocalDate = LocalDate.now(MX)
+    fun today(): LocalDate = artaNow().atZone(MX).toLocalDate()
 
     /** La API guarda la fecha a mediodía UTC: se lee en UTC para no correrla de día. */
     fun date(show: PublicShowDto): LocalDate? =

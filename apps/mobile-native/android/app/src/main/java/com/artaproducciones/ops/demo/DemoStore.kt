@@ -193,12 +193,27 @@ internal object DemoNotices {
 }
 
 /**
- * Las fixtures traen fechas absolutas del día en que se grabaron (la cuenta se resiembra justo
- * antes: tareas que vencen «hoy», mensajes de hace minutos, eventos de la semana). Para que el demo
- * se vea igual cualquier otro día, todas las fechas se mueven los días enteros que separan aquel
- * día de hoy (calendario local: la hora del reloj se conserva). Igual que `DemoClock` de iOS.
+ * El mundo de la demo está congelado (R6, 05-12-2026, igual que `DemoClock` de iOS): las fixtures traen fechas absolutas y
+ * «hoy» es siempre el sábado 5 de diciembre de 2026, 09:41 de México ([BASE_NOW]): Noche de Boleros cae el miércoles 9 a las
+ * 20:30 («En 4 días»), el rider vence «hoy 23:00», y así cada día. La app pregunta la hora con `artaNow()`. Solo si pasan
+ * semanas enteras de calendario real, todas las fechas se corren esas semanas (la hora del reloj y el día de la semana se
+ * conservan), así que casi siempre el corrimiento es cero.
  */
 internal object DemoClock {
+    /** Sáb 5 dic 2026 09:41 en México (15:41Z). */
+    val BASE_NOW: Instant = Instant.parse("2026-12-05T15:41:00Z")
+
+    private const val WEEK_SECONDS = 7L * 86_400L
+
+    /** Semanas enteras entre el sábado de las fixtures y [real] (nunca negativas). */
+    fun weekOffset(real: Instant): Long {
+        val elapsed = real.epochSecond - BASE_NOW.epochSecond
+        return if (elapsed <= 0) 0 else elapsed / WEEK_SECONDS
+    }
+
+    /** «Ahora» de la demo: el sábado a las 09:41 más las semanas enteras que hayan pasado. */
+    fun now(real: Instant = Instant.now()): Instant = BASE_NOW.plusSeconds(weekOffset(real) * WEEK_SECONDS)
+
     /** `2026-10-05T01:08:40.463Z` (con o sin fracción de segundo). */
     private val ISO = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z""")
 
@@ -207,20 +222,6 @@ internal object DemoClock {
 
     private val WITH_MILLIS = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
     private val PLAIN = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC)
-
-    /**
-     * La fecha más reciente entre [sources] (lista JSON grabada → campo de fecha). Con avisos y
-     * chats es el momento de la grabación: se graba minutos después de sembrar.
-     */
-    fun latest(sources: List<Pair<String?, String>>): Instant? =
-        sources.flatMap { (raw, field) ->
-            val list = raw?.let { runCatching { JSONArray(it) }.getOrNull() }
-            list.objects().mapNotNull { o -> o.str(field)?.let { runCatching { Instant.parse(it) }.getOrNull() } }
-        }.maxOrNull()
-
-    /** Días de calendario (en [zone]) entre la grabación y [today]. Sin grabación, cero. */
-    fun dayOffset(recorded: Instant?, today: LocalDate, zone: ZoneId): Long =
-        if (recorded == null) 0 else ChronoUnit.DAYS.between(recorded.atZone(zone).toLocalDate(), today)
 
     /** Mueve todas las fechas de [text] [days] días. Sin desfase, no toca nada. */
     fun shift(text: String, days: Long, zone: ZoneId): String {
@@ -256,15 +257,8 @@ internal class DemoStore(private val context: Context) {
     // (R6, defecto 1), así que se ve igual con el emulador en cualquier zona.
     private val zone: ZoneId = ArtaZone
 
-    private val dayOffset: Long by lazy {
-        val recorded = DemoClock.latest(
-            listOf(
-                index["notifications"]?.let(::asset) to "createdAt",
-                index["chat/channels"]?.let(::asset) to "lastMessageAt",
-            ),
-        )
-        DemoClock.dayOffset(recorded, LocalDate.now(zone), zone)
-    }
+    /** Días que se corren las fechas grabadas: solo semanas enteras (casi siempre cero; ver [DemoClock]). */
+    private val dayOffset: Long by lazy { DemoClock.weekOffset(Instant.now()) * 7 }
 
     fun keys(): Set<String> = index.keys + overlay.keys
 

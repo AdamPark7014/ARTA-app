@@ -165,22 +165,23 @@ class DemoClockTest {
     private val mx = ZoneId.of("America/Mexico_City")
 
     @Test
-    fun recordingIsTheLatestNoticeOrChat() {
-        val notices = """[{"createdAt":"2026-10-05T00:33:40.463Z"},{"createdAt":null}]"""
-        val chats = """[{"lastMessageAt":"2026-10-05T00:53:40.463Z"}]"""
-        assertEquals(
-            Instant.parse("2026-10-05T00:53:40.463Z"),
-            DemoClock.latest(listOf(notices to "createdAt", chats to "lastMessageAt", null to "createdAt")),
-        )
-        assertNull(DemoClock.latest(listOf(null to "createdAt", "{}" to "createdAt")))
+    fun theFrozenWorldIsSaturdayNineFortyOneInMexico() {
+        val z = DemoClock.BASE_NOW.atZone(mx)
+        assertEquals(LocalDate.of(2026, 12, 5), z.toLocalDate())
+        assertEquals(java.time.DayOfWeek.SATURDAY, z.dayOfWeek)
+        assertEquals("09:41", "%02d:%02d".format(z.hour, z.minute))
     }
 
     @Test
-    fun offsetCountsLocalCalendarDays() {
-        // 00:53 UTC del 5 es todavía el 4 en México: a 21 son 17 días.
-        val recorded = Instant.parse("2026-10-05T00:53:40.463Z")
-        assertEquals(17L, DemoClock.dayOffset(recorded, LocalDate.of(2026, 10, 21), mx))
-        assertEquals(0L, DemoClock.dayOffset(null, LocalDate.of(2026, 10, 21), mx))
+    fun theClockOnlyMovesWholeWeeks() {
+        val base = DemoClock.BASE_NOW
+        // Antes de la fecha grabada y el mismo día: no se mueve nada.
+        assertEquals(0L, DemoClock.weekOffset(base.minusSeconds(3600)))
+        assertEquals(0L, DemoClock.weekOffset(base.plusSeconds(6L * 86_400)))
+        assertEquals(base, DemoClock.now(base.plusSeconds(3 * 86_400)))
+        // Pasada una semana entera, hoy vuelve a ser sábado 09:41, siete días después.
+        assertEquals(1L, DemoClock.weekOffset(base.plusSeconds(7L * 86_400)))
+        assertEquals(base.plusSeconds(14L * 86_400), DemoClock.now(base.plusSeconds(15L * 86_400)))
     }
 
     @Test
@@ -191,5 +192,12 @@ class DemoClockTest {
             DemoClock.shift(raw, 17, mx),
         )
         assertEquals(raw, DemoClock.shift(raw, 0, mx))
+    }
+
+    @Test
+    fun aWholeWeekKeepsTheWeekdayAndTheClockHour() {
+        // Noche de Boleros: mié 9 dic 20:30 de México; una semana después, mié 16 dic 20:30.
+        val shifted = DemoClock.shift("""{"startsAt":"2026-12-10T02:30:00.000Z"}""", 7, mx)
+        assertEquals("""{"startsAt":"2026-12-17T02:30:00.000Z"}""", shifted)
     }
 }
