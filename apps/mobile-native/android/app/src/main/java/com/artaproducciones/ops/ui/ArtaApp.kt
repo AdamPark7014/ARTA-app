@@ -113,6 +113,7 @@ import com.artaproducciones.ops.ui.notifications.NotificationPrefsScreen
 import com.artaproducciones.ops.ui.notifications.NotificationsScreen
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.EntitySwitchBanner
+import com.artaproducciones.ops.ui.theme.ArtaIcons
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import androidx.compose.ui.graphics.compositeOver
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
@@ -825,7 +826,7 @@ private fun HomeScreen(
                 NavigationBarItem(
                     selected = tab == Tab.Mas,
                     onClick = { onTab(Tab.Mas) },
-                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.Apps, Icons.Outlined.Apps) },
+                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.Apps, ArtaIcons.GridLine) },
                     label = { TabLabel("Todo", tab == Tab.Mas) },
                     colors = colors,
                 )

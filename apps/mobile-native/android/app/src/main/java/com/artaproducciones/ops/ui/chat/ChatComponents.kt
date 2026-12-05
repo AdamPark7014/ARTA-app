@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ArtaTile
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
@@ -140,14 +142,14 @@ fun ChannelIcon(
     restricted: Boolean,
     online: Boolean,
     modifier: Modifier = Modifier,
-    size: Dp = 48.dp,
+    size: Dp = ArtaTile.Row,
 ) {
-    val corner = size * 0.29f
+    val corner = 11.dp
     Box(modifier) {
         when {
             isGroupDm -> StackedAvatars(groupNames(name), size)
             kind == "DIRECT" -> PresenceAvatar(name, size, online)
-            hasEvent -> ArtaIconTile(Icons.Outlined.CalendarToday, ModuleTint.Eventos, size = size, corner = corner)
+            hasEvent -> ArtaIconTile(ConceptIcon.Evento, ModuleTint.Eventos, size = size, corner = corner)
             restricted -> ArtaIconTile(Icons.Outlined.Campaign, ModuleTint.Tareas, size = size, corner = corner)
             else -> Box(
                 Modifier.size(size).background(ModuleTint.Chat, RoundedCornerShape(corner)),

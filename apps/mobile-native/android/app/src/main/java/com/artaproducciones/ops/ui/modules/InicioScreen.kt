@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -170,6 +171,8 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
             title = "arta",
             titleContent = { BrandMark(entity) },
             actions = {
+                // Como la maqueta: lupa y campana a la derecha. La lupa busca en los mensajes del chat.
+                IconButton(onClick = { nav.openChat("buscar") }) { Icon(Icons.Outlined.Search, contentDescription = "Buscar en los mensajes") }
                 EntityChip()
                 NoticesBell(noticeUnread, openNotices)
             },
@@ -212,7 +215,8 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                                 TurnsCard(
                                     rows = turnRows,
                                     extras = extraTurns,
-                                    onSeeApprovals = { nav.openApprovals() },
+                                    // «Ver todo (N)»: Avisos › Por atender junta todo lo que espera tu decisión.
+                                    onSeeAll = openNotices,
                                     onSeeTasks = { nav.openTasks("abiertas") },
                                 )
                             }

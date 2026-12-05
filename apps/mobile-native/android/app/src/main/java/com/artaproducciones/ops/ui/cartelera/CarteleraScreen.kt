@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.cartelera
 
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -22,12 +23,24 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.artaproducciones.ops.ui.theme.ArtaType
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +95,6 @@ import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.InterTight
 import com.artaproducciones.ops.ui.theme.OutlinedButton
 
-private val PAPER = Color(0xFFF7F6F3)
 private val INK = Color(0xFF0C0C0D)
 
 /** `/uploads/x.jpg` → dirección completa del mismo host. */
@@ -138,6 +150,7 @@ private fun share(context: Context, show: PublicShowDto) {
  * Lo que viene y la temporada: la misma cartelera del sitio. Con cuenta o sin ella. Con [initialShowId]
  * (un póster tocado en Inicio) abre ese show en cuanto llega la lista; si ya no está, se queda la lista.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
     var data by remember { mutableStateOf<PublicShowsDto?>(null) }
@@ -170,41 +183,57 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(ArtaColors.Bg).systemBarsPadding()) {
-        TopRow("Cartelera", onBack)
+    // Ronda 5: borde a borde (la barra y la lista llegan hasta las orillas y la lista corre detrás de la barra de gestos) y
+    // barra superior de Material 3 que cambia de color al desplazar. Nada se corta en seco: el muro de pósters sangra a la orilla.
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        containerColor = ArtaColors.Bg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { CarteleraBar("Cartelera", onBack, scroll) },
+    ) { padding ->
         val d = data
-        when {
-            d == null && failed != null -> ErrorState(failed.orEmpty(), onRetry = { attempt += 1 })
-            d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArtaColors.Muted) }
-            else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp),
-            ) {
-                item(key = "t", span = { GridItemSpan(maxLineSpan) }) { BigTitle("Lo que viene.") }
-                if (d.upcoming.isEmpty()) {
-                    item(key = "vacio", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            "Estamos armando la próxima temporada. Muy pronto anunciamos fechas.",
-                            color = ArtaColors.Muted,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+        Box(Modifier.fillMaxSize().padding(padding).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+            when {
+                d == null && failed != null -> ErrorState(failed.orEmpty(), onRetry = { attempt += 1 })
+                d == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = ArtaColors.Muted) }
+                else -> LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = bottom + 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(22.dp),
+                ) {
+                    item(key = "t") { Box(Modifier.padding(horizontal = 16.dp)) { BigTitle("Lo que viene.") } }
+                    if (d.upcoming.isEmpty()) {
+                        item(key = "vacio") {
+                            Text(
+                                "Estamos armando la próxima temporada. Muy pronto anunciamos fechas.",
+                                color = ArtaColors.Muted,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                     }
-                }
-                gridItems(d.upcoming, key = { it.id }) { show -> ShowTile(show) { selected = show } }
-                if (d.past.isNotEmpty()) {
-                    item(key = "t2", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(top = 10.dp)) { BigTitle("Ya pasaron por aquí.") } }
-                    item(key = "muro", span = { GridItemSpan(maxLineSpan) }) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(d.past, key = { it.id }) { show ->
-                                ShowPoster(
-                                    show,
-                                    Modifier
-                                        .width(150.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { selected = show },
-                                )
+                    // Dos pósters por renglón (antes una rejilla con margen interno que recortaba el muro de abajo).
+                    items(d.upcoming.chunked(2), key = { row -> row.first().id }) { row ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { show -> Box(Modifier.weight(1f)) { ShowTile(show) { selected = show } } }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                    if (d.past.isNotEmpty()) {
+                        item(key = "t2") { Box(Modifier.padding(horizontal = 16.dp, vertical = 0.dp).padding(top = 10.dp)) { BigTitle("Ya pasaron por aquí.") } }
+                        item(key = "muro") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(d.past, key = { it.id }) { show ->
+                                    ShowPoster(
+                                        show,
+                                        Modifier
+                                            .width(150.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { selected = show },
+                                    )
+                                }
                             }
                         }
                     }
@@ -214,14 +243,23 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
     }
 }
 
+/** Barra superior de Material 3: transparente arriba y, al desplazar, del color de la superficie (`pinnedScrollBehavior`). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TopRow(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = ArtaColors.Text)
-        }
-        Text(title, color = ArtaColors.Text, fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-    }
+private fun CarteleraBar(title: String, onBack: () -> Unit, scroll: TopAppBarScrollBehavior) {
+    TopAppBar(
+        title = { Text(title, style = ArtaType.ScreenTitle, color = ArtaColors.Text, maxLines = 1, modifier = Modifier.semantics { heading() }) },
+        navigationIcon = {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver") }
+        },
+        scrollBehavior = scroll,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = ArtaColors.Bg,
+            scrolledContainerColor = ArtaColors.BgElev,
+            titleContentColor = ArtaColors.Text,
+            navigationIconContentColor = ArtaColors.Text,
+        ),
+    )
 }
 
 @Composable
@@ -293,14 +331,26 @@ private fun ShowTile(show: PublicShowDto, onOpen: () -> Unit) {
 }
 
 /** El detalle de un show: cuándo, dónde, boletos, calendario y compartir. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShowDetail(show: PublicShowDto, onBack: () -> Unit) {
     val context = LocalContext.current
     val past = CarteleraRules.isPast(show)
-    Column(Modifier.fillMaxSize().background(ArtaColors.Bg).systemBarsPadding()) {
-        TopRow("Show", onBack)
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        containerColor = ArtaColors.Bg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = { CarteleraBar("Show", onBack, scroll) },
+    ) { padding ->
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottom + 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -338,14 +388,15 @@ private fun ShowDetail(show: PublicShowDto, onBack: () -> Unit) {
                     Text(show.ctaLabel ?: "Comprar boletos")
                 }
             }
+            // Lo secundario va tonal (jerarquía: lleno = comprar, tonal = calendario y compartir).
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 if (!past && CarteleraRules.status(show) != "cancelado") {
-                    OutlinedButton(onClick = { addToCalendar(context, show) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                    FilledTonalButton(onClick = { addToCalendar(context, show) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Icon(ConceptIcon.Evento, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text("Calendario", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
-                OutlinedButton(onClick = { share(context, show) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                FilledTonalButton(onClick = { share(context, show) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                     Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("Compartir", modifier = Modifier.padding(start = 6.dp))
                 }
@@ -388,7 +439,7 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
     if (shows.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 4.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onOpen).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -396,12 +447,13 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
                 color = ArtaColors.Text,
                 fontFamily = InterTight,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 20.sp,
+                fontSize = 17.sp,
                 modifier = Modifier.weight(1f),
             )
             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ArtaColors.Tertiary)
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Ronda 5: los pósters de Inicio arrancan al margen de las tarjetas (16) y sangran a la orilla al desplazar.
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(shows, key = { it.id }) { show ->
                 Column(
                     Modifier

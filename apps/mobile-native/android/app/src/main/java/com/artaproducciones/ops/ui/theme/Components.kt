@@ -231,9 +231,11 @@ fun Modifier.fadingEdges(
 fun ChipRow(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
     val state = rememberLazyListState()
     LazyRow(
-        modifier.fillMaxWidth().fadingEdges(state, horizontal = true, start = 20.dp, end = 36.dp),
+        // Ronda 5: el desvanecido de la orilla derecha es más largo (se nota que hay más chips) y al llegar al último
+        // queda un margen de 24 dp, no pegado al borde.
+        modifier.fillMaxWidth().fadingEdges(state, horizontal = true, start = 20.dp, end = 56.dp),
         state = state,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

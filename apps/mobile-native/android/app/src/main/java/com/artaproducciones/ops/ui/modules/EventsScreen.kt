@@ -59,6 +59,7 @@ import com.artaproducciones.ops.data.api.OverviewEventDto
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaFab
+import com.artaproducciones.ops.ui.theme.ArtaIcons
 import com.artaproducciones.ops.ui.theme.ArtaFilterChip
 import com.artaproducciones.ops.ui.theme.ArtaSearchBar
 import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
@@ -223,7 +224,7 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                     }
                     IconButton(onClick = { monthMode = !monthMode }) {
                         if (monthMode) Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Ver lista")
-                        else Icon(Icons.Filled.CalendarMonth, contentDescription = "Ver calendario")
+                        else Icon(ArtaIcons.CalendarLine, contentDescription = "Ver calendario")
                     }
                 },
             )

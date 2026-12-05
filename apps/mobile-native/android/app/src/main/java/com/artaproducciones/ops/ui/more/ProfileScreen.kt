@@ -84,6 +84,7 @@ import com.artaproducciones.ops.ui.modules.money
 import com.artaproducciones.ops.ui.modules.SkeletonBlock
 import com.artaproducciones.ops.ui.modules.toast
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.FlatCard
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.ModuleTint
@@ -309,7 +310,7 @@ fun ProfileScreen(
                                 )
                             } else {
                                 ordered.forEachIndexed { i, t ->
-                                    if (i > 0) HorizontalDivider(color = LocalArtaTokens.current.line, modifier = Modifier.padding(horizontal = 16.dp))
+                                    if (i > 0) ArtaDivider()
                                     // Misma fila que en Tareas: círculo, título y la etiqueta en palabras («Venció ayer», «lun 7 dic»).
                                     TaskCheckRow(
                                         t = TaskDto(id = t.id, title = t.title, status = t.status, dueAt = t.dueAt, event = t.event, assigneeIds = listOf(userId)),
@@ -332,7 +333,7 @@ fun ProfileScreen(
                 }
                 Group {
                     facts.forEachIndexed { i, (label, value, onClick) ->
-                        if (i > 0) HorizontalDivider(color = ArtaColors.Line, modifier = Modifier.padding(start = 16.dp))
+                        if (i > 0) ArtaDivider()
                         Column(
                             Modifier
                                 .fillMaxWidth()

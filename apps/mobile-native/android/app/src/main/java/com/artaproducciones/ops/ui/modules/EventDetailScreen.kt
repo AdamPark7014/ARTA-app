@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -353,7 +354,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                     }
                                 }
                                 if (ev.tasks.isEmpty()) {
-                                    item { EmptyState("Sin tareas en este evento", if (closed) null else "Crea una y asígnala a una o varias personas.", icon = Icons.Outlined.TaskAlt) }
+                                    item { EmptyState("Sin tareas en este evento", if (closed) null else "Crea una y asígnala a una o varias personas.", icon = ConceptIcon.Tarea) }
                                 } else if (open.isEmpty()) {
                                     item { Text("Todo al día.", color = ArtaColors.Muted, modifier = Modifier.padding(horizontal = 20.dp)) }
                                 }

@@ -27,6 +27,16 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -318,15 +328,21 @@ fun FlatCard(
     ) { content() }
 }
 
-/** Rótulo de sección de la maqueta («Hoy», «Esta semana»): 14 sp, color secundario. */
+/** Rótulo de sección de la maqueta («Hoy», «Esta semana»): 14 sp, color secundario, al mismo margen (16) que las tarjetas. */
 @Composable
 fun ArtaSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
         color = LocalArtaTokens.current.secondary,
-        modifier = modifier.padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).semantics { heading() },
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp).semantics { heading() },
     )
+}
+
+/** Divisor de las listas dentro de una tarjeta: el mismo inset (16 a cada lado) en todas las pantallas. */
+@Composable
+fun ArtaDivider(modifier: Modifier = Modifier) {
+    androidx.compose.material3.HorizontalDivider(color = LocalArtaTokens.current.line, modifier = modifier.padding(horizontal = 16.dp))
 }
 
 /** Tono de una etiqueta de estado: rojo (vence o venció), ámbar (espera algo), gris (fecha, dato). */
@@ -359,9 +375,18 @@ fun ArtaTag(text: String, tone: TagTone, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Los dos tamaños de mosaico de color de toda la app (revisión de la ronda 5): 40 en las filas (Te toca a ti, avisos,
+ * canales del chat, tarjetas de referencia) y 56 en la rejilla de módulos.
+ */
+object ArtaTile {
+    val Row = 40.dp
+    val Grid = 56.dp
+}
+
 /** Cuadro de color del módulo con su ícono blanco (filas de «Te toca a ti», avisos, canales del chat). */
 @Composable
-fun ArtaIconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = 40.dp, corner: Dp = 11.dp, iconSize: Dp = size * 0.55f) {
+fun ArtaIconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = ArtaTile.Row, corner: Dp = 11.dp, iconSize: Dp = size * 0.55f) {
     Box(
         modifier.size(size).clip(RoundedCornerShape(corner)).background(color),
         contentAlignment = Alignment.Center,
@@ -504,5 +529,89 @@ fun ArtaCircleBadge(text: String, color: Color, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = Color.White, style = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = TABULAR), maxLines = 1)
+    }
+}
+
+// ─── Un ícono por concepto ──────────────────────────────────────────────────
+
+/**
+ * Un solo ícono por concepto en toda la app (ronda 5): la orden de compra es un documento, la tarea una casilla, el
+ * anticipo dinero y el evento un calendario de línea. Se usan en Inicio, Avisos, Chat, Todo y los atajos.
+ */
+object ConceptIcon {
+    val Orden: ImageVector get() = Icons.Outlined.Description
+    val Tarea: ImageVector get() = Icons.Outlined.CheckBox
+    val Anticipo: ImageVector get() = Icons.Outlined.Payments
+    val Evento: ImageVector get() = ArtaIcons.CalendarLine
+}
+
+/** Íconos de línea de la maqueta que Material Icons no trae (calendario sin relleno, rejilla de «Todo»). */
+object ArtaIcons {
+    private fun PathBuilder.roundedRect(x: Float, y: Float, w: Float, h: Float, r: Float) {
+        moveTo(x + r, y)
+        horizontalLineTo(x + w - r)
+        arcTo(r, r, 0f, false, true, x + w, y + r)
+        verticalLineTo(y + h - r)
+        arcTo(r, r, 0f, false, true, x + w - r, y + h)
+        horizontalLineTo(x + r)
+        arcTo(r, r, 0f, false, true, x, y + h - r)
+        verticalLineTo(y + r)
+        arcTo(r, r, 0f, false, true, x + r, y)
+        close()
+    }
+
+    /** Calendario de línea: tarjeta con renglón de encabezado y dos argollas (el `cal` de la maqueta). */
+    val CalendarLine: ImageVector by lazy {
+        ImageVector.Builder("CalendarLine", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                roundedRect(4f, 5f, 16f, 15f, 3f)
+                moveTo(4f, 10f); horizontalLineTo(20f)
+                moveTo(9f, 3f); verticalLineTo(7f)
+                moveTo(15f, 3f); verticalLineTo(7f)
+            }
+        }.build()
+    }
+
+    /** Cuatro cuadros de contorno: «Todo» en la barra inferior, de línea como los demás íconos de la barra. */
+    val GridLine: ImageVector by lazy {
+        ImageVector.Builder("GridLine", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineJoin = StrokeJoin.Round) {
+                roundedRect(4f, 4f, 6.5f, 6.5f, 1.8f)
+                roundedRect(13.5f, 4f, 6.5f, 6.5f, 1.8f)
+                roundedRect(4f, 13.5f, 6.5f, 6.5f, 1.8f)
+                roundedRect(13.5f, 13.5f, 6.5f, 6.5f, 1.8f)
+            }
+        }.build()
+    }
+}
+
+// ─── Segmentado (entidad en «Todo») ─────────────────────────────────────────
+
+/**
+ * Segmentado de Material 3 con el elegido en azul (ronda 5: la entidad vive en un solo lugar visible, la píldora de Inicio,
+ * y en «Todo» se cambia con este segmentado). Texto blanco sobre el azul pleno (≥ 4.5:1).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ArtaSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, color: Color = ModuleTint.Inicio) {
+    val t = LocalArtaTokens.current
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, label ->
+            SegmentedButton(
+                selected = i == selected,
+                onClick = { onSelect(i) },
+                shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = color.solid(),
+                    activeContentColor = Color.White,
+                    activeBorderColor = color.solid(),
+                    inactiveContainerColor = Color.Transparent,
+                    inactiveContentColor = t.text,
+                    inactiveBorderColor = t.lineStrong,
+                ),
+                label = { Text(label, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1) },
+            )
+        }
     }
 }

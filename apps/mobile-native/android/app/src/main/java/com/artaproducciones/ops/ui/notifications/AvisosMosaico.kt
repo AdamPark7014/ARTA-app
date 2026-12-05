@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,6 +33,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.NoticeKinds
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import com.artaproducciones.ops.ui.modules.rememberHaptics
+import com.artaproducciones.ops.ui.theme.ArtaDivider
+import com.artaproducciones.ops.ui.theme.ArtaTile
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.data.api.NotificationDto
 import com.artaproducciones.ops.ui.DeepLink
 import com.artaproducciones.ops.ui.more.moduleColor
@@ -97,11 +116,22 @@ internal fun noticeTint(type: String?): Color {
     }
 }
 
-private fun noticeIcon(n: NotificationDto): ImageVector = when {
-    NoticeKinds.isSeenReceipt(n.type) -> Icons.Outlined.Visibility
-    n.type.lowercase(Locale.ROOT).startsWith("po.") -> Icons.Outlined.Description
-    else -> NoticeKinds.channelOf(n.type).icon()
+/** Un ícono por concepto (ronda 5): OC = documento, anticipo = dinero, tarea = casilla, evento = calendario de línea, chat = burbuja. */
+private fun noticeIcon(n: NotificationDto): ImageVector {
+    val t = n.type.lowercase(Locale.ROOT)
+    return when {
+        NoticeKinds.isSeenReceipt(n.type) -> Icons.Outlined.Visibility
+        t.startsWith("po.") -> ConceptIcon.Orden
+        t.startsWith("advance.") -> ConceptIcon.Anticipo
+        t.startsWith("task.") || t == "chat.ref.task" -> ConceptIcon.Tarea
+        t.startsWith("event.") || t.startsWith("ticketing.") -> ConceptIcon.Evento
+        t.startsWith("chat.") -> Icons.Outlined.ChatBubbleOutline
+        else -> NoticeKinds.channelOf(n.type).icon()
+    }
 }
+
+/** El detalle sin «·» huérfano al inicio de un renglón: el punto medio queda pegado a las dos palabras que une. */
+private fun glueDots(text: String): String = text.replace(" · ", "\u00A0·\u00A0")
 
 /**
  * La tarjeta blanca de un grupo de avisos hecha de rebanadas: la primera redondea arriba y la última abajo. Cada aviso
@@ -115,10 +145,12 @@ internal fun Modifier.noticeCardSlice(first: Boolean, last: Boolean): Modifier {
 }
 
 /**
- * Un aviso en la tarjeta de la maqueta: ícono de color (30), título, detalle y tiempo; debajo el verbo en el color del
- * módulo, «Ver» (si lleva a otro lado que el verbo) y «Leído» para quitarlo de lo pendiente.
+ * Un aviso en la tarjeta de la maqueta: mosaico de color (40, como en Inicio), título, detalle y tiempo; debajo el verbo en el
+ * color del módulo y «Ver» (si lleva a otro lado que el verbo). Marcar leído: el ícono de arriba (todos), deslizar la fila a
+ * cualquier lado o mantenerla apretada (menú). Ya no hay «Leído» en cada fila (ronda 5).
  * [onSee]: null si «Ver» llevaría al mismo lugar que el verbo.
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun NoticeCard(
     n: NotificationDto,
@@ -130,70 +162,106 @@ internal fun NoticeCard(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalArtaTokens.current
+    val haptics = rememberHaptics()
     val unread = n.readAt == null
     val verb = noticeVerb(n)
     val tint = noticeTint(n.type)
-    Column(
-        modifier.semantics { if (unread) customActions = listOf(CustomAccessibilityAction("Marcar como leído") { onMarkRead(); true }) },
+    var menu by remember { mutableStateOf(false) }
+    // El estado del deslizamiento vive más que esta composición: siempre lo último.
+    val latestUnread by rememberUpdatedState(unread)
+    val latestMark by rememberUpdatedState(onMarkRead)
+    val swipe = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value != SwipeToDismissBoxValue.Settled && latestUnread) {
+                haptics.confirm()
+                latestMark()
+            }
+            false
+        },
+        positionalThreshold = { distance -> distance * 0.32f },
+    )
+    val swiping = swipe.dismissDirection != SwipeToDismissBoxValue.Settled
+    SwipeToDismissBox(
+        state = swipe,
+        modifier = modifier,
+        enableDismissFromStartToEnd = unread,
+        enableDismissFromEndToStart = unread,
+        backgroundContent = {
+            if (swiping) {
+                val toStart = swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                Row(
+                    Modifier.fillMaxSize().background(t.fill).padding(horizontal = 24.dp),
+                    horizontalArrangement = if (toStart) Arrangement.End else Arrangement.Start,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Leído", color = t.text, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium))
+                }
+            }
+        },
     ) {
-        if (divider) HorizontalDivider(color = t.line, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = "Abrir aviso", onClick = onOpen)
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (verb != null || unread) 4.dp else 12.dp),
-            verticalAlignment = Alignment.Top,
+                .background(t.surface)
+                .semantics { if (unread) customActions = listOf(CustomAccessibilityAction("Marcar como leído") { onMarkRead(); true }) },
         ) {
-            ArtaIconTile(noticeIcon(n), tint, size = 30.dp, corner = 8.dp, iconSize = 17.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(
-                        n.title,
-                        color = ArtaColors.Text,
-                        style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (unread) {
-                        Box(Modifier.padding(start = 8.dp, top = 6.dp).size(8.dp).background(tint.asText(), CircleShape))
+            if (divider) ArtaDivider()
+            Box {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClickLabel = "Abrir aviso",
+                            onClick = onOpen,
+                            onLongClickLabel = if (unread) "Marcar como leído" else null,
+                            onLongClick = if (unread) ({ haptics.tick(); menu = true }) else null,
+                        )
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (verb != null) 4.dp else 12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    ArtaIconTile(noticeIcon(n), tint, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                n.title,
+                                color = ArtaColors.Text,
+                                style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (unread) {
+                                Box(Modifier.padding(start = 8.dp, top = 6.dp).size(8.dp).background(tint.asText(), CircleShape))
+                            }
+                        }
+                        n.body?.takeIf { it.isNotBlank() }?.let {
+                            Text(glueDots(it), color = t.secondary, style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(
+                            NoticeKinds.age(n.createdAt, now),
+                            color = t.tertiary,
+                            style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp),
+                            maxLines = 1,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                 }
-                n.body?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, color = t.secondary, style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = t.surface) {
+                    DropdownMenuItem(text = { Text("Abrir") }, onClick = { menu = false; onOpen() })
+                    DropdownMenuItem(text = { Text("Marcar como leído") }, onClick = { menu = false; onMarkRead() })
                 }
-                Text(
-                    NoticeKinds.age(n.createdAt, now),
-                    color = t.tertiary,
-                    style = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp),
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
             }
-        }
-        if (verb != null || unread) {
-            Row(
-                Modifier.padding(start = 58.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (verb != null) {
+            if (verb != null) {
+                Row(
+                    Modifier.padding(start = 68.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     ArtaActionButton(verb, onClick = onOpen, color = tint)
                     if (onSee != null) ArtaActionButton("Ver", onClick = onSee)
-                }
-                if (unread) {
-                    // Con texto (revisión 05-12-2026): la palomita sola no decía si aprobaba o marcaba leído.
-                    Box(
-                        Modifier
-                            .heightIn(min = 40.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "Marcar como leído", onClick = onMarkRead)
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Leído", color = t.secondary, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium))
-                    }
                 }
             }
         }

@@ -21,10 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -166,86 +168,82 @@ fun LoginScreen() {
 
     val ready = if (challengeId == null) email.isNotBlank() && password.length >= 4 else code.length >= 6
 
-    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+    // Ronda 5 (revisión de capturas reales): borde a borde con los insets reales (`safeDrawing` = barras del sistema, recorte de
+    // pantalla y teclado) aplicados al contenido, no un recorte. Todo cabe sin desplazar en un teléfono de 1080×2400: logo más
+    // chico según la altura, campos con su etiqueta adentro, pie con objetivos de 48 dp. Si el teclado sube, se desplaza.
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val screen = maxHeight
+        val compact = screen < 700.dp
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .heightIn(min = screen)
-                // Arriba y abajo con poco aire: en un teléfono de 6.1" el pie legal tiene que caber sin desplazar
-                // (revisión 05-12: «Aviso de privacidad» salía cortado contra la barra de gestos).
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Spacer(Modifier.height(8.dp))
-
             Column(
-                Modifier.widthIn(max = 440.dp).fillMaxWidth(),
+                Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(top = if (compact) 8.dp else 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                LogoWindow(Modifier.widthIn(max = 240.dp).fillMaxWidth())
-                Spacer(Modifier.height(16.dp))
+                LogoWindow(Modifier.widthIn(max = if (compact) 150.dp else 190.dp).fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "La experiencia del Show.",
-                    style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
+                    style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
                     color = ArtaColors.Muted,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(if (compact) 14.dp else 22.dp))
 
-                ArtaCard(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ArtaCard(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (challengeId == null) {
                         Heading("Inicia sesión", "Con la misma cuenta del panel web.")
-                        Field("Correo") {
-                            OutlinedTextField(
-                                value = email,
-                                onValueChange = { email = it; error = null },
-                                placeholder = { Text("nombre@empresa.com") },
-                                singleLine = true,
-                                shape = fieldShape(),
-                                colors = fieldColors(),
-                                keyboardOptions = KeyboardOptions(
-                                    capitalization = KeyboardCapitalization.None,
-                                    autoCorrectEnabled = false,
-                                    keyboardType = KeyboardType.Email,
-                                    imeAction = ImeAction.Next,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Field("Contraseña") {
-                            OutlinedTextField(
-                                value = password,
-                                onValueChange = { password = it; error = null },
-                                placeholder = { Text("Tu contraseña") },
-                                singleLine = true,
-                                shape = fieldShape(),
-                                colors = fieldColors(),
-                                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                                trailingIcon = {
-                                    IconButton(onClick = { showPassword = !showPassword }) {
-                                        Icon(
-                                            if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                            if (showPassword) "Ocultar contraseña" else "Mostrar contraseña",
-                                            tint = ArtaColors.Tertiary,
-                                        )
-                                    }
-                                },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { if (ready) submit() }),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        // Campos de Material 3 con su etiqueta flotante adentro (ya no un rótulo aparte encima).
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = { email = it; error = null },
+                            label = { Text("Correo") },
+                            placeholder = { Text("nombre@empresa.com") },
+                            singleLine = true,
+                            colors = fieldColors(),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.None,
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Next,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it; error = null },
+                            label = { Text("Contraseña") },
+                            singleLine = true,
+                            colors = fieldColors(),
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }) {
+                                    Icon(
+                                        if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                        if (showPassword) "Ocultar contraseña" else "Mostrar contraseña",
+                                        tint = ArtaColors.Muted,
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { if (ready) submit() }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     } else {
                         Heading("Verificación en dos pasos", "Escribe el código de 6 dígitos de tu app de autenticación.")
                         OutlinedTextField(
                             value = code,
                             onValueChange = { v -> code = v.filter { it.isDigit() }.take(8); error = null },
+                            label = { Text("Código") },
                             placeholder = { Text("000000") },
                             singleLine = true,
-                            shape = fieldShape(),
                             colors = fieldColors(),
                             textStyle = MaterialTheme.typography.titleLarge.copy(letterSpacing = 4.sp, textAlign = TextAlign.Center),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
@@ -262,6 +260,7 @@ fun LoginScreen() {
                         }
                     }
 
+                    // Jerarquía clara: «Entrar» es el único botón lleno; lo demás va tonal.
                     Button(
                         onClick = { submit() },
                         enabled = !busy,
@@ -272,9 +271,7 @@ fun LoginScreen() {
 
                     if (challengeId == null) {
                         var forgot by remember { mutableStateOf(false) }
-                        TextButton(onClick = { forgot = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("¿Olvidaste tu contraseña?", color = Color(0xFF006AD6))
-                        }
+                        LinkText("¿Olvidaste tu contraseña?", Modifier.align(Alignment.CenterHorizontally)) { forgot = true }
                         if (forgot) {
                             AlertDialog(
                                 onDismissRequest = { forgot = false },
@@ -287,19 +284,16 @@ fun LoginScreen() {
                     }
 
                     if (challengeId != null) {
-                        TextButton(
-                            onClick = {
-                                challengeId = null
-                                code = ""
-                                error = null
-                            },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        ) { Text("Usar otra cuenta", color = ArtaColors.Muted) }
+                        LinkText("Usar otra cuenta", Modifier.align(Alignment.CenterHorizontally)) {
+                            challengeId = null
+                            code = ""
+                            error = null
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
-                OutlinedButton(
+                Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
+                FilledTonalButton(
                     onClick = { showCartelera = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
@@ -325,16 +319,16 @@ fun LoginScreen() {
                 )
             }
 
-            // Play pide que el aviso de privacidad se pueda leer antes de entrar: discreto pero
-            // claramente un enlace (subrayado fino).
+            // Play pide que el aviso de privacidad se pueda leer antes de entrar: mismo estilo de enlace que el resto y
+            // objetivo de 48 dp, dentro del área segura (por encima de la barra de gestos).
             Row(
-                Modifier.padding(top = 12.dp, bottom = 8.dp),
+                Modifier.padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
-                LegalLink("Aviso de privacidad") { LegalLinks.open(context, LegalLinks.PRIVACY) }
-                Text("·", color = ArtaColors.Tertiary, style = MaterialTheme.typography.bodySmall)
-                LegalLink("Términos") { LegalLinks.open(context, LegalLinks.TERMS) }
+                LinkText("Aviso de privacidad") { LegalLinks.open(context, LegalLinks.PRIVACY) }
+                Text("·", color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                LinkText("Términos") { LegalLinks.open(context, LegalLinks.TERMS) }
             }
         }
     }
@@ -381,10 +375,10 @@ private fun DemoEntry(enabled: Boolean, entering: Boolean, onExplore: () -> Unit
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // Hasta dos renglones: en un teléfono angosto el texto no cabe en uno y no debe cortarse.
-        OutlinedButton(
+        FilledTonalButton(
             onClick = onExplore,
             enabled = enabled,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -394,21 +388,15 @@ private fun DemoEntry(enabled: Boolean, entering: Boolean, onExplore: () -> Unit
             Spacer(Modifier.width(8.dp))
             BusyLabel(entering, "Explorar ARTA con datos de muestra", maxLines = 2)
         }
+        // Leyenda a 7:1 (color secundario), no el gris terciario que rozaba 4.5.
         Text(
             "Sin cuenta ni conexión. Datos ficticios de una productora de ejemplo.",
-            color = ArtaColors.Tertiary,
+            color = ArtaColors.Muted,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
         )
-        TextButton(onClick = onContract) {
-            Text(
-                "¿Tu organización aún no usa ARTA? Conoce cómo contratarlo",
-                color = ArtaColors.Muted,
-                style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.Underline),
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
-        }
+        LinkText("¿Tu organización aún no usa ARTA? Conoce cómo contratarlo", onClick = onContract)
     }
 }
 
@@ -417,7 +405,7 @@ private fun Heading(title: String, detail: String) {
     Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             title,
-            style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
+            style = TextStyle(fontFamily = InterTight, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp),
             color = ArtaColors.Text,
             modifier = Modifier.semantics { heading() },
         )
@@ -425,39 +413,35 @@ private fun Heading(title: String, detail: String) {
     }
 }
 
-/** Rótulo en MAYÚSCULAS sobre el campo (más claro que la etiqueta que flota dentro). */
-@Composable
-private fun Field(label: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = ArtaType.Cap, color = ArtaColors.Muted)
-        content()
-    }
-}
-
-@Composable
-private fun fieldShape() = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-
-/** Superficie suave con línea fuerte; con el foco, el borde pasa al texto al 45 %. */
+/** Campo de Material 3: superficie suave, borde de 3:1 y, con el foco, el azul del sistema. */
 @Composable
 private fun fieldColors() = LocalArtaTokens.current.let { t ->
     OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = t.text.copy(alpha = 0.45f),
+        focusedBorderColor = t.accent,
         unfocusedBorderColor = t.lineStrong,
+        focusedLabelColor = t.accent,
+        unfocusedLabelColor = t.secondary,
         focusedContainerColor = t.surfaceSoft,
         unfocusedContainerColor = t.surfaceSoft,
-        cursorColor = t.text,
-        focusedPlaceholderColor = t.tertiary,
-        unfocusedPlaceholderColor = t.tertiary,
+        cursorColor = t.accent,
+        focusedPlaceholderColor = t.secondary,
+        unfocusedPlaceholderColor = t.secondary,
     )
 }
 
+/**
+ * El único estilo de enlace de la entrada (ronda 5): azul del sistema (4.8:1 sobre el papel), subrayado fino y objetivo de
+ * 48 dp. «¿Olvidaste tu contraseña?», cómo contratarlo, «Usar otra cuenta», privacidad y términos lo comparten.
+ */
 @Composable
-private fun LegalLink(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+private fun LinkText(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         Text(
             text,
-            color = ArtaColors.Muted,
-            style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.Underline),
+            color = LocalArtaTokens.current.accent,
+            style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.Underline),
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
         )
     }
 }

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +31,9 @@ import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
+import com.artaproducciones.ops.ui.theme.asText
 import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.FlatCard
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
@@ -73,8 +75,10 @@ private fun taskDueTime(iso: String?): String? =
 internal class TaskLine(val tags: List<Pair<String, TagTone>>, val plain: String)
 
 /**
- * Estado en palabras de una tarea. Una etiqueta de estado (ámbar) manda sobre la del vencimiento; el vencimiento va en
- * rojo si es hoy o ya pasó y en gris si falta. [canReview]: quien ve la tarea es quien da el visto bueno.
+ * Estado en palabras de una tarea (ronda 5). Una etiqueta de estado (ámbar: «Entregada», «Por aprobar», «Bloqueada»…) manda
+ * sobre la del vencimiento; el vencimiento va en rojo si es hoy o ya pasó y, si no, en un solo formato de fecha
+ * («sáb 5 dic», con la hora si la trae: «sáb 5 dic 10:00») para todas las filas. [canReview]: quien ve la tarea es quien da el
+ * visto bueno (entonces «Por aprobar»; para los demás, «Entregada»).
  */
 internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean): TaskLine {
     val where = t.event?.name?.takeIf { it.isNotBlank() } ?: t.module?.takeIf { it.isNotBlank() } ?: "Sin evento"
@@ -82,43 +86,43 @@ internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean): TaskLin
     val due = dueDate(t.dueAt)
     val diff = due?.let { ChronoUnit.DAYS.between(today, it) }
     val time = taskDueTime(t.dueAt)
-    val dueTag: Pair<String, TagTone>? = when {
+    val dateText = due?.let { taskDayLabel(it, today) + (time?.let { h -> " $h" } ?: "") }
+    val late: Pair<String, TagTone>? = when {
         due == null || diff == null -> null
         diff < -1 -> "Venció hace ${-diff} días" to TagTone.Late
         diff == -1L -> "Venció ayer" to TagTone.Late
         diff == 0L -> ("Vence hoy" + (time?.let { " $it" } ?: "")) to TagTone.Late
-        diff == 1L -> ("Vence mañana" + (time?.let { " $it" } ?: "")) to TagTone.Neutral
-        else -> taskDayLabel(due, today) to TagTone.Neutral
+        else -> null
     }
     val state: Pair<String, TagTone>? = when {
-        t.status == "PENDING_APPROVAL" -> (if (canReview) "Entregada · espera tu visto bueno" else "Entregada · espera visto bueno") to TagTone.Warn
+        t.status == "PENDING_APPROVAL" -> (if (canReview) "Por aprobar" else "Entregada") to TagTone.Warn
         t.status == "BLOCKED" -> "Bloqueada" to TagTone.Warn
         !t.rejectionNote.isNullOrBlank() && t.status == "OPEN" -> "Pidieron cambios" to TagTone.Warn
         t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> "Sin responsable" to TagTone.Warn
         else -> null
     }
     return when {
-        state != null -> {
-            // La fecha pasa a texto llano junto a la etiqueta de estado (maqueta: «Entregada · … sáb 5 dic»); vencida, en rojo.
-            val dueText = due?.let { if (diff!! in -1..0) dueTag!!.first else taskDayLabel(it, today) }
-            val late = if (dueTag != null && dueTag.second == TagTone.Late) listOf(dueTag) else emptyList()
-            TaskLine(listOf(state) + late, listOfNotNull(dueText.takeIf { late.isEmpty() }, where).joinToString(" · "))
-        }
-        dueTag != null -> TaskLine(listOf(dueTag), where)
+        // Estado + (vencimiento en rojo, o la fecha en texto llano) + evento: la misma anatomía en una línea si cabe.
+        state != null -> TaskLine(listOfNotNull(state, late), listOfNotNull(dateText.takeIf { late == null }, where).joinToString(" · "))
+        late != null -> TaskLine(listOf(late), where)
+        dateText != null -> TaskLine(listOf(dateText to TagTone.Neutral), where)
         else -> TaskLine(emptyList(), where)
     }
 }
 
-/** El círculo de la maqueta: vacío = abierta; punto del color de Tareas = entregada; con palomita = hecha. */
+/**
+ * El círculo de estado (ronda 5): vacío = abierta; reloj del color de Tareas = entregada y esperando visto bueno (ya no un
+ * aro de radio); con palomita = hecha.
+ */
 @Composable
 internal fun TaskCircle(t: TaskDto, modifier: Modifier = Modifier) {
     val accent = ModuleTint.Tareas
     val tokens = LocalArtaTokens.current
     when (t.status) {
         "PENDING_APPROVAL" -> Box(
-            modifier.size(24.dp).clip(CircleShape).background(accent.tinted(0.14f)).border(2.dp, accent, CircleShape),
+            modifier.size(24.dp).clip(CircleShape).background(accent.tinted(0.14f)).border(1.5.dp, accent, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Box(Modifier.size(8.dp).clip(CircleShape).background(accent)) }
+        ) { Icon(Icons.Outlined.Schedule, contentDescription = "Esperando visto bueno", tint = accent.asText(), modifier = Modifier.size(15.dp)) }
         "DONE" -> Box(
             modifier.size(24.dp).clip(CircleShape).background(ArtaColors.Muted),
             contentAlignment = Alignment.Center,
@@ -204,7 +208,7 @@ internal fun TaskGroupBlock(
         ArtaSectionLabel(taskBucketLabel(bucket))
         FlatCard(Modifier.padding(horizontal = 16.dp)) {
             tasks.forEachIndexed { i, t ->
-                if (i > 0) HorizontalDivider(color = LocalArtaTokens.current.line, modifier = Modifier.padding(horizontal = 16.dp))
+                if (i > 0) ArtaDivider()
                 TaskCheckRow(t, today, showAssignee, canReview(t), onClick = { onOpen(t) })
             }
         }

@@ -41,8 +41,11 @@ import com.artaproducciones.ops.data.api.OverviewDto
 import com.artaproducciones.ops.data.api.OverviewEventDto
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.ui.theme.ArtaActionButton
+import com.artaproducciones.ops.ui.theme.ArtaDivider
+import com.artaproducciones.ops.ui.theme.ArtaTile
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.ArtaProgressBar
 import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.EventPoster
@@ -123,7 +126,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val who = t.assigneePeople().firstOrNull()?.fullName?.let(::shortWho)
         add(
             TurnRow(
-                key = "review-${t.id}", icon = Icons.Outlined.CheckBox, tint = ModuleTint.Tareas,
+                key = "review-${t.id}", icon = ConceptIcon.Tarea, tint = ModuleTint.Tareas,
                 title = "Entrega · ${t.title}", detail = joinDetail(who, t.event?.name),
                 onClick = { nav.openTask(t.id) }, primary = "Revisar",
             ),
@@ -133,7 +136,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val r = o.row
         add(
             TurnRow(
-                key = "po-${r.id}", icon = Icons.Outlined.Description, tint = ModuleTint.Ordenes,
+                key = "po-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
                 title = "Orden de compra · ${r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro)}",
                 detail = joinDetail(r.eventName, r.createdBy?.let(::shortWho)?.let { "la pidió $it" }),
                 amount = moneyShort(r.amount),
@@ -147,9 +150,9 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val toApprove = ad.advanceStatus == "PENDING"
         add(
             TurnRow(
-                key = "advance-${ad.id}", icon = Icons.Outlined.Payments, tint = ModuleTint.Finanzas,
-                title = joinDetail(advanceTitle(ad.conceptLabel()), ad.uploadedBy?.fullName?.let(::shortWho)) ?: advanceTitle(ad.conceptLabel()),
-                detail = joinDetail(ad.event?.name, ad.note?.takeIf { it.isNotBlank() }),
+                key = "advance-${ad.id}", icon = ConceptIcon.Anticipo, tint = ModuleTint.Finanzas,
+                title = advanceTitle(ad.conceptLabel()),
+                detail = joinDetail(ad.uploadedBy?.fullName?.let(::shortWho), ad.event?.name),
                 amount = advanceAmountOrNull(ad.amount)?.removeSuffix(".00"),
                 onClick = { nav.openApproval(advanceId = ad.id) },
                 primary = if (toApprove) "Aprobar" else "Pagar",
@@ -161,7 +164,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val r = o.row
         add(
             TurnRow(
-                key = "pay-${r.id}", icon = Icons.Outlined.Description, tint = ModuleTint.Ordenes,
+                key = "pay-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
                 title = "Orden de compra · ${r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro)}",
                 detail = joinDetail(r.eventName, "por pagar"),
                 amount = moneyShort(r.amount),
@@ -180,7 +183,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
             val line = taskLine(t, today, canReview = false)
             add(
                 TurnRow(
-                    key = "task-${t.id}", icon = Icons.Outlined.CheckBox, tint = ModuleTint.Tareas,
+                    key = "task-${t.id}", icon = ConceptIcon.Tarea, tint = ModuleTint.Tareas,
                     title = t.title, detail = line.plain.takeIf { it != "Sin evento" },
                     tag = line.tags.firstOrNull(),
                     onClick = { nav.openTask(t.id) }, approval = false,
@@ -211,24 +214,26 @@ internal fun extraTurnsOf(o: OverviewDto?, p: ModulesPerms, hasMyOverdue: Boolea
     }
 }
 
-/** Filas visibles antes de «Ver N más»: la tarjeta no se vuelve una lista infinita. */
-private const val TURNS_SHOWN = 6
+/** Filas visibles antes de «Ver todo (N)»: la tarjeta es compacta para que el evento que sigue quede a la vista. */
+private const val TURNS_SHOWN = 3
 
-/** «Te toca a ti»: cada pendiente en una fila con sus botones (maqueta). */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * «Te toca a ti» (maqueta) compacto (ronda 5): hasta tres filas de una línea de título y una de subtítulo con «…», el importe
+ * alineado arriba a la derecha, los botones debajo y «Ver todo (N)» hacia Avisos › Por atender cuando hay más.
+ */
 @Composable
-internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeApprovals: () -> Unit, onSeeTasks: () -> Unit) {
-    val t = LocalArtaTokens.current
+internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeAll: () -> Unit, onSeeTasks: () -> Unit) {
     val shown = rows.take(TURNS_SHOWN)
-    val hidden = rows.drop(TURNS_SHOWN)
+    val extraShown = extras.take((TURNS_SHOWN - shown.size).coerceAtLeast(0))
+    val total = rows.size + extras.size
     FlatCard(Modifier.padding(horizontal = 16.dp)) {
         Text(
             "Te toca a ti",
             color = ArtaColors.Text,
             style = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
         )
-        if (rows.isEmpty() && extras.isEmpty()) {
+        if (total == 0) {
             Text(
                 "Nada espera tu visto bueno.",
                 color = ArtaColors.Text,
@@ -246,36 +251,36 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeApprovals: 
             }
         }
         shown.forEachIndexed { i, r ->
-            if (i > 0) HorizontalDivider(color = t.line, modifier = Modifier.padding(start = 68.dp))
+            if (i > 0) ArtaDivider()
+            // Tile y texto alineados arriba; el importe a la altura del título y pegado a la derecha.
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable(role = Role.Button, onClick = r.onClick)
-                    .heightIn(min = 62.dp)
-                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = if (r.primary != null) 4.dp else 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = if (r.primary != null) 2.dp else 10.dp),
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ArtaIconTile(r.icon, r.tint, size = 40.dp, corner = 11.dp, iconSize = 22.dp)
+                ArtaIconTile(r.icon, r.tint, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         r.title,
                         color = ArtaColors.Text,
                         style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium),
-                        maxLines = 3,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (r.tag != null || r.detail != null) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            r.tag?.let { (text, tone) -> ArtaTag(text, tone, Modifier.align(Alignment.CenterVertically)) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            r.tag?.let { (text, tone) -> ArtaTag(text, tone) }
                             r.detail?.let {
                                 Text(
                                     it,
                                     color = ArtaColors.Muted,
                                     style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-                                    maxLines = 2,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
                             }
                         }
@@ -285,25 +290,25 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeApprovals: 
                     Text(
                         it,
                         color = ArtaColors.Text,
-                        style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+                        style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
                         maxLines = 1,
                     )
                 }
             }
             if (r.primary != null) {
-                Row(Modifier.padding(start = 68.dp, end = 16.dp, top = 6.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(start = 68.dp, end = 16.dp, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ArtaActionButton(r.primary, onClick = r.onClick, color = r.tint)
                     r.see?.let { ArtaActionButton("Ver", onClick = it) }
                 }
             }
         }
-        extras.forEachIndexed { i, x ->
-            if (shown.isNotEmpty() || i > 0) HorizontalDivider(color = t.line, modifier = Modifier.padding(start = 16.dp))
+        extraShown.forEachIndexed { i, x ->
+            if (shown.isNotEmpty() || i > 0) ArtaDivider()
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable(role = Role.Button, onClick = x.onClick)
-                    .heightIn(min = 60.dp)
+                    .heightIn(min = 56.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -314,25 +319,24 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, onSeeApprovals: 
                     modifier = Modifier.widthIn(min = 40.dp),
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(x.title, color = ArtaColors.Text, style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    x.sub?.let { Text(it, color = ArtaColors.Muted, style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    Text(x.title, color = ArtaColors.Text, style = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    x.sub?.let { Text(it, color = ArtaColors.Muted, style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary)
             }
         }
-        if (hidden.isNotEmpty()) {
-            HorizontalDivider(color = t.line, modifier = Modifier.padding(start = 16.dp))
-            val toApprovals = hidden.any { it.approval }
+        if (total > shown.size + extraShown.size) {
+            ArtaDivider()
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = if (toApprovals) onSeeApprovals else onSeeTasks)
+                    .clickable(role = Role.Button, onClick = onSeeAll)
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "${hidden.size} más en ${if (toApprovals) "Aprobaciones" else "Tareas"}",
+                    "Ver todo ($total)",
                     color = ModuleTint.Inicio.asText(),
                     style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
                     modifier = Modifier.weight(1f),
@@ -355,7 +359,7 @@ internal fun NextEventCard(
     val today = now.toLocalDate()
     val place = summary?.let { eventPlaceText(it) }.orEmpty()
     FlatCard(Modifier.padding(horizontal = 16.dp), onClick = onOpen) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EventPoster(show.name, width = 74.dp, height = 98.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

@@ -84,6 +84,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import com.artaproducciones.ops.data.api.ModulesSession
+import com.artaproducciones.ops.ui.modules.ModulesPerms
+import com.artaproducciones.ops.ui.modules.loadApprovals
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,6 +131,7 @@ import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
 import com.artaproducciones.ops.ui.theme.ArtaTopBar
 import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.FlatCard
 import com.artaproducciones.ops.ui.modules.ModulesStore
 import androidx.compose.ui.semantics.contentDescription
@@ -233,9 +238,9 @@ object WebModules {
         Rule("/events/new", "Nuevo evento", "Eventos", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true),
         Rule("/events", "Eventos", "Eventos", Icons.Outlined.StarOutline, query = "scope=active", requiresEventOps = true),
         Rule("/events", "Eventos pasados", "Eventos", Icons.Outlined.History, query = "scope=past", requiresEventOps = true),
-        Rule("/calendar", "Calendario", "Hoy", Icons.Outlined.CalendarMonth, requiresCalendar = true),
-        Rule("/tasks", "Tareas", "Hoy", Icons.Outlined.CheckBox, roles = EVERYONE_BUT_FOLDERS),
-        Rule("/purchase-orders", "Órdenes de compra", "Dinero", Icons.Outlined.Receipt, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true),
+        Rule("/calendar", "Calendario", "Hoy", ConceptIcon.Evento, requiresCalendar = true),
+        Rule("/tasks", "Tareas", "Hoy", ConceptIcon.Tarea, roles = EVERYONE_BUT_FOLDERS),
+        Rule("/purchase-orders", "Órdenes de compra", "Dinero", ConceptIcon.Orden, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true),
         Rule("/studio", "Studio web", "Sitio web", Icons.Outlined.Brush, permissions = listOf("studio.edit", "everything"), entities = listOf(ARTA)),
         Rule("/testigos", "Testigos de publicidad", "Sitio web", Icons.Outlined.PhotoLibrary, permissions = listOf("testigos.edit", "everything"), hidden = true),
         Rule("/studio/practicantes", "Perfiles de practicante", "Sitio web", Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
@@ -252,7 +257,7 @@ object WebModules {
         Rule("/finance", "Corridas", HIDDEN_GROUP, Icons.Outlined.TableChart, permissions = listOf("corrida.view", "everything"), entities = listOf(ARTA), requiresEventOps = true, hidden = true),
         Rule("/campaigns", "Campañas", "Eventos", Icons.Outlined.Campaign, permissions = listOf("campaign.view", "campaign.edit", "everything"), entities = listOf(ARTA), requiresEventOps = true),
         Rule("/ticketing", "Boletera", "Eventos", Icons.Outlined.ConfirmationNumber, permissions = listOf("ticketing.view", "ticketing.edit", "everything"), requiresEventOps = true),
-        Rule("/advances", "Anticipos", HIDDEN_GROUP, Icons.Outlined.RequestQuote, permissions = listOf("checklist.edit", "finance.view", "finance.edit", "everything"), requiresEventOps = true, hidden = true),
+        Rule("/advances", "Anticipos", HIDDEN_GROUP, ConceptIcon.Anticipo, permissions = listOf("checklist.edit", "finance.view", "finance.edit", "everything"), requiresEventOps = true, hidden = true),
         Rule("/hospitality", "Hospedaje", HIDDEN_GROUP, Icons.Outlined.Hotel, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/transport", "Transportación", HIDDEN_GROUP, Icons.Outlined.DirectionsBus, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/catering", "Catering", HIDDEN_GROUP, Icons.Outlined.Restaurant, permissions = OPS, requiresEventOps = true, hidden = true),
@@ -374,16 +379,25 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     // secciones Dinero / Eventos / Equipo y sitio con mosaicos de color. Sin Inicio, Eventos, Tareas ni Chat: ya están en la barra.
     val listState = rememberLazyListState()
     // Lo que espera mi autorización (lo último cargado por Inicio o Aprobaciones): el globo rojo de Órdenes.
-    val poBadge = remember(modules) {
-        val a = ModulesStore.approvals
-        val p = ModulesStore.perms
-        if (a != null && p != null) a.toAuthorize(p).size else 0
+    // Ronda 5: el mismo número que en Inicio. Si Inicio aún no cargó lo que espera mi autorización, se pide aquí.
+    var poBadge by remember {
+        mutableIntStateOf(ModulesStore.approvals?.let { a -> ModulesStore.perms?.let { p -> a.toAuthorize(p).size } } ?: 0)
     }
+    LaunchedEffect(user.id, entity) {
+        val p = ModulesStore.perms ?: runCatching { ModulesPerms(ModulesSession.me(expectedId = user.id)) }.getOrNull()?.also { ModulesStore.perms = it }
+        if (p != null && p.canAuthorizePo) {
+            val a = ModulesStore.approvals ?: runCatching { loadApprovals(p) }.getOrNull()?.also { ModulesStore.approvals = it }
+            poBadge = a?.toAuthorize(p)?.size ?: 0
+        }
+    }
+    // Con 8 módulos o menos, una sola tarjeta «Módulos»: sin secciones medio vacías (ronda 5).
     val todoGroups = remember(modules) {
-        modules.filter { !it.hidden && !isInTabBar(it) }
-            .groupBy(::todoGroupOf)
-            .toList()
-            .sortedBy { (g, _) -> TODO_GROUP_ORDER.indexOf(g) }
+        val tiles = modules.filter { !it.hidden && !isInTabBar(it) }
+        if (tiles.size <= 8) {
+            if (tiles.isEmpty()) emptyList() else listOf("Módulos" to tiles)
+        } else {
+            tiles.groupBy(::todoGroupOf).toList().sortedBy { (g, _) -> TODO_GROUP_ORDER.indexOf(g) }
+        }
     }
     Column(Modifier.fillMaxSize()) {
     ArtaTopBar("Todo")
@@ -391,19 +405,10 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     LazyColumn(Modifier.weight(1f).fadingEdges(listState, start = 20.dp, end = 28.dp), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         item(key = "profile") { ProfileHeader(user, onClick = { nav.openProfile(user.id) }) }
 
-        // Solo híbridos: el mismo cambio que el doble toque en Inicio.
+        // Solo híbridos: un segmentado con el elegido en azul. La entidad se ve en un solo lugar (la píldora de Inicio).
         if (ActiveEntity.isHybrid) {
             item(key = "h-entity") { SectionLabel("Entidad") }
-            item(key = "entity") {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EntitySelector()
-                    Text(
-                        "También con doble toque en Inicio.",
-                        color = ArtaColors.Tertiary,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
+            item(key = "entity") { EntitySelector(Modifier.padding(horizontal = 16.dp)) }
         }
 
         // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción… hay que buscar las
@@ -768,7 +773,8 @@ private fun ProfileHeader(user: UserDto, onClick: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(user.fullName.ifBlank { "ARTA" }, style = MaterialTheme.typography.titleMedium, color = ArtaColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(role.takeIf { it.isNotBlank() }, LocalActiveEntity.current.short).joinToString(" · "),
+                    // La entidad no se repite aquí (ronda 5): vive en la píldora de Inicio y en el segmentado de abajo.
+                    role,
                     color = ArtaColors.Muted,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -888,7 +894,7 @@ private fun MoreRow(
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             // Filete interior desde el texto (52), como `.nav-group__items > a + a::before`.
-            .then(if (divider) Modifier.drawBehind { drawLine(line, Offset(52.dp.toPx(), 0f), Offset(size.width, 0f), 0.5.dp.toPx()) } else Modifier)
+            .then(if (divider) Modifier.drawBehind { drawLine(line, Offset(16.dp.toPx(), 0f), Offset(size.width - 16.dp.toPx(), 0f), 1.dp.toPx()) } else Modifier)
             .heightIn(min = 52.dp)
             .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

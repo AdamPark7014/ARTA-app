@@ -496,10 +496,11 @@ private fun ChannelRow(
                         appendInlineContent(ticks, "✓✓")
                     }
                 }
+                // Con no leídos la vista previa va en negrita y en el color del texto (como WhatsApp); sin ellos, gris.
                 Text(
                     text,
-                    color = ArtaColors.Muted,
-                    style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp),
+                    color = if (loud) ArtaColors.Text else ArtaColors.Muted,
+                    style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, fontWeight = if (loud) FontWeight.SemiBold else FontWeight.Normal),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     inlineContent = mapOf(

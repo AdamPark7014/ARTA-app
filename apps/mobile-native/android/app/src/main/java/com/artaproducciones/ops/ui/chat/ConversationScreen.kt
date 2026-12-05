@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.chat
 
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import android.Manifest
 import android.app.Application
 import android.content.ClipData
@@ -575,7 +576,7 @@ fun ConversationScreen(
                                 hasEvent = !isDirect && !isGroupDm && channel.eventId != null,
                                 restricted = channel.postingRestricted,
                                 online = peerOnline,
-                                size = 38.dp,
+                                size = 40.dp,
                             )
                             Spacer(Modifier.width(Space.M))
                         }
@@ -1750,7 +1751,7 @@ private fun MessageActions(
         SheetItem(Icons.AutoMirrored.Outlined.Reply, "Responder") { onReply(); onDismiss() }
         if (!inThread) SheetItem(Icons.Outlined.Forum, "Responder en hilo") { onThread(); onDismiss() }
         if (m.body.isNotBlank()) SheetItem(Icons.Outlined.ContentCopy, "Copiar texto") { onCopy(); onDismiss() }
-        if (canCreateTask && m.body.isNotBlank()) SheetItem(Icons.Outlined.TaskAlt, "Crear tarea") { onCreateTask(); onDismiss() }
+        if (canCreateTask && m.body.isNotBlank()) SheetItem(ConceptIcon.Tarea, "Crear tarea") { onCreateTask(); onDismiss() }
         SheetItem(
             if (m.saved) Icons.Outlined.BookmarkRemove else Icons.Outlined.BookmarkBorder,
             if (m.saved) "Quitar de guardados" else "Guardar mensaje",

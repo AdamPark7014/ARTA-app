@@ -86,6 +86,8 @@ import com.artaproducciones.ops.ui.modules.firstName
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.modules.stampLabel
 import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ArtaTile
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.solid
 import com.artaproducciones.ops.ui.theme.ArtaColors
@@ -109,12 +111,13 @@ private const val FACES_SHOWN = 3
 
 /** El mismo ícono en el chip, la tarjeta y el selector. */
 fun refIcon(kind: String): ImageVector = when (kind) {
-    "task" -> Icons.Outlined.TaskAlt
-    "event" -> Icons.Outlined.Event
-    "po" -> Icons.AutoMirrored.Outlined.ReceiptLong
+    // Un ícono por concepto (ronda 5): tarea = casilla, evento = calendario de línea, OC = documento, anticipo = dinero.
+    "task" -> ConceptIcon.Tarea
+    "event" -> ConceptIcon.Evento
+    "po" -> ConceptIcon.Orden
     "format" -> Icons.AutoMirrored.Outlined.Assignment
     "doc" -> Icons.Outlined.Description
-    "advance" -> Icons.Outlined.Payments
+    "advance" -> ConceptIcon.Anticipo
     else -> Icons.Outlined.Link
 }
 
@@ -188,7 +191,7 @@ private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            ArtaIconTile(refIcon(r.kind), accent, size = 30.dp, corner = 8.dp, iconSize = 17.dp)
+            ArtaIconTile(refIcon(r.kind), accent, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

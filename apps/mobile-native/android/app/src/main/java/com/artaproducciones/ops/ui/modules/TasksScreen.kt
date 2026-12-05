@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -368,9 +369,9 @@ fun TasksScreen(nav: ModuleNav) {
                                             },
                                             icon = Icons.Default.Search,
                                         )
-                                        view == TaskView.MINE -> EmptyState("No tienes tareas pendientes", "Cuando alguien te asigne algo aparecerá aquí.", actionLabel = create?.first, onAction = create?.second, icon = Icons.Outlined.TaskAlt)
-                                        view == TaskView.REQUESTED -> EmptyState("No has pedido tareas", "Crea una con «Nueva tarea» y asígnala a una o varias personas.", actionLabel = create?.first, onAction = create?.second, icon = Icons.Outlined.TaskAlt)
-                                        else -> EmptyState("Sin tareas pendientes", "El equipo está al día.", icon = Icons.Outlined.TaskAlt)
+                                        view == TaskView.MINE -> EmptyState("No tienes tareas pendientes", "Cuando alguien te asigne algo aparecerá aquí.", actionLabel = create?.first, onAction = create?.second, icon = ConceptIcon.Tarea)
+                                        view == TaskView.REQUESTED -> EmptyState("No has pedido tareas", "Crea una con «Nueva tarea» y asígnala a una o varias personas.", actionLabel = create?.first, onAction = create?.second, icon = ConceptIcon.Tarea)
+                                        else -> EmptyState("Sin tareas pendientes", "El equipo está al día.", icon = ConceptIcon.Tarea)
                                     }
                                 }
                             }

@@ -34,9 +34,12 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -112,6 +115,7 @@ import com.artaproducciones.ops.ui.modules.SkeletonCards
 import com.artaproducciones.ops.ui.modules.bottomInset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.QuietCount
@@ -386,16 +390,26 @@ fun NotificationsScreen(
                     if (unreadTotal > 0 && filter != NoticeFilter.SENT) {
                         IconButton(onClick = ::markAll) { Icon(Icons.Outlined.DoneAll, contentDescription = "Marcar todo leído") }
                     }
-                    IconButton(onClick = openPrefs) { Icon(Icons.Outlined.Tune, contentDescription = "Preferencias de avisos") }
+                    // Ronda 5: las preferencias van en el menú de tres puntos (ya no un segundo ícono suelto).
+                    var menu by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Más opciones") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = ArtaColors.BgElev) {
+                            DropdownMenuItem(
+                                text = { Text("Preferencias de avisos") },
+                                leadingIcon = { Icon(Icons.Outlined.Tune, null) },
+                                onClick = { menu = false; openPrefs() },
+                            )
+                        }
+                    }
                 },
             )
-            // Los conteos de la web junto a «Sin leer» y «Por atender»; con letra agrandada ya no caben.
-            val roomForCount = LocalDensity.current.fontScale <= 1.05f
-            val waitingCount = feeds[false]?.items.orEmpty().count { it.readAt == null && NoticeKinds.needsAction(it.type) }
+            // «Por atender 3» y «Sin leer 4» siempre con su cifra. «Por atender» se cuenta de lo no leído que ya cargó
+            // (la lista de «Sin leer» o la de «Todos»).
+            val waitingCount = (feeds[true] ?: feeds[false])?.items.orEmpty().count { it.readAt == null && NoticeKinds.needsAction(it.type) }
             ChipRow(Modifier.padding(bottom = 8.dp)) {
                 items(listOf(NoticeFilter.ACTION, NoticeFilter.UNREAD, NoticeFilter.ALL, NoticeFilter.SENT)) { f ->
                     val label = when {
-                        !roomForCount -> f.label
                         f == NoticeFilter.UNREAD && unreadTotal in 1..99 -> "${f.label} $unreadTotal"
                         f == NoticeFilter.ACTION && waitingCount in 1..99 -> "${f.label} $waitingCount"
                         else -> f.label
@@ -525,139 +539,9 @@ private fun LoadMoreFooter(failed: Boolean, onRetry: () -> Unit) {
 internal fun NoticeChannel.icon(): ImageVector = when (this) {
     NoticeChannel.CHAT -> Icons.Outlined.ChatBubbleOutline
     NoticeChannel.APPROVALS -> Icons.Outlined.TaskAlt
-    NoticeChannel.TASKS -> Icons.Outlined.Checklist
+    NoticeChannel.TASKS -> ConceptIcon.Tarea
     NoticeChannel.FINANCE -> Icons.Outlined.Payments
-    NoticeChannel.EVENTS -> Icons.Outlined.Event
+    NoticeChannel.EVENTS -> ConceptIcon.Evento
     NoticeChannel.DOCUMENTS -> Icons.Outlined.Description
     NoticeChannel.GENERAL -> Icons.Outlined.NotificationsNone
-}
-
-/**
- * Relleno = espera algo de quien lo lee; contorno = para enterarse (SISTEMA-VISUAL.md › Principios).
- * Círculo en ARTA y cuadrado de 4 dp en Auditorio: es el radio de control de cada entidad.
- */
-@Composable
-internal fun NoticeIcon(channel: NoticeChannel, action: Boolean, modifier: Modifier = Modifier, icon: ImageVector = channel.icon()) {
-    val t = LocalArtaTokens.current
-    val shape = t.controlShape
-    val paint = if (action) Modifier.background(t.accentBrush, shape) else Modifier.border(1.dp, t.lineStrong, shape)
-    Box(modifier.size(40.dp).clip(shape).then(paint), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = if (action) t.onAccent else t.secondary, modifier = Modifier.size(19.dp))
-    }
-}
-
-/**
- * Sin leer: título en SemiBold, velo muy tenue y punto de acento. Se desliza a cualquier lado para
- * marcarlo leído: la fila vuelve a su lugar (en «Sin leer» y «Por atender» se va de la lista).
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NoticeRow(
-    n: NotificationDto,
-    now: Instant,
-    divider: Boolean,
-    onOpen: () -> Unit,
-    onMarkRead: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val t = LocalArtaTokens.current
-    val haptics = rememberHaptics()
-    val unread = n.readAt == null
-    val channel = remember(n.type) { NoticeKinds.channelOf(n.type) }
-    // El estado del deslizamiento vive más que esta composición: siempre lo último.
-    val latestUnread by rememberUpdatedState(unread)
-    val latestMark by rememberUpdatedState(onMarkRead)
-    val swipe = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value != SwipeToDismissBoxValue.Settled && latestUnread) {
-                haptics.confirm()
-                latestMark()
-            }
-            false
-        },
-        positionalThreshold = { distance -> distance * 0.32f },
-    )
-    val swiping = swipe.dismissDirection != SwipeToDismissBoxValue.Settled
-    val veil = if (t.isDark) Color(0x0DC7CCD4) else Color(0x080C0C0D)
-    val tint by animateColorAsState(if (unread) veil else Color.Transparent, tween(240), label = "noticeVeil")
-    val dotAlpha by animateFloatAsState(if (unread) 1f else 0f, tween(200), label = "noticeDot")
-
-    SwipeToDismissBox(
-        state = swipe,
-        modifier = modifier,
-        enableDismissFromStartToEnd = unread,
-        enableDismissFromEndToStart = unread,
-        backgroundContent = {
-            if (swiping) {
-                val armed = swipe.targetValue != SwipeToDismissBoxValue.Settled
-                val grow by animateFloatAsState(if (armed) 1.15f else 1f, tween(140), label = "noticeSwipe")
-                val toStart = swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart
-                Row(
-                    Modifier.fillMaxSize().background(t.fill).padding(horizontal = 24.dp),
-                    horizontalArrangement = if (toStart) Arrangement.End else Arrangement.Start,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = t.text, modifier = Modifier.size(20.dp).scale(grow))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Leído", style = MaterialTheme.typography.labelLarge, color = t.text)
-                }
-            }
-        },
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                // Encima del fondo de la acción solo mientras se desliza: quieta deja ver el reflector.
-                .background(if (swiping) t.bg else Color.Transparent)
-                .background(tint)
-                .semantics {
-                    if (unread) customActions = listOf(CustomAccessibilityAction("Marcar como leído") { onMarkRead(); true })
-                },
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = "Abrir aviso", onClick = onOpen)
-                    .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                NoticeIcon(
-                    channel,
-                    action = NoticeKinds.needsAction(n.type),
-                    icon = if (NoticeKinds.isSeenReceipt(n.type)) Icons.Outlined.Visibility else channel.icon(),
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        n.title,
-                        style = ArtaType.PanelTitle.copy(fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium),
-                        color = ArtaColors.Text,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    n.body?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    }
-                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${channel.label} · ${NoticeKinds.age(n.createdAt, now)}",
-                            color = ArtaColors.Tertiary,
-                            style = ArtaType.Time,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        if (n.bundleCount > 1) {
-                            Spacer(Modifier.width(8.dp))
-                            QuietCount(n.bundleCount)
-                        }
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                // Mismo ancho leído o no: el texto no brinca al marcarlo.
-                Box(Modifier.padding(top = 7.dp).size(8.dp).alpha(dotAlpha).background(t.accent, CircleShape))
-            }
-            if (divider) HorizontalDivider(color = ArtaColors.Line, thickness = 0.5.dp, modifier = Modifier.padding(start = 72.dp))
-        }
-    }
 }

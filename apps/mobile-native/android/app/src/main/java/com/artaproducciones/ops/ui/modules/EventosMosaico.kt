@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.OverviewEventDto
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.ArtaProgressBar
 import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.EventPoster
@@ -69,7 +70,8 @@ internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = L
 
 /** Lugar sin repetir la ciudad de casa: «Foro Jardín Quetzal, San Andrés Cholula». */
 internal fun eventPlaceText(e: EventSummaryDto): String {
-    val city = e.city?.trim()?.takeIf { it.isNotEmpty() && !it.equals("puebla", ignoreCase = true) }
+    // Ronda 5: direcciones cortas, solo lugar y ciudad: «San Andrés Cholula, Puebla» → «San Andrés Cholula».
+    val city = e.city?.trim()?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() && !it.equals("puebla", ignoreCase = true) }
     return listOfNotNull(e.venue?.trim()?.takeIf { it.isNotEmpty() }, city).joinToString(", ")
 }
 
@@ -151,7 +153,8 @@ internal fun EventCardRow(
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        // Póster y texto alineados arriba (ronda 5).
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         EventPoster(e.name)
@@ -201,7 +204,7 @@ internal fun EventsGroupCard(
 ) {
     FlatCard(modifier.padding(horizontal = 16.dp)) {
         events.forEachIndexed { i, e ->
-            if (i > 0) HorizontalDivider(color = LocalArtaTokens.current.line, modifier = Modifier.padding(horizontal = 12.dp))
+            if (i > 0) ArtaDivider()
             EventCardRow(
                 e = e,
                 formats = if (showFormats) formatsOf(formats[e.id], e) else null,

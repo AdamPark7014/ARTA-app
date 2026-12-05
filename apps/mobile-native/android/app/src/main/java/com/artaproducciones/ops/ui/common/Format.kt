@@ -31,7 +31,7 @@ private val ES = Locale("es", "MX")
 private val HM = DateTimeFormatter.ofPattern("HH:mm", ES)
 private val SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM/yy", ES)
 private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES)
-private val WEEKDAY = DateTimeFormatter.ofPattern("EEEE", ES)
+private val WEEKDAYS_SHORT = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 
 fun parseInstant(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
@@ -44,7 +44,8 @@ fun relativeTime(iso: String?): String {
     return when {
         days <= 0L -> HM.format(instant.atZone(zone))
         days == 1L -> "Ayer"
-        days < 7L -> WEEKDAY.format(date).replaceFirstChar { it.titlecase(ES) }
+        // «mié», no «Miércoles» (ronda 5): el día abreviado como en el resto de la app.
+        days < 7L -> WEEKDAYS_SHORT[date.dayOfWeek.value - 1]
         else -> SHORT_DATE.format(date)
     }
 }

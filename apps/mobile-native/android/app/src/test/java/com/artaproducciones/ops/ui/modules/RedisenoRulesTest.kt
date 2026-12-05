@@ -55,12 +55,24 @@ class RedisenoRulesTest {
     }
 
     @Test
-    fun aDeliveredTaskSaysItWaitsForApprovalAndTheDateGoesPlain() {
+    fun aDeliveredTaskIsEntregadaAndTheDateGoesPlain() {
         val t = TaskDto(id = "t", title = "Plano", status = "PENDING_APPROVAL", dueAt = "2026-12-05", assignees = someone, event = null)
         val mine = taskLine(t, LocalDate.of(2026, 12, 1), canReview = false)
-        assertEquals("Entregada · espera visto bueno" to TagTone.Warn, mine.tags.first())
+        assertEquals("Entregada" to TagTone.Warn, mine.tags.first())
         assertTrue(mine.plain, mine.plain.startsWith("sáb 5 dic"))
-        assertEquals("Entregada · espera tu visto bueno", taskLine(t, LocalDate.of(2026, 12, 1), canReview = true).tags.first().first)
+        // Quien la aprueba ve «Por aprobar».
+        assertEquals("Por aprobar", taskLine(t, LocalDate.of(2026, 12, 1), canReview = true).tags.first().first)
+    }
+
+    @Test
+    fun tomorrowAndLaterShareOneDateFormat() {
+        val tomorrow = TaskDto(id = "t", title = "Cotizar", dueAt = due, assignees = someone)
+        val line = taskLine(tomorrow, dueDay.minusDays(1), canReview = false)
+        // «vie 4 dic 18:00»: día abreviado + fecha + hora, igual que «sáb 5 dic»; ya no «Vence mañana».
+        val (text, tone) = line.tags.first()
+        assertEquals(TagTone.Neutral, tone)
+        assertTrue(text, Regex("[a-zé]{3} [0-9]{1,2} [a-z]{3} [0-9]{2}:[0-9]{2}").matches(text))
+        assertFalse(text.contains("mañana"))
     }
 
     @Test
@@ -228,5 +240,38 @@ class RedisenoRulesTest {
         val mine = Color(0xFFD8F5EA)
         assertTrue(contrast(Color(0xFF1D1D1F), mine) >= 4.5)
         assertTrue(contrast(Color(0xFF3F4A45), mine) >= 4.5)
+    }
+
+    // ─── Ronda 5 ────────────────────────────────────────────────────────────
+
+    @Test
+    fun placesAreShortPlaceAndCity() {
+        val e = EventSummaryDto(id = "e", venue = "Foro Jardín Quetzal", city = "San Andrés Cholula, Puebla")
+        assertEquals("Foro Jardín Quetzal, San Andrés Cholula", eventPlaceText(e))
+        // La ciudad de casa (Puebla, aunque venga «Puebla, Puebla») no se repite.
+        assertEquals("Explanada Jardines del Alba", eventPlaceText(EventSummaryDto(id = "e", venue = "Explanada Jardines del Alba", city = "Puebla, Puebla")))
+    }
+
+    @Test
+    fun chatDaysAreShortWeekdays() {
+        val shortDays = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
+        val threeDaysAgo = java.time.Instant.now().minus(3, java.time.temporal.ChronoUnit.DAYS).toString()
+        assertTrue(com.artaproducciones.ops.ui.common.relativeTime(threeDaysAgo), com.artaproducciones.ops.ui.common.relativeTime(threeDaysAgo) in shortDays)
+    }
+
+    @Test
+    fun oneIconPerConcept() {
+        assertNotEquals(com.artaproducciones.ops.ui.theme.ConceptIcon.Orden, com.artaproducciones.ops.ui.theme.ConceptIcon.Tarea)
+        assertNotEquals(com.artaproducciones.ops.ui.theme.ConceptIcon.Anticipo, com.artaproducciones.ops.ui.theme.ConceptIcon.Tarea)
+        assertNotEquals(com.artaproducciones.ops.ui.theme.ConceptIcon.Anticipo, com.artaproducciones.ops.ui.theme.ConceptIcon.Orden)
+        // Los íconos de línea propios se construyen enteros (24×24).
+        assertEquals(24f, com.artaproducciones.ops.ui.theme.ArtaIcons.CalendarLine.defaultWidth.value, 0f)
+        assertEquals(24f, com.artaproducciones.ops.ui.theme.ArtaIcons.GridLine.defaultHeight.value, 0f)
+    }
+
+    @Test
+    fun tilesHaveTwoSizes() {
+        assertEquals(40f, com.artaproducciones.ops.ui.theme.ArtaTile.Row.value, 0f)
+        assertEquals(56f, com.artaproducciones.ops.ui.theme.ArtaTile.Grid.value, 0f)
     }
 }
