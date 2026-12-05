@@ -73,7 +73,20 @@ El Resumen del evento en iOS lista 2 formatos; Android muestra los suyos.
 **No hecho:** defecto 13 (tarjeta de OC dentro de la burbuja del chat), capturas SE 375 pt / ARTA oscuro / estados vacío-cargando-error y
 `lamina.png` (parte 2 del defecto 20), tile «Ubicación».
 
-**Verificación:** (se completa tras CI) `ios-build` y `ios-screenshots`.
+**Verificación (05-12-2026, ~15:55 México / 21:55 UTC):** `ios-build` en verde en 43a0346 (run 47563543820), 3cfc2b3 (47567682261) y c578e71
+(47570876145). `ios-screenshots`: 47563547361 (43a0346), 47567685116 (3cfc2b3: 06b NO LIMPIO, ya corregido) y **47570885186 (c578e71, final, verde)**:
+11 capturas reales de 1320×2868, «Omitidas 0» y los 5 cortes contra la barra «limpio» (07 ≈ 277 pt, 06b ≈ 34, 09 = 0, 08 = 0, 10 ≈ 72;
+detalle en `corte-*` de `debug/`). Revisadas a ojo una por una: Inicio con «Vence hoy 23:00» y sin conteo repetido, Todo con Anticipos 1 y
+Órdenes 2 y sin tarjeta huérfana, 07 con título «Tarea» legible y todas las tarjetas completas, 09 = evento Producción › Tareas con el
+medio círculo naranja, 10 perfil-otro con portada y regreso a 62 pt, 03 sin la píldora «Ayer» cortada, globo de Chat = 4 en todas.
+La guarda de huellas de letra grande (XXL, AX1…AX5) no encontró dos tamaños iguales (el guion habría fallado). AX5 de Todo: «Productora»
+apilada, sin «Produc-tora».
+
+**Pendiente / notado, no tocado:** en 06b el póster queda ≈ 10 pt bajo la barra de arriba (el corte limpio abajo exige subir ≈ 34 pt);
+07 enseña el cuerpo de la tarea sin su título (corte limpio al final del desplazamiento); en 09 el último chip de subsección («Testigos…»)
+asoma cortado a la derecha (se desplaza); Inicio dice «4 cosas esperan tu decisión» y la tarjeta enseña 3 (la 4.ª, «Pagar», está en
+«Ver todo»; entra una cuarta fila solo si se baja el resto bajo la barra); en AX5 las listas de Chat e Inicio son enormes pero sin
+palabras partidas. Android debe igualar el orden de Inicio (ver arriba).
 
 ## Turno claude-code — 05-12-2026 (tarde): Android ronda 7 (revisor 7.3/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r7\REVISION-ANDROID-R7.md`)
 
