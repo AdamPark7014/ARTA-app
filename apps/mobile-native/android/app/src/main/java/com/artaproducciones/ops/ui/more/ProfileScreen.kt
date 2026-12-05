@@ -1,6 +1,8 @@
 package com.artaproducciones.ops.ui.more
 
 import com.artaproducciones.ops.ui.common.todayInArta
+import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -41,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +72,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.DirectBody
 import com.artaproducciones.ops.data.api.ModulesClient
@@ -166,6 +171,8 @@ fun ProfileScreen(
     val online by ChatPresence.online.collectAsState()
     LaunchedEffect(Unit) { ChatPresence.ensureStarted() }
     val p = profile
+    // La portada es oscura: la hora y los íconos de la barra de estado van en blanco mientras se ve (R6, defecto 12).
+    LightStatusIconsOverCover(p != null)
     Box(Modifier.fillMaxSize().background(ArtaColors.Bg)) {
         when {
             p == null && error != null -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -351,6 +358,19 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+}
+
+/** Íconos claros en la barra de estado mientras [enabled]; al salir devuelve el estilo que tenía. */
+@Composable
+private fun LightStatusIconsOverCover(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(enabled) {
+        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val before = controller?.isAppearanceLightStatusBars
+        if (enabled) controller?.isAppearanceLightStatusBars = false
+        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
 }
 
