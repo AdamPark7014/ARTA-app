@@ -14,7 +14,7 @@ enum NoticeChannel: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .chat: return "Chat"
-        case .approvals: return "Por autorizar o aprobar"
+        case .approvals: return "Por revisar"
         case .tasks: return "Tareas"
         case .finance: return "Finanzas"
         case .events: return "Eventos"

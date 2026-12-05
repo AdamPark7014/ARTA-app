@@ -9,6 +9,7 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showPassword = false
+    @State private var showForgot = false
     @State private var code = ""
     @State private var challengeId: String?
     @State private var needsEnrollment = false
@@ -171,9 +172,19 @@ struct LoginView: View {
                     }
                 }
             }
-            primaryButton(busy ? "Entrando…" : "Entrar", disabled: email.isEmpty || password.isEmpty, action: submit)
+            // Siempre activo (revisión 05-12-2026: gris parecía muerto); `submit` dice qué falta.
+            primaryButton(busy ? "Entrando…" : "Entrar", disabled: false, action: submit)
                 .padding(.top, ArtaSpace.xs)
                 .accessibilityIdentifier("login-submit")
+            Button("¿Olvidaste tu contraseña?") { showForgot = true }
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Color(hex: 0x006AD6))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .alert("¿Olvidaste tu contraseña?", isPresented: $showForgot) {
+                    Button("Entendido", role: .cancel) {}
+                } message: {
+                    Text("Las cuentas de ARTA las da de alta dirección. Pídele a quien administra tu equipo que te la restablezca desde Usuarios.")
+                }
         }
     }
 
@@ -374,7 +385,11 @@ struct LoginView: View {
     }
 
     private func submit() {
-        guard !busy, !email.isEmpty, !password.isEmpty else { return }
+        guard !busy else { return }
+        if email.isEmpty || password.isEmpty {
+            error = email.isEmpty ? "Escribe tu correo." : "Escribe tu contraseña."
+            return
+        }
         busy = true
         error = nil
         focus = nil

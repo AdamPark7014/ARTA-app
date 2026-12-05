@@ -217,16 +217,16 @@ fun ProfileScreen(
                 val stats = buildList {
                     add(Triple("Tareas abiertas", s.openTasks.toString(), false))
                     add(Triple("Vencidas", s.overdueTasks.toString(), s.overdueTasks > 0))
-                    add(Triple("Cerró en 30 días", s.doneTasks30.toString(), false))
+                    add(Triple("Hechas en 30 días", s.doneTasks30.toString(), false))
                     if (s.authorizedThisMonth > 0 || (s.authorizedAmountThisMonth ?: 0.0) > 0.0) {
                         add(Triple("Autorizó este mes", s.authorizedAmountThisMonth?.let { money(it) } ?: "${s.authorizedThisMonth} OC", false))
                     }
                 }
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    stats.chunked(2).forEach { pair ->
+                    // Tres cifras en un renglón; cuatro en dos de dos (sin tarjeta huérfana, revisión 05-12-2026).
+                    stats.chunked(if (stats.size == 3) 3 else 2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { (label, value, alert) -> Stat(label, value, alert, Modifier.weight(1f)) }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            row.forEach { (label, value, alert) -> Stat(label, value, alert, Modifier.weight(1f)) }
                         }
                     }
                 }

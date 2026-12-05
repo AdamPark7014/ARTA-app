@@ -66,7 +66,7 @@ enum ArtaColor {
     static var tertiary: Color { light ? Color(hex: 0x6E6E73) : Color(hex: 0xA8A8B0) }
 
     static var line: Color { light ? Color(hex: 0x000000, opacity: 0.08) : Color(hex: 0xFFFFFF, opacity: 0.08) }
-    static var lineStrong: Color { light ? Color(hex: 0x000000, opacity: 0.14) : Color(hex: 0xFFFFFF, opacity: 0.14) }
+    static var lineStrong: Color { light ? Color(hex: 0x000000, opacity: 0.42) : Color(hex: 0xFFFFFF, opacity: 0.44) } // 3:1 en bordes de controles (revisión 05-12-2026)
 
     /// Acento (acción principal) en color sólido: tinta en ARTA, plata en Auditorio.
     /// Para rellenos de botones y estados se usa `accentFill` (en Auditorio, el degradado plata).

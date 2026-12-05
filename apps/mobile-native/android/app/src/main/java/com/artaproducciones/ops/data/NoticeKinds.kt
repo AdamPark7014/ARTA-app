@@ -17,7 +17,7 @@ import kotlin.math.roundToLong
  */
 enum class NoticeChannel(val key: String, val label: String, val hint: String) {
     CHAT("chat", "Chat", "Mensajes, menciones y respuestas."),
-    APPROVALS("approvals", "Por autorizar o aprobar", "Lo que espera tu visto bueno, tu firma o tu revisión."),
+    APPROVALS("approvals", "Por revisar", "Lo que espera tu visto bueno, tu firma o tu revisión."),
     TASKS("tasks", "Tareas", "Lo que te asignan, lo que vence y lo que te regresan."),
     FINANCE("finance", "Finanzas", "Órdenes de compra, anticipos y corrida."),
     EVENTS("events", "Eventos", "Cambios de fecha, cancelaciones y boletera."),

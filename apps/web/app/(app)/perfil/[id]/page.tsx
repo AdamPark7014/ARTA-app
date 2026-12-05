@@ -133,7 +133,7 @@ export default function PerfilPage() {
                 <dd>{p.stats.overdueTasks}</dd>
               </div>
               <div>
-                <dt>Cerró en 30 días</dt>
+                <dt>Hechas en 30 días</dt>
                 <dd>{p.stats.doneTasks30}</dd>
               </div>
               {p.stats.authorizedThisMonth || p.stats.authorizedAmountThisMonth ? (

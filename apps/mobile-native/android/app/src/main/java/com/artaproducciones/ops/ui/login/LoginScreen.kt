@@ -44,6 +44,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -266,6 +268,22 @@ fun LoginScreen() {
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
                         BusyLabel(busy, if (challengeId == null) "Entrar" else "Verificar")
+                    }
+
+                    if (challengeId == null) {
+                        var forgot by remember { mutableStateOf(false) }
+                        TextButton(onClick = { forgot = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("¿Olvidaste tu contraseña?", color = Color(0xFF006AD6))
+                        }
+                        if (forgot) {
+                            AlertDialog(
+                                onDismissRequest = { forgot = false },
+                                confirmButton = { TextButton(onClick = { forgot = false }) { Text("Entendido") } },
+                                title = { Text("¿Olvidaste tu contraseña?") },
+                                text = { Text("Las cuentas de ARTA las da de alta dirección. Pídele a quien administra tu equipo que te la restablezca desde Usuarios.") },
+                                containerColor = ArtaColors.BgElev,
+                            )
+                        }
                     }
 
                     if (challengeId != null) {

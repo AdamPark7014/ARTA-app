@@ -7,7 +7,7 @@ export type NoticeChannel = 'chat' | 'approvals' | 'tasks' | 'finance' | 'events
 
 export const CHANNEL_LABELS: Record<NoticeChannel, string> = {
   chat: 'Chat',
-  approvals: 'Por autorizar o aprobar',
+  approvals: 'Por revisar',
   tasks: 'Tareas',
   finance: 'Finanzas',
   events: 'Eventos',

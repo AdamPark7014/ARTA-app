@@ -95,7 +95,7 @@ data class ArtaTokens(
             secondary = Color(0xB8FFFFFF),
             tertiary = Color(0x99FFFFFF),
             line = Color(0x29FFFFFF),
-            lineStrong = Color(0x3DFFFFFF),
+            lineStrong = Color(0x70FFFFFF),
             accent = Color.White,
             accentBrush = SolidColor(Color.White),
             onAccent = mine,
@@ -122,7 +122,7 @@ data class ArtaTokens(
             // AA sobre blanco y sobre #f5f5f7, como la web.
             tertiary = Color(0xFF6E6E73),
             line = Color(0x14000000),
-            lineStrong = Color(0x24000000),
+            lineStrong = Color(0x6B000000), // 3:1 en bordes de controles (WCAG 1.4.11; revisión 05-12-2026)
             // #0071E3 daba 4.3:1 sobre #f5f5f7: un punto más oscuro (mismo azul) para pasar AA, 4.8:1.
             accent = Color(0xFF006AD6),
             accentBrush = SolidColor(Color(0xFF006AD6)),
@@ -155,7 +155,7 @@ data class ArtaTokens(
             // AA sobre las tarjetas #2a2a2d, como la web.
             tertiary = Color(0xFFA8A8B0),
             line = Color(0x14FFFFFF),
-            lineStrong = Color(0x24FFFFFF),
+            lineStrong = Color(0x70FFFFFF),
             accent = Color(0xFF0A84FF),
             accentBrush = SolidColor(Color(0xFF0A84FF)),
             // Blanco sobre #0a84ff da 3.7:1 (no pasa AA); ningún azul pasa a la vez sobre el fondo oscuro y con

@@ -236,7 +236,7 @@ struct ProfileView: View {
         var list = [
             StatItem(label: "Tareas abiertas", value: "\(s.openTasks)", alert: false),
             StatItem(label: "Vencidas", value: "\(s.overdueTasks)", alert: s.overdueTasks > 0),
-            StatItem(label: "Cerró en 30 días", value: "\(s.doneTasks30)", alert: false),
+            StatItem(label: "Hechas en 30 días", value: "\(s.doneTasks30)", alert: false),
         ]
         if s.authorizedThisMonth > 0 || (s.authorizedAmountThisMonth ?? 0) > 0 {
             let value = s.authorizedAmountThisMonth.map { Money.mxn($0) } ?? "\(s.authorizedThisMonth) OC"
@@ -246,8 +246,10 @@ struct ProfileView: View {
     }
 
     private func stats(_ s: ProfileDto.Stats) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            ForEach(statItems(s)) { item in
+        // Tres cifras en un renglón; cuatro en dos de dos (sin tarjeta huérfana, revisión 05-12-2026).
+        let items = statItems(s)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: items.count == 3 ? 3 : 2), spacing: 10) {
+            ForEach(items) { item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.value)
                         .font(.system(size: 24, weight: .bold))
