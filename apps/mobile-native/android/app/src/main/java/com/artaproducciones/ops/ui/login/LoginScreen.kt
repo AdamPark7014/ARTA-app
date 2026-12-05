@@ -88,6 +88,7 @@ import com.artaproducciones.ops.ui.cartelera.CarteleraScreen
 import com.artaproducciones.ops.ui.common.LegalLinks
 import com.artaproducciones.ops.ui.modules.BusyLabel
 import com.artaproducciones.ops.ui.modules.rememberHaptics
+import com.artaproducciones.ops.ui.theme.ArtaBlue
 import com.artaproducciones.ops.ui.theme.ArtaCard
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
@@ -182,7 +183,8 @@ fun LoginScreen() {
                 .heightIn(min = screen)
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+            // R7 (defecto 20): el bloque legal ya no se despega 95 dp del último enlace; todo el contenido se centra en la altura.
+            verticalArrangement = Arrangement.Center,
         ) {
             Column(
                 Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(top = if (compact) 8.dp else 20.dp),
@@ -325,7 +327,7 @@ fun LoginScreen() {
             // Play pide que el aviso de privacidad se pueda leer antes de entrar: mismo estilo de enlace que el resto y
             // objetivo de 48 dp, dentro del área segura (por encima de la barra de gestos).
             Row(
-                Modifier.padding(vertical = 4.dp),
+                Modifier.padding(top = 24.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
@@ -401,7 +403,15 @@ private fun DemoEntry(enabled: Boolean, entering: Boolean, onExplore: () -> Unit
             // 12 dp bajo el botón (R6: el ritmo de la entrada es de 16 dp y este aviso va pegado a su botón).
             modifier = Modifier.padding(top = 10.dp),
         )
-        LinkText("¿Tu organización aún no usa ARTA? Conoce cómo contratarlo", onClick = onContract)
+        // R7 (defecto 20): la pregunta en una línea y el enlace aparte; antes «contratarlo» quedaba solo en el segundo renglón.
+        Text(
+            "¿Tu organización aún no usa ARTA?",
+            color = ArtaColors.Muted,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        LinkText("Conocer planes", onClick = onContract)
     }
 }
 
@@ -444,7 +454,7 @@ private fun LinkText(text: String, modifier: Modifier = Modifier, small: Boolean
     TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
         Text(
             text,
-            color = if (LocalArtaTokens.current.isDark) LocalArtaTokens.current.accent else Color(0xFF0B57D0),
+            color = if (LocalArtaTokens.current.isDark) LocalArtaTokens.current.accent else ArtaBlue,
             style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,

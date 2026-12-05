@@ -271,7 +271,8 @@ fun TaskDto.bucket(today: LocalDate = todayInArta(), zone: ZoneId = ArtaZone, no
     return when {
         diff < 0 -> DueBucket.OVERDUE
         diff == 0L -> DueBucket.TODAY
-        diff <= 7 -> DueBucket.WEEK
+        // R7 (defecto 18): «Próximos 7 días» son los días 1 a 6 desde hoy; el séptimo ya cae en «Más adelante».
+        diff < 7 -> DueBucket.WEEK
         else -> DueBucket.LATER
     }
 }

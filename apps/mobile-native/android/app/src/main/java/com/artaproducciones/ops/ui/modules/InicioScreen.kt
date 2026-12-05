@@ -74,7 +74,6 @@ import com.artaproducciones.ops.data.api.ModulesSession
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.data.api.UserDto
 import com.artaproducciones.ops.data.api.userMessage
-import com.artaproducciones.ops.ui.common.EntityChip
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaTopBar
 import com.artaproducciones.ops.ui.theme.ArtaType
@@ -191,7 +190,6 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
             actions = {
                 // Como la maqueta: lupa y campana a la derecha. La lupa busca en los mensajes del chat.
                 IconButton(onClick = { nav.openChat("buscar") }) { Icon(Icons.Outlined.Search, contentDescription = "Buscar en los mensajes") }
-                EntityChip()
                 NoticesBell(noticeUnread, openNotices)
             },
         )

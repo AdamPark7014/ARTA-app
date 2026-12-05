@@ -30,7 +30,7 @@ object ArtaNotifications {
     private const val GROUP = "arta"
 
     /** Tinta de marca: acento de notificaciones y luz LED (Android aclara el tono si el panel es oscuro). */
-    const val ACCENT_COLOR: Int = 0xFF006AD6.toInt()
+    const val ACCENT_COLOR: Int = 0xFF0B57D0.toInt()
 
     /** Plata del Auditorio (lo oscuro lo pone el sistema). */
     private const val ACCENT_AUDITORIO: Int = 0xFF0A84FF.toInt()

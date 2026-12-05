@@ -20,6 +20,40 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Turno claude-code — 05-12-2026 (tarde): Android ronda 7 (revisor 7.3/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r7\REVISION-ANDROID-R7.md`)
+
+Solo Android (`apps/mobile-native/android`); no se tocó `demo/fixtures` (dueño: iOS) ni la contradicción de horas entre Avisos y chat
+(defecto 5, la lleva iOS). 232 pruebas unitarias en verde (227 + 5 nuevas).
+
+- **Detalle del evento (1, 2, 3, 6):** mosaico «Formatos» dice «3 de 8» con su barra (`ready de total`), no el promedio; «1 / de 1» pasó a
+  «Órdenes: $37,700 · 1 orden» (suma pendiente o por pagar). «Responsable: X» (antes «Lo debe») y las frases de «Lo siguiente» se unen
+  con « · ». Las barras de avance usan el morado del módulo (`ArtaProgressBar` con `ModuleTint.Eventos`, alto parametrizable). Héroe
+  con el póster visible (`heightIn(min = 200)`, encuadre `BiasAlignment(0f, 0.35f)`, degradado solo en el tercio de abajo) y la barra
+  de arriba sin título hasta que el héroe sale; sin hueco debajo de la barra (`contentPadding top = 0`).
+- **Chat (7):** horas y «Mensajes nuevos» en `ChatTealText` `#00695C` (token único, `ModuleAccentScope` lo usa en claro), palomitas en
+  el acento del módulo, lista con `contentPadding` 16 dp a los lados (burbujas propias a 16 dp) y 8 dp arriba (la píldora «Ayer» ya no
+  queda bajo la barra), menciones sin rectángulo gris (`@Luces` en semibold con el acento, sin espacios finos). Colores de persona:
+  `PERSON_TONES` nuevos y `assignPersonTones` exige ≥ 35° de matiz contra los ya repartidos (Mateo y Valeria ya no son dos azules).
+- **Chip «Arta ⇄» (9):** fuera de Inicio (`EntityChip` y `SystemBlueChip` borrados); el selector de entidad queda en Todo, sin la
+  etiqueta «Entidad». El badge de Órdenes en Todo cuenta `toAuthorize + toPay`, igual que el mosaico.
+- **Perfil (10):** portada con degradado limpio (color de la persona → 22 % más oscuro, sin brillo radial), «Ver todas» siempre que
+  haya tareas, «En línea» para todo par de un directo (`demoPresence`).
+- **Cartelera (12):** los tres `ShowPoster` en `ContentScale.Fit` centrado (no se cortan fechas del póster); `CarteleraRules.distinct`
+  quita el segundo póster del mismo título y año; `dateShort` dice «mar 2 de marzo» cuando el día y el mes se abrevian igual.
+- **Avisos (15, 16):** filas sin banda de color fuerte (fondo de no leída al 35 %), punto de no leída en una columna fija de 8 dp,
+  título con `LineBreak.Heading`, «Pagar»/«Autorizar» más «Ver» (la OC en su página).
+- **Toque de 48 dp (17):** reacciones del chat y casilla de tarea (marco de 48 dp con el círculo de 24 dentro).
+- **Tokens (19, 20):** `ArtaBlue #0B57D0`, `ChatTeal #008274`, `ChatTealText #00695C` en `Theme.kt`; Inicio, Perfil, Login,
+  notificaciones y Todo los usan (se acabaron los azules sueltos). «Próximos 7 días» = días 1 a 6 (`diff < 7`); separador « · » parejo
+  en Tareas; el login suma «¿Tu organización aún no usa ARTA? Conocer planes» y centra el bloque.
+- **Capturas (4, 8):** `scripts/capturas-cartelera.py` — Wi-Fi con `-e fully true` (y portal cautivo apagado) para quitar el «!»;
+  `alinear_pie` mide la captura cruda (filas de fondo liso en los costados) y sube el scroll hasta que el borde de abajo cae en un hueco
+  entre tarjetas (02, 10, 14, 16); `al_final` lleva 03, 17 y 19 hasta el final de la lista; `revisar_pie` anota en el log cada captura
+  que aún termine con contenido cortado («AVISO pie con contenido cortado»), sin tumbar la corrida.
+- **Notado, no tocado:** Ubicación en Todo (vocabulario de sistema) sigue sin agregarse; varios `.kt` mezclan LF y CRLF (se editaron con
+  reemplazo tolerante, no se normalizaron); el defecto 5 (horas) es de iOS.
+- **Capturas Android R7:** ver la línea «Capturas» de más abajo si ya se corrió `android-capturas`.
+
 ## Turno claude-code — 05-12-2026 (11:30 México / 17:30 UTC): iOS ronda 7 (revisor 7.0/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r7\REVISION-IOS-R7.md`)
 
 - **Toque de 44 pt reales (defecto 1):** `ModuleCapsuleButton`, `ArtaChip`, `ModulePrimaryBody` y las pestañas del selector de emoji miden

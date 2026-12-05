@@ -7,7 +7,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * Responsable y fecha del formato (paridad web 21-11-2026: «Lo debe … · vence…»).
+ * Responsable y fecha del formato (paridad web 21-11-2026: «Responsable: … · vence…»).
  * Reusa [dueLabel] del mismo paquete; la web lo muestra en minúsculas.
  */
 fun checklistAssignmentLine(
@@ -16,7 +16,7 @@ fun checklistAssignmentLine(
     today: LocalDate = todayInArta(),
     now: Instant = artaNow(),
 ): String {
-    val who = ownerName?.trim()?.takeIf { it.isNotEmpty() }?.let { "Lo debe $it" } ?: "Sin responsable"
+    val who = ownerName?.trim()?.takeIf { it.isNotEmpty() }?.let { "Responsable: $it" } ?: "Sin responsable"
     val due = dueAtIso?.let { dueLabel(it, today, now) }?.replaceFirstChar { it.lowercase() }
     return if (due.isNullOrBlank()) who else "$who · $due"
 }

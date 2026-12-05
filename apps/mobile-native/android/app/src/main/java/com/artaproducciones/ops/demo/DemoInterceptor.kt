@@ -77,13 +77,16 @@ internal class DemoInterceptor(context: Context) : Interceptor {
     // ─── Lecturas ───────────────────────────────────────────────────────────
 
     /**
-     * Quién está «en línea» en el demo: la persona del primer directo (ronda 5: la lista de chats enseña el punto verde de
-     * «en línea» en los directos; la grabación de presencia viene vacía y nadie lo mostraba).
+     * Quién está «en línea» en el demo: las personas de los directos (ronda 5: la lista de chats enseña el punto verde de
+     * «en línea» en los directos; la grabación de presencia viene vacía y nadie lo mostraba). R7 (defecto 10): también su
+     * perfil dice «En línea», así que no basta con la del primer directo.
      */
     private fun demoPresence(): String {
         val online = JSONArray()
-        store.arr("chat/channels").objects().firstOrNull { it.optString("kind") == "DIRECT" }
-            ?.optJSONObject("peer")?.optString("id")?.takeIf { it.isNotBlank() }?.let { online.put(it) }
+        store.arr("chat/channels").objects().filter { it.optString("kind") == "DIRECT" }
+            .mapNotNull { it.optJSONObject("peer")?.optString("id")?.takeIf { id -> id.isNotBlank() } }
+            .distinct()
+            .forEach { online.put(it) }
         return JSONObject().put("online", online).toString()
     }
 

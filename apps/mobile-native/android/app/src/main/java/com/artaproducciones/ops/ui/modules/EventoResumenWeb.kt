@@ -49,6 +49,7 @@ import com.artaproducciones.ops.ui.common.dateLong
 import com.artaproducciones.ops.ui.common.daysUntil
 import com.artaproducciones.ops.ui.theme.ArtaActionButton
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.ArtaProgressBar
 import com.artaproducciones.ops.ui.theme.EventPosters
 import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
@@ -132,12 +133,7 @@ internal fun eventNextSteps(
     if (days != null && days < 0) return null
     val todo = ev.checklists.filter { it.bucket(false) == ChecklistBucket.TODO }
     val review = ev.checklists.filter { it.bucket(false) == ChecklistBucket.REVIEW }
-    val whenText = when (days) {
-        null -> null
-        0L -> "El evento es hoy"
-        1L -> "El evento es mañana"
-        else -> "Faltan $days días para el evento"
-    }
+    // R7 (defecto 1): la cabecera ya dice «En 4 días»; el párrafo no lo repite.
     var headline: String
     var detail: String? = null
     var label: String? = null
@@ -152,25 +148,23 @@ internal fun eventNextSteps(
             val worst = todo.minBy { it.progressPct ?: 0.0 }
             val pct = (worst.progressPct ?: 0.0).toInt()
             headline = if (todo.size == 1) "Falta un formato: ${shortTitleWeb(worst.title)}" else "Faltan ${todo.size} formatos"
-            val who = worst.owner?.fullName?.takeIf { it.isNotBlank() }?.let { "Lo debe $it" } ?: "Sin responsable"
+            val who = worst.owner?.fullName?.takeIf { it.isNotBlank() }?.let { "Responsable: $it" } ?: "Sin responsable"
             detail = listOfNotNull(
                 "${if (todo.size == 1) "Es" else "El más atrasado:"} ${shortTitleWeb(worst.title)} ($pct %)",
                 who,
                 worst.dueAt?.let { dueLabel(it).replaceFirstChar { c -> c.lowercase() } },
-                whenText,
-            ).joinToString(". ")
+            ).joinToString(" · ")
             label = "Abrir formato"
             action = { openChecklist(worst) }
         }
         review.isNotEmpty() -> {
             headline = "${plural(review.size, "formato espera", "formatos esperan")} autorización"
-            detail = whenText
             label = "Ver cuáles"
             action = { openFormats("revision") }
         }
         else -> {
             headline = "Formatos al día"
-            detail = listOfNotNull(plural(ev.checklists.size, "formato terminado", "formatos terminados"), whenText).joinToString(". ")
+            detail = plural(ev.checklists.size, "formato terminado", "formatos terminados")
         }
     }
     if (!seesFormats) { label = null; action = null }
@@ -200,9 +194,12 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
     val until = if (closed) "" else daysUntilLabel(ev.startsAt).takeIf { !it.startsWith("Hace") && it != "Ayer" }.orEmpty()
     // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
     val dateLine = listOfNotNull(until.takeIf { it.isNotEmpty() }, day).joinToString(" · ") { it.replace(' ', ' ') }
+    // R7 (defecto 7): con póster el héroe mide al menos 200 dp y el recorte baja (sesgo 0.35) para que entren los músicos y no
+    // solo el marco dorado; el velo oscuro cubre el tercio inferior, donde va el texto.
     Box(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = if (poster != null) 200.dp else 0.dp)
             .background(Brush.linearGradient(listOf(ModuleTint.EventosDeep, ModuleTint.Eventos))),
     ) {
         if (poster != null) {
@@ -210,13 +207,22 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
                 model = poster,
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                alignment = Alignment.TopCenter,
+                alignment = androidx.compose.ui.BiasAlignment(0f, 0.35f),
                 modifier = Modifier.matchParentSize(),
             )
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0xCC1B0A22)))))
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.3f to Color.Transparent,
+                        0.58f to Color(0xB3120816),
+                        1f to Color(0xE6120816),
+                    ),
+                ),
+            )
         }
         Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 16.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
@@ -377,6 +383,8 @@ internal fun EventWebTile(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    progress: Float? = null,
+    progressColor: Color = ModuleTint.Eventos,
 ) {
     Column(
         modifier
@@ -387,15 +395,22 @@ internal fun EventWebTile(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(label, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (warn) ArtaTag("Por autorizar", TagTone.Warn)
+        // R7 (defecto 16): la etiqueta se separa 8 dp del título (antes lo tocaba).
+        if (warn) Box(Modifier.padding(top = 4.dp, bottom = 4.dp)) { ArtaTag("Por autorizar", TagTone.Warn) }
         Text(
             value ?: "—",
             color = if (value == null) ArtaColors.Muted else ArtaColors.Text,
             style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
         )
         Text(sub, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR), maxLines = 2)
+        // La barra o el botón se anclan al pie: los dos mosaicos de la fila terminan a la misma altura, sin hueco en uno.
+        if (progress != null) {
+            Spacer(Modifier.weight(1f))
+            ArtaProgressBar(progress, progressColor, Modifier.padding(top = 12.dp))
+        }
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(8.dp))
             ArtaActionButton(actionLabel, onClick = onAction, color = ModuleTint.Ordenes)
         }
     }
@@ -456,15 +471,21 @@ internal fun EventFactsList(facts: List<Pair<String, String>>) {
 /** Botón secundario de contorno (cápsula) para «Abrir aparte» y «Ver los N». */
 @Composable
 internal fun EventQuietButton(label: String, outlined: Boolean, onClick: () -> Unit) {
+    // R7 (defecto 16): el enlace sin contorno va en el morado del módulo y termina en el margen de la tarjeta (el «15 %» de
+    // abajo comparte el borde derecho); el de contorno conserva su cápsula.
     Box(
         Modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .then(if (outlined) Modifier.border(1.dp, ArtaColors.LineStrong, CircleShape) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .padding(start = 14.dp, end = if (outlined) 14.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = ArtaColors.Text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
+        Text(
+            label,
+            color = if (outlined) ArtaColors.Text else ModuleTint.Eventos.asText(),
+            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+        )
     }
 }

@@ -71,9 +71,13 @@ fun nowInArta(): ZonedDateTime = artaNow().atZone(ArtaZone)
 fun dateLong(d: LocalDate): String =
     "${WEEKDAYS_LONG[d.dayOfWeek.value - 1]} ${d.dayOfMonth} de ${MONTHS_LONG[d.monthValue - 1]} de ${d.year}"
 
-fun dateShort(d: LocalDate, today: LocalDate? = null): String =
-    "${WEEKDAYS_SHORT[d.dayOfWeek.value - 1]} ${d.dayOfMonth} ${MONTHS_SHORT[d.monthValue - 1]}" +
-        if (today != null && d.year != today.year) " ${d.year}" else ""
+fun dateShort(d: LocalDate, today: LocalDate? = null): String {
+    val day = WEEKDAYS_SHORT[d.dayOfWeek.value - 1]
+    val month = MONTHS_SHORT[d.monthValue - 1]
+    // R7 (defecto 12): «mar 2 mar» (martes, marzo) se lee con dos «mar» pegados; en ese caso el mes va completo: «mar 2 de marzo».
+    val date = if (day == month) "$day ${d.dayOfMonth} de ${MONTHS_LONG[d.monthValue - 1]}" else "$day ${d.dayOfMonth} $month"
+    return date + if (today != null && d.year != today.year) " ${d.year}" else ""
+}
 
 /** «20:30», siempre en 24 horas (R6, defecto 15). */
 fun timeShort(z: ZonedDateTime): String = "%02d:%02d".format(z.hour, z.minute)
@@ -162,33 +166,62 @@ fun toneFor(name: String): Int {
     return (h % 8).toInt()
 }
 
-/** Colores del sistema de Apple (`$person-tones` de `_app-nativa.scss`), al 62 % hacia negro: iniciales blancas a 4.5:1. */
-private val PERSON_TONES = listOf(0xAF52DE, 0x007AFF, 0xFF2D55, 0xFF9500, 0x34C759, 0x5856D6, 0x30B0C7, 0xA2845E)
-    .map { rgb ->
-        Color(
-            red = ((rgb shr 16) and 0xFF) * 0.62f / 255f,
-            green = ((rgb shr 8) and 0xFF) * 0.62f / 255f,
-            blue = (rgb and 0xFF) * 0.62f / 255f,
-        )
-    }
+/**
+ * Ocho tonos de persona con tonos bien separados (R7, defecto 14: Mateo `#004C9E` y Valeria `#373585` eran dos azules casi
+ * iguales). Todos dan al menos 4.5:1 con las iniciales blancas y sobre el fondo del chat; el verde azulado del Chat queda
+ * reservado a «yo». El índice sigue el de [toneFor] (mismo nombre, mismo tono entre pantallas).
+ */
+private val PERSON_TONES = listOf(
+    0x6D338A, // 0 morado
+    0x0B57D0, // 1 azul
+    0xB3261E, // 2 rojo
+    0x9A5B00, // 3 ámbar
+    0x2E7D32, // 4 verde
+    0xA0185E, // 5 magenta
+    0x00738A, // 6 cian
+    0x66680A, // 7 oliva
+).map { Color(0xFF000000L or it.toLong()) }
 
 fun personColor(name: String): Color = PERSON_TONES[toneFor(name)]
 
+/** Matiz (0–360) de un tono, para medir qué tan distinto es de los que ya usa la conversación. */
+private fun hueOf(c: Color): Float {
+    val r = c.red
+    val g = c.green
+    val b = c.blue
+    val max = maxOf(r, g, b)
+    val d = max - minOf(r, g, b)
+    if (d == 0f) return 0f
+    val h = when (max) {
+        r -> ((g - b) / d) % 6f
+        g -> (b - r) / d + 2f
+        else -> (r - g) / d + 4f
+    }
+    return ((h * 60f) + 360f) % 360f
+}
+
+private fun hueGap(a: Float, b: Float): Float {
+    val d = kotlin.math.abs(a - b)
+    return minOf(d, 360f - d)
+}
+
 /**
- * Un color por persona dentro de una conversación, sin repetir (R6, defecto 10: Lucía y Valeria caían en el mismo verde y en un
- * grupo no se distinguían). Cada quien parte de su tono estable ([toneFor]); si ya lo tiene otra persona de la conversación,
- * toma el siguiente libre. Se asigna en orden de id, así no cambia según qué mensajes estén cargados. Con más de 8 personas
- * los tonos se reciclan. Los 8 tonos dan al menos 4.5:1 sobre blanco.
+ * Un color por persona dentro de una conversación, sin repetir y sin parecerse (R6, defecto 10: Lucía y Valeria caían en el
+ * mismo verde; R7, defecto 14: Mateo y Valeria en dos azules). Cada quien parte de su tono estable ([toneFor]); lo conserva si
+ * está libre y se distingue de los ya repartidos (al menos 35° de matiz); si no, toma el libre más lejano en matiz. Se asigna
+ * en orden de id, así no cambia según qué mensajes estén cargados. Con más de 8 personas los tonos se reciclan.
  */
 fun assignPersonTones(people: List<Pair<String, String>>): Map<String, Color> {
-    val used = mutableSetOf<Int>()
+    val used = mutableListOf<Int>()
     val out = mutableMapOf<String, Color>()
     for ((id, name) in people.distinctBy { it.first }.sortedBy { it.first }) {
-        var tone = toneFor(name)
-        var tries = 0
-        while (tone in used && tries < PERSON_TONES.size) {
-            tone = (tone + 1) % PERSON_TONES.size
-            tries++
+        val own = toneFor(name)
+        fun gap(t: Int) = used.minOfOrNull { hueGap(hueOf(PERSON_TONES[t]), hueOf(PERSON_TONES[it])) } ?: 360f
+        val free = PERSON_TONES.indices.filter { it !in used }
+        val tone = when {
+            free.isEmpty() -> own
+            own in free && gap(own) >= 35f -> own
+            else -> free.maxByOrNull { gap(it) } ?: own
         }
         used += tone
         out[id] = PERSON_TONES[tone]

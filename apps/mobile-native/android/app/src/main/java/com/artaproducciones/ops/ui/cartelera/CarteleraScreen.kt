@@ -222,7 +222,7 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
                         }
                     }
                     // Dos pósters por renglón (antes una rejilla con margen interno que recortaba el muro de abajo).
-                    items(d.upcoming.chunked(2), key = { row -> row.first().id }) { row ->
+                    items(CarteleraRules.distinct(d.upcoming).chunked(2), key = { row -> row.first().id }) { row ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { show -> Box(Modifier.weight(1f)) { ShowTile(show) { selected = show } } }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -232,7 +232,7 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
                         item(key = "t2") { Box(Modifier.padding(horizontal = 16.dp, vertical = 0.dp).padding(top = 10.dp)) { SectionTitle("Ya pasaron por aquí") } }
                         item(key = "muro") {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(d.past, key = { it.id }) { show ->
+                                items(CarteleraRules.distinct(d.past), key = { it.id }) { show ->
                                     Box(
                                         Modifier
                                             .width(150.dp)
@@ -241,7 +241,7 @@ fun CarteleraScreen(onBack: () -> Unit, initialShowId: String? = null) {
                                             .background(INK)
                                             .clickable { selected = show },
                                     ) {
-                                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter)
+                                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
                                     }
                                 }
                             }
@@ -312,7 +312,7 @@ private fun ShowTile(show: PublicShowDto, onOpen: () -> Unit) {
                 .background(INK),
             contentAlignment = Alignment.Center,
         ) {
-            ShowPoster(show, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter)
+            ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
         }
         Text(
             listOfNotNull(CarteleraRules.dayMonth(show), CarteleraRules.timeLabel(show)).joinToString(" · "),
@@ -478,7 +478,7 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
                 ) {
                     // Misma proporción 4:5 y mismo recorte que la lista de la Cartelera.
                     Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(INK)) {
-                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Crop, Alignment.TopCenter)
+                        ShowPoster(show, Modifier.matchParentSize(), ContentScale.Fit, Alignment.Center)
                     }
                     Text(
                         CarteleraRules.dayMonth(show).orEmpty(),

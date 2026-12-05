@@ -56,6 +56,10 @@ object CarteleraRules {
         }
     }
 
+    /** Sin repetidos: el mismo título del mismo año es un solo show (la cartelera pública traía dos pósters iguales seguidos). */
+    fun distinct(shows: List<PublicShowDto>): List<PublicShowDto> =
+        shows.distinctBy { it.title.trim().lowercase() to date(it)?.year }
+
     /** «mié 4 nov», con el año solo si no es este: el formato corto único de la app (R6, defecto 16). */
     fun dayMonth(show: PublicShowDto, today: LocalDate = today()): String? = date(show)?.let { dateShort(it, today) }
 

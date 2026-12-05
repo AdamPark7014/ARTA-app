@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -206,9 +208,10 @@ internal fun NoticeCard(
         Column(
             Modifier
                 .fillMaxWidth()
-                // Sin leer se distingue también sin el color: fondo apenas teñido, título en negrita y «Sin leer» para el lector
-                // de pantalla (R6, defecto 24: el punto solo se diferenciaba por color).
-                .background(if (unread) tint.tinted(0.06f) else t.surface)
+                // R7 (defecto 15): ya no hay un fondo de color distinto por fila (parecían cuatro bandas pegadas). Todas las filas
+                // son blancas; las no leídas llevan una sola tinta neutra, título en seminegrita, el punto en su columna fija y
+                // «Sin leer» para el lector de pantalla (R6, defecto 24: el punto solo se diferenciaba por color).
+                .background(if (unread) t.fill.copy(alpha = 0.35f).compositeOver(t.surface) else t.surface)
                 .semantics {
                     if (unread) {
                         stateDescription = "Sin leer"
@@ -234,16 +237,19 @@ internal fun NoticeCard(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.Top) {
+                            // Los renglones se reparten parejo: «compra» o «Azul» no quedan solos en el último.
                             Text(
                                 n.title,
                                 color = ArtaColors.Text,
-                                style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium),
+                                style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Medium, lineBreak = LineBreak.Heading),
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.weight(1f),
                             )
-                            if (unread) {
-                                Box(Modifier.padding(start = 8.dp, top = 6.dp).size(8.dp).background(tint.asText(), CircleShape))
+                            // El punto de «sin leer» siempre en la misma columna (borde derecho, a la altura del primer renglón); la
+                            // columna se reserva también en los leídos para que el texto no cambie de ancho.
+                            Box(Modifier.padding(start = 8.dp, top = 6.dp).size(8.dp)) {
+                                if (unread) Box(Modifier.fillMaxSize().background(tint.asText(), CircleShape))
                             }
                         }
                         n.body?.takeIf { it.isNotBlank() }?.let {
@@ -281,5 +287,11 @@ internal fun NoticeCard(
 internal fun noticeSeeLink(n: NotificationDto): DeepLink? {
     val doLink = DeepLink.from(null, null, n.linkUrl, type = n.type)
     val seeLink = DeepLink.from(null, null, n.linkUrl, type = null)
-    return seeLink?.takeIf { it != doLink }
+    seeLink?.takeIf { it != doLink }?.let { return it }
+    // R7 (defecto 15): «Pagar» y «Autorizar» también llevan «Ver», como en Inicio: la orden completa en su página.
+    val po = Regex("[?&]po=([^&#]+)").find(n.linkUrl.orEmpty())?.groupValues?.get(1)
+    if (po != null && n.type.lowercase(Locale.ROOT).startsWith("po.") && noticeVerb(n) != null) {
+        return DeepLink.Web("/purchase-orders/$po", "Orden de compra").takeIf { it != doLink }
+    }
+    return null
 }

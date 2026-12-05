@@ -73,6 +73,46 @@ class FormatRulesTest {
     }
 
     @Test
+    fun thePeopleOfAConversationDifferInHueNotOnlyInName() {
+        // R7, defecto 14: Mateo y Valeria caían en dos azules casi iguales. Entre cualquier par del elenco hay al menos 35° de matiz.
+        val people = listOf(
+            "c56ea4d06e6e4b57237532cd4" to "Lucía Méndez Arriaga",
+            "ce08d1dd4a18c703877519be3" to "Valeria Ortega Luna",
+            "m1" to "Mateo Ríos Calderón",
+            "u1" to "Adam Pozo",
+            "d1" to "Daniela Cruz",
+        )
+        val tones = assignPersonTones(people).values.toList()
+        for (i in tones.indices) for (j in i + 1 until tones.size) {
+            val d = kotlin.math.abs(hue(tones[i]) - hue(tones[j]))
+            assertTrue("matices ${hue(tones[i])} y ${hue(tones[j])}", minOf(d, 360f - d) >= 35f)
+        }
+    }
+
+    private fun hue(c: androidx.compose.ui.graphics.Color): Float {
+        val max = maxOf(c.red, c.green, c.blue)
+        val d = max - minOf(c.red, c.green, c.blue)
+        if (d == 0f) return 0f
+        val h = when (max) {
+            c.red -> ((c.green - c.blue) / d) % 6f
+            c.green -> (c.blue - c.red) / d + 2f
+            else -> (c.red - c.green) / d + 4f
+        }
+        return (h * 60f + 360f) % 360f
+    }
+
+    @Test
+    fun marchSpellsItsMonthWhenTheWeekdayIsAlsoMar() {
+        // R7, defecto 12: «mar 2 mar» (martes 2 de marzo) se leía con dos «mar» pegados.
+        val tuesday = LocalDate.of(2027, 3, 2)
+        assertEquals("mar 2 de marzo", dateShort(tuesday))
+        assertEquals("mar 2 de marzo 2027", dateShort(tuesday, LocalDate.of(2026, 12, 5)))
+        // Los demás días de marzo y los martes de otros meses siguen en el formato corto de siempre.
+        assertEquals("mié 3 mar", dateShort(LocalDate.of(2027, 3, 3)))
+        assertEquals("mar 1 dic", dateShort(LocalDate.of(2026, 12, 1)))
+    }
+
+    @Test
     fun aRepeatedNameStillGetsItsOwnTone() {
         val tones = assignPersonTones(listOf("a" to "Ana Ruiz", "b" to "Ana Ruiz"))
         assertNotEquals(tones["a"], tones["b"])

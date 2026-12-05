@@ -157,7 +157,8 @@ fun Color.asText(): Color = asTextOn(LocalArtaTokens.current.surface)
 @Composable
 fun ModuleAccentScope(color: Color, content: @Composable () -> Unit) {
     val t = LocalArtaTokens.current
-    val text = color.asText()
+    // El verde azulado del Chat como texto es uno solo en claro ([ChatTealText], R7 defecto 6); en oscuro se aclara.
+    val text = if (color == ChatTeal && !t.isDark) ChatTealText else color.asText()
     androidx.compose.runtime.CompositionLocalProvider(
         LocalArtaTokens provides t.copy(
             accent = text,
@@ -457,13 +458,13 @@ fun ArtaActionButton(label: String, onClick: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** Barra de avance de la maqueta: pista de 6 dp y relleno del color del módulo. Sin avance no se dibuja el relleno. */
+/** Barra de avance de la maqueta: pista de 6 dp (o [height]) y relleno del color del módulo. Sin avance no se dibuja el relleno. */
 @Composable
-fun ArtaProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+fun ArtaProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 6.dp) {
     val t = LocalArtaTokens.current
     val track = if (t.isDark) t.fill else Color(0xFFE3E1DC)
-    Box(modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(track)) {
-        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction.coerceIn(0.04f, 1f)).height(6.dp).clip(RoundedCornerShape(6.dp)).background(color))
+    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height)).background(track)) {
+        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction.coerceIn(0.04f, 1f)).height(height).clip(RoundedCornerShape(height)).background(color))
     }
 }
 

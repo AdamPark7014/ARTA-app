@@ -40,6 +40,7 @@ import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.OverviewDto
 import com.artaproducciones.ops.data.api.OverviewEventDto
 import com.artaproducciones.ops.data.api.TaskDto
+import com.artaproducciones.ops.ui.theme.ArtaBlue
 import com.artaproducciones.ops.ui.theme.ArtaActionButton
 import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.ArtaTile
@@ -211,7 +212,7 @@ internal fun extraTurnsOf(o: OverviewDto?, p: ModulesPerms, hasMyOverdue: Boolea
 }
 
 /** Azul de los enlaces («Ver todo (N)»): 6.4:1 sobre blanco (el azul de Inicio daba 4.51:1; R6, defecto 24). */
-private val LinkBlue = Color(0xFF0B57D0)
+private val LinkBlue = ArtaBlue
 
 /** Filas visibles antes de «Ver todo (N)»: la tarjeta es compacta para que el evento que sigue quede a la vista. */
 private const val TURNS_SHOWN = 3

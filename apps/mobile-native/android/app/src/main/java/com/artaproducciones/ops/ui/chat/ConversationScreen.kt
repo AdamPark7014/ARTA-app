@@ -80,6 +80,8 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -170,6 +172,7 @@ import com.artaproducciones.ops.ui.common.messageTime
 import com.artaproducciones.ops.ui.common.parseInstant
 import com.artaproducciones.ops.ui.common.plainText
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.asText
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.solid
@@ -687,8 +690,9 @@ fun ConversationScreen(
                         state = listState,
                         reverseLayout = true,
                         modifier = Modifier.fillMaxSize(),
-                        // Arriba un poco más de aire: la píldora del día no debe tocar la barra (R6, defecto 25).
-                        contentPadding = PaddingValues(start = Space.S, end = Space.S, top = 16.dp, bottom = Space.S),
+                        // R7 (defecto 13): 16 dp a cada lado (antes 8: las burbujas propias llegaban a 8 dp del borde y las ajenas
+                        // empezaban a 16) y 8 dp arriba, para que la píldora del día no se esconda bajo la barra.
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = Space.S),
                     ) {
                         if (state.loadingNewer) {
                             item(key = "newer") { LoadingRow() }
@@ -1264,26 +1268,32 @@ private fun MessageBubble(
                     }
                     if (m.reactions.isNotEmpty() && !m.deleted) {
                         // R6 (defecto 4): las reacciones van 8 dp debajo de la burbuja, nunca encima de la tarjeta.
+                        // R7 (defecto 17): cada chip mide 28 dp a la vista y 48 dp de área de toque (`minimumInteractiveComponentSize`);
+                        // el aire de arriba baja a 0 porque el área ya lo aporta.
                         FlowRow(
-                            Modifier.widthIn(max = maxWidth).padding(top = 8.dp, start = Space.S, end = Space.S),
-                            horizontalArrangement = Arrangement.spacedBy(Space.XS),
-                            verticalArrangement = Arrangement.spacedBy(Space.XS),
+                            Modifier.widthIn(max = maxWidth).padding(top = 0.dp, start = Space.XS, end = Space.XS),
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
                         ) {
                             m.reactions.forEach { r ->
                                 ReactionChip(r, reacted = myId in r.userIds, onClick = { onReact(r.emoji) }, onLongClick = onWhoReacted)
                             }
-                            Surface(
-                                color = ArtaColors.Surface2,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, ArtaColors.Line),
-                                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onMoreReactions),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.AddReaction,
-                                    "Agregar reacción",
-                                    tint = ArtaColors.Muted,
-                                    modifier = Modifier.padding(horizontal = Space.S, vertical = 3.dp).size(16.dp),
-                                )
+                            Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+                                Surface(
+                                    color = ArtaColors.Surface2,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, ArtaColors.Line),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable(role = Role.Button, onClickLabel = "Agregar reacción", onClick = onMoreReactions),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.AddReaction,
+                                        null,
+                                        tint = ArtaColors.Muted,
+                                        modifier = Modifier.padding(horizontal = Space.S, vertical = 6.dp).size(16.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1343,7 +1353,7 @@ private fun BubbleContent(
     Column(Modifier.padding(horizontal = Space.M, vertical = Space.S)) {
         if (showAuthor && !mine) {
             // Cada persona con su color (el mismo de su foto), como en la maqueta.
-            Text(m.author.fullName, color = authorTone ?: personColor(m.author.fullName), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp))
+            Text(m.author.fullName, color = (authorTone ?: personColor(m.author.fullName)).asText(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp))
         }
         if (m.pinnedAt != null || m.saved) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.XS)) {
@@ -1403,7 +1413,8 @@ private fun MetaRow(m: ChatMessage, ticks: Ticks) {
             Ticks.Pending -> Icon(Icons.Outlined.Schedule, "Enviando", tint = ArtaColors.Muted, modifier = Modifier.size(14.dp))
             Ticks.Sent -> Icon(Icons.Outlined.Done, "Enviado", tint = ArtaColors.Muted, modifier = Modifier.size(15.dp))
             Ticks.ReadSome -> Icon(Icons.Outlined.DoneAll, "Visto por algunos", tint = ArtaColors.Muted, modifier = Modifier.size(15.dp))
-            Ticks.ReadAll -> Icon(Icons.Outlined.DoneAll, "Visto", tint = Color(0xFF1A73E8), modifier = Modifier.size(15.dp))
+            // R7 (defecto 6): las palomitas de «visto» van en el verde azulado del Chat, no en un azul ajeno al módulo.
+            Ticks.ReadAll -> Icon(Icons.Outlined.DoneAll, "Visto", tint = LocalArtaTokens.current.accent, modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -1484,18 +1495,22 @@ private fun LinkPreviewCard(url: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReactionChip(r: ChatReaction, reacted: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Surface(
-        color = if (reacted) ArtaColors.GoldSoft else ArtaColors.Surface2,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (reacted) ArtaColors.Gold else ArtaColors.Line),
-        modifier = Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongClick),
-    ) {
-        Text(
-            "${r.emoji} ${r.count}",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (reacted) ArtaColors.Gold else ArtaColors.Text,
-            modifier = Modifier.padding(horizontal = Space.S, vertical = 3.dp),
-        )
+    Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
+        Surface(
+            color = if (reacted) ArtaColors.GoldSoft else ArtaColors.Surface2,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, if (reacted) ArtaColors.Gold else ArtaColors.Line),
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick),
+        ) {
+            Text(
+                "${r.emoji} ${r.count}",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (reacted) ArtaColors.Gold else ArtaColors.Text,
+                modifier = Modifier.padding(horizontal = Space.S, vertical = 6.dp),
+            )
+        }
     }
 }
 

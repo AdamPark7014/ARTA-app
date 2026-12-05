@@ -44,6 +44,14 @@ class DueDateTest {
     }
 
     @Test
+    fun nextSevenDaysStopsAtDaySix() {
+        // R7, defecto 18: «Próximos 7 días» son los días 1 a 6 desde hoy; el séptimo ya es «Más adelante».
+        val ahora = noon.toInstant()
+        assertEquals(DueBucket.WEEK, TaskDto(id = "t", dueAt = "2026-11-13").bucket(today, puebla, ahora))
+        assertEquals(DueBucket.LATER, TaskDto(id = "t", dueAt = "2026-11-14").bucket(today, puebla, ahora))
+    }
+
+    @Test
     fun bucketsFollowTheLocalDay() {
         val task = TaskDto(id = "t", dueAt = "2026-11-08T01:00:00.000Z")
         val ahora = noon.toInstant()

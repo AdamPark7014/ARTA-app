@@ -89,6 +89,7 @@ import com.artaproducciones.ops.ui.modules.dueDate
 import com.artaproducciones.ops.ui.modules.money
 import com.artaproducciones.ops.ui.modules.SkeletonBlock
 import com.artaproducciones.ops.ui.modules.toast
+import com.artaproducciones.ops.ui.theme.ArtaBlue
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.FlatCard
@@ -195,10 +196,9 @@ fun ProfileScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(coverHeight)
-                            .background(Brush.linearGradient(listOf(lerp(tone, Color.Black, 0.40f), lerp(tone, Color.Black, 0.72f))))
-                            .drawBehind {
-                                drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.85f, size.height * 0.2f), radius = size.width * 0.45f))
-                            },
+                            // R7 (defecto 10): degradado limpio del color de la persona (100 % a 78 %, texto blanco ≥ 4.5:1) y sin el
+                            // brillo radial que se leía como una mancha.
+                            .background(Brush.linearGradient(listOf(tone, lerp(tone, Color.Black, 0.22f)))),
                     )
                     BackBar(onBack, tint = Color.White, modifier = Modifier.statusBarsPadding())
                     // Foto grande: iniciales sobre el color de la persona, con aro del color del fondo.
@@ -297,7 +297,7 @@ fun ProfileScreen(
                                     color = ArtaColors.Text,
                                     modifier = Modifier.weight(1f).semantics { heading() },
                                 )
-                                if (self && ordered.isNotEmpty()) {
+                                if (ordered.isNotEmpty()) {
                                     Text(
                                         "Ver todas",
                                         color = ModuleTint.Inicio.asText(),
@@ -398,7 +398,7 @@ private fun ProfileSkeleton() {
     }
 }
 
-private val LINK_BLUE = Color(0xFF006AD6)
+private val LINK_BLUE = ArtaBlue
 
 @Composable
 private fun Chip(text: String, color: Color = ArtaColors.Muted) {

@@ -36,7 +36,7 @@ class ArtaTokensTest {
     fun artaIsAppleLightWithBlueAccent() {
         val t = ArtaTokens.ARTA
         assertEquals(Color(0xFFF5F5F7), t.bg)
-        assertEquals(Color(0xFF006AD6), t.accent)
+        assertEquals(ArtaBlue, t.accent)
         assertEquals(Color.White, t.onAccent)
         assertNull(t.controlRadius)
         assertEquals(14f, t.cardRadius.value)

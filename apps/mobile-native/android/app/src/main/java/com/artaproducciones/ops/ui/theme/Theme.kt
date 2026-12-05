@@ -123,11 +123,12 @@ data class ArtaTokens(
             tertiary = Color(0xFF6E6E73),
             line = Color(0x14000000),
             lineStrong = Color(0x6B000000), // 3:1 en bordes de controles (WCAG 1.4.11; revisión 05-12-2026)
-            // #0071E3 daba 4.3:1 sobre #f5f5f7: un punto más oscuro (mismo azul) para pasar AA, 4.8:1.
-            accent = Color(0xFF006AD6),
-            accentBrush = SolidColor(Color(0xFF006AD6)),
+            // R7 (defecto 19): un solo azul para acento, enlaces y botón de entrada ([ArtaBlue], 6.4:1 sobre blanco y 5.8:1 sobre
+            // #f5f5f7); antes convivían #006AD6, #0B57D0 y #1A73E8.
+            accent = ArtaBlue,
+            accentBrush = SolidColor(ArtaBlue),
             onAccent = Color(0xFFFFFFFF),
-            accentSoft = Color(0x1A006AD6),
+            accentSoft = ArtaBlue.copy(alpha = 0.10f),
             danger = Color(0xFFD70015),
             // R6 (defecto 24): «En línea» a 5.4:1 sobre blanco (con #248A3D eran 4.40:1).
             ok = Color(0xFF1E7A34),
@@ -183,6 +184,16 @@ data class ArtaTokens(
 }
 
 /** Tokens de la entidad activa (los provee [ArtaTheme]). */
+/**
+ * Tokens únicos de color de la app (R7, defecto 19): un azul y dos verdes azulados, cada uno con su papel.
+ * [ArtaBlue] es el azul del acento de ARTA, de los enlaces y del módulo Inicio/Sitio; [ChatTeal] el relleno del módulo Chat
+ * (FAB, globos, íconos, 4.7:1 con blanco) y [ChatTealText] el mismo verde azulado como texto (horas, «Mensajes nuevos»,
+ * palomitas: 6.1:1 sobre #F5F5F7 y 5.5:1 sobre el fondo del chat #EFEAE2).
+ */
+val ArtaBlue = Color(0xFF0B57D0)
+val ChatTeal = Color(0xFF008274)
+val ChatTealText = Color(0xFF00695C)
+
 val LocalArtaTokens = staticCompositionLocalOf { ArtaTokens.ARTA }
 
 /** Entidad activa para las pantallas (la provee [ArtaTheme]). */
@@ -231,7 +242,7 @@ private fun schemeFor(t: ArtaTokens): ColorScheme = if (t.isDark) {
         onPrimary = t.onAccent,
         primaryContainer = t.fill,
         onPrimaryContainer = t.text,
-        inversePrimary = Color(0xFF006AD6),
+        inversePrimary = ArtaBlue,
         secondary = t.accent,
         onSecondary = t.onAccent,
         secondaryContainer = t.fill,

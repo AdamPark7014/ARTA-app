@@ -55,26 +55,6 @@ fun toggleEntity(): BizEntity? = ActiveEntity.current.other.takeIf { switchEntit
 fun entitySwitchedMessage(entity: BizEntity): String = "Ahora en ${entity.short}"
 
 /**
- * Chip de entidad del encabezado de Inicio: «● Arta» (píldora tinta) o «● Auditorio» (plata,
- * recto). Para un híbrido es un botón que cambia de entidad; para los demás solo dice dónde está.
- */
-@Composable
-fun EntityChip(modifier: Modifier = Modifier) {
-    // R6 (defecto 21): la maqueta solo trae lupa y campana. El cambio de entidad solo se ofrece a quien tiene más de una (a los
-    // demás la marca de la barra ya dice dónde están), como `AssistChip` con ícono de entidad (no un punto azul arbitrario).
-    if (!ActiveEntity.isHybrid) return
-    val entity = LocalActiveEntity.current
-    val haptics = rememberHaptics()
-    androidx.compose.material3.AssistChip(
-        onClick = { if (toggleEntity() != null) haptics.confirm() },
-        label = { Text(entity.short, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(Icons.Outlined.Business, contentDescription = null, modifier = Modifier.size(18.dp)) },
-        trailingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp)) },
-        modifier = modifier.semantics { onClick(label = "Cambiar a ${entity.other.short}", action = null) },
-    )
-}
-
-/**
  * Selector «Arta | Auditorio» de Todo (solo híbridos). Revisión 05-12-2026 (maqueta de Android): chips con palomita en vez
  * del segmentado estilo iOS.
  */
@@ -90,6 +70,3 @@ fun EntitySelector(modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
-
-/** Azul del sistema del panel web (#006AD6, el azul con contraste AA), el mismo punto de la píldora en iOS. */
-private val SystemBlueChip = Color(0xFF006AD6)

@@ -16,6 +16,7 @@ import com.artaproducciones.ops.ui.more.WebModule
 import com.artaproducciones.ops.ui.more.inicioLauncherFor
 import com.artaproducciones.ops.ui.more.isInTabBar
 import com.artaproducciones.ops.ui.more.moduleColor
+import com.artaproducciones.ops.ui.notifications.noticeSeeLink
 import com.artaproducciones.ops.ui.notifications.noticeTint
 import com.artaproducciones.ops.ui.notifications.noticeVerb
 import com.artaproducciones.ops.ui.theme.TagTone
@@ -24,6 +25,7 @@ import com.artaproducciones.ops.ui.theme.solid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,7 +88,7 @@ class RedisenoRulesTest {
         // «vie 4 dic 18:00»: día abreviado + fecha + hora, igual que «sáb 5 dic»; ya no «Vence mañana».
         val (text, tone) = line.tags.first()
         assertEquals(TagTone.Neutral, tone)
-        assertTrue(text, Regex("[a-zé]{3} [0-9]{1,2} [a-z]{3} [0-9]{2}:[0-9]{2}").matches(text))
+        assertTrue(text, Regex("[a-zé]{3} [0-9]{1,2} [a-z]{3} · [0-9]{2}:[0-9]{2}").matches(text))
         assertFalse(text.contains("mañana"))
     }
 
@@ -211,6 +213,17 @@ class RedisenoRulesTest {
         // Lo ya leído o sin liga no lleva botón principal.
         assertNull(noticeVerb(notice("po.requested", "/purchase-orders?po=1").copy(readAt = "2026-12-04T11:00:00.000Z")))
         assertNull(noticeVerb(notice("chat.message", null)))
+    }
+
+    @Test
+    fun payAndAuthorizeNoticesAlsoOfferSee() {
+        // R7, defecto 15: «Pagar» y «Autorizar» llevan «Ver» como en Inicio: la orden completa en su página.
+        val pagar = noticeSeeLink(notice("po.to_pay", "/purchase-orders?po=7"))
+        assertEquals(com.artaproducciones.ops.ui.DeepLink.Web("/purchase-orders/7", "Orden de compra"), pagar)
+        assertNotNull(noticeSeeLink(notice("po.requested", "/purchase-orders?po=7")))
+        // Un aviso sin verbo (ya leído) o de otro módulo no inventa un «Ver».
+        assertNull(noticeSeeLink(notice("po.to_pay", "/purchase-orders?po=7").copy(readAt = "2026-12-04T11:00:00.000Z")))
+        assertNull(noticeSeeLink(notice("chat.message", null)))
     }
 
     @Test

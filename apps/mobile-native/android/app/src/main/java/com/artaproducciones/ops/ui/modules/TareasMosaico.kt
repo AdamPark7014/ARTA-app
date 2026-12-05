@@ -86,7 +86,8 @@ internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean, now: Ins
     val due = dueDate(t.dueAt)
     val diff = due?.let { daysUntil(it, today) }
     val time = taskDueTime(t.dueAt)
-    val dateText = due?.let { taskDayLabel(it, today) + (time?.let { h -> " $h" } ?: "") }
+    // R7 (defecto 18): el mismo separador «·» entre día y hora que Eventos y el perfil («lun 7 dic · 10:00»).
+    val dateText = due?.let { taskDayLabel(it, today) + (time?.let { h -> " · $h" } ?: "") }
     val late: Pair<String, TagTone>? = when {
         due == null || diff == null -> null
         diff < -1 -> "Venció hace ${-diff} días" to TagTone.Late
@@ -144,16 +145,17 @@ internal fun TaskCheckRow(
     modifier: Modifier = Modifier,
 ) {
     val line = taskLine(t, today, canReview)
+    // R7 (defecto 17): el círculo de estado vive en una caja de 48 × 48 dp (el círculo sigue de 24): antes el control principal
+    // de Tareas medía 24 dp. La caja ocupa los 12 dp de aire que el renglón tenía a cada lado, así que nada se mueve.
     Row(
         modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TaskCircle(t, Modifier.padding(top = 1.dp))
-        Column(Modifier.weight(1f)) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TaskCircle(t) }
+        Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
                 t.title,
                 color = ArtaColors.Text,
@@ -189,7 +191,7 @@ internal fun TaskCheckRow(
             }
         }
         if (showAssignee) {
-            t.assigneePeople().firstOrNull()?.let { Avatar(it.fullName, size = 28.dp, modifier = Modifier.padding(top = 1.dp)) }
+            t.assigneePeople().firstOrNull()?.let { Avatar(it.fullName, size = 28.dp, modifier = Modifier.padding(start = 12.dp, top = 12.dp)) }
         }
     }
 }

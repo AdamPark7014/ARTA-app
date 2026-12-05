@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import com.artaproducciones.ops.ui.theme.ChatTeal
+import com.artaproducciones.ops.ui.theme.ArtaBlue
 import com.artaproducciones.ops.ui.theme.fadingEdges
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
@@ -384,14 +386,15 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     val listState = rememberLazyListState()
     // Lo que espera mi autorización (lo último cargado por Inicio o Aprobaciones): el globo rojo de Órdenes.
     // Ronda 5: el mismo número que en Inicio. Si Inicio aún no cargó lo que espera mi autorización, se pide aquí.
+    // R7 (defecto 11): el globo de Órdenes cuenta lo mismo que Inicio: por autorizar más por pagar (antes solo las primeras).
     var poBadge by remember {
-        mutableIntStateOf(ModulesStore.approvals?.let { a -> ModulesStore.perms?.let { p -> a.toAuthorize(p).size } } ?: 0)
+        mutableIntStateOf(ModulesStore.approvals?.let { a -> ModulesStore.perms?.let { p -> a.toAuthorize(p).size + a.toPay(p).size } } ?: 0)
     }
     LaunchedEffect(user.id, entity) {
         val p = ModulesStore.perms ?: runCatching { ModulesPerms(ModulesSession.me(expectedId = user.id)) }.getOrNull()?.also { ModulesStore.perms = it }
-        if (p != null && p.canAuthorizePo) {
+        if (p != null && (p.canAuthorizePo || p.canMarkPaid)) {
             val a = ModulesStore.approvals ?: runCatching { loadApprovals(p) }.getOrNull()?.also { ModulesStore.approvals = it }
-            poBadge = a?.toAuthorize(p)?.size ?: 0
+            poBadge = a?.let { it.toAuthorize(p).size + it.toPay(p).size } ?: 0
         }
     }
     // R6 (defecto 6): siempre en tres grupos con su encabezado (Dinero, Eventos, Equipo y sitio), con todo a la vista y cuatro
@@ -406,10 +409,10 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     LazyColumn(Modifier.weight(1f).fadingEdges(listState, start = 20.dp, end = 28.dp), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         item(key = "profile") { ProfileHeader(user, onClick = { nav.openProfile(user.id) }) }
 
-        // Solo híbridos: un segmentado neutro con palomita (R6: nada de azul primario en una pantalla neutra).
+        // Solo híbridos: un segmentado neutro con palomita (R6: nada de azul primario en una pantalla neutra). R7 (defectos 9 y 11):
+        // aquí vive el cambio de productora (salió del Inicio) y sin el rótulo «Entidad», que es jerga: los nombres se explican solos.
         if (ActiveEntity.isHybrid) {
-            item(key = "h-entity") { SectionLabel("Entidad") }
-            item(key = "entity") { EntitySelector(Modifier.padding(horizontal = 16.dp)) }
+            item(key = "entity") { EntitySelector(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         }
 
         // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción… hay que buscar las
@@ -839,7 +842,7 @@ internal fun moduleColor(path: String): Color {
     if (path.contains("scope=past")) return Color(0xFF6D4C41)
     if (path.startsWith("/studio/practicantes")) return Color(0xFF00796B)
     return when (path.removePrefix("/").substringBefore('/').substringBefore('?')) {
-        "dashboard" -> Color(0xFF1A73E8)
+        "dashboard" -> ArtaBlue
         "finanzas" -> Color(0xFF1E8E3E)
         "finance" -> Color(0xFF1E8E3E)
         "advances" -> Color(0xFF2E7D32)
@@ -848,7 +851,7 @@ internal fun moduleColor(path: String): Color {
         "digests" -> Color(0xFF5D4037)
         "risk" -> Color(0xFFBF360C)
         "calendar" -> Color(0xFFD93025)
-        "chat" -> Color(0xFF00897B)
+        "chat" -> ChatTeal
         "ubicacion" -> Color(0xFF00838F)
         "vendor" -> Color(0xFF00838F)
         "events" -> Color(0xFF8E24AA)
@@ -863,7 +866,7 @@ internal fun moduleColor(path: String): Color {
         "hospitality" -> Color(0xFF4527A0)
         "studio" -> Color(0xFF00838F)
         "transport" -> Color(0xFF006064)
-        "site" -> Color(0xFF0B57D0)
+        "site" -> ArtaBlue
         "users" -> Color(0xFF5C4DB1)
         "folders" -> Color(0xFF0277BD)
         "security" -> Color(0xFF3949AB)

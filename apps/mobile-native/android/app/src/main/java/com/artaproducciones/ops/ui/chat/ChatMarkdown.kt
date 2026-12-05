@@ -71,9 +71,10 @@ private val ORDERED = Regex("""^(\d{1,3})[.)]\s+(.*)$""")
 private val BULLET = Regex("""^[-•*]\s+(.*)$""")
 private val QUOTE = Regex("""^>\s?(.*)$""")
 
-// Menciones y enlaces heredan el color del texto que los rodea (monocromo): se leen igual en mi
-// burbuja (tinta o grafito) y en la ajena. El gris al 15 % marca la mención en los dos modos.
-private val MentionStyle = SpanStyle(background = Color(0x26888888), fontWeight = FontWeight.Bold)
+// R7 (defecto 13): la mención es texto en el acento del módulo (verde azulado del Chat, #00695C) en seminegrita, sin el
+// rectángulo gris de esquinas cuadradas que desentonaba con las burbujas redondas. Sin acento (resúmenes), solo seminegrita.
+private fun mentionStyle(accent: Color) =
+    if (accent == Color.Unspecified) SpanStyle(fontWeight = FontWeight.SemiBold) else SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)
 private val LinkStyles = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline, fontWeight = FontWeight.SemiBold))
 
 fun parseBlocks(body: String): List<MdBlock> {
@@ -172,7 +173,8 @@ private const val THIN_SPACE = " "
 private val ChipOpen = SpanStyle(fontWeight = FontWeight.SemiBold, fontSize = 0.92.em)
 
 /** Formato en línea → AnnotatedString. Dentro de código no se aplica nada más. */
-fun inlineMarkdown(text: String, chips: RefChips? = null): AnnotatedString = buildAnnotatedString { appendInline(text, chips) }
+fun inlineMarkdown(text: String, chips: RefChips? = null, mention: Color = Color.Unspecified): AnnotatedString =
+    buildAnnotatedString { appendInline(text, chips, mention) }
 
 private fun chipIconId(kind: String, on: Boolean) = "ref:$kind:" + if (on) "on" else "off"
 
@@ -200,7 +202,7 @@ private fun AnnotatedString.Builder.appendChip(ref: ChatRefDto, chips: RefChips)
     pop()
 }
 
-private fun AnnotatedString.Builder.appendInline(text: String, chips: RefChips?) {
+private fun AnnotatedString.Builder.appendInline(text: String, chips: RefChips?, mention: Color) {
     var pos = 0
     while (pos < text.length) {
         var bestTok: Tok? = null
@@ -231,16 +233,16 @@ private fun AnnotatedString.Builder.appendInline(text: String, chips: RefChips?)
             Tok.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x26888888))) {
                 append("\u2009" + best.groupValues[1] + "\u2009")
             }
-            Tok.Mention -> withStyle(MentionStyle) { append("\u2009@" + best.groupValues[1] + "\u2009") }
+            Tok.Mention -> withStyle(mentionStyle(mention)) { append("@" + best.groupValues[1]) }
             Tok.Url -> {
                 val url = trimUrl(best.value)
                 end = best.range.first + url.length
                 withLink(LinkAnnotation.Url(url, LinkStyles)) { append(url) }
             }
-            Tok.Channel -> withStyle(MentionStyle) { append(best.value) }
-            Tok.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(best.groupValues[1], chips) }
-            Tok.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(best.groupValues[1], chips) }
-            Tok.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInline(best.groupValues[1], chips) }
+            Tok.Channel -> withStyle(mentionStyle(mention)) { append(best.value) }
+            Tok.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { appendInline(best.groupValues[1], chips, mention) }
+            Tok.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(best.groupValues[1], chips, mention) }
+            Tok.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInline(best.groupValues[1], chips, mention) }
         }
         pos = end
     }
@@ -263,16 +265,17 @@ fun MarkdownText(
     val blocks = remember(body) { parseBlocks(body) }
     val single = blocks.singleOrNull() as? MdBlock.Paragraph
     val muted = LocalArtaTokens.current.secondary
+    val accent = LocalArtaTokens.current.accent
     val open by rememberUpdatedState(onRef)
     val chips = remember(refs, muted) { if (refs.isEmpty()) null else RefChips(refs, muted) { open(it) } }
     if (single != null) {
-        val text = remember(single.text, chips) { inlineMarkdown(single.text, chips) }
+        val text = remember(single.text, chips, accent) { inlineMarkdown(single.text, chips, accent) }
         if (meta == null) RichText(text, chips, style, color, modifier)
         else TextWithTrailingMeta(text, chips, style, color, modifier, meta)
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        blocks.forEach { MdBlockView(it, chips, style, color) }
+        blocks.forEach { MdBlockView(it, chips, style, color, accent) }
         if (meta != null) Box(Modifier.align(Alignment.End)) { meta() }
     }
 }
@@ -345,9 +348,9 @@ private fun DrawScope.drawChip(l: TextLayoutResult, start: Int, end: Int, fill: 
 }
 
 @Composable
-private fun MdBlockView(b: MdBlock, chips: RefChips?, style: TextStyle, color: Color) {
+private fun MdBlockView(b: MdBlock, chips: RefChips?, style: TextStyle, color: Color, accent: Color) {
     when (b) {
-        is MdBlock.Paragraph -> RichText(remember(b.text, chips) { inlineMarkdown(b.text, chips) }, chips, style, color)
+        is MdBlock.Paragraph -> RichText(remember(b.text, chips, accent) { inlineMarkdown(b.text, chips, accent) }, chips, style, color)
         is MdBlock.Code -> Text(
             b.text,
             style = style.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 18.sp),
@@ -360,7 +363,7 @@ private fun MdBlockView(b: MdBlock, chips: RefChips?, style: TextStyle, color: C
                 .padding(horizontal = 8.dp, vertical = 6.dp),
         )
         is MdBlock.Quote -> RichText(
-            remember(b.text, chips) { inlineMarkdown(b.text, chips) },
+            remember(b.text, chips, accent) { inlineMarkdown(b.text, chips, accent) },
             chips,
             style = style,
             color = color.copy(alpha = 0.85f),
@@ -370,7 +373,7 @@ private fun MdBlockView(b: MdBlock, chips: RefChips?, style: TextStyle, color: C
         )
         is MdBlock.Item -> Row {
             Text(b.marker, style = style, color = color.copy(alpha = 0.7f), modifier = Modifier.widthIn(min = 18.dp))
-            RichText(remember(b.text, chips) { inlineMarkdown(b.text, chips) }, chips, style, color, Modifier.padding(start = 4.dp))
+            RichText(remember(b.text, chips, accent) { inlineMarkdown(b.text, chips, accent) }, chips, style, color, Modifier.padding(start = 4.dp))
         }
     }
 }

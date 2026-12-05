@@ -66,6 +66,16 @@ class CarteleraRulesTest {
     }
 
     @Test
+    fun `un show repetido con otro id es uno solo`() {
+        // R7: la cartelera pública traía dos pósters de Daniel Boaventura seguidos (mismo título y año).
+        val a = show().copy(id = "1", title = "Daniel Boaventura")
+        val b = show().copy(id = "2", title = " daniel boaventura ")
+        val otroAnio = show(date = "2027-02-04T12:00:00.000Z").copy(id = "3", title = "Daniel Boaventura")
+        val lista = CarteleraRules.distinct(listOf(a, b, otroAnio))
+        assertEquals(listOf("1", "3"), lista.map { it.id })
+    }
+
+    @Test
     fun `la hora se lee como en el sitio`() {
         assertEquals("20:00", CarteleraRules.timeLabel(show()))
         assertEquals("12:30", CarteleraRules.timeLabel(show(time = "12:30")))

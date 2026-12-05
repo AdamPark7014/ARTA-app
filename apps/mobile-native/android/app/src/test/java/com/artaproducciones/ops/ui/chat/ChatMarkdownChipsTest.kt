@@ -44,7 +44,7 @@ class ChatMarkdownChipsTest {
         assertEquals(" @Luces ", inlineMarkdown("`@Luces`", chips(open)).text)
         assertEquals(chip("Luces"), inlineMarkdown("*@Luces*", chips(open)).text)
         // Una persona con el mismo nombre sigue siendo persona.
-        assertEquals(" @Luces ", inlineMarkdown("[@Luces](user:u1)", chips(open)).text)
+        assertEquals("@Luces", inlineMarkdown("[@Luces](user:u1)", chips(open)).text)
     }
 
     @Test

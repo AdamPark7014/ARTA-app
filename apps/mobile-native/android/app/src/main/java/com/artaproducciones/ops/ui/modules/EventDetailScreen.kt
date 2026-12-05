@@ -95,6 +95,8 @@ import com.artaproducciones.ops.data.api.WitnessDto
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.chat.RefBacklinksSection
 import com.artaproducciones.ops.ui.common.Avatar
+import com.artaproducciones.ops.ui.theme.ArtaProgressBar
+import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.Button
@@ -268,7 +270,8 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
 
     Column(Modifier.fillMaxSize()) {
-        DetailTopBar(if (headerGone && ev != null) ev.name else "Evento", onBack = { nav.back() }) {
+        // R7 (defecto 7): sin el rótulo «Evento» mientras el héroe ya dice el nombre en grande; el nombre sube al desplazar.
+        DetailTopBar(if (headerGone && ev != null) ev.name else "", onBack = { nav.back() }) {
             IconButton(onClick = { nav.openWeb("/events/$eventId", ev?.name) }) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Abrir en la web")
             }
@@ -286,7 +289,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                     ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
                     ListPhase.Loading -> SkeletonList(4)
                     ListPhase.Ready -> if (ev != null && p != null) // Sin degradado propio arriba (R6, defecto 19): la barra M3 ya cambia de tono al desplazar.
-                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset())) {
+                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset())) {
                         // Siempre el mismo número de renglones antes del encabezado (el título de la barra los cuenta).
                         item { error?.let { msg -> InlineError(msg) { tick++ } } }
                         item { EventWebHeader(ev, closed) }
@@ -615,13 +618,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     openUrl: (String) -> Unit,
 ) {
     val checklists = ev.checklists
-    val avg = checklists.mapNotNull { it.progressPct }.takeIf { it.isNotEmpty() }?.average()?.toInt() ?: 0
+    val ready = checklists.count { it.bucket(closed) == ChecklistBucket.READY }
     val todo = checklists.count { it.bucket(closed) == ChecklistBucket.TODO }
     val review = checklists.count { it.bucket(closed) == ChecklistBucket.REVIEW }
     val behind = checklists.filter { it.bucket(closed) != ChecklistBucket.READY }.sortedBy { it.progressPct ?: 0.0 }
     val fmtList = (behind.ifEmpty { checklists }).take(4)
     val orders = ev.purchaseOrders
     val pending = orders.count { it.status == "PENDING_AUTH" }
+    val pendingSum = orders.filter { it.status == "PENDING_AUTH" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
     val toPay = orders.filter { it.status == "AUTHORIZED" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
     val seesPo = p.canSeeModule(entity, EventModule.PO)
     val seesFormats = p.canSeeModule(entity, EventModule.FORMATS)
@@ -643,20 +647,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
         item(key = "tiles") {
             EventTilesRow { m ->
                 if (checklists.isNotEmpty()) {
+                    // R7 (defecto 2): la misma medida que Inicio y Eventos («3 de 8»), no el promedio de avance.
                     EventWebTile(
-                        "Formatos", "$avg %",
+                        "Formatos", "$ready de ${checklists.size}",
                         if (todo > 0) "$todo por terminar" else if (review > 0) "$review por autorizar" else "Todos terminados",
                         warn = false, onClick = { openWeb("checklists", "Formatos") }, modifier = m,
+                        progress = ready.toFloat() / checklists.size,
                     )
                 }
                 if (seesPo) {
                     val canAuthorize = p.canAuthorizePoFor(entity)
+                    // R7 (defecto 16): la cifra es dinero («$37,700») y debajo cuántas órdenes; nunca «1 / de 1».
                     EventWebTile(
-                        "Órdenes de compra", if (orders.isEmpty()) null else "$pending",
+                        "Órdenes de compra",
+                        when {
+                            orders.isEmpty() -> null
+                            pending > 0 -> money(pendingSum)
+                            toPay > 0 -> money(toPay)
+                            else -> "${orders.size}"
+                        },
                         when {
                             orders.isEmpty() -> "Sin órdenes todavía"
-                            toPay > 0 -> "${money(toPay)} autorizado por pagar"
-                            else -> "de ${orders.size} en el evento"
+                            pending > 0 -> if (pending == 1) "1 orden" else "$pending órdenes"
+                            toPay > 0 -> "autorizado por pagar"
+                            else -> if (orders.size == 1) "orden en el evento" else "órdenes en el evento"
                         },
                         warn = pending > 0, onClick = { openWeb("ocs", "Órdenes de compra") }, modifier = m,
                         actionLabel = if (pending > 0 && canAuthorize && !closed) "Autorizar" else null,
@@ -682,7 +696,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                         }
                         Text(c.assignmentLine(), fontSize = 13.sp, color = ArtaColors.Muted, modifier = Modifier.padding(top = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(8.dp))
-                        ProgressLine((pct / 100.0).toFloat())
+                        // R7 (defecto 3): el avance de los formatos va en el morado del módulo, como en Inicio y Eventos.
+                        ArtaProgressBar((pct / 100.0).toFloat(), ModuleTint.Eventos, height = 4.dp)
                     }
                 }
             }

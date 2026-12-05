@@ -103,7 +103,8 @@ private fun EventSummaryDto.isThisWeek(today: LocalDate): Boolean {
     val start = startDay() ?: return false
     val end = endDay() ?: start
     if (end.isBefore(today)) return false
-    return daysUntil(start, today) <= 7
+    // R7 (defecto 18): hoy y los 6 días siguientes; el día 7 (sáb 12 dic si hoy es sáb 5) pasa a «Después».
+    return daysUntil(start, today) < 7
 }
 
 /**
