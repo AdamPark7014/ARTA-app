@@ -420,6 +420,7 @@ struct InicioView: View {
         let line: String
         let formats: Int?
         let progress: Double?
+        let done: Int?
     }
 
     /// El que sigue: el mismo del mosaico de la web (`analytics/overview`) o, sin él, el próximo de la lista de eventos.
@@ -434,7 +435,8 @@ struct InicioView: View {
             start: start,
             line: EventWebText.shortLine(event),
             formats: health?.checklistCount,
-            progress: health?.avgProgress?.value
+            progress: health?.avgProgress?.value,
+            done: health?.checklistsDone
         )
     }
 
@@ -470,7 +472,7 @@ struct InicioView: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    EventFormatsLine(formats: show.formats, progress: show.progress)
+                    EventFormatsLine(formats: show.formats, progress: show.progress, done: show.done)
                         .padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

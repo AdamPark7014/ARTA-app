@@ -506,12 +506,20 @@ struct EventPoster: View {
 struct EventFormatsLine: View {
     let formats: Int?
     let progress: Double?
+    /// Formatos listos (`checklistsDone`); con él se lee «Formatos 3 de 8» como en la maqueta.
+    var done: Int? = nil
 
     var body: some View {
-        let pct = min(100, max(0, progress ?? 0))
-        let count = formats ?? (pct > 0 ? 1 : 0)
+        let count = formats ?? ((progress ?? 0) > 0 ? 1 : 0)
+        let pct: Double = {
+            if let done, let formats, formats > 0 { return min(100, Double(done) * 100 / Double(formats)) }
+            return min(100, max(0, progress ?? 0))
+        }()
         let noun = count == 1 ? "1 formato" : "\(count) formatos"
-        let label = (formats == nil ? "Formatos" : noun) + " · " + String(Int(pct.rounded())) + " %"
+        let label: String = {
+            if let done, let formats { return "Formatos \(done) de \(formats)" }
+            return (formats == nil ? "Formatos" : noun) + " · " + String(Int(pct.rounded())) + " %"
+        }()
         if count > 0 {
             HStack(spacing: 8) {
                 GeometryReader { geo in

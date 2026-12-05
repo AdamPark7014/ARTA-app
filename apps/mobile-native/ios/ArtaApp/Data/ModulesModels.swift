@@ -583,5 +583,7 @@ struct HomeOverview: Decodable {
         var reviewChecklists: Int?
         /// Cuántos formatos tiene el evento (`checklistCount` del API; falta en el API viejo). Con 0, «Sin formatos todavía».
         var checklistCount: Int?
+        /// Formatos listos (sellados o autorizados): «Formatos 3 de 8». Falta en el API viejo.
+        var checklistsDone: Int?
     }
 }

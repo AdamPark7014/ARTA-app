@@ -28,6 +28,7 @@ struct EventsView: View {
     @State private var progress: [String: Double] = [:]
     /// Cuántos formatos tiene cada evento (`analytics/overview`, `checklistCount`).
     @State private var formatCounts: [String: Int] = [:]
+    @State private var formatsDone: [String: Int] = [:]
     /// Órdenes por autorizar por evento (solo para quien las autoriza).
     @State private var pendingOrders: [String: Int] = [:]
     @State private var profile: ModulesProfile?
@@ -327,7 +328,7 @@ struct EventsView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if showProgress {
-                    EventFormatsLine(formats: formatCounts[e.id], progress: progress[e.id])
+                    EventFormatsLine(formats: formatCounts[e.id], progress: progress[e.id], done: formatsDone[e.id])
                         .padding(.top, 6)
                 }
                 if waiting > 0 {
@@ -598,6 +599,10 @@ struct EventsView: View {
         progress = Dictionary(health.map { ($0.id, $0.avgProgress?.value ?? 0) }, uniquingKeysWith: { a, _ in a })
         formatCounts = Dictionary(
             health.compactMap { event in event.checklistCount.map { (event.id, $0) } },
+            uniquingKeysWith: { a, _ in a }
+        )
+        formatsDone = Dictionary(
+            health.compactMap { event in event.checklistsDone.map { (event.id, $0) } },
             uniquingKeysWith: { a, _ in a }
         )
     }
