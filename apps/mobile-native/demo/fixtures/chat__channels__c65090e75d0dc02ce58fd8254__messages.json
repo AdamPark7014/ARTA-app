@@ -47,7 +47,7 @@
       "channelId": "c65090e75d0dc02ce58fd8254",
       "parentId": null,
       "kind": "TEXT",
-      "body": "Ya tengo la cotización de audio; la subí como orden de compra para autorización.",
+      "body": "Ya tengo la cotización de audio; la subí como orden de compra para autorización: @OC Sonido Quetzal Pro",
       "attachment": null,
       "pinnedAt": null,
       "editedAt": null,
@@ -75,7 +75,22 @@
       ],
       "replyTo": null,
       "deleted": false,
-      "saved": false
+      "saved": false,
+      "refs": [
+        {
+          "kind": "po",
+          "id": "c19814ce6acbddb0c891d376a",
+          "label": "OC Sonido Quetzal Pro",
+          "title": "Sonido Quetzal Pro · $37,700",
+          "resolved": true,
+          "canOpen": true,
+          "missing": false,
+          "href": "/purchase-orders/c19814ce6acbddb0c891d376a",
+          "status": "PENDING_AUTH",
+          "statusLabel": "Por autorizar",
+          "tone": "action"
+        }
+      ]
     },
     {
       "id": "cdemo00000000000000000002",
