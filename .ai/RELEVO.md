@@ -27,11 +27,12 @@
   formateadores de fecha y hora en 24 h (`stamp`). `DemoClock` solo corre semanas enteras (`weekOffset`). Lo que mide intervalos
   (indicador de escribiendo, doble toque en Inicio, cachés) sigue con `Date()` real; con el reloj congelado se quedaría quieto.
 - **Mundo de demo coherente (fixtures compartidos con Android, dueño esta ronda: iOS):** yo = Daniela Reyes Montes
-  (`daniela@arta.demo`, rol `enlace_gobierno`, ahora con `finanzas.view` para que Todo muestre Finanzas/Órdenes/Anticipos); evento
+  (`daniela@arta.demo`, rol `enlace_gobierno`, ahora con permisos extra `finanzas.view`, `campaign.view` y `ticketing.view` para que Todo muestre Finanzas, Órdenes, Anticipos,
+  Campañas y Boletera; Ubicación no sale porque es solo de dirección general y no se abre con permisos extra); evento
   principal «Noche de Boleros» mié 9-dic 20:30–23:30 («en 4 días», formatos 3 de 8), «Festival Sabores del Valle» sáb 12-dic (1 de 8),
   «Rueda de prensa» mar 15-dic (sin formatos) y «Eco de Volcanes» (EXPLANADA) vie 18-dic; pósters reales
   (`fixtures/posters/{boleros,festival,rueda}.jpg`, hechos con `C:\dev\tools\genera.py`); 4 tareas mías y 2 pedidas; 6 chats (DM de Mateo
-  con «Tú: …»), 8 avisos (4 sin leer), perfiles de Lucía, Mateo, Valeria y el mío con cifras y tareas reales; correos `@arta.demo`.
+  con «Tú: …»), 8 avisos (4 sin leer; «Orden autorizada: Banquetes La Cazuela Azul» / «Sube el comprobante al pagar.»), perfiles de Lucía, Mateo, Valeria y el mío con cifras y tareas reales; correos `@arta.demo`.
   Regla de conteo: N = 4 decisiones (OC Sonido autorizar, Banquetes pagar, anticipo de Valeria, rider de hoy) = Avisos «Por atender»
   4 = campana 4 = «Ver todo (4)»; insignia de Chat = 3 chats con mensajes sin leer.
 - **iOS:** Dynamic Type de verdad (`Font.arta` con `relativeTo:`, `@ScaledMetric`, `ViewThatFits`; barra de pestañas con tope), botones

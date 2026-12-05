@@ -11,7 +11,9 @@
   ],
   "permissions": [
    "po.authorize",
-   "finanzas.view"
+   "finanzas.view",
+   "campaign.view",
+   "ticketing.view"
   ],
   "organizationId": "org_arta_store_review"
  }
