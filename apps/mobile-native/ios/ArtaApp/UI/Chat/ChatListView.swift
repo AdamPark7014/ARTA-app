@@ -555,13 +555,15 @@ private struct ChannelRow: View {
             Group {
                 if channel.isEvent {
                     Image(systemName: "calendar").font(.system(size: 16, weight: .semibold))
+                } else if channel.isAnnouncement {
+                    Image(systemName: "megaphone.fill").font(.system(size: 15, weight: .semibold))
                 } else {
                     Text("#").font(.system(size: 18, weight: .bold))
                 }
             }
             .foregroundStyle(.white)
             .frame(width: 40, height: 40)
-            .background(channel.isEvent ? Color(hex: 0x6C3289) : Color(hex: 0x207B37), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(channel.isEvent ? Color(hex: 0x6C3289) : channel.isAnnouncement ? Color(hex: 0xC2510A) : Color(hex: 0x207B37), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }
 

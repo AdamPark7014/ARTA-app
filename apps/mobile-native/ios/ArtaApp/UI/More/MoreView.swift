@@ -151,6 +151,11 @@ struct MoreView: View {
                 }
                 .disabled(busy)
                 .accessibilityIdentifier("more-logout")
+            }
+            .listRowBackground(ArtaColor.bgElev)
+
+            // Eliminar la cuenta en su propia sección, lejos de «Cerrar sesión» (revisión 05-12-2026: estaban pegados).
+            Section {
                 // Eliminación de cuenta (guideline 5.1.1(v)): se pide desde la app
                 // y se completa en la web, porque las cuentas las crea quien
                 // administra la organización. En Safari y no en hoja: ahí la

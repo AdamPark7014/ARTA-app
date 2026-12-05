@@ -437,10 +437,11 @@ private fun ChannelRow(c: ChannelSummary, online: Boolean, modifier: Modifier = 
             }
             // Canal en verde con #, evento en morado con calendario (los colores de módulo de la web, oscurecidos para 4.5:1).
             else -> Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (isEvent) Color(0xFF6C3289) else Color(0xFF207B37)),
+                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (isEvent) Color(0xFF6C3289) else if (c.postingRestricted) Color(0xFFC2510A) else Color(0xFF207B37)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isEvent) Icon(Icons.Outlined.CalendarToday, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                else if (c.postingRestricted) Icon(Icons.Outlined.Campaign, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 else Text("#", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
