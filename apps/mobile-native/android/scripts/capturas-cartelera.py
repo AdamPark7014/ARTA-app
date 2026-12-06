@@ -47,7 +47,11 @@ def shell(*args, check=True):
 # comprueba: en una captura de 1080 x 2400 la zona x 860-980, y 35-95 debe traer un solo ícono (el abanico del Wi-Fi, en x ≈ 931-969;
 # el de señal móvil caía en x ≈ 885-923; la batería empieza en x ≈ 986). Medido contra las 18 capturas de R8b: acierta las 11 buenas
 # y las 7 malas.
+# R9 (run 47686836296): en las partes a y d salían DOS abanicos de Wi-Fi idénticos (no el de señal móvil): un `enter` sobre un modo
+# demo ya activo (SystemUI recargado al cambiar de tema o al arrancar la app) suma un segundo ícono de Wi-Fi de demo. Se sale del
+# modo demo y se vuelve a entrar en limpio antes de pintar cada barra.
 ORDENES_BARRA = (
+    ('exit',),
     ('enter',),
     ('clock', '-e', 'hhmm', '0941'),
     ('battery', '-e', 'level', '100', '-e', 'plugged', 'false'),
@@ -63,6 +67,8 @@ def barra_demo():
     """Barra de estado limpia (modo demo de SystemUI): 09:41, batería llena y sin cargar, solo Wi-Fi completo, sin avisos."""
     for orden, *extras in ORDENES_BARRA:
         shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', orden, *extras, check=False)
+        if orden == 'exit':
+            time.sleep(0.6)  # que SystemUI quite los íconos de demo antes de volver a entrar
 
 
 def iconos_de_red(datos, ancho, x0=860, x1=980, y0=35, y1=95, tolerancia=60, hueco=6):
