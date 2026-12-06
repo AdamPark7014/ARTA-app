@@ -95,6 +95,49 @@ enum DemoMode {
         return (try? JSONDecoder().decode(MeResponse.self, from: data))?.user
     }
 }
+/// Estados de pantalla del modo de muestra (ronda 9, defecto 17): `-ArtaDemoEstado vacio|error|lento` hace que el «servidor» de la
+/// demo conteste lo que ninguna fixture graba, para revisar y capturar las pantallas sin datos, con error y cargando. Solo lo
+/// pide la prueba de capturas (`StoreScreenshotsUITests.recorrerEstados`); sin el argumento no cambia nada.
+///  - `vacio`: tareas, avisos, enviados y chats llegan sin una sola fila.
+///  - `error`: todo GET del API (menos `auth/`) responde 503, para ver el error con su botón «Reintentar».
+///  - `lento`: todo GET del API (menos `auth/`) tarda 25 s en responder, para ver el esqueleto de carga.
+enum DemoState {
+    enum Kind: String {
+        case ninguno, vacio, error, lento
+    }
+
+    static let current: Kind = Kind(rawValue: (UserDefaults.standard.string(forKey: "ArtaDemoEstado") ?? "").lowercased()) ?? .ninguno
+
+    /// Lo que tarda en contestar una petición (0 salvo en `lento`).
+    static func delay(path: String, method: String) -> TimeInterval {
+        guard current == .lento, method == "GET", !path.hasPrefix("auth") else { return 0 }
+        return 25
+    }
+
+    /// Respuesta forzada por el estado, o `nil` para seguir con la lógica normal.
+    static func reply(path: String, method: String) -> DemoBackend.Reply? {
+        guard method == "GET" || method == "HEAD", !path.hasPrefix("auth") else { return nil }
+        switch current {
+        case .error:
+            return DemoBackend.Reply(
+                status: 503,
+                data: Data(#"{"statusCode":503,"message":"No pudimos conectar con el servidor. Revisa tu señal e inténtalo de nuevo."}"#.utf8)
+            )
+        case .vacio:
+            switch path {
+            case "tasks/mine", "tasks/requested", "notifications", "notifications/sent", "chat/channels":
+                return DemoBackend.Reply(status: 200, data: Data("[]".utf8))
+            case "notifications/unread-count":
+                return DemoBackend.Reply(status: 200, data: Data(#"{"count":0}"#.utf8))
+            default:
+                return nil
+            }
+        case .ninguno, .lento:
+            return nil
+        }
+    }
+}
+
 /// Respuestas grabadas: carpeta `fixtures` en la raíz del bundle (referencia de
 /// carpeta en `project.yml`), con `index.json` que lleva de clave a archivo.
 enum DemoFixtures {

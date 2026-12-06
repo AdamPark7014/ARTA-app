@@ -558,12 +558,12 @@ jobs:
               echo "Capturas de revisión idénticas entre sí:$REPES_DBG" >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
-          if [ ${#FILES[@]} -lt 11 ]; then
-            echo "::warning::Solo ${#FILES[@]} de las 11 capturas previstas; mira debug/ (dbg-*, resumen) en ios-screenshots-logs"
+          if [ ${#FILES[@]} -lt 10 ]; then
+            echo "::warning::Solo ${#FILES[@]} de las 10 capturas previstas; mira debug/ (dbg-*, resumen) en ios-screenshots-logs"
           fi
           {
             echo ""
-            echo "Válidas: $VALIDAS de ${#FILES[@]} (previstas: 11). Artefacto: \`ios-screenshots\`."
+            echo "Válidas: $VALIDAS de ${#FILES[@]} (previstas: 10). Artefacto: \`ios-screenshots\`."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Medidas aceptadas: $ACEPTADAS · válidas: $VALIDAS" >> "$OUT_DIR/LEEME.txt"
           echo "validas=$VALIDAS" >> "$GITHUB_OUTPUT"

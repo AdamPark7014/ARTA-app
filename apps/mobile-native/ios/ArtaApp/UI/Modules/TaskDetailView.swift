@@ -153,7 +153,9 @@ struct TaskDetailView: View {
 
     private func detail(_ t: ArtaTask) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            // Ronda 9 (defecto 2): 12 pt entre tarjetas (antes 16): con el título, el estado y el botón principal a la vista en
+            // desplazamiento 0, el campo del comentario ya no queda partido bajo la barra de pestañas.
+            VStack(alignment: .leading, spacing: 12) {
                 headerCard(t)
                 if let actionError {
                     InlineErrorRow(message: actionError)
@@ -424,7 +426,7 @@ struct TaskDetailView: View {
                     }
                     ForEach(t.activityList) { item in
                         HStack(alignment: .top, spacing: 10) {
-                            TimelineDot(active: true).padding(.top, 5)
+                            TimelineDot(active: true, tint: ModuleTint.style(for: "/tasks").ink).padding(.top, 5)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(TaskInfo.actionLabel(item.action)).font(.subheadline.weight(.semibold)).foregroundStyle(ArtaColor.text)
                                 Text([item.actor?.name ?? "Sistema", MDate.stampText(item.createdAt)].filter { !$0.isEmpty }.joined(separator: " · "))

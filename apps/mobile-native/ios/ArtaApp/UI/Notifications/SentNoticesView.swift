@@ -66,13 +66,55 @@ struct SentNoticesView: View {
         }
     }
 
-    private var list: some View {
-        List {
-            if !model.rows.isEmpty { help }
-            ForEach(model.rows) { row in rowView(row) }
+    /// Un bloque por día, igual que «Por atender» y «Todos»: «Hoy», «Ayer» y las fechas de antes.
+    private struct SentSection: Identifiable {
+        let title: String
+        let day: Date
+        let rows: [SentNotice]
+
+        var id: String { String(Int(day.timeIntervalSince1970)) }
+    }
+
+    private var sections: [SentSection] {
+        let cal = ArtaClock.calendar
+        let byDay = Dictionary(grouping: model.rows) { row -> Date in
+            cal.startOfDay(for: parseDate(row.createdAt) ?? Date.distantPast)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        return byDay.keys.sorted(by: >).map { day -> SentSection in
+            let rows: [SentNotice] = (byDay[day] ?? []).sorted { a, b in
+                (parseDate(a.createdAt) ?? .distantPast) > (parseDate(b.createdAt) ?? .distantPast)
+            }
+            return SentSection(title: NoticeKinds.dayTitle(day, now: now), day: day, rows: rows)
+        }
+    }
+
+    /// Ronda 9 (defecto 14): antes era un `List` que dejaba ≈ 70 pt en blanco bajo el segmentado (y sin el «Hoy» de las otras
+    /// dos vistas). Ahora el mismo `ScrollView` con tarjetas por día que «Por atender» y «Todos».
+    private var list: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: ArtaSpace.m) {
+                if !model.rows.isEmpty { help }
+                ForEach(sections) { section in
+                    VStack(alignment: .leading, spacing: ArtaSpace.s) {
+                        Text(section.title)
+                            .font(.arta(13, .semibold))
+                            .foregroundStyle(ArtaColor.muted)
+                            .padding(.horizontal, 4)
+                            .accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 0) {
+                            ForEach(section.rows) { row in
+                                if row.id != section.rows.first?.id { ArtaDivider(leading: 16) }
+                                rowView(row)
+                            }
+                        }
+                        .moduleCard()
+                    }
+                }
+            }
+            .padding(.horizontal, ArtaLayout.gutter)
+            .padding(.top, ArtaSpace.xs)
+            .padding(.bottom, ArtaSpace.l)
+        }
         .overlay {
             if model.rows.isEmpty {
                 // Tirar para actualizar también funciona sobre el vacío.
@@ -91,11 +133,9 @@ struct SentNoticesView: View {
     private var help: some View {
         Text("Visto: abrió sus avisos con ese aviso a la vista. No quiere decir que ya lo resolvió.")
             .font(.footnote)
-            .foregroundStyle(ArtaColor.tertiary)
+            .foregroundStyle(ArtaColor.muted)
             .fixedSize(horizontal: false, vertical: true)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: ArtaSpace.xs, leading: ArtaLayout.gutter, bottom: ArtaSpace.s, trailing: ArtaLayout.gutter))
+            .padding(.horizontal, 4)
             .accessibilityIdentifier("notice-sent-help")
     }
 
@@ -107,13 +147,14 @@ struct SentNoticesView: View {
                 } label: {
                     SentNoticeRow(row: row, now: now)
                 }
+                .buttonStyle(ArtaPressStyle(scale: 0.99))
             } else {
                 SentNoticeRow(row: row, now: now)
             }
         }
-        .listRowBackground(Color.clear)
-        .listRowSeparatorTint(ArtaColor.line)
-        .listRowInsets(EdgeInsets(top: ArtaSpace.m, leading: ArtaLayout.gutter, bottom: ArtaSpace.m, trailing: ArtaLayout.gutter))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("notice-sent-row-\(row.id)")
     }
 }

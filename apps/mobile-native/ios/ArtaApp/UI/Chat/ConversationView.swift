@@ -54,6 +54,8 @@ struct ConversationView: View {
     @State private var newBelow = 0
     @State private var draftLoaded = false
     @State private var didInitialScroll = false
+    /// Ronda 9 (defecto 19): el día del primer mensaje que se ve, cuando su píldora («Ayer», «Hoy»…) ya subió fuera de la pantalla.
+    @State private var stickyDay: Date?
     @FocusState private var composerFocused: Bool
 
     private static let bottomId = "conversation-bottom"
@@ -436,7 +438,9 @@ struct ConversationView: View {
                                 }
                         }
                         ForEach(rows) { row in
-                            rowView(row, maxBubble: maxBubble).id(row.id)
+                            rowView(row, maxBubble: maxBubble)
+                                .background(rowFrameReader(row.id))
+                                .id(row.id)
                         }
                         if model.hasNewer {
                             ProgressView()
@@ -458,6 +462,9 @@ struct ConversationView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 14)
                 }
+                .coordinateSpace(name: Self.listSpace)
+                .onPreferenceChange(ChatRowFramesKey.self) { updateStickyDay($0) }
+                .overlay(alignment: .top) { stickyDayPill }
                 .defaultScrollAnchor(.bottom)
                 // `.interactively` + el ancla abajo colgaba la app al arrastrar la conversación con el
                 // teclado abierto (el teclado sigue al dedo, el ancla corrige el desplazamiento, y así
@@ -509,6 +516,54 @@ struct ConversationView: View {
                     model.jump(to: jump.messageId)
                 }
             }
+        }
+    }
+
+    // MARK: Día pegajoso (ronda 9, defecto 19)
+
+    private static let listSpace = "conversation-list"
+
+    /// Mide dónde está cada fila de la lista (sin cambiar su tamaño).
+    private func rowFrameReader(_ id: String) -> some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .named(Self.listSpace))
+            Color.clear.preference(key: ChatRowFramesKey.self, value: [id: ChatRowFrame(minY: frame.minY, maxY: frame.maxY)])
+        }
+    }
+
+    /// La lista va anclada abajo: el primer grupo de mensajes arranca fuera de la pantalla y su píldora de día («Ayer») no se
+    /// ve (en `03-chat-evento` los mensajes de las 14:08 salían sin día). Si el primer mensaje visible es de un día cuya píldora
+    /// ya no está a la vista, ese día queda fijo arriba, como en WhatsApp.
+    private func updateStickyDay(_ frames: [String: ChatRowFrame]) {
+        var top: (minY: CGFloat, day: Date)?
+        for row in rows {
+            guard case .message(let m, _, _) = row.kind, let frame = frames[row.id], frame.maxY > 36,
+                  let day = dayKey(m.createdAt) else { continue }
+            if let current = top, current.minY <= frame.minY { continue }
+            top = (frame.minY, day)
+        }
+        var wanted: Date?
+        if let top {
+            let header = frames["day-\(Int(top.day.timeIntervalSince1970))"]
+            let headerVisible = header.map { $0.minY >= -2 && $0.maxY > 0 } ?? false
+            wanted = headerVisible ? nil : top.day
+        }
+        if stickyDay != wanted { stickyDay = wanted }
+    }
+
+    @ViewBuilder
+    private var stickyDayPill: some View {
+        if let day = stickyDay {
+            Text(dayLabel(day))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(ArtaColor.muted)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(ArtaControlShape().fill(ArtaColor.surface))
+                .overlay(ArtaControlShape().strokeBorder(ArtaColor.line, lineWidth: 1))
+                .padding(.top, 6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -1395,7 +1450,7 @@ struct MessageBubble: View {
 
     /// Mensaje corto de una línea: la hora va en la misma línea que el texto.
     private var inlineMeta: Bool {
-        guard !message.isDeleted, message.attachment == nil, message.replyTo == nil, linkURL == nil else { return false }
+        guard !message.isDeleted, message.attachment == nil, message.replyTo == nil, linkURL == nil, refCards.isEmpty else { return false }
         let text = message.text
         guard !text.isEmpty, !text.contains("\n"), !text.contains("```") else { return false }
         return plainText(text).count <= 28
@@ -1410,9 +1465,6 @@ struct MessageBubble: View {
             }
             VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
                 bubble
-                if !refCards.isEmpty {
-                    ChatRefCards(refs: refCards, busyKey: refBusy, onAction: onRefAction)
-                }
                 if !message.allReactions.isEmpty && !message.isDeleted { reactions }
                 if showReplies && message.replies > 0 {
                     Button(action: onThread) {
@@ -1488,6 +1540,11 @@ struct MessageBubble: View {
                 }
                 if let linkURL {
                     LinkPreviewCard(url: linkURL)
+                }
+                // Ronda 9 (defecto 6): la tarjeta de la OC va dentro de la burbuja, entre el texto y la hora; las reacciones
+                // quedan pegadas a su borde inferior.
+                if !refCards.isEmpty {
+                    ChatRefCards(refs: refCards, busyKey: refBusy, inBubble: true, onAction: onRefAction)
                 }
                 meta
             }
@@ -1578,6 +1635,20 @@ struct MessageBubble: View {
 }
 
 // MARK: - Piezas
+
+/// Dónde está una fila de la conversación (en el espacio de la lista): lo usa el día pegajoso.
+private struct ChatRowFrame: Equatable {
+    let minY: CGFloat
+    let maxY: CGFloat
+}
+
+private struct ChatRowFramesKey: PreferenceKey {
+    static let defaultValue: [String: ChatRowFrame] = [:]
+
+    static func reduce(value: inout [String: ChatRowFrame], nextValue: () -> [String: ChatRowFrame]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
 
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6

@@ -316,7 +316,8 @@ struct EventDetailView: View {
                                         .multilineTextAlignment(.leading)
                                     ProgressBar(value: (checklist.progressPct ?? 0) / 100, tint: ModuleTint.style(for: "/events").color)
                                 }
-                                .padding(.vertical, 10)
+                                // Ronda 9 (defecto 3): 8 pt de aire (antes 10) para que la tarjeta cierre sobre la barra sin desplazar.
+                                .padding(.vertical, 8)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(ArtaPressStyle(scale: 0.99))
@@ -407,7 +408,9 @@ struct EventDetailView: View {
                 } label: {
                     Label("Nueva tarea del evento", systemImage: "plus")
                 }
-                .buttonStyle(ArtaPrimaryButtonStyle())
+                // Ronda 9 (defecto 5): el botón principal de Eventos es morado, no el azul del sistema.
+                .buttonStyle(ModulePrimaryButtonStyle(module: ModuleTint.style(for: "/events")))
+                .accessibilityIdentifier("event-new-task")
             }
             if tasks.isEmpty {
                 ModuleEmptyView(icon: "checklist", title: "Sin tareas", message: "Las tareas ligadas a este evento aparecerán aquí.")

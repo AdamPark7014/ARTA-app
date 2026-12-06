@@ -457,7 +457,8 @@ struct TaskRow: View {
             parts.append(Text(name).foregroundColor(ArtaColor.tertiary))
         }
         // Lo normal (en curso, sin abrir, vista) va en gris dentro del renglón, como la web.
-        if let state = TaskInfo.webState(task), state.plain {
+        // Ronda 9 (defecto 18): «Sin avance» es el estado por omisión y no dice nada; se calla (queda «En curso», «Sin abrir»).
+        if let state = TaskInfo.webState(task), state.plain, state.label != "Sin avance" {
             parts.append(Text(state.label).foregroundColor(ArtaColor.tertiary))
         }
         guard let first = parts.first else { return nil }
@@ -524,7 +525,12 @@ struct TaskRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let state = TaskInfo.webState(task), !state.plain {
-                StatusPill(text: state.label, tone: state.tone)
+                if task.isPendingApproval {
+                    // Ronda 9 (defecto 9): la misma etiqueta ámbar rellena de la lista de Tareas, corta por ser fila angosta.
+                    ArtaTag(text: TaskInfo.deliveredShort, tone: .warn).fixedSize()
+                } else {
+                    StatusPill(text: state.label, tone: state.tone)
+                }
             }
             if let initials {
                 Text(initials)
@@ -552,6 +558,7 @@ struct TaskListRow: View {
 
     private var module: ModuleStyle { ModuleTint.style(for: "/tasks") }
     private var bucket: DueBucket { DueBucket.of(task) }
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         // Ronda 7: la casilla vive en un marco de 44 x 44 (HIG) con el círculo de 24 dentro; los márgenes de la fila se
@@ -565,7 +572,8 @@ struct TaskListRow: View {
                     .strikethrough(task.isDone, color: ArtaColor.tertiary)
                     .font(.arta(15.5, .semibold))
                     .foregroundStyle(task.isDone ? ArtaColor.muted : ArtaColor.text)
-                    .lineLimit(3)
+                    // Ronda 9 (defecto 13): desde AX4 el título se lee completo («Trío Luna de Pla…» salía cortado en el tercer renglón).
+                    .lineLimit(typeSize >= .accessibility4 ? nil : 3)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 TaskMetaLine(tags: metaTags, parts: metaParts)
@@ -621,7 +629,7 @@ struct TaskListRow: View {
         if task.isDone {
             out.append(MetaTag(text: "Hecha", tone: .neutral))
         } else if task.isPendingApproval {
-            out.append(MetaTag(text: "Entregada · espera visto bueno", tone: .warn))
+            out.append(MetaTag(text: TaskInfo.delivered, tone: .warn))
             // Ronda 8 (defecto 14): la fecha siempre va en su píldora gris, también aquí (antes quedaba suelta, «dom 6 dic»).
             if let day = day(task.dueAt) { out.append(MetaTag(text: day, tone: .neutral)) }
         } else if task.status == "BLOCKED" {
@@ -631,7 +639,7 @@ struct TaskListRow: View {
         } else {
             out.append(MetaTag(text: day(task.dueAt) ?? "Sin fecha", tone: .neutral))
         }
-        if !task.isDone, let state = TaskInfo.webState(task), !state.plain, state.label != "Por aprobar", state.label != "Bloqueada" {
+        if !task.isDone, let state = TaskInfo.webState(task), !state.plain, !task.isPendingApproval, state.label != "Bloqueada" {
             out.append(MetaTag(text: state.label, tone: state.tone == .warn ? .warn : .neutral))
         }
         return out
@@ -641,7 +649,8 @@ struct TaskListRow: View {
     private var metaParts: [String] {
         var out: [String] = []
         if showEvent { out.append(task.event?.name?.nonEmpty ?? "Sin evento") }
-        if !task.isDone, let state = TaskInfo.webState(task), state.plain { out.append(state.label) }
+        // Ronda 9 (defecto 18): «Sin evento · Sin avance» era una doble negación; «Sin avance» (el estado por omisión) se calla.
+        if !task.isDone, let state = TaskInfo.webState(task), state.plain, state.label != "Sin avance" { out.append(state.label) }
         return out
     }
 

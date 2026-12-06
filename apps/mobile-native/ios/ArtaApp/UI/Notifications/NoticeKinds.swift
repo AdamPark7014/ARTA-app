@@ -177,15 +177,15 @@ enum NoticeKinds {
 
     private static let weekdayDayMonth: DateFormatter = formatter("EEE d MMM")
 
-    /// Título de la sección de un día: «Hoy», «Ayer» o la fecha corta («Lun 30 nov»); sin fecha legible, «Antes».
+    /// Título de la sección de un día: «Hoy», «Ayer» o la fecha corta («lun 30 nov»); sin fecha legible, «Antes».
     static func dayTitle(_ day: Date, now: Date = artaNow()) -> String {
         let cal = ArtaClock.calendar
         if day < Date(timeIntervalSince1970: 946_684_800) { return "Antes" }
         let diff = cal.dateComponents([.day], from: cal.startOfDay(for: day), to: cal.startOfDay(for: now)).day ?? 0
         if diff <= 0 { return "Hoy" }
         if diff == 1 { return "Ayer" }
-        let text = weekdayDayMonth.string(from: day).replacingOccurrences(of: ".", with: "")
-        return text.prefix(1).uppercased() + text.dropFirst()
+        // Ronda 9 (defecto 18): «lun 30 nov» en minúscula, como las demás fechas de la app («mié 9 dic»).
+        return weekdayDayMonth.string(from: day).replacingOccurrences(of: ".", with: "")
     }
 
     /// «Hoy», «Ayer» o «Antes».

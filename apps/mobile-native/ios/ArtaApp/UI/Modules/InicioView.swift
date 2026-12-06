@@ -179,17 +179,21 @@ struct InicioView: View {
         return firstName.isEmpty ? greeting : "\(greeting), \(firstName)"
     }
 
-    /// Lo que espera una decisión: cada orden, anticipo o entrega por aprobar y cada tarea que vence hoy o ya venció.
-    private var waitingCount: Int { turnRows.count }
+    /// Lo que espera una decisión: cada orden, anticipo o entrega por aprobar y cada tarea que vence hoy o ya venció. Ronda 9
+    /// (defecto 7): «Pagar» una orden ya autorizada es un trámite, no una decisión; se cuenta aparte («· 1 por pagar»), así el
+    /// subtítulo, las filas de «Te toca a ti» y «Ver las 4» dicen lo mismo.
+    private var payCount: Int { approvalItems.filter { Self.isPayItem($0) }.count }
+    private var waitingCount: Int { max(turnRows.count - payCount, 0) }
 
-    /// «Viernes 4 de diciembre · 3 cosas esperan tu decisión».
+    /// «Viernes 4 de diciembre · 3 cosas esperan tu decisión · 1 por pagar».
     private var greetingSubtitle: String {
         let date = HomeText.longDate()
         guard loaded else { return date }
+        let pay = payCount > 0 ? " · \(payCount) por pagar" : ""
         switch waitingCount {
-        case 0: return date + " · todo al día"
-        case 1: return date + " · 1 cosa espera tu decisión"
-        default: return date + " · \(waitingCount) cosas esperan tu decisión"
+        case 0: return date + (payCount > 0 ? pay : " · todo al día")
+        case 1: return date + " · 1 cosa espera tu decisión" + pay
+        default: return date + " · \(waitingCount) cosas esperan tu decisión" + pay
         }
     }
 
@@ -276,7 +280,8 @@ struct InicioView: View {
                             router.openTasks(filter: .open)
                         }
                     } label: {
-                        Text("Ver todo")
+                        // Ronda 9 (defecto 7): si la tarjeta esconde filas, dice cuántas son en total («Ver las 4»).
+                        Text(hiddenSome ? "Ver las \(all.count)" : "Ver todo")
                             .font(.arta(14, .semibold))
                             .foregroundStyle(ArtaColor.accent)
                             .lineLimit(1)
@@ -389,12 +394,20 @@ struct InicioView: View {
 
     @ViewBuilder
     private func turnButtons(_ item: ApprovalItem) -> some View {
+        // Ronda 9 (defecto 12): VoiceOver lee «Autorizar orden de compra Sonido Quetzal Pro», no cuatro «Ver» iguales.
+        let spoken = Self.spokenTitle(item.title)
         if let verb = item.verb {
-            ModuleCapsuleButton(title: verb, module: item.module) { router.open(item.route) }
+            ModuleCapsuleButton(title: verb, module: item.module, spokenLabel: "\(verb) \(spoken)") { router.open(item.route) }
                 .accessibilityIdentifier("inicio-approve-\(item.id)")
         }
-        ModuleCapsuleButton(title: "Ver", module: item.module, filled: false) { view(item) }
+        ModuleCapsuleButton(title: "Ver", module: item.module, filled: false, spokenLabel: "Ver \(spoken)") { view(item) }
             .accessibilityIdentifier("inicio-view-\(item.id)")
+    }
+
+    /// «Orden de compra · Sonido Quetzal Pro» → «orden de compra Sonido Quetzal Pro» (para la etiqueta de VoiceOver de un botón).
+    private static func spokenTitle(_ title: String) -> String {
+        let plain = title.replacingOccurrences(of: " · ", with: " ")
+        return plain.prefix(1).lowercased() + plain.dropFirst()
     }
 
     /// «Ver»: la orden de compra se abre en su detalle de solo lectura; lo demás, donde se resuelve.
@@ -1269,11 +1282,13 @@ struct InicioView: View {
 /// Relleno y contorno en el azul del sistema.
 struct TimelineDot: View {
     let active: Bool
+    /// Ronda 9 (defecto 5): el color del módulo dueño de la pantalla (el naranja de Tareas en su detalle). Sin él, el acento global.
+    var tint: Color? = nil
 
     var body: some View {
         Circle()
-            .fill(active ? ArtaColor.accentFill : AnyShapeStyle(ArtaColor.bg))
-            .overlay(Circle().strokeBorder(ArtaColor.accent, lineWidth: 2))
+            .fill(active ? (tint.map { AnyShapeStyle($0) } ?? ArtaColor.accentFill) : AnyShapeStyle(ArtaColor.bg))
+            .overlay(Circle().strokeBorder(tint ?? ArtaColor.accent, lineWidth: 2))
             .frame(width: 9, height: 9)
     }
 }

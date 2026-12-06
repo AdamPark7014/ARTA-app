@@ -113,10 +113,14 @@ Aviso de privacidad: https://artaproducciones.com/legal/privacidad
 **Palabras clave** (≤100): `eventos,producción,conciertos,tareas,chat,equipo,aprobaciones,anticipos,staff,logística`
 **URL de soporte**: https://artaproducciones.com/legal/soporte · **URL de marketing**: https://artaproducciones.com/contratar
 
-**Capturas** (solo iPhone, porque la app es solo iPhone): 6.9" (1320×2868) obligatorias, mínimo 3. Deben ser
-de iPhone (NEXARA fue rechazada por subir capturas de Android). Hoy no hay flujo de capturas como el de NEXARA
-(`ios-screenshots.yml` + UITests con modo demo); mientras, se toman en un iPhone Pro Max con la cuenta de revisión.
-Sugeridas: Inicio · Tareas · Chat · Aprobaciones · Eventos.
+**Capturas** (solo iPhone, porque la app es solo iPhone): 6.9" (1320×2868) obligatorias, mínimo 3, **máximo 10**. Deben ser
+de iPhone (NEXARA fue rechazada por subir capturas de Android). Las saca el flujo `ios-screenshots.yml` +
+`ArtaAppUITests/StoreScreenshotsUITests` con el modo demo (artefacto `ios-screenshots`). Ronda 9 (05-12-2026): son 10 y el
+número del archivo es el orden de subida, de lo que más vende a lo de apoyo (los pósters de Eventos van segundo):
+`01-inicio` · `02-eventos` · `03-evento-detalle` · `04-tareas` · `05-tarea` · `06-avisos` · `07-chats` · `08-chat-evento` ·
+`09-todo` · `10-perfil-otro`. El detalle del evento en Producción (`arta-28-evento-produccion`, con «Abrir en la web») y todo lo
+demás quedan en `debug/` del artefacto `ios-screenshots-logs`, no en la tienda. Ninguna captura de tienda muestra una página web:
+las diez son pantallas nativas de la lista de abajo.
 
 **Información para la revisión**: inicio de sesión requerido → usuario y contraseña de
 [`CUENTA-REVISION.md`](CUENTA-REVISION.md); contacto: Adam. Adjuntar la carta de autorización de Arta
@@ -139,6 +143,8 @@ fictional data from a sample production company and shows a "Modo demostración"
 Sections of "Más" that open the web panel show an explanatory notice in demo mode.
 
 NATIVE VS. WEB CONTENT (guideline 4.2)
+Every screenshot of the listing is a native SwiftUI screen, and all of them open in demo mode without an account:
+Inicio, Eventos, Evento (detail), Tareas, Tarea (detail), Chat (list and event conversation), Avisos, Perfil and Todo.
 The daily-work screens are native SwiftUI, not web views: Inicio (home with "Te toca a ti" and the next show),
 Eventos (list and event detail with its Resumen, Producción tasks, Dinero/adenda and advertising-witness tabs),
 Tareas (list, task detail, delivery with photo or file evidence), Chat (channels, threads, voice notes, reactions),

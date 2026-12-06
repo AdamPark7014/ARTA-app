@@ -404,6 +404,8 @@ struct Avatar: View {
     let name: String
     var size: CGFloat = 44
     var channel = false
+    /// Se redibuja cuando se reparten de nuevo los tonos de persona (ronda 9).
+    @ObservedObject private var tones = PersonTone.store
 
     var body: some View {
         ZStack {
@@ -423,51 +425,138 @@ struct Avatar: View {
     }
 }
 
-/// Colores del sistema de Apple (`$person-tones` de la web) al 62 % hacia negro: iniciales blancas a 4.5:1.
+/// Ocho tonos de persona, ya oscuros (iniciales blancas a ≥ 4.5:1).
+/// Ronda 9 (05-12-2026, defecto 8): ningún tono es el de un módulo. El índice 4 ya no es el verde de Dinero (`#207B37`: Finanzas,
+/// Anticipos, «Aprobar»), que hacía que Lucía y Valeria se leyeran como un módulo de dinero, ni la pizarra de Plantillas: es un
+/// café. El resto sigue el orden de la web (`$person-tones`), así que el mismo nombre parte del mismo índice.
+///
+/// Dos personas del equipo no pueden verse iguales (en la demo Lucía y Valeria caían las dos en el índice 4): `register` reparte
+/// los tonos cuando se conoce a la gente (directorio, chat, perfil). No lleva `@MainActor`: se llama desde cualquier contexto
+/// (vistas, tareas, utilidades) y el estado va protegido con un cerrojo.
 enum PersonTone {
-    private static let tones: [UInt32] = [0xAF52DE, 0x007AFF, 0xFF2D55, 0xFF9500, 0x34C759, 0x5856D6, 0x30B0C7, 0xA2845E]
+    private static let tones: [UInt32] = [0x6D338A, 0x0B57D0, 0x4F46B8, 0x9A5B00, 0x7B5A36, 0xA0185E, 0x00738A, 0x66680A]
+
+    /// Avisa a quien dibuja avatares cuando se reparten de nuevo los tonos (`Avatar` lo observa).
+    final class Store: ObservableObject {
+        @Published fileprivate(set) var revision = 0
+    }
+
+    static let store = Store()
+
+    private static let lock = NSLock()
+    /// nombre → tono repartido. Una vez dado, la persona lo conserva toda la sesión (no cambia al llegar gente nueva).
+    private static var assigned: [String: Int] = [:]
+
+    /// Ronda 9 (defecto 8): un color por persona, sin repetir. En una primera pasada cada quien conserva el tono que le sale de su
+    /// nombre (`toneFor`) si nadie lo tiene; a quien choca se le da el tono libre más lejano en matiz de los ya repartidos. Las
+    /// personas nuevas se reparten en orden de id (no depende de qué pantalla cargó primero). Con más de 8 personas se reciclan.
+    static func register(_ people: [(id: String, name: String)]) {
+        lock.lock()
+        var changed = false
+        var used = Set(assigned.values)
+        var chocan: [String] = []
+        for person in people.sorted(by: { $0.id < $1.id }) where !person.name.isEmpty && assigned[person.name] == nil {
+            let own = toneFor(person.name)
+            if used.contains(own) {
+                if !chocan.contains(person.name) { chocan.append(person.name) }
+            } else {
+                assigned[person.name] = own
+                used.insert(own)
+                changed = true
+            }
+        }
+        for name in chocan where assigned[name] == nil {
+            let libres = tones.indices.filter { !used.contains($0) }
+            let tone: Int
+            if libres.isEmpty {
+                tone = toneFor(name)
+            } else {
+                func holgura(_ candidato: Int) -> Double {
+                    used.map { hueGap(hue(of: tones[candidato]), hue(of: tones[$0])) }.min() ?? 360
+                }
+                tone = libres.max(by: { holgura($0) < holgura($1) }) ?? toneFor(name)
+            }
+            assigned[name] = tone
+            used.insert(tone)
+            changed = true
+        }
+        lock.unlock()
+        guard changed else { return }
+        if Thread.isMainThread {
+            store.revision += 1
+        } else {
+            DispatchQueue.main.async { store.revision += 1 }
+        }
+    }
+
+    private static func hue(of rgb: UInt32) -> Double {
+        let r = Double((rgb >> 16) & 0xFF) / 255
+        let g = Double((rgb >> 8) & 0xFF) / 255
+        let b = Double(rgb & 0xFF) / 255
+        let hi = max(r, g, b)
+        let d = hi - min(r, g, b)
+        if d == 0 { return 0 }
+        let h: Double
+        if hi == r { h = ((g - b) / d).truncatingRemainder(dividingBy: 6) }
+        else if hi == g { h = (b - r) / d + 2 }
+        else { h = (r - g) / d + 4 }
+        return (h * 60 + 360).truncatingRemainder(dividingBy: 360)
+    }
+
+    private static func hueGap(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b)
+        return min(d, 360 - d)
+    }
+
+    /// El tono de una persona: el repartido o, si aún no se la conoce, el estable por nombre.
+    private static func rgbOf(_ name: String) -> UInt32 {
+        lock.lock()
+        defer { lock.unlock() }
+        return tones[assigned[name] ?? toneFor(name)]
+    }
 
     static func color(for name: String) -> Color {
-        let rgb = tones[toneFor(name)]
+        let rgb = rgbOf(name)
         return Color(
-            red: Double((rgb >> 16) & 0xFF) * 0.62 / 255,
-            green: Double((rgb >> 8) & 0xFF) * 0.62 / 255,
-            blue: Double(rgb & 0xFF) * 0.62 / 255
+            red: Double((rgb >> 16) & 0xFF) / 255,
+            green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255
         )
     }
 
     /// Revisión 05-12-2026 (maqueta aprobada): el tono más hondo de la persona, para el final del degradado de su portada.
     static func deep(for name: String) -> Color {
-        let rgb = tones[toneFor(name)]
+        let rgb = rgbOf(name)
+        let k = 0.61
         return Color(
-            red: Double((rgb >> 16) & 0xFF) * 0.38 / 255,
-            green: Double((rgb >> 8) & 0xFF) * 0.38 / 255,
-            blue: Double(rgb & 0xFF) * 0.38 / 255
+            red: Double((rgb >> 16) & 0xFF) * k / 255,
+            green: Double((rgb >> 8) & 0xFF) * k / 255,
+            blue: Double(rgb & 0xFF) * k / 255
         )
     }
 
     /// Ronda 5 (05-12-2026): los dos extremos del degradado de la portada: el tono de la persona y el mismo tono un poco más hondo
     /// (se baja el brillo en HSB, sin mezclar con negro, para que no caiga en café ni caqui).
     static func coverColors(for name: String) -> [Color] {
-        let rgb = tones[toneFor(name)]
+        let rgb = rgbOf(name)
         var hue: CGFloat = 0
         var sat: CGFloat = 0
         var bri: CGFloat = 0
         var alpha: CGFloat = 0
         UIColor(hex: rgb).getHue(&hue, saturation: &sat, brightness: &bri, alpha: &alpha)
-        let top = UIColor(hue: hue, saturation: min(1, sat + 0.04), brightness: bri * 0.66, alpha: 1)
-        let bottom = UIColor(hue: hue, saturation: min(1, sat + 0.10), brightness: bri * 0.46, alpha: 1)
+        let top = UIColor(hue: hue, saturation: min(1, sat + 0.04), brightness: min(1, bri * 1.06), alpha: 1)
+        let bottom = UIColor(hue: hue, saturation: min(1, sat + 0.10), brightness: bri * 0.74, alpha: 1)
         return [Color(top), Color(bottom)]
     }
 
     /// Revisión 05-12-2026: el nombre de quien escribe, en su color y legible sobre la burbuja. En claro es el mismo tono de
-    /// `color(for:)` (≥ 4.5:1 sobre blanco); en oscuro, el tono del sistema aclarado hacia blanco.
+    /// `color(for:)` (≥ 4.5:1 sobre blanco); en oscuro, el tono aclarado hacia blanco.
     static func ink(for name: String) -> Color {
         if ArtaTheme.isLight { return color(for: name) }
-        let rgb = tones[toneFor(name)]
+        let rgb = rgbOf(name)
         func channel(_ shift: UInt32) -> Double {
             let value = Double((rgb >> shift) & 0xFF)
-            return (value + (255 - value) * 0.38) / 255
+            return (value + (255 - value) * 0.55) / 255
         }
         return Color(red: channel(16), green: channel(8), blue: channel(0))
     }

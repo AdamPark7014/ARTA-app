@@ -9,9 +9,15 @@ import XCTest
 /// sin red (`ArtaApp/Demo`). La barra de estado (9:41, batería llena) la fija
 /// `simctl status_bar` desde `.github/workflows/ios-screenshots.yml`.
 ///
-/// Recorrido y nombres de los adjuntos (`NN-nombre`, lifetime `.keepAlways`):
-///   01-inicio  02-chats  03-chat-evento  04-tareas  05-aprobaciones  06-eventos  06b-evento-detalle  07-tarea
-///   08-todo  09-evento-produccion  10-perfil-otro
+/// Recorrido y nombres de los adjuntos (`NN-nombre`, lifetime `.keepAlways`). Ronda 9 (05-12-2026): son 10, el máximo que
+/// admite App Store Connect por tamaño, y el NÚMERO es el orden de subida (lo que más vende, primero: los pósters de Eventos):
+///   01-inicio  02-eventos  03-evento-detalle  04-tareas  05-tarea  06-avisos  07-chats  08-chat-evento  09-todo  10-perfil-otro
+/// (Antes: 02-chats 03-chat-evento 05-aprobaciones 06-eventos 06b-evento-detalle 07-tarea 08-todo y 09-evento-produccion, que
+/// dejó el paquete de tienda —CTA azul, «Abrir en la web» a media pantalla— y queda en `debug/` como `arta-28-evento-produccion`.)
+/// Ronda 9: 03, 05 y 10 se capturan en desplazamiento 0 (con el título, el estado y el botón principal a la vista): un
+/// encabezado cortado arriba es peor que una tarjeta que se desvanece bajo la barra. Regla de corte (`evaluarCabecera`): una
+/// tarjeta entera que asoma bajo la barra flotante (la barra ya trae su desvanecido) no es corte si su encabezado queda visible
+/// y ninguna línea de texto se parte; el resultado va a `corte-NN-nombre`.
 /// Ronda 8 (05-12-2026): ninguna captura de tienda queda cortada por la barra de pestañas. `colocarCorteLimpio` lee los
 /// píxeles de la pantalla (bandas de contenido contra el fondo) y desplaza con un arrastre lento hasta que lo último que se
 /// ve termina en un hueco entre tarjetas (ni un pedazo de la siguiente asoma sobre la barra); lo que hizo queda en el
@@ -72,8 +78,10 @@ final class StoreScreenshotsUITests: XCTestCase {
     private var huellas: [String: String] = [:]
     /// Huella de CADA captura de revisión (ax*, xxl-*, arta-*…), para que dos tamaños de letra no den la misma imagen.
     private var huellasDebug: [String: String] = [:]
-    /// Lo que hizo `colocarCorteLimpio` en cada captura de tienda (va al resumen).
+    /// Lo que hizo `colocarCorteLimpio` / `evaluarCabecera` en cada captura de tienda (va al resumen).
     private var cortes: [String] = []
+    /// Grupos de capturas idénticas ya avisados (la comprobación corre dos veces).
+    private var repetidasAvisadas = Set<String>()
 
     /// Botones que aceptan una alerta del sistema (no se espera ninguna: el demo no pide permisos).
     private static let botonesPermitir = [
@@ -152,13 +160,13 @@ final class StoreScreenshotsUITests: XCTestCase {
         capturar(1, "inicio", llegada: { self.porId("inicio-greeting").exists || self.porId("inicio-approvals-card").exists })
         adjuntarJerarquia("dbg-inicio")
 
-        // 2 y 3. Chats y el canal del evento.
+        // 7 y 8. Chats y el canal del evento (al final del paquete: lo que menos vende, pero la OC ya va dentro de la burbuja).
         if irAPestana(.chats) {
             if buscar([porPrefijo("chat-event-"), porPrefijo("chat-row-"), app.cells.firstMatch], timeout: 15) == nil {
                 omitir("chats: la lista no mostró conversaciones a tiempo")
             }
             pausa(1.0)
-            capturar(2, "chats", llegada: { self.porId("chat-chip-all").exists })
+            capturar(7, "chats", llegada: { self.porId("chat-chip-all").exists })
             adjuntarJerarquia("dbg-chats")
 
             let tituloChats = tituloActual()
@@ -172,7 +180,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             if abrir(canalDelEvento, desde: tituloChats, llegada: { !self.porId("chat-chip-all").exists }) {
                 // Mensajes cargados: la conversación ya no muestra indicador.
                 pausa(1.5)
-                capturar(3, "chat-evento", llegada: { !self.porId("chat-chip-all").exists })
+                capturar(8, "chat-evento", llegada: { !self.porId("chat-chip-all").exists })
                 volver(a: tituloChats, pestana: .chats)
             } else {
                 omitir("chat-evento: no se pudo abrir el canal del evento ni otro canal")
@@ -191,27 +199,26 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("tareas: no se encontró la pestaña")
         }
 
-        // 5. Avisos en «Por atender»: lo que te toca decidir, con Autorizar, Aprobar y Pagar (ronda 6: antes era Inicio otra vez).
+        // 6. Avisos en «Por atender»: lo que te toca decidir, con Autorizar, Aprobar y Pagar (ronda 6: antes era Inicio otra vez).
         if irAPestana(.avisos), buscar([porId("notice-filter-action")], timeout: 10) != nil {
             tocarSiExiste([porId("notice-filter-action")], timeout: 4)
             _ = buscar([porPrefijo("notice-row-")], timeout: 8)
             pausa(1.0)
-            capturar(5, "aprobaciones", llegada: { self.porPrefijo("notice-row-").exists && self.porId("notice-filter-action").exists })
+            capturar(6, "avisos", llegada: { self.porPrefijo("notice-row-").exists && self.porId("notice-filter-action").exists })
         } else {
-            omitir("aprobaciones / avisos: no se pudo abrir Avisos desde Inicio")
+            omitir("avisos: no se pudo abrir Avisos desde Inicio")
             adjuntarJerarquia("dbg-sin-avisos")
         }
 
-        // 7. El detalle de una tarea (ronda 7: antes eran los mismos Avisos en «Todos», casi idénticos a 05): la del rider técnico,
-        // con «Entregar con evidencia» y el naranja de Tareas.
+        // 5. El detalle de una tarea: la del rider técnico, con «Entregar con evidencia» y el naranja de Tareas. Ronda 9 (defecto 2):
+        // en desplazamiento 0 (antes subía 277 pt y salía sin título, sin estado y sin el botón principal).
         if irAPestana(.tareas) {
             _ = buscar([porPrefijo("task-row-")], timeout: 10)
             let tituloTareas = tituloActual()
             let rider = porId("task-row-cda29bbe09655a95f799bee13")
             if abrir([rider, porPrefijo("task-row-")], desde: tituloTareas, llegada: { !self.porPrefijo("tasks-filter-").exists && !self.porId("tasks-quick-add").exists }) {
                 pausa(1.5)
-                // La barra de título termina en y≈116: el botón principal no puede quedar a medias debajo de ella (arriba: 116).
-                capturar(7, "tarea", llegada: { !self.porPrefijo("tasks-filter-").exists }, corteLimpio: true, arribaDelCorte: 116)
+                capturar(5, "tarea", llegada: { !self.porPrefijo("tasks-filter-").exists }, corte: .encabezado)
                 volver(a: tituloTareas, pestana: .tareas)
             } else {
                 omitir("tarea: no se abrió el detalle de la tarea del rider")
@@ -219,17 +226,18 @@ final class StoreScreenshotsUITests: XCTestCase {
             }
         }
 
-        // 6 y 6b. Eventos: la pestaña con sus pósters y, desde esa lista, el detalle del primer evento.
+        // 2 y 3. Eventos: la pestaña con sus pósters (lo que más vende) y, desde esa lista, el detalle del primer evento en
+        // desplazamiento 0 (ronda 9, defecto 3: antes el póster salía rebanado arriba y el título pegado al botón atrás).
         if irAPestana(.eventos) {
             _ = buscar([porPrefijo("events-row-")], timeout: 15)
             pausa(2.0)
-            capturar(6, "eventos", llegada: { self.porPrefijo("events-row-").exists })
+            capturar(2, "eventos", llegada: { self.porPrefijo("events-row-").exists })
             adjuntarJerarquia("dbg-eventos")
             let tituloEventos = tituloActual()
             if abrir([porPrefijo("events-row-")], desde: tituloEventos, llegada: { self.porId("event-module-overview").exists }) {
                 pausa(1.5)
-                capturar(6, "evento-detalle", sufijo: "b", llegada: { self.porId("event-module-overview").exists }, corteLimpio: true)
-                // 9. El mismo evento en Producción (ronda 8: antes era un segundo perfil, casi igual al 10): sus tareas nativas.
+                capturar(3, "evento-detalle", llegada: { self.porId("event-module-overview").exists }, corte: .encabezado)
+                // El mismo evento en Producción: ya no es captura de tienda (ronda 9, defecto 1); queda en debug/.
                 capturarEventoProduccion()
                 volver(a: tituloEventos, pestana: .eventos)
             } else {
@@ -240,12 +248,12 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("eventos: no se encontró la pestaña Eventos")
         }
 
-        // 8. «Todo» (cada módulo a un toque, con su color). El perfil propio ya no es captura de tienda (ronda 8: el 10 es el
+        // 9. «Todo» (cada módulo a un toque, con su color). El perfil propio ya no es captura de tienda (ronda 8: el 10 es el
         // perfil de otra persona y no deben ir dos perfiles); se revisa aparte en `arta-26-perfil-propio` (debug).
         if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
             pausa(1.5)
             // La barra de estado termina en y≈62: la tarjeta del perfil no puede quedar a medias debajo de ella (arriba: 64).
-            capturar(8, "todo", llegada: { self.porId("more-profile").exists }, corteLimpio: true, arribaDelCorte: 64)
+            capturar(9, "todo", llegada: { self.porId("more-profile").exists }, corte: .limpio(arriba: 64))
             for _ in 0..<2 { app.swipeDown(); pausa(0.5) }
             if tocarSiExiste([porId("more-profile")], timeout: 6) {
                 _ = buscar([porId("profile-back")], timeout: 10)
@@ -259,13 +267,14 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("todo: no se encontró la pestaña")
         }
 
-        // 10. Perfil de otra persona (Lucía), abierto directo con `ARTA_DEMO_OPEN` (rediseño 05-12-2026).
+        // 10. Perfil de otra persona (Lucía), abierto directo con `ARTA_DEMO_OPEN` (rediseño 05-12-2026), en desplazamiento 0:
+        // la portada completa bajo la hora, sin la franja de la barra de estado (ronda 9, defecto 4).
         app.terminate()
         app.launchEnvironment["ARTA_DEMO_OPEN"] = "/perfil/c56ea4d06e6e4b57237532cd4"
         app.launch()
         _ = buscar([porId("profile-back")], timeout: 40)
         pausa(5.0)
-        capturar(10, "perfil-otro", llegada: { self.porId("profile-back").exists }, corteLimpio: true)
+        capturar(10, "perfil-otro", llegada: { self.porId("profile-back").exists }, corte: .encabezado)
         app.launchEnvironment["ARTA_DEMO_OPEN"] = nil
         app.terminate()
         app.launch()
@@ -282,6 +291,9 @@ final class StoreScreenshotsUITests: XCTestCase {
         adjuntarResumen()
         XCTAssertFalse(capturadas.isEmpty, "No se pudo hacer ni una sola captura")
 
+        // Estados de pantalla: sin datos, con error y cargando (ronda 9, defecto 17). Relanzan la app con `-ArtaDemoEstado`.
+        recorrerEstados()
+
         // Relanzando la app: letra grande (XXL y tamaños de accesibilidad), la hoja de ubicación y la pantalla de entrada.
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryXXL", prefijo: "xxl", completo: true)
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityM", prefijo: "ax1", completo: true)
@@ -293,17 +305,29 @@ final class StoreScreenshotsUITests: XCTestCase {
         comprobarLetraGrandeDistinta()
         capturarHojaDeUbicacion()
         capturarLogin()
+        // Ronda 9 (defecto 17): ningún par de capturas, de tienda o de revisión, puede ser idéntico (MD5/SHA-256 repetido = una
+        // navegación que no ocurrió); el guion falla en vez de «Omitidas (0)».
+        comprobarCapturasDistintas()
         adjuntarResumen()
     }
 
     /// Ningún par de capturas de tienda puede tener el mismo contenido (ronda 6: `05-aprobaciones` salió byte a byte igual a
     /// `01-inicio`). Un duplicado casi siempre es una navegación que no ocurrió.
+    ///
+    /// Ronda 9 (defecto 17): también las de revisión (`debug/`). En R9 `auditorio-09-inicio-abajo` salió igual a
+    /// `auditorio-01-inicio` y el resumen decía «Omitidas (0)». Las de letra grande (`xxl-`, `ax1-` … `ax5-`) tienen su propia
+    /// comprobación por nivel (`comprobarLetraGrandeDistinta`).
     private func comprobarCapturasDistintas() {
         var porHash: [String: [String]] = [:]
         for (etiqueta, huella) in huellas { porHash[huella, default: []].append(etiqueta) }
+        let niveles = ["xxl-", "ax1-", "ax2-", "ax3-", "ax4-", "ax5-"]
+        for (etiqueta, huella) in huellasDebug where !niveles.contains(where: { etiqueta.hasPrefix($0) }) {
+            porHash[huella, default: []].append(etiqueta)
+        }
         let repetidas = porHash.values.filter { $0.count > 1 }
         for grupo in repetidas {
             let nombres = grupo.sorted().joined(separator: " = ")
+            guard repetidasAvisadas.insert(nombres).inserted else { continue }
             omitir("CAPTURAS IDÉNTICAS: \(nombres)")
             XCTFail("Capturas idénticas: \(nombres)")
         }
@@ -445,6 +469,65 @@ final class StoreScreenshotsUITests: XCTestCase {
                 omitir("revisión: no se abrieron las preferencias de avisos")
             }
         }
+    }
+
+    // MARK: - Estados de pantalla (ronda 9, defecto 17)
+
+    /// Relanza la app en modo demo con `-ArtaDemoEstado <estado>` (`vacio`, `error` o `lento`; ver `DemoState`) y espera las pestañas.
+    private func relanzar(estado: String) -> Bool {
+        app.terminate()
+        app.launchArguments = [
+            "-ArtaDemo", "YES",
+            "-ArtaDemoEstado", estado,
+            "-AppleLanguages", "(es-MX)",
+            "-AppleLocale", "es_MX"
+        ]
+        app.launch()
+        guard buscar(elementosDePestana(.inicio), timeout: 40) != nil else {
+            omitir("estado \(estado): la app no llegó a las pestañas")
+            adjuntarJerarquia("dbg-estado-\(estado)-sin-pestanas")
+            return false
+        }
+        pausa(1.5)
+        return true
+    }
+
+    /// Lo que ninguna fixture graba: pantallas sin datos, con error de red y cargando. Van a `debug/` como `estado-*` (no son de
+    /// tienda). Una captura que salga igual a otra hace fallar el guion (`comprobarCapturasDistintas`).
+    private func recorrerEstados() {
+        // Sin datos: Tareas, Chat y Avisos.
+        if relanzar(estado: "vacio") {
+            if irAPestana(.tareas) {
+                pausa(1.5)
+                revisar("estado-vacio-01-tareas")
+            }
+            if irAPestana(.chats) {
+                pausa(1.5)
+                revisar("estado-vacio-02-chats")
+            }
+            if irAPestana(.avisos) {
+                pausa(1.2)
+                revisar("estado-vacio-03-avisos")
+            }
+        }
+        // Con error de red: Inicio y Tareas (cada una con su «Reintentar»).
+        if relanzar(estado: "error") {
+            revisar("estado-error-01-inicio")
+            if irAPestana(.tareas) {
+                pausa(1.5)
+                revisar("estado-error-02-tareas")
+            }
+        }
+        // Cargando: las respuestas tardan 25 s, así que Inicio se ve con su esqueleto.
+        if relanzar(estado: "lento") {
+            revisar("estado-carga-01-inicio")
+        }
+        app.terminate()
+        app.launchArguments = [
+            "-ArtaDemo", "YES",
+            "-AppleLanguages", "(es-MX)",
+            "-AppleLocale", "es_MX"
+        ]
     }
 
     // MARK: - Letra grande y entrada (relanzan la app)
@@ -612,12 +695,25 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
     }
 
-    /// Captura de revisión (sin prefijo `NN-`: el flujo la deja en debug/, no en la tienda).
+    /// Captura de revisión (sin prefijo `NN-`: el flujo la deja en debug/, no en la tienda). Ronda 9 (defecto 17): una
+    /// captura «de más abajo» (`…-abajo`, `…-medio`) de una pantalla que cabe entera sale idéntica a la de arriba; esa no se
+    /// repite (queda anotada en «Omitidas»). Cualquier otro par idéntico hace fallar el guion (`comprobarCapturasDistintas`).
     private func revisar(_ nombre: String) {
         despejarAlertas()
         esperarSinCarga()
-        adjuntarCapturaDebug(nombre)
+        let pantalla = XCUIScreen.main.screenshot()
+        if nombre.hasSuffix("-abajo") || nombre.hasSuffix("-medio"),
+           let otra = nombreConHuella(huella(de: pantalla)) {
+            omitir("\(nombre): la pantalla no se desplazó (cabe entera; idéntica a \(otra)); no se repite")
+            return
+        }
+        adjuntarCapturaDebug(nombre, pantalla: pantalla)
         revisiones.append(nombre)
+    }
+
+    /// El nombre de una captura ya hecha con esa huella (de tienda o de revisión).
+    private func nombreConHuella(_ huellaPng: String) -> String? {
+        huellas.first(where: { $0.value == huellaPng })?.key ?? huellasDebug.first(where: { $0.value == huellaPng })?.key
     }
 
     /// Arrastre entre dos puntos de la pantalla (no depende de que un elemento siga visible).
@@ -775,9 +871,11 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     // MARK: - Evento en Producción (09)
 
-    /// 09. Desde el detalle del evento abierto: arriba, «Producción» (sus tareas nativas: «Nueva tarea del evento» y «Abiertas»).
+    /// `arta-28-evento-produccion` (debug). Desde el detalle del evento abierto: arriba, «Producción» (sus tareas nativas: «Nueva
+    /// tarea del evento» y «Abiertas»). Ronda 9 (defecto 1): dejó el paquete de tienda (10 de 11; trae «Abrir en la web» y un
+    /// segundo segmentado), pero se sigue revisando aquí.
     private func capturarEventoProduccion() {
-        // El Resumen quedó desplazado por el corte de 06b: se regresa arriba para ver la barra de grupos y se parte de cero.
+        // Se regresa arriba para ver la barra de grupos y se parte de cero.
         for _ in 0..<2 { app.swipeDown(); pausa(0.5) }
         guard tocarSiExiste([porId("event-group-produccion"), app.buttons["Producción"]], timeout: 6) else {
             omitir("evento-produccion: no se encontró el grupo Producción en el detalle del evento")
@@ -787,7 +885,9 @@ final class StoreScreenshotsUITests: XCTestCase {
         let nuevaTarea = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Nueva tarea")).firstMatch
         _ = buscar([nuevaTarea, app.staticTexts["Abiertas"]], timeout: 8)
         pausa(1.5)
-        capturar(9, "evento-produccion", llegada: { nuevaTarea.exists || self.app.staticTexts["Abiertas"].exists }, corteLimpio: true)
+        let llego = Date().addingTimeInterval(8)
+        while !(nuevaTarea.exists || app.staticTexts["Abiertas"].exists) && Date() < llego { pausa(0.3) }
+        revisar("arta-28-evento-produccion")
     }
 
     // MARK: - Cortes limpios (ronda 8)
@@ -808,9 +908,15 @@ final class StoreScreenshotsUITests: XCTestCase {
     private struct Lectura {
         var filas: [Int: Bool]
         var bandas: [Banda]
+        /// Filas con TEXTO (píxeles mucho más oscuros que el fondo), no solo con el blanco de una tarjeta.
+        var texto: [Int: Bool] = [:]
 
         func hayContenido(_ rango: ClosedRange<Int>) -> Bool {
             rango.contains(where: { filas[$0] == true })
+        }
+
+        func hayTexto(_ rango: ClosedRange<Int>) -> Bool {
+            rango.contains(where: { texto[$0] == true })
         }
     }
 
@@ -851,18 +957,22 @@ final class StoreScreenshotsUITests: XCTestCase {
 
         let columnas: [Double] = [28, 44, 60, 100, 140, 180, 220, 260, 300, 340, 380, 412]
         var filas: [Int: Bool] = [:]
+        var texto: [Int: Bool] = [:]
         for y in yMin...Self.filaCorteHasta {
             let referencia = luz(6, y)
             let visible = y <= 826 ? 1.0 : max(Double(850 - y) / 24.0, 0.2)
             var contenido = false
+            var oscuro = false
             for x in columnas {
                 let diferencia = luz(x, y) - referencia
                 if diferencia > max(2.2 * visible, 1.6) || diferencia < -24 * visible {
                     contenido = true
-                    break
                 }
+                // Texto: bastante más oscuro que cualquier sombra o filo de tarjeta (esos no pasan de -14 niveles).
+                if diferencia < -45 * visible { oscuro = true }
             }
             filas[y] = contenido
+            texto[y] = oscuro
         }
 
         // Bandas: filas con contenido separadas por menos de 6 filas vacías son la misma.
@@ -889,7 +999,7 @@ final class StoreScreenshotsUITests: XCTestCase {
                 bandas.append(banda)
             }
         }
-        return Lectura(filas: filas, bandas: bandas)
+        return Lectura(filas: filas, bandas: bandas, texto: texto)
     }
 
     /// Cuánto se movió de verdad el contenido entre dos lecturas (positivo: subió), emparejando bandas del mismo alto.
@@ -923,6 +1033,44 @@ final class StoreScreenshotsUITests: XCTestCase {
         let hasta = origen.withOffset(CGVector(dx: x, dy: yFin))
         desde.press(forDuration: 0.05, thenDragTo: hasta, withVelocity: .slow, thenHoldForDuration: 0.3)
         pausa(0.7)
+    }
+
+    /// Ronda 9 (defectos 2, 3 y 4): la captura se queda en desplazamiento 0 y solo se mide lo que asoma bajo la barra. Regla: una
+    /// tarjeta entera que asoma bajo la barra flotante (que ya trae su desvanecido) NO es corte si su encabezado queda visible y
+    /// ninguna línea de texto se parte; un encabezado cortado arriba es peor que una tarjeta que se desvanece abajo. Aquí:
+    /// - nada en las filas 832…839: limpio;
+    /// - algo, pero sin texto en esas filas y con un bloque alto (≥ 60 pt) que arranca a la vista: la tarjeta se desvanece (acepta);
+    /// - texto en esas filas: una línea se parte bajo la barra (NO LIMPIO: se anota para la revisión; no se mueve nada).
+    @discardableResult
+    private func evaluarCabecera(_ etiqueta: String) -> Bool {
+        var bitacora: [String] = ["desplazamiento 0: no se mueve nada"]
+        var limpia = false
+        var detalle = "sin leer"
+        if let lectura = leerPantalla(desde: 64) {
+            let bajo = lectura.hayContenido(Self.filaCorteDesde...Self.filaCorteHasta)
+            let texto = lectura.hayTexto(Self.filaCorteDesde...Self.filaCorteHasta)
+            let ultima = lectura.bandas.last
+            bitacora.append("últimas bandas: " + lectura.bandas.suffix(3).map { "\($0.arriba)-\($0.abajo)" }.joined(separator: " "))
+            if !bajo {
+                limpia = true
+                detalle = "nada asoma bajo la barra"
+            } else if !texto, let ultima, ultima.alto >= 60, ultima.arriba <= 760 {
+                limpia = true
+                detalle = "una tarjeta entera se desvanece bajo la barra (arriba y=\(ultima.arriba), alto \(ultima.alto) pt), sin texto partido"
+            } else {
+                detalle = texto ? "una línea de texto se parte bajo la barra" : "un bloque corto asoma bajo la barra"
+            }
+        } else {
+            bitacora.append("no se pudo leer la pantalla")
+        }
+        bitacora.append("REGLA DE LA TARJETA: \(detalle)")
+        bitacora.append(limpia ? "RESULTADO: limpio" : "RESULTADO: NO LIMPIO")
+        adjuntarTexto("corte-\(etiqueta)", bitacora.joined(separator: "\n"))
+        cortes.append("\(etiqueta): \(limpia ? "limpio" : "NO LIMPIO") (desplazamiento 0; \(detalle))")
+        if !limpia {
+            omitir("\(etiqueta): algo se corta bajo la barra de pestañas con desplazamiento 0 (ver corte-\(etiqueta))")
+        }
+        return limpia
     }
 
     /// Deja la pantalla actual (recién abierta, arriba del todo) con el último bloque completo sobre la barra de pestañas.
@@ -1026,6 +1174,18 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     // MARK: - Captura
 
+    /// Qué hacer con el borde de abajo de una captura de tienda (la barra de pestañas flotante empieza en y≈850).
+    private enum Corte {
+        /// Nada: la pantalla se captura como está.
+        case ninguno
+        /// Se desplaza hasta que lo último que se ve termina entre tarjetas (`colocarCorteLimpio`). `arriba`: dónde termina la
+        /// barra de título o de estado.
+        case limpio(arriba: Int?)
+        /// Desplazamiento 0, sin mover nada (ronda 9): el título, el estado y el botón principal tienen que verse; solo se MIDE
+        /// si algo se corta bajo la barra (`evaluarCabecera`).
+        case encabezado
+    }
+
     /// Captura de pantalla completa `NN-nombre`, adjunta al resultado. `llegada` dice qué debe verse para que sea la
     /// pantalla que promete el nombre (ronda 6): si no aparece en 8 s, la captura no se numera como de tienda y queda como
     /// `dbg-NN-nombre-no-coincide` para poder mirarla.
@@ -1034,8 +1194,7 @@ final class StoreScreenshotsUITests: XCTestCase {
         _ nombre: String,
         sufijo: String = "",
         llegada: (() -> Bool)? = nil,
-        corteLimpio: Bool = false,
-        arribaDelCorte: Int? = nil
+        corte: Corte = .ninguno
     ) {
         despejarAlertas()
         esperarSinCarga()
@@ -1051,11 +1210,16 @@ final class StoreScreenshotsUITests: XCTestCase {
                 return
             }
         }
-        if corteLimpio {
-            colocarCorteLimpio(etiqueta, arriba: arribaDelCorte)
+        switch corte {
+        case .ninguno:
+            break
+        case .limpio(let arriba):
+            colocarCorteLimpio(etiqueta, arriba: arriba)
             // El indicador de desplazamiento tarda ~1 s en apagarse: no debe salir en la captura.
             pausa(1.8)
             esperarSinCarga()
+        case .encabezado:
+            evaluarCabecera(etiqueta)
         }
         let pantalla = XCUIScreen.main.screenshot()
 
@@ -1069,13 +1233,13 @@ final class StoreScreenshotsUITests: XCTestCase {
     }
 
     /// Captura para depurar (no es de tienda: el flujo no la confunde con las `NN-`).
-    private func adjuntarCapturaDebug(_ nombre: String) {
-        let pantalla = XCUIScreen.main.screenshot()
-        let adjunto = XCTAttachment(screenshot: pantalla)
+    private func adjuntarCapturaDebug(_ nombre: String, pantalla: XCUIScreenshot? = nil) {
+        let captura = pantalla ?? XCUIScreen.main.screenshot()
+        let adjunto = XCTAttachment(screenshot: captura)
         adjunto.name = nombre
         adjunto.lifetime = .keepAlways
         add(adjunto)
-        huellasDebug[nombre] = huella(de: pantalla)
+        huellasDebug[nombre] = huella(de: captura)
     }
 
     /// SHA-256 del PNG: dos capturas con la misma huella son la misma imagen.

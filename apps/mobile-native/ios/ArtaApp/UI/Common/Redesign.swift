@@ -275,6 +275,9 @@ struct ModuleCapsuleButton: View {
     let title: String
     let module: ModuleStyle
     var filled = true
+    /// Ronda 9 (defecto 12): lo que lee VoiceOver. Sin él, el rotor lista cuatro «Ver, botón» idénticos; con él dice qué se ve o se
+    /// autoriza («Ver orden de compra Sonido Quetzal Pro»).
+    var spokenLabel: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -295,6 +298,7 @@ struct ModuleCapsuleButton: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(ArtaPressStyle(scale: 0.96))
+        .accessibilityLabel(spokenLabel ?? title)
     }
 }
 

@@ -17,10 +17,36 @@ enum EventSheetText {
         return f
     }()
 
-    /// «miércoles 9 de diciembre de 2026» (ronda 6: fecha larga del detalle; en listas, «mié 9 dic · 20:30»).
+    private static func formatter(_ pattern: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_MX")
+        f.timeZone = mexico
+        f.dateFormat = pattern
+        return f
+    }
+
+    private static let dayNoYear = formatter("EEEE d 'de' MMMM")
+    private static let shortNoYear = formatter("EEE d MMM")
+    private static let shortWithYear = formatter("EEE d MMM yyyy")
+
+    /// El año solo si no es el actual (la misma regla de la cartelera).
+    private static func isThisYear(_ date: Date) -> Bool {
+        let cal = ArtaClock.calendar
+        return cal.component(.year, from: date) == cal.component(.year, from: artaNow())
+    }
+
+    /// «miércoles 9 de diciembre» (ronda 9, defecto 10: sin el año cuando es el actual; «miércoles 9 de diciembre de 2027» si no).
     static func dateLabel(_ iso: String?) -> String? {
         guard let date = parseDate(iso) else { return nil }
-        return dayFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
+        let text = isThisYear(date) ? dayNoYear.string(from: date) : dayFormatter.string(from: date)
+        return text.replacingOccurrences(of: ".", with: "")
+    }
+
+    /// «mié 9 dic» (con el año solo si no es el actual): el día del encabezado del detalle, en un renglón.
+    static func dateShort(_ iso: String?) -> String? {
+        guard let date = parseDate(iso) else { return nil }
+        let text = isThisYear(date) ? shortNoYear.string(from: date) : shortWithYear.string(from: date)
+        return text.replacingOccurrences(of: ".", with: "")
     }
 
     /// Días de calendario hasta el evento (negativo si ya pasó).
@@ -155,19 +181,35 @@ struct EventNextSteps {
 struct EventWebHeader: View {
     let event: ArtaEventDetail
 
-    /// Ronda 6 (05-12-2026): cada dato en su renglón («En 4 días» / día largo / horario). Antes iban en un solo texto con
-    /// puntos y quedaban «En 4 días ·» y «… de 2026 ·» colgando al final de cada línea.
+    /// Ronda 9 (defecto 10): dos renglones, no tres. «En 4 días · mié 9 dic» (el año solo si no es el actual) y, debajo, «20:30 a
+    /// 23:30 · Foro Jardín Quetzal» (horario y recinto, que Eventos e Inicio ya traían). Así el encabezado también es ≈ 20 pt más
+    /// bajo y el resumen cabe sin desplazar en la captura de tienda.
     private var meta: some View {
-        var parts: [String] = []
-        if let day = EventSheetText.dateLabel(event.startsAt) { parts.append(day) }
-        if let schedule = event.schedule?.trimmingCharacters(in: .whitespacesAndNewlines), !schedule.isEmpty { parts.append(schedule) }
         let countdown = event.isClosed ? nil : MDate.countdown(event.startsAt)
+        let day = EventSheetText.dateShort(event.startsAt)
+        let muted = ArtaColor.muted
+        var first: Text?
+        if let countdown, let day {
+            first = Text(countdown).fontWeight(.semibold).foregroundStyle(ModuleTint.style(for: "/events").ink)
+                + Text(" · " + day).foregroundStyle(muted)
+        } else if let countdown {
+            first = Text(countdown).fontWeight(.semibold).foregroundStyle(ModuleTint.style(for: "/events").ink)
+        } else if let day {
+            first = Text(day).foregroundStyle(muted)
+        }
+        var second: [String] = []
+        if let schedule = event.schedule?.trimmingCharacters(in: .whitespacesAndNewlines), !schedule.isEmpty {
+            second.append(schedule)
+        } else if let start = parseDate(event.startsAt) {
+            let time = MDate.timeText(start)
+            if time != "00:00" { second.append(time) }
+        }
+        if let venue = event.venue?.trimmingCharacters(in: .whitespacesAndNewlines), !venue.isEmpty { second.append(venue) }
+        let secondLine = second.filter { !$0.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: 2) {
-            if let countdown {
-                Text(countdown).fontWeight(.semibold).foregroundStyle(ModuleTint.style(for: "/events").ink)
-            }
-            ForEach(parts, id: \.self) { part in
-                Text(part).foregroundStyle(ArtaColor.muted)
+            if let first { first }
+            if !secondLine.isEmpty {
+                Text(secondLine).foregroundStyle(muted)
             }
         }
     }
@@ -176,8 +218,9 @@ struct EventWebHeader: View {
         // Ronda 6 (05-12-2026): el póster del evento junto al nombre (antes el detalle no traía arte), si el evento tiene uno.
         HStack(alignment: .top, spacing: 14) {
             if let poster = event.posterUrl, !poster.isEmpty {
-                EventPoster(name: event.name, width: 72, height: 96, imagePath: poster)
-                    .padding(.top, 8)
+                // Ronda 9 (defecto 3): 64 × 85 (antes 72 × 96) para que el encabezado mida lo que su texto y no lo que su póster.
+                EventPoster(name: event.name, width: 64, height: 85, imagePath: poster)
+                    .padding(.top, 4)
             }
             titleBlock
         }

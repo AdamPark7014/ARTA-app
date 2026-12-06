@@ -283,20 +283,12 @@ struct ChatListView: View {
 
     // MARK: Encabezado
 
-    /// «Chat» con la rayita del módulo, el menú «…» (la luna de «No molestar» ya no es un botón suelto) y el «+» relleno.
+    /// «Chat» con la rayita del módulo, «No molestar» y el «+» relleno. Ronda 9 (defecto 15): el círculo de tres puntos no decía
+    /// qué escondía y repetía lo que ya está a la vista («Nueva conversación» es el «+»; «Guardados», un chip). Queda solo
+    /// «No molestar», con su campana tachada; al activarlo el botón dice «No molestar» con su rótulo visible.
     private var header: some View {
         ArtaScreenHeader("Chat", module: module) {
             Menu {
-                Button {
-                    composing = true
-                } label: {
-                    Label("Nueva conversación", systemImage: "square.and.pencil")
-                }
-                Button {
-                    router.chatPath.append(.saved)
-                } label: {
-                    Label("Mensajes guardados", systemImage: "bookmark")
-                }
                 Section("No molestar") {
                     if model.dndActive {
                         Button { model.setDnd(nil) } label: { Label("Desactivar", systemImage: "bell") }
@@ -306,9 +298,19 @@ struct ChatListView: View {
                     Button("Hasta mañana a las 8:00") { model.setDnd(ChatListModel.tomorrowMorning()) }
                 }
             } label: {
-                ArtaRoundLabel(systemImage: model.dndActive ? "moon.fill" : "ellipsis")
+                if model.dndActive {
+                    Label("No molestar", systemImage: "moon.fill")
+                        .font(.arta(14, .semibold))
+                        .foregroundStyle(module.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(module.soft))
+                        .contentShape(Capsule())
+                } else {
+                    ArtaRoundLabel(systemImage: "bell.slash")
+                }
             }
-            .accessibilityLabel(model.dndActive ? "Más opciones, No molestar activado" : "Más opciones")
+            .accessibilityLabel(model.dndActive ? "No molestar activado" : "No molestar")
             .accessibilityIdentifier("chat-more")
             ArtaRoundButton(systemImage: "plus", label: "Nueva conversación", fill: module.fill, glyph: module.onFill, identifier: "chat-new") {
                 composing = true
@@ -560,6 +562,8 @@ private struct ChannelRow: View {
             ChannelAvatar(channel: channel, online: online, size: min(avatarSize, 64))
             VStack(alignment: .leading, spacing: 2) {
                 titleLine
+                // Ronda 9 (defecto 13): con letra de accesibilidad el orden es título, vista previa y, al final, la hora en «caption»
+                // (antes la hora quedaba entre el título y la vista previa, del tamaño del título).
                 HStack(alignment: .top, spacing: 8) {
                     preview
                         .font(.arta(14, .regular))
@@ -580,6 +584,7 @@ private struct ChannelRow: View {
                             .background(channel.isMuted ? ArtaColor.tertiary : module.fill, in: Capsule())
                     }
                 }
+                if typeSize.isAccessibilitySize { timeText.padding(.top, 2) }
             }
         }
         .frame(minHeight: 56)
@@ -594,17 +599,14 @@ private struct ChannelRow: View {
         let titleColor: Color = channel.isMuted && !unread ? ArtaColor.muted : ArtaColor.text
         let lock = channel.isPrivate && !channel.isGroup
         if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    if lock { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted) }
-                    Text(name.title)
-                        .font(.arta(16, unread ? .bold : .semibold))
-                        .foregroundStyle(titleColor)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                timeText
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if lock { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(ArtaColor.muted) }
+                Text(name.title)
+                    .font(.arta(16, unread ? .bold : .semibold))
+                    .foregroundStyle(titleColor)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 5) {

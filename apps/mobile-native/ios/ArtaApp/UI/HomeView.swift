@@ -119,8 +119,12 @@ struct HomeView: View {
         .task {
             // Personas bloqueadas en el chat: el socket ignora lo que manden (docs/chat-reportar-bloquear.md).
             ChatBlocks.shared.refresh(force: true)
+            // Ronda 9 (defecto 8): se reparte un color por persona con todo el equipo a la vista, para que dos personas
+            // (Lucía y Valeria en la demo) nunca salgan del mismo tono ni del de un módulo.
+            let tonos = Task { await Self.repartirTonos() }
             // Solo en el modo de muestra: las capturas de tienda abren una pantalla de adentro directo (`ARTA_DEMO_OPEN`).
             if DemoMode.isActive, let path = ProcessInfo.processInfo.environment["ARTA_DEMO_OPEN"], !path.isEmpty {
+                await tonos.value
                 router.follow(PanelLink.target(path: path), fromLink: true)
             }
             await loadCounts()
@@ -206,6 +210,13 @@ struct HomeView: View {
                 .artaBarInset()
                 .navigationDestination(for: AppRoute.self) { destination($0) }
         }
+    }
+
+    /// Directorio del equipo → reparto de tonos de persona (`PersonTone.register`). Un fallo de red no importa: cada quien
+    /// conserva el tono que le sale de su nombre.
+    private static func repartirTonos() async {
+        guard let people = try? await ApiClient.shared.directory() else { return }
+        PersonTone.register(people.map { (id: $0.id, name: $0.name) })
     }
 
     /// Globos de Chats y Avisos: solo la entidad activa (`?entity=` en `ApiClient`).

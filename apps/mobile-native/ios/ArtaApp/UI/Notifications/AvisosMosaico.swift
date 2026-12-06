@@ -332,14 +332,16 @@ struct NoticeCardRow: View {
                 // Solo los botones con verbo (Autorizar, Aprobar, Abrir tarea, Pagar…) y «Ver». Marcar como leído es el ícono
                 // de arriba o el menú contextual (ronda 5, 05-12-2026: sin «Leído» en cada fila). En letra grande se apilan.
                 if let verb {
+                    // Ronda 9 (defecto 12): VoiceOver dice a qué aviso se refiere cada botón (antes, «Autorizar» y «Ver» sueltos).
+                    let spoken = NoticeKinds.cleanDetail(item.title)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
-                            ModuleCapsuleButton(title: verb, module: module, action: onOpen)
-                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
+                            ModuleCapsuleButton(title: verb, module: module, spokenLabel: "\(verb): \(spoken)", action: onOpen)
+                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, spokenLabel: "Ver: \(spoken)", action: onOpen)
                         }
                         VStack(alignment: .leading, spacing: 8) {
-                            ModuleCapsuleButton(title: verb, module: module, action: onOpen)
-                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, action: onOpen)
+                            ModuleCapsuleButton(title: verb, module: module, spokenLabel: "\(verb): \(spoken)", action: onOpen)
+                            ModuleCapsuleButton(title: "Ver", module: module, filled: false, spokenLabel: "Ver: \(spoken)", action: onOpen)
                         }
                     }
                 }

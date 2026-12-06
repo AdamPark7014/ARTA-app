@@ -110,6 +110,8 @@ struct ChatRefCards: View {
     /// Ya solo las que se pueden abrir (`showsCard`).
     let refs: [ChatRef]
     let busyKey: String?
+    /// Ronda 9 (defecto 6): dentro de la burbuja del mensaje (como la maqueta), no colgando debajo de ella.
+    var inBubble = false
     var onAction: (ChatRef, ChatRefAction) -> Void
 
     @State private var showAll = false
@@ -120,7 +122,7 @@ struct ChatRefCards: View {
         let shown = showAll ? refs : Array(refs.prefix(Self.visible))
         VStack(alignment: .leading, spacing: ArtaSpace.s) {
             ForEach(shown, id: \.key) { ref in
-                ChatRefCard(ref: ref, busy: busyKey == ref.key) { action in
+                ChatRefCard(ref: ref, busy: busyKey == ref.key, inBubble: inBubble) { action in
                     onAction(ref, action)
                 }
             }
@@ -146,6 +148,8 @@ struct ChatRefCards: View {
 struct ChatRefCard: View {
     let ref: ChatRef
     var busy = false
+    /// Dentro de una burbuja: fondo gris suave (`#F2F2F7`; en oscuro, la superficie 2) para que no se pierda en la burbuja blanca.
+    var inBubble = false
     var onAction: (ChatRefAction) -> Void
 
     private var people: [ChatRefPerson] { ref.people ?? [] }
@@ -173,13 +177,18 @@ struct ChatRefCard: View {
         .padding(.leading, ArtaSpace.m + 4)
         .padding(.trailing, ArtaSpace.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ArtaColor.surface))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(cardFill))
         .overlay(alignment: .leading) { Rectangle().fill(module.color).frame(width: 4) }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(border, lineWidth: 1))
     }
 
     private var border: Color { ArtaTheme.isLight ? Color(hex: 0xE5E5EA) : ArtaColor.line }
+
+    private var cardFill: Color {
+        guard inBubble else { return ArtaColor.surface }
+        return ArtaTheme.isLight ? Color(hex: 0xF2F2F7) : ArtaColor.surface2
+    }
 
     /// El módulo de lo arrobado: tarea → Tareas, evento y formato → Eventos, OC → Órdenes, documento → Carpetas,
     /// anticipo → Finanzas.

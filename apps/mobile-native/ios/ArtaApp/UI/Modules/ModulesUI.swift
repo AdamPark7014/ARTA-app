@@ -634,11 +634,16 @@ enum EntityInfo {
 }
 
 enum TaskInfo {
+    /// Ronda 9 (defecto 9): un solo nombre para «la entregaron y espera el visto bueno», en toda la app (antes «Por aprobar»
+    /// en unas pantallas y «Entregada · espera visto bueno» en otras). En filas angostas, «Entregada» a secas.
+    static let delivered = "Entregada · espera visto bueno"
+    static let deliveredShort = "Entregada"
+
     static func statusLabel(_ status: String) -> String {
         switch status {
         case "OPEN": return "Abierta"
         case "IN_PROGRESS": return "En curso"
-        case "PENDING_APPROVAL": return "Por aprobar"
+        case "PENDING_APPROVAL": return Self.delivered
         case "DONE": return "Hecha"
         case "BLOCKED": return "Bloqueada"
         default: return status
@@ -660,7 +665,7 @@ enum TaskInfo {
     /// (`plain`); lo que pide atención, en píldora.
     static func webState(_ task: ArtaTask) -> (label: String, tone: PillTone, plain: Bool)? {
         if task.isDone { return nil }
-        if task.isPendingApproval { return ("Por aprobar", .accent, false) }
+        if task.isPendingApproval { return (delivered, .warn, false) }
         if task.status == "BLOCKED" { return ("Bloqueada", .warn, false) }
         if let note = task.rejectionNote, !note.isEmpty, task.status == "OPEN" { return ("Pidieron cambios", .warn, false) }
         if task.allAssigneeIds.isEmpty { return ("Sin responsable", .neutral, false) }
@@ -671,7 +676,7 @@ enum TaskInfo {
 
     static func engagement(_ task: ArtaTask) -> (String, PillTone)? {
         if task.isDone { return ("Hecha", .ok) }
-        if task.isPendingApproval { return ("Por aprobar", .warn) }
+        if task.isPendingApproval { return (delivered, .warn) }
         if task.status == "BLOCKED" { return ("Bloqueada", .danger) }
         if task.status == "IN_PROGRESS" { return ("En curso", .accent) }
         if task.allAssigneeIds.isEmpty { return ("Sin asignar", .neutral) }

@@ -58,7 +58,8 @@ func dayKey(_ iso: String?) -> Date? { parseDate(iso).map { ArtaClock.calendar.s
 func dayLabel(_ day: Date) -> String {
     if ArtaClock.isToday(day) { return "Hoy" }
     if ArtaClock.isYesterday(day) { return "Ayer" }
-    return capitalizedFirst(longDate.string(from: day))
+    // Ronda 9 (defecto 18): el día va en minúscula («miércoles 2 de diciembre»), como el resto de las fechas de la app.
+    return longDate.string(from: day)
 }
 
 private let mentionRegex = try! NSRegularExpression(pattern: #"\[@([^\]]{1,80})\]\(user:([\w-]{1,64})\)"#)

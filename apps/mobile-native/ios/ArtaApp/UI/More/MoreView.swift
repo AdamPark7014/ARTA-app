@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Pestaña «Todo» (revisión 05-12-2026, maqueta aprobada): tu perfil arriba; Dinero, Eventos y Equipo y sitio en rejillas
+/// Pestaña «Todo» (revisión 05-12-2026, maqueta aprobada): tu perfil arriba; Dinero, Eventos y Sitio y seguridad en rejillas
 /// de mosaicos de color (sin repetir Inicio, Eventos, Tareas ni Chat, que ya están en la barra) y los ajustes de la app con
 /// un solo estilo de fila. Cada módulo abre su pantalla nativa o la vista web. Contrato de paridad §1.
 struct MoreView: View {
@@ -46,7 +46,7 @@ struct MoreView: View {
 
     var body: some View {
         ScrollView {
-            // Ronda 8 (defecto 1): 18 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Equipo y sitio»
+            // Ronda 8 (defecto 1): 18 pt entre bloques (antes 12). Con el aire extra la primera pantalla termina con «Sitio y seguridad»
             // completo y el título del siguiente grupo ya queda del todo bajo la barra de pestañas, no huérfano sobre ella.
             VStack(alignment: .leading, spacing: ArtaSpace.m + 6) {
                 ArtaScreenHeader("Todo", module: ModuleTint.style(tab: .mas))
@@ -60,7 +60,7 @@ struct MoreView: View {
                 }
 
                 // «Todo» (Adam, 04-12-2026: «entrar a ver todos los demás módulos genera mucha fricción»): cada módulo a
-                // un toque con su color, en rejilla de cuatro. Dinero / Eventos / Equipo y sitio, como la maqueta.
+                // un toque con su color, en rejilla de cuatro. Dinero / Eventos / Sitio y seguridad, como la maqueta.
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: ArtaSpace.s) {
                         sectionLabel(section.group)
@@ -634,9 +634,9 @@ struct WebModule: Identifiable, Hashable {
             "/calendar": "Eventos", "/events/new": "Eventos", "/events?scope=past": "Eventos",
             "/campaigns": "Eventos", "/ticketing": "Eventos", "/folders": "Eventos",
             "/checklists": "Eventos", "/hospitality": "Eventos",
-            "/ubicacion": "Equipo y sitio", "/studio": "Equipo y sitio", "/site": "Equipo y sitio", "/security": "Equipo y sitio",
+            "/ubicacion": "Sitio y seguridad", "/studio": "Sitio y seguridad", "/site": "Sitio y seguridad", "/security": "Sitio y seguridad",
         ]
-        let rank = ["Dinero", "Eventos", "Equipo y sitio", "Admin", portfolioGroup]
+        let rank = ["Dinero", "Eventos", "Sitio y seguridad", "Admin", portfolioGroup]
         var order: [String] = []
         var groups: [String: [WebModule]] = [:]
         // Ronda 8 (defecto 7): «Nuevo evento» (el «+» de Eventos) y «Pasados» (un segmento de Eventos) no son mosaicos: «Sin repetir lo
@@ -755,7 +755,8 @@ enum ModuleTint {
         case "press": return 0xC2185B
         case "testigos": return 0xAD1457
         case "ticketing": return 0x5E35B1
-        case "hospitality": return 0x4527A0
+        // Ronda 9 (defecto 11): Hospedaje en cian; con Boletera (violeta) y Seguridad (índigo) eran tres tonos casi iguales.
+        case "hospitality": return 0x00838F
         case "studio": return 0x00838F
         case "transport": return 0x006064
         case "site": return 0x0B57D0
@@ -804,9 +805,11 @@ struct ModuleLauncherGrid: View {
     /// «Antici-pos»): 3 desde XL, 2 en accesibilidad 1-2 y una lista de ícono + texto desde accesibilidad 3.
     private var columnCount: Int {
         if typeSize >= .accessibility3 { return 1 }
-        if typeSize.isAccessibilitySize { return 2 }
-        if typeSize >= .xLarge { return modules.count == 4 ? 2 : 3 }
-        return 4
+        if typeSize.isAccessibilitySize { return max(min(modules.count, 2), 1) }
+        if typeSize >= .xLarge { return max(min(modules.count, modules.count == 4 ? 2 : 3), 1) }
+        // Ronda 9 (defecto 11): tantas columnas como módulos (hasta 4), repartidos a lo ancho: antes Dinero (3) y Sitio y
+        // seguridad (2) dejaban columnas vacías a la derecha de la tarjeta.
+        return max(min(modules.count, 4), 1)
     }
 
     var body: some View {

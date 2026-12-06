@@ -14,7 +14,22 @@ final class DemoURLProtocol: URLProtocol {
         request
     }
 
+    /// Con `-ArtaDemoEstado lento` la respuesta se retrasa; `stopLoading` la cancela si la app ya no la espera.
+    private var pending: DispatchWorkItem?
+
     override func startLoading() {
+        let path = request.url.flatMap { DemoBackend.apiPath(of: $0) } ?? ""
+        let delay = DemoState.delay(path: path, method: (request.httpMethod ?? "GET").uppercased())
+        guard delay > 0 else {
+            respond()
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in self?.respond() }
+        pending = work
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func respond() {
         let reply = DemoBackend.reply(to: request)
         let url = request.url ?? ApiConfig.baseURL
         let headers = ["Content-Type": "application/json; charset=utf-8"]
@@ -29,7 +44,9 @@ final class DemoURLProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    override func stopLoading() {}
+    override func stopLoading() {
+        pending?.cancel()
+    }
 }
 
 /// «Servidor» del demo. Reglas:
@@ -56,6 +73,8 @@ enum DemoBackend {
         }
         let method = (request.httpMethod ?? "GET").uppercased()
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        // Ronda 9: estados de pantalla forzados (`-ArtaDemoEstado vacio|error|lento`); sin el argumento, nunca responde.
+        if let forced = DemoState.reply(path: path, method: method) { return forced }
         if path.hasPrefix("notifications"),
            let notices = DemoNotices.reply(path: path, method: method, query: items, body: method == "PATCH" ? bodyData(of: request) : nil) {
             return notices

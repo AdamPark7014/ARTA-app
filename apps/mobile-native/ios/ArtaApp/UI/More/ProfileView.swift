@@ -51,6 +51,8 @@ struct ProfileView: View {
     @State private var profile: ProfileDto?
     @State private var error: String?
     @State private var opening = false
+    /// Cuánto se ha desplazado el perfil (pt). La franja de la barra de estado solo se pinta cuando la portada ya salió de ella.
+    @State private var scrollY: CGFloat = 0
 
     private var isSelf: Bool { userId == meId }
     private static let link = Color(hex: 0x006AD6)
@@ -91,7 +93,11 @@ struct ProfileView: View {
         // lavanda de la ronda 7); el «atrás» queda a 62 pt como en Avisos, Evento, Tarea y Chat.
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
-        .overlay(alignment: .top) { ArtaStatusBarScrim() }
+        // Ronda 9 (defecto 4): la maqueta no tiene losa crema sobre la portada. La franja de la barra de estado se pinta solo
+        // cuando la portada ya subió bajo la hora (de 24 pt de desplazamiento en adelante, con 16 pt de entrada suave).
+        .overlay(alignment: .top) {
+            ArtaStatusBarScrim().opacity(min(max((scrollY - 24) / 16, 0), 1))
+        }
         .overlay(alignment: .topLeading) { backButton }
         .background(SwipeBackEnabler())
         .task {
@@ -106,28 +112,26 @@ struct ProfileView: View {
             let p: ProfileDto = try await ApiClient.shared.get("users/\(userId)/profile")
             profile = p
             error = nil
+            // Ronda 9 (defecto 8): si el directorio aún no repartió los tonos, esta persona ya tiene el suyo.
+            PersonTone.register([(id: p.id, name: p.fullName)])
         } catch {
             if profile == nil { self.error = error.localizedDescription }
         }
     }
 
-    /// Círculo de 44 pt, blanco al 90 % con sombra suave, igual sobre la portada de cualquier color.
+    /// El mismo botón redondo de 44 pt de las demás pantallas (`ArtaRoundButton`), blanco casi opaco para que se vea igual sobre
+    /// la portada de cualquier color (ronda 9, defecto 4: el chevron salía más fino y chico que el de Avisos y Evento).
     private var backButton: some View {
-        Button {
+        ArtaRoundButton(
+            systemImage: "chevron.left",
+            label: "Atrás",
+            fill: Color.white.opacity(0.94),
+            glyph: Color(hex: 0x1C1C1E),
+            identifier: "profile-back"
+        ) {
             dismiss()
-        } label: {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Color(hex: 0x1C1C1E))
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.white.opacity(0.9)))
-                .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 2)
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .focusEffectDisabled()
-        .accessibilityLabel("Atrás")
-        .accessibilityIdentifier("profile-back")
+        .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 2)
         .padding(.leading, 20)
     }
 
@@ -138,16 +142,19 @@ struct ProfileView: View {
 
     private static let brandPurple = Color(hex: 0x6B3F9E)
 
-    /// Portada bajo la barra de estado (ronda 8, defecto 10; maqueta aprobada): degradado lineal del 100 % al 78 % del color de
-    /// la persona, sólido, sin lavada encima. La hora queda sobre el fondo de la pantalla, no sobre el morado.
+    /// Portada bajo la barra de estado (ronda 9, defecto 4; maqueta aprobada): degradado del tono hondo de la persona
+    /// (`PersonTone.deep`, 100 %) a un 70 % de él. El disco de las iniciales lleva el tono de la persona, más claro que la
+    /// portada, así que se separa de ella además del aro blanco (antes eran casi el mismo verde).
     private func cover(_ name: String) -> some View {
-        let base = personColor(name)
+        let deep = isSelf ? Self.brandPurple.darkened(0.39) : PersonTone.deep(for: name)
         return LinearGradient(
-            colors: [base, base.darkened(0.22)],
+            colors: [deep, deep.darkened(0.30)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        .frame(height: 150)
+        // Ronda 9 (defecto 4): 140 pt (antes 150) para que todo el perfil, hasta «Contacto», quepa sin desplazar y la captura de
+        // tienda salga con la portada completa bajo la hora.
+        .frame(height: 140)
         .accessibilityHidden(true)
     }
 
@@ -196,20 +203,20 @@ struct ProfileView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
-                .padding(.bottom, 12)
+                .padding(.bottom, 8)
 
                 actions(p)
                     .padding(.horizontal, ArtaLayout.gutter)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
 
                 stats(p.stats)
                     .padding(.horizontal, ArtaLayout.gutter)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
 
                 if let pending = p.pending {
                     pendingCard(pending, openCount: p.stats.openTasks)
                         .padding(.horizontal, ArtaLayout.gutter)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 4)
                 }
 
                 let facts = contactFacts(p)
@@ -225,7 +232,7 @@ struct ProfileView: View {
                                     Text(fact.label).font(.arta(13, .regular)).foregroundStyle(ArtaColor.muted)
                                     Text(fact.value).font(.arta(17, .regular)).foregroundStyle(fact.url == nil ? ArtaColor.text : Self.link)
                                 }
-                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                                 .padding(.horizontal, 16)
                                 .contentShape(Rectangle())
                             }
@@ -236,7 +243,14 @@ struct ProfileView: View {
                 }
                 Color.clear.frame(height: 32)
             }
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: ProfileScrollKey.self, value: -proxy.frame(in: .named("perfil-scroll")).minY)
+                }
+            )
           }
+          .coordinateSpace(name: "perfil-scroll")
+          .onPreferenceChange(ProfileScrollKey.self) { scrollY = $0 }
           .ignoresSafeArea(.container, edges: .top)
         }
     }
@@ -250,7 +264,12 @@ struct ProfileView: View {
 
     @ViewBuilder
     private func actions(_ p: ProfileDto) -> some View {
-        HStack(spacing: 8) {
+        // Con letra de accesibilidad los atajos se apilan, icono a la izquierda y nombre completo (ronda 9, defecto 11:
+        // «Mis tareas» salía cortado en tres columnas).
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             if isSelf {
                 action("checkmark.square", "Mis tareas") { router.select(.tareas) }
                 action("bell.badge", "Avisos") { router.open(.notificationPreferences) }
@@ -284,15 +303,23 @@ struct ProfileView: View {
         } label: {
             // Caja de 28 × 28 para el ícono (el del aviso con punto es más alto) y 6 pt de separación: las etiquetas de todas
             // las tarjetas quedan en el mismo renglón (ronda 6).
-            VStack(spacing: 6) {
+            let face = typeSize.isAccessibilitySize
+                ? AnyLayout(HStackLayout(spacing: 14))
+                : AnyLayout(VStackLayout(spacing: 6))
+            face {
                 Image(systemName: icon)
                     .font(.system(size: 20, weight: .medium))
                     .symbolRenderingMode(.monochrome)
                     .frame(width: 28, height: 28)
-                Text(label).font(.arta(13, .semibold)).lineLimit(1)
+                Text(label)
+                    .font(.arta(13, .semibold))
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+                if typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
             .foregroundStyle(Self.link)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, typeSize.isAccessibilitySize ? 16 : 0)
+            .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 56 : 60, alignment: typeSize.isAccessibilitySize ? .leading : .center)
             .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(ArtaPressStyle(scale: 0.97))
@@ -360,8 +387,8 @@ struct ProfileView: View {
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    // Misma altura en todas, por contenido (ronda 6: 72 pt; con 84 la mitad de la tarjeta quedaba vacía).
-                    .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
+                    // Misma altura en todas, por contenido (ronda 6: 72 pt; ronda 9: 52, para que «Contacto» termine antes de la barra).
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -478,7 +505,7 @@ struct ProfileView: View {
             .foregroundStyle(ArtaColor.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, ArtaLayout.gutter + 4)
-            .padding(.top, 18)
+            .padding(.top, 12)
             .padding(.bottom, 8)
             .accessibilityAddTraits(.isHeader)
     }
@@ -498,6 +525,11 @@ private extension Color {
         let k = 1 - amount
         return Color(red: Double(r) * k, green: Double(g) * k, blue: Double(b) * k)
     }
+}
+
+private struct ProfileScrollKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 /// Con el botón «atrás» propio, iOS apaga el deslizar desde el borde; aquí se vuelve a prender (solo en pantallas apiladas).
