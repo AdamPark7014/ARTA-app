@@ -66,7 +66,10 @@ internal class DemoInterceptor(context: Context) : Interceptor {
      */
     private fun forcedResponse(request: Request, method: String, path: String): Response? {
         val forced = DemoMode.forcedState ?: return null
-        if (method != "GET" || path !in FORCED_LISTS) return null
+        if (method != "GET") return null
+        // R9 (defecto 4): en el vacío no hay nada sin leer: los globos de la barra y de la campana también van en cero (antes «Chat» seguía en 4).
+        if (forced == DemoMode.ForcedState.EMPTY) EMPTY_COUNTS[path]?.let { return respond(request, 200, it.toResponseBody(JSON)) }
+        if (path !in FORCED_LISTS) return null
         return when (forced) {
             DemoMode.ForcedState.EMPTY -> respond(request, 200, "[]".toResponseBody(JSON))
             DemoMode.ForcedState.ERROR -> respond(request, 500, ERROR_BODY.toResponseBody(JSON))
@@ -719,7 +722,8 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         private const val TAG = "ArtaDemo"
         private const val OK = """{"ok":true}"""
         private const val NOT_FOUND = """{"statusCode":404,"message":"Sin datos en el modo demo"}"""
-        private const val ERROR_BODY = """{"statusCode":500,"message":"Error simulado del modo demo"}"""
+        // R9 (defecto 4): el cuerpo de error se parece al de producción; ninguna pantalla lo enseña tal cual ([com.artaproducciones.ops.data.api.ApiMessages.loadErrorText]).
+        private const val ERROR_BODY = """{"statusCode":500,"message":"Servicio no disponible"}"""
         private const val LOADING_HOLD_MS = 180_000L
         private const val EMPTY_PAGE = """{"messages":[],"hasMore":false,"hasNewer":false}"""
         private const val MAX_UPLOAD = 32 * 1024 * 1024
@@ -732,6 +736,12 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             "PENDING_APPROVAL" to "Por revisar",
             "BLOCKED" to "Bloqueada",
             "DONE" to "Terminada",
+        )
+
+        /** Los contadores que el estado «vacío» pone en cero. */
+        private val EMPTY_COUNTS = mapOf(
+            "chat/unread" to """{"total":0}""",
+            "notifications/unread-count" to """{"count":0}""",
         )
 
         /** Las listas que mueve [DemoMode.forcedState]: Eventos, Tareas (mías y pedidas), Chat y Avisos. */

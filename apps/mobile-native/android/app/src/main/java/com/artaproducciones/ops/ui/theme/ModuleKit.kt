@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -76,6 +77,8 @@ import coil.compose.AsyncImage
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.ModulesClient
 import com.artaproducciones.ops.demo.DemoMode
+import com.artaproducciones.ops.ui.common.cappedSp
+import com.artaproducciones.ops.ui.common.isLargeFont
 import com.artaproducciones.ops.ui.more.moduleColor
 import java.text.Normalizer
 
@@ -157,8 +160,8 @@ fun Color.asText(): Color = asTextOn(LocalArtaTokens.current.surface)
 @Composable
 fun ModuleAccentScope(color: Color, content: @Composable () -> Unit) {
     val t = LocalArtaTokens.current
-    // El verde azulado del Chat como texto es uno solo en claro ([ChatTealText], R7 defecto 6); en oscuro se aclara.
-    val text = if (color == ChatTeal && !t.isDark) ChatTealText else color.asText()
+    // El verde azulado del Chat como texto es uno solo: [ChatTealText] en claro (R7 defecto 6) y [ChatTealTextDark] en oscuro (R9 defecto 3).
+    val text = if (color == ChatTeal) (if (t.isDark) ChatTealTextDark else ChatTealText) else color.asText()
     androidx.compose.runtime.CompositionLocalProvider(
         LocalArtaTokens provides t.copy(
             accent = text,
@@ -616,13 +619,16 @@ object ArtaIcons {
 @Composable
 fun ArtaSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val t = LocalArtaTokens.current
+    // R9 (defecto 1): con letra por encima de 1.3 el nombre ya no cabía ("Auditori"): la palomita (24 dp) se quita y la letra topa en 1.3.
+    val largeFont = isLargeFont(LocalDensity.current.fontScale)
+    val labelSize = cappedSp(14f)
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, label ->
             SegmentedButton(
                 selected = i == selected,
                 onClick = { onSelect(i) },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
-                icon = { SegmentedButtonDefaults.Icon(active = i == selected) },
+                icon = { if (!largeFont) SegmentedButtonDefaults.Icon(active = i == selected) },
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = t.fill,
                     activeContentColor = t.text,
@@ -631,7 +637,7 @@ fun ArtaSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit,
                     inactiveContentColor = t.text,
                     inactiveBorderColor = t.lineStrong,
                 ),
-                label = { Text(label, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1) },
+                label = { Text(label, style = TextStyle(fontSize = labelSize, lineHeight = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
     }

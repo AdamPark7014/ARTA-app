@@ -339,8 +339,9 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                                 ChatFilter.EVENTS -> "Los chats de cada evento aparecen aquí."
                                 else -> "Escríbele a alguien o crea un canal."
                             },
-                            actionLabel = if (filter == ChatFilter.ALL) "Nuevo chat" else "Ver todos",
-                            onAction = { if (filter == ChatFilter.ALL) openChat(ChatRoutes.NEW) else filterKey = ChatFilter.ALL.name },
+                            // R9 (defecto 4): en la lista sin filtro el botón flotante «Nuevo chat» ya está a la vista; no se repite aquí.
+                            actionLabel = if (filter == ChatFilter.ALL) null else "Ver todos",
+                            onAction = if (filter == ChatFilter.ALL) null else ({ filterKey = ChatFilter.ALL.name }),
                             icon = Icons.Outlined.Forum,
                             modifier = Modifier.padding(top = Space.XL),
                         )
@@ -479,7 +480,8 @@ private fun ChannelRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(Space.S))
+                // R9 (defecto 1): 12 dp entre el nombre y la hora (eran 8); con letra al 200 % «Ayer» se leía pegada al nombre.
+                Spacer(Modifier.width(12.dp))
                 Text(
                     relativeTime(c.lastMessageAt),
                     // R8 (defecto 8): #00695C sobre el fondo de la lista (antes accent.asText() medía el contraste contra blanco: 4.34:1).

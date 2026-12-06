@@ -4,6 +4,7 @@ import com.artaproducciones.ops.ui.common.dateLong
 import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.common.nowInArta
 import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.fixedSp
 import com.artaproducciones.ops.ui.more.LauncherGrid
 import com.artaproducciones.ops.ui.more.inicioLauncherFor
 
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.artaproducciones.ops.ui.cartelera.CarteleraStrip
+import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.fadingEdges
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -216,7 +218,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                 }
                 item(key = "location") { LocationNotice() }
                 when {
-                    !hasContent && d?.firstError != null -> item(key = "error") { ErrorState(d.firstError, onRetry = { tick++ }, modifier = Modifier.animateItem()) }
+                    !hasContent && d?.firstError != null -> item(key = "error") { ErrorState(d.firstError, onRetry = { tick++ }, modifier = Modifier.animateItem(), accent = ModuleTint.Inicio) }
                     !hasContent || p == null || d == null -> item(key = "skeleton") { Box(Modifier.animateItem()) { InicioSkeleton() } }
                     else -> {
                         d.firstError?.let { msg -> item(key = "inline-error") { InlineError(msg) { tick++ } } }
@@ -325,7 +327,10 @@ private fun NoticesBell(unread: Int, onClick: () -> Unit) {
         BadgedBox(
             badge = {
                 if (unread > 0) {
-                    Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) { Text(if (unread > 99) "99+" else "$unread") }
+                    Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) {
+                        // R9 (defecto 1): el número del globo va en 11 dp fijos; con letra al 200 % crecía y tapaba la campana.
+                        Text(if (unread > 99) "99+" else "$unread", fontSize = fixedSp(11f), maxLines = 1)
+                    }
                 }
             },
         ) { Icon(Icons.Outlined.Notifications, contentDescription = null, tint = ArtaColors.Text) }

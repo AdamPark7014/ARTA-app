@@ -88,6 +88,7 @@ import com.artaproducciones.ops.ui.chat.openAttachment
 import com.artaproducciones.ops.ui.theme.ArtaCard
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaType
+import com.artaproducciones.ops.data.api.ApiMessages
 import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.OutlinedButton
@@ -95,6 +96,7 @@ import com.artaproducciones.ops.ui.theme.QuietCount
 import com.artaproducciones.ops.ui.theme.StatusPill
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TextButton
+import com.artaproducciones.ops.ui.theme.solid
 import com.artaproducciones.ops.ui.theme.Tone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -668,19 +670,26 @@ fun EmptyState(
     }
 }
 
-/** Error que tapa la pantalla (no hay nada cargado): el mismo que el del chat, con «Reintentar». */
+/**
+ * Error que tapa la pantalla (no hay nada cargado): el mismo que el del chat, con «Reintentar» en el color del módulo ([accent]; sin
+ * módulo, el de la entidad). R9 (defecto 4): el texto es de la app, nunca el mensaje crudo del servidor ([ApiMessages.loadErrorText]).
+ */
 @Composable
-fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier, accent: Color? = null) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = ArtaColors.Muted, modifier = Modifier.size(36.dp))
-        Text("No se pudo cargar", style = MaterialTheme.typography.titleMedium, color = ArtaColors.Text, textAlign = TextAlign.Center)
-        Text(message, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        Text(ApiMessages.LOAD_FAILED_TITLE, style = MaterialTheme.typography.titleMedium, color = ArtaColors.Text, textAlign = TextAlign.Center)
+        Text(ApiMessages.loadErrorText(message), color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Button(onClick = onRetry) { Text("Reintentar") }
+        // El color del módulo con texto blanco (4.5:1 como mínimo, igual que el botón flotante); sin módulo, el botón de la entidad.
+        Button(
+            onClick = onRetry,
+            colors = accent?.let { ButtonDefaults.buttonColors(containerColor = it.solid(), contentColor = Color.White) },
+        ) { Text("Reintentar") }
     }
 }
 

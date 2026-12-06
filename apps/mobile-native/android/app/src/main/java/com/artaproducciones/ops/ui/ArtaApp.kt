@@ -19,23 +19,22 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -43,6 +42,9 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -66,12 +68,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -89,7 +95,14 @@ import com.artaproducciones.ops.ui.chat.ChatSearchScreen
 import com.artaproducciones.ops.ui.chat.ConversationScreen
 import com.artaproducciones.ops.ui.chat.NewConversationScreen
 import com.artaproducciones.ops.ui.chat.SavedMessagesScreen
+import com.artaproducciones.ops.data.api.ModulesSession
+import com.artaproducciones.ops.ui.common.CONTENT_MAX_WIDTH_DP
+import com.artaproducciones.ops.ui.common.PersonTones
+import com.artaproducciones.ops.ui.common.NavLayout
+import com.artaproducciones.ops.ui.common.cappedSp
 import com.artaproducciones.ops.ui.common.entitySwitchedMessage
+import com.artaproducciones.ops.ui.common.fixedSp
+import com.artaproducciones.ops.ui.common.navLayoutFor
 import com.artaproducciones.ops.ui.common.toggleEntity
 import com.artaproducciones.ops.ui.demo.DemoBanner
 import com.artaproducciones.ops.ui.demo.DemoWebUnavailableScreen
@@ -320,7 +333,10 @@ fun ArtaApp(pendingLink: StateFlow<DeepLink?>, onLinkConsumed: () -> Unit) {
             Session.State.Loading -> Box(Modifier.fillMaxSize())
             Session.State.SignedOut -> {
                 // Lo que quedó en memoria de la sesión anterior (o del demo) no se asoma en la siguiente.
-                LaunchedEffect(Unit) { ModulesStore.clear() }
+                LaunchedEffect(Unit) {
+                    ModulesStore.clear()
+                    PersonTones.clear()
+                }
                 LoginScreen()
             }
             is Session.State.SignedIn -> {
@@ -377,6 +393,23 @@ private fun Modifier.entitySwitchVeil(entity: BizEntity): Modifier {
     }
 }
 
+/**
+ * Una pantalla de la pila (todo lo que no es el cascarón de pestañas) con el contenido centrado a [CONTENT_MAX_WIDTH_DP]: en un teléfono
+ * acostado o una tableta la conversación, el evento o el perfil dejan de estirarse a todo el ancho (R9, defecto 2).
+ */
+private fun NavGraphBuilder.screen(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable(route = route, arguments = arguments) { entry ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) { content(entry) }
+        }
+    }
+}
+
+
 @Composable
 private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLinkConsumed: () -> Unit) {
     val nav = rememberNavController()
@@ -386,6 +419,19 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
     // El globo de la campana: lo cuenta Inicio y lo baja la bandeja al leer.
     val noticeUnreadState = remember { mutableIntStateOf(0) }
     val link by pendingLink.collectAsState()
+
+    // Solo capturas (extra `arta_demo_entity` de la demo, variante debug): la sesión arranca en esa entidad (tema oscuro de Auditorio).
+    LaunchedEffect(Unit) {
+        DemoMode.launchEntity?.let { wanted ->
+            ActiveEntity.select(wanted)
+            DemoMode.launchEntity = null
+        }
+    }
+
+    // R9 (defecto 10): el color de cada persona se reparte una vez sobre el directorio del equipo y es el mismo en todas las pantallas.
+    LaunchedEffect(user.id) {
+        runCatching { ModulesSession.directory() }.onSuccess { people -> PersonTones.load(people.map { it.id to it.fullName }) }
+    }
 
     fun go(target: DeepLink) {
         when (target) {
@@ -514,7 +560,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 openNotices = { go(DeepLink.Notices) },
             )
         }
-        composable(NOTIFICATIONS_ROUTE) {
+        screen(NOTIFICATIONS_ROUTE) {
             NotificationsScreen(
                 openLink = ::go,
                 onUnreadChange = { noticeUnreadState.intValue = it },
@@ -524,13 +570,13 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 onBack = { nav.popBackStack() },
             )
         }
-        composable(
+        screen(
             route = "task/{id}",
             arguments = listOf(navArgument("id") { type = NavType.StringType }),
         ) { entry ->
             TaskDetailScreen(taskId = entry.arguments?.getString("id").orEmpty(), nav = moduleNav)
         }
-        composable(
+        screen(
             route = EVENT_ROUTE,
             arguments = listOf(
                 navArgument("id") { type = NavType.StringType },
@@ -543,7 +589,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 initialTab = entry.arguments?.getString("tab"),
             )
         }
-        composable(
+        screen(
             route = APPROVALS_ROUTE,
             arguments = listOf(
                 navArgument("advance") { type = NavType.StringType; nullable = true; defaultValue = null },
@@ -556,16 +602,16 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 focusPoId = entry.arguments?.getString("po"),
             )
         }
-        composable("events") { EventsScreen(nav = moduleNav) }
-        composable(BLOCKED_USERS_ROUTE) { BlockedUsersScreen(onBack = { nav.popBackStack() }) }
-        composable(
+        screen("events") { EventsScreen(nav = moduleNav) }
+        screen(BLOCKED_USERS_ROUTE) { BlockedUsersScreen(onBack = { nav.popBackStack() }) }
+        screen(
             route = CARTELERA_ROUTE,
             arguments = listOf(navArgument("show") { type = NavType.StringType; nullable = true; defaultValue = null }),
         ) { entry ->
             CarteleraScreen(onBack = { nav.popBackStack() }, initialShowId = entry.arguments?.getString("show"))
         }
-        composable(NOTIFICATION_PREFS_ROUTE) { NotificationPrefsScreen(onBack = { nav.popBackStack() }) }
-        composable(
+        screen(NOTIFICATION_PREFS_ROUTE) { NotificationPrefsScreen(onBack = { nav.popBackStack() }) }
+        screen(
             route = "perfil/{id}",
             arguments = listOf(navArgument("id") { type = NavType.StringType }),
         ) { entry ->
@@ -581,7 +627,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 openSecurity = { moduleNav.openWeb("/security", "Seguridad") },
             )
         }
-        composable(
+        screen(
             route = "web?path={path}&title={title}",
             arguments = listOf(
                 navArgument("path") { type = NavType.StringType; defaultValue = "/dashboard" },
@@ -604,7 +650,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             }
         }
         // Rutas literales de chat: van antes de "chat/{channelId}" y la coincidencia exacta gana.
-        composable(
+        screen(
             route = "chat/buscar?q={q}",
             arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
@@ -616,12 +662,12 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 )
             }
         }
-        composable("chat/guardados") {
+        screen("chat/guardados") {
             ModuleAccentScope(ModuleTint.Chat) {
                 SavedMessagesScreen(onBack = { nav.popBackStack() }, openMessage = { c, m -> nav.navigate("chat/$c?msg=$m") })
             }
         }
-        composable("chat/nueva") {
+        screen("chat/nueva") {
             ModuleAccentScope(ModuleTint.Chat) {
                 NewConversationScreen(
                     onBack = { nav.popBackStack() },
@@ -632,7 +678,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 )
             }
         }
-        composable(
+        screen(
             route = "chat/{channelId}/info",
             arguments = listOf(navArgument("channelId") { type = NavType.StringType }),
         ) { entry ->
@@ -648,7 +694,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 )
             }
         }
-        composable(
+        screen(
             route = "chat/{channelId}?msg={msg}",
             arguments = listOf(
                 navArgument("channelId") { type = NavType.StringType },
@@ -668,7 +714,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 )
             }
         }
-        composable(
+        screen(
             route = "thread/{channelId}/{rootId}",
             arguments = listOf(
                 navArgument("channelId") { type = NavType.StringType },
@@ -760,126 +806,173 @@ private fun HomeScreen(
         onTab(Tab.Inicio)
     }
 
-    val tokens = LocalArtaTokens.current
     // Cada pestaña conserva su scroll y sus filtros al volver a ella.
     val tabStates = rememberSaveableStateHolder()
-    Scaffold(
-        containerColor = Color.Transparent,
-        bottomBar = {
-            // Revisión 05-12-2026 (maqueta de Android aprobada): NavigationBar de Material 3 con la píldora del indicador
-            // tintada del color del módulo activo (Inicio azul, Eventos morado, Tareas naranja, Chat verde azulado,
-            // Todo grafito); el fondo de la barra toma un velo del mismo color.
-            val tabColor = when (tab) {
-                Tab.Inicio -> ModuleTint.Inicio
-                Tab.Eventos -> ModuleTint.Eventos
-                Tab.Tareas -> ModuleTint.Tareas
-                Tab.Chats -> ModuleTint.Chat
-                Tab.Mas -> ModuleTint.Todo
+    // R9 (defecto 2): en un teléfono acostado (alto compacto) o una tableta las pestañas pasan a un riel lateral y el contenido
+    // se centra con ancho máximo; la barra de abajo se comía el 25 % de la altura y la lista iba a todo el ancho.
+    val config = LocalConfiguration.current
+    val rail = navLayoutFor(config.screenWidthDp, config.screenHeightDp) == NavLayout.Rail
+    // Solo mira (pase inicial, sin consumir): el clic de la pestaña sigue igual. Con lector de pantalla el doble toque es
+    // «activar»: el cambio va como acción propia.
+    val homeModifier = Modifier
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+                homeUps[0] = homeUps[1]
+                homeUps[1] = up.uptimeMillis
             }
-            NavigationBar(
-                containerColor = if (tokens.isDark) Color(0xFF232326) else tabColor.copy(alpha = 0.05f).compositeOver(Color(0xFFF3F1F4)),
-                tonalElevation = 0.dp,
-            ) {
-                val colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = ArtaColors.Text,
-                    selectedTextColor = ArtaColors.Text,
-                    indicatorColor = if (tokens.isDark) tabColor.copy(alpha = 0.38f).compositeOver(Color(0xFF232326)) else tabColor.copy(alpha = 0.20f).compositeOver(Color.White),
-                    unselectedIconColor = ArtaColors.Muted,
-                    unselectedTextColor = ArtaColors.Muted,
+        }
+        .then(
+            if (!hybrid) Modifier else Modifier.semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Cambiar a ${entity.other.short}") {
+                        if (toggleEntity() != null) haptics.confirm()
+                        true
+                    },
                 )
-                NavigationBarItem(
-                    selected = tab == Tab.Inicio,
-                    onClick = ::onHomeTap,
-                    icon = { TabIcon(tab == Tab.Inicio, Icons.Filled.Home, Icons.Outlined.Home) },
-                    label = { TabLabel("Inicio", tab == Tab.Inicio) },
-                    colors = colors,
-                    modifier = Modifier
-                        // Solo mira (pase inicial, sin consumir): el clic de la pestaña sigue igual.
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
-                                homeUps[0] = homeUps[1]
-                                homeUps[1] = up.uptimeMillis
+            },
+        )
+    val onTabClick: (Tab) -> Unit = { if (it == Tab.Inicio) onHomeTap() else onTab(it) }
+    Row(Modifier.fillMaxSize()) {
+        if (rail) TabRail(tab, onTabClick, chatUnread, homeModifier)
+        Scaffold(
+            // En el riel lateral el Scaffold ya no pinta el borde de ese lado (lo pintó el riel).
+            modifier = Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Start)) else Modifier),
+            containerColor = Color.Transparent,
+            bottomBar = { if (!rail) TabBar(tab, onTabClick, chatUnread, homeModifier) },
+        ) { padding ->
+            Box(Modifier.padding(padding), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) {
+                    AnimatedContent(
+                        targetState = tab,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = { fadeIn(tween(200, delayMillis = 40)) togetherWith fadeOut(tween(90)) },
+                        label = "tab",
+                    ) { current ->
+                        tabStates.SaveableStateProvider(current.name) {
+                            when (current) {
+                                Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices, chatUnread = chatUnread)
+                                Tab.Eventos -> EventsScreen(nav = moduleNav, showBack = false)
+                                Tab.Tareas -> TasksScreen(nav = moduleNav)
+                                Tab.Chats -> ChatListScreen(openChat = openChat)
+                                Tab.Mas -> MoreScreen(user = user, nav = moduleNav, chatUnread = chatUnread)
                             }
                         }
-                        // Con lector de pantalla el doble toque es «activar»: el cambio va como acción propia.
-                        .then(
-                            if (!hybrid) Modifier else Modifier.semantics {
-                                customActions = listOf(
-                                    CustomAccessibilityAction("Cambiar a ${entity.other.short}") {
-                                        if (toggleEntity() != null) haptics.confirm()
-                                        true
-                                    },
-                                )
-                            },
-                        ),
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.Eventos,
-                    onClick = { onTab(Tab.Eventos) },
-                    icon = { TabIcon(tab == Tab.Eventos, Icons.Filled.Star, Icons.Outlined.StarOutline) },
-                    label = { TabLabel("Eventos", tab == Tab.Eventos) },
-                    colors = colors,
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.Tareas,
-                    onClick = { onTab(Tab.Tareas) },
-                    icon = { TabIcon(tab == Tab.Tareas, Icons.Filled.CheckBox, Icons.Outlined.CheckBox) },
-                    label = { TabLabel("Tareas", tab == Tab.Tareas) },
-                    colors = colors,
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.Chats,
-                    onClick = { onTab(Tab.Chats) },
-                    icon = { Counted(chatUnread) { TabIcon(tab == Tab.Chats, Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline) } },
-                    label = { TabLabel("Chat", tab == Tab.Chats) },
-                    colors = colors,
-                )
-                NavigationBarItem(
-                    selected = tab == Tab.Mas,
-                    onClick = { onTab(Tab.Mas) },
-                    icon = { TabIcon(tab == Tab.Mas, Icons.Filled.Apps, ArtaIcons.GridLine) },
-                    label = { TabLabel("Todo", tab == Tab.Mas) },
-                    colors = colors,
-                )
-            }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding)) {
-            AnimatedContent(
-                targetState = tab,
-                modifier = Modifier.fillMaxSize(),
-                transitionSpec = { fadeIn(tween(200, delayMillis = 40)) togetherWith fadeOut(tween(90)) },
-                label = "tab",
-            ) { current ->
-                tabStates.SaveableStateProvider(current.name) {
-                    when (current) {
-                        Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices, chatUnread = chatUnread)
-                        Tab.Eventos -> EventsScreen(nav = moduleNav, showBack = false)
-                        Tab.Tareas -> TasksScreen(nav = moduleNav)
-                        Tab.Chats -> ChatListScreen(openChat = openChat)
-                        Tab.Mas -> MoreScreen(user = user, nav = moduleNav, chatUnread = chatUnread)
+                    }
+                    // Aviso «Ahora en …» arriba, como en la propuesta: tinta en ARTA, plata en Auditorio.
+                    SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 10.dp)) { data ->
+                        EntitySwitchBanner(data.visuals.message)
                     }
                 }
-            }
-            // Aviso «Ahora en …» arriba, como en la propuesta: tinta en ARTA, plata en Auditorio.
-            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 10.dp)) { data ->
-                EntitySwitchBanner(data.visuals.message)
             }
         }
     }
 }
 
+/** Una pestaña del cascarón: la misma lista alimenta la barra de abajo y el riel lateral. */
+private class TabSpec(val tab: Tab, val label: String, val icon: ImageVector)
+
+private val TAB_SPECS = listOf(
+    TabSpec(Tab.Inicio, "Inicio", Icons.Outlined.Home),
+    TabSpec(Tab.Eventos, "Eventos", Icons.Outlined.StarOutline),
+    TabSpec(Tab.Tareas, "Tareas", Icons.Outlined.CheckBox),
+    TabSpec(Tab.Chats, "Chat", Icons.Outlined.ChatBubbleOutline),
+    // Cuatro cuadros de contorno, como los demás íconos de la barra.
+    TabSpec(Tab.Mas, "Todo", ArtaIcons.GridLine),
+)
+
+/** El color del módulo de la pestaña activa: tinta la píldora del indicador y vela el fondo de la barra. */
+private fun tabColorOf(tab: Tab): Color = when (tab) {
+    Tab.Inicio -> ModuleTint.Inicio
+    Tab.Eventos -> ModuleTint.Eventos
+    Tab.Tareas -> ModuleTint.Tareas
+    Tab.Chats -> ModuleTint.Chat
+    Tab.Mas -> ModuleTint.Todo
+}
+
+private fun tabContainerColor(tokens: ArtaTokens, tabColor: Color): Color =
+    if (tokens.isDark) Color(0xFF232326) else tabColor.copy(alpha = 0.05f).compositeOver(Color(0xFFF3F1F4))
+
+private fun tabIndicatorColor(tokens: ArtaTokens, tabColor: Color): Color =
+    if (tokens.isDark) tabColor.copy(alpha = 0.38f).compositeOver(Color(0xFF232326)) else tabColor.copy(alpha = 0.20f).compositeOver(Color.White)
+
+/**
+ * Revisión 05-12-2026 (maqueta de Android aprobada): NavigationBar de Material 3 con la píldora del indicador tintada del color
+ * del módulo activo (Inicio azul, Eventos morado, Tareas naranja, Chat verde azulado, Todo grafito); el fondo de la barra toma
+ * un velo del mismo color.
+ */
 @Composable
-private fun TabIcon(@Suppress("UNUSED_PARAMETER") selected: Boolean, @Suppress("UNUSED_PARAMETER") filled: ImageVector, outlined: ImageVector) {
-    // Siempre de contorno, como los iconos de la barra del panel web: el color marca la activa.
-    Icon(outlined, contentDescription = null)
+private fun TabBar(tab: Tab, onTab: (Tab) -> Unit, chatUnread: Int, homeModifier: Modifier) {
+    val tokens = LocalArtaTokens.current
+    val tabColor = tabColorOf(tab)
+    NavigationBar(containerColor = tabContainerColor(tokens, tabColor), tonalElevation = 0.dp) {
+        val colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = ArtaColors.Text,
+            selectedTextColor = ArtaColors.Text,
+            indicatorColor = tabIndicatorColor(tokens, tabColor),
+            unselectedIconColor = ArtaColors.Muted,
+            unselectedTextColor = ArtaColors.Muted,
+        )
+        TAB_SPECS.forEach { spec ->
+            NavigationBarItem(
+                selected = tab == spec.tab,
+                onClick = { onTab(spec.tab) },
+                icon = { Counted(if (spec.tab == Tab.Chats) chatUnread else 0) { TabIcon(spec.icon) } },
+                label = { TabLabel(spec.label, tab == spec.tab) },
+                colors = colors,
+                modifier = if (spec.tab == Tab.Inicio) homeModifier else Modifier,
+            )
+        }
+    }
+}
+
+/** El mismo juego de pestañas como riel lateral de Material 3 (teléfono horizontal y tableta, R9 defecto 2). */
+@Composable
+private fun TabRail(tab: Tab, onTab: (Tab) -> Unit, chatUnread: Int, homeModifier: Modifier) {
+    val tokens = LocalArtaTokens.current
+    val tabColor = tabColorOf(tab)
+    NavigationRail(containerColor = tabContainerColor(tokens, tabColor)) {
+        val colors = NavigationRailItemDefaults.colors(
+            selectedIconColor = ArtaColors.Text,
+            selectedTextColor = ArtaColors.Text,
+            indicatorColor = tabIndicatorColor(tokens, tabColor),
+            unselectedIconColor = ArtaColors.Muted,
+            unselectedTextColor = ArtaColors.Muted,
+        )
+        TAB_SPECS.forEach { spec ->
+            NavigationRailItem(
+                selected = tab == spec.tab,
+                onClick = { onTab(spec.tab) },
+                icon = { Counted(if (spec.tab == Tab.Chats) chatUnread else 0) { TabIcon(spec.icon) } },
+                label = { TabLabel(spec.label, tab == spec.tab) },
+                colors = colors,
+                modifier = if (spec.tab == Tab.Inicio) homeModifier else Modifier,
+            )
+        }
+    }
 }
 
 @Composable
+private fun TabIcon(icon: ImageVector) {
+    // Siempre de contorno, como los iconos de la barra del panel web: el color marca la activa.
+    Icon(icon, contentDescription = null)
+}
+
+/**
+ * La etiqueta de la pestaña: una línea, a 12 sp y como máximo 1.3 veces con la letra grande del sistema (Material no recomienda más
+ * en la barra). R9 (defecto 1): con letra al 200 % «Eventos» (24 sp) no cabía en su tercio de la barra y se cortaba a «Evento».
+ */
+@Composable
 private fun TabLabel(text: String, selected: Boolean) {
-    Text(text, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+    Text(
+        text,
+        fontSize = cappedSp(12f),
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -890,7 +983,12 @@ private fun Counted(count: Int, icon: @Composable () -> Unit) {
         BadgedBox(
             badge = {
                 Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) {
-                    Text(if (count > 99) "99+" else "$count", style = LocalTextStyle.current.copy(fontFeatureSettings = TABULAR))
+                    // R9 (defecto 1): el número del globo va en 11 dp fijos; con letra al 200 % crecía y tapaba casi todo el ícono.
+                    Text(
+                        if (count > 99) "99+" else "$count",
+                        style = LocalTextStyle.current.copy(fontSize = fixedSp(11f), fontFeatureSettings = TABULAR),
+                        maxLines = 1,
+                    )
                 }
             },
         ) { icon() }

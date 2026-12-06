@@ -431,7 +431,7 @@ fun NotificationsScreen(
                 ) {
                     PhaseSwap(listPhase(feed != null, error)) { phase ->
                         when (phase) {
-                            ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
+                            ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, accent = ModuleTint.Inicio)
                             ListPhase.Loading -> SkeletonCards(3, leading = { Box(Modifier.size(30.dp).skeleton(RoundedCornerShape(8.dp))) })
                             ListPhase.Ready -> LazyColumn(
                                 Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),

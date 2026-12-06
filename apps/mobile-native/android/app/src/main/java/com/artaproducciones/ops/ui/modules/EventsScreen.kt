@@ -99,13 +99,20 @@ internal fun EventSummaryDto.occursOn(day: LocalDate): Boolean {
 }
 
 /**
- * El subtítulo de la barra de Eventos: «4 próximos · 1 en los próximos 7 días». R8b (defecto 8): ya no dice «esta semana»; es la
- * misma ventana y las mismas palabras que Tareas ([NEXT_DAYS_LABEL]).
+ * El subtítulo de la barra de Eventos: «4 eventos · el primero en 4 días». R9 (defecto 11): ya no repite «próximos» (el chip de
+ * abajo es «Próximos» y la sección «Próximos 7 días»: cuatro veces la misma raíz en 500 px); cuenta eventos y dice cuándo es el
+ * primero con las palabras de [inDaysLabel]. [firstInDays] son los días que faltan al primero (0 o menos: hoy, o ya empezó y sigue).
  */
-internal fun eventsSubtitle(upcoming: Int, inNextDays: Int): String = when {
-    upcoming == 0 -> "Sin eventos próximos"
-    inNextDays > 0 -> "${if (upcoming == 1) "1 próximo" else "$upcoming próximos"} · $inNextDays en los próximos $NEXT_DAYS días"
-    else -> if (upcoming == 1) "1 próximo" else "$upcoming próximos"
+internal fun eventsSubtitle(upcoming: Int, firstInDays: Long?): String {
+    if (upcoming == 0) return "Sin eventos por venir"
+    val count = if (upcoming == 1) "1 evento" else "$upcoming eventos"
+    val days = firstInDays ?: return count
+    val when_ = when {
+        days <= 0L -> "hoy"
+        days == 1L -> "mañana"
+        else -> "en $days días"
+    }
+    return if (upcoming == 1) "$count · $when_" else "$count · el primero ${if (days <= 1L) "es " else ""}$when_"
 }
 
 /**
@@ -203,14 +210,18 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                     it.venue.orEmpty().lowercase().contains(n) || it.city.orEmpty().lowercase().contains(n)
             }
     }
-    // «4 próximos · 1 en los próximos 7 días»: cuenta sobre todos los eventos, no sobre lo filtrado.
+    // «4 eventos · el primero en 4 días»: cuenta sobre todos los eventos, no sobre lo filtrado.
     val upcomingCount = remember(events) { events.orEmpty().count { !it.isPast(today) } }
-    val nextDaysCount = remember(events) { events.orEmpty().count { !it.isPast(today) && it.isInNextDays(today) } }
-    val subtitle = if (events == null) null else eventsSubtitle(upcomingCount, nextDaysCount)
+    val firstInDays = remember(events) {
+        events.orEmpty().filter { !it.isPast(today) }.mapNotNull { it.startDay() }.minOrNull()?.let { daysUntil(it, today) }
+    }
+    val subtitle = if (events == null) null else eventsSubtitle(upcomingCount, firstInDays)
     val canCreate = perms?.let { it.opsEntity != null && it.has("event.create") } == true
 
     val listState = rememberLazyListState()
     val accent = ModuleTint.Eventos
+    // R9 (defecto 4): el botón flotante solo con la lista ya cargada, como en Tareas (antes aparecía en la carga de Eventos y en las demás no).
+    val fabVisible = canCreate && error == null && events != null
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().then(if (showBack) Modifier.statusBarsPadding() else Modifier)) {
@@ -262,7 +273,7 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                 }
                 PhaseSwap(view) { phase ->
                     when (phase) {
-                        "error" -> ErrorState(error.orEmpty(), onRetry = { tick++ })
+                        "error" -> ErrorState(error.orEmpty(), onRetry = { tick++ }, accent = accent)
                         "loading" -> SkeletonCards(4, leading = { Box(Modifier.size(58.dp, 76.dp).skeleton(RoundedCornerShape(10.dp))) })
                         "month" -> MonthView(
                             events = events.orEmpty(),
@@ -298,7 +309,8 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                             if (visible.isEmpty()) {
                                 item(key = "empty") {
                                     val who = if (entity.short == "Arta") "Arta" else "el Auditorio"
-                                    val create = if (canCreate) ("Nuevo evento" to { nav.openWeb("/events/new", "Nuevo evento") }) else null
+                                    // R9 (defecto 4): con el botón flotante a la vista no se repite el mismo botón en el vacío.
+                                    val create = if (canCreate && !fabVisible) ("Nuevo evento" to { nav.openWeb("/events/new", "Nuevo evento") }) else null
                                     when {
                                         query.isNotBlank() -> EmptyState(
                                             "Nada con esa búsqueda",
@@ -358,7 +370,7 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
         }
 
         // «Nuevo evento»: abre el alta que ya existía (la web, `/events/new`), ahora como botón flotante del módulo.
-        if (canCreate && error == null) {
+        if (fabVisible) {
             val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
             ArtaFab(
                 label = "Nuevo evento",

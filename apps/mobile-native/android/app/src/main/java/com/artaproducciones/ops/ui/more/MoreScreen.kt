@@ -102,6 +102,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -128,6 +129,7 @@ import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.common.EntitySelector
 import com.artaproducciones.ops.ui.common.LegalLinks
 import com.artaproducciones.ops.ui.common.dateTimeShort
+import com.artaproducciones.ops.ui.common.launcherColumns
 import com.artaproducciones.ops.ui.common.timeShort
 import com.artaproducciones.ops.ui.common.todayInArta
 import com.artaproducciones.ops.ui.demo.DEMO_WEB_DETAIL
@@ -728,8 +730,10 @@ internal fun tileLabel(m: WebModule): String = SHORT_LABEL[m.label] ?: m.label
 @Composable
 fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), open: (WebModule) -> Unit) {
     val haptics = LocalHapticFeedback.current
+    // R9 (defecto 1): con letra grande del sistema la rejilla baja de columnas (4 → 3 → 2) para que «Calendario» o «Campañas» no se partan a media palabra.
+    val cols = launcherColumns(LocalDensity.current.fontScale)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items.chunked(4).forEach { row ->
+        items.chunked(cols).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { module ->
                     val tile = moduleColor(module.path)
@@ -786,7 +790,7 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
                         )
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -892,12 +896,13 @@ internal fun moduleColor(path: String): Color {
         "press" -> Color(0xFFC2185B)
         "testigos" -> Color(0xFFAD1457)
         "ticketing" -> Color(0xFF5E35B1)
-        "hospitality" -> Color(0xFF4527A0)
+        // R9 (igual que iOS): Hospedaje era un morado casi igual a Boletera (#5E35B1) y Carpetas un azul casi igual a Sitio web / Seguridad.
+        "hospitality" -> Color(0xFF8B5E3C)
         "studio" -> Color(0xFF00838F)
         "transport" -> Color(0xFF006064)
         "site" -> ArtaBlue
         "users" -> Color(0xFF5C4DB1)
-        "folders" -> Color(0xFF0277BD)
+        "folders" -> Color(0xFF9A7B00)
         "security" -> Color(0xFF3949AB)
         "pendones" -> Color(0xFFC62828)
         "notifications" -> Color(0xFFC62828)

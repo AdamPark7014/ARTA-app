@@ -47,6 +47,18 @@ class Ronda8bRulesTest {
         assertEquals("Edición Especial", CarteleraRules.displayTitle(show("Edición Especial", "tombocho-2027")))
     }
 
+    @Test
+    fun aGenericTitleWithoutAnArtistInTheSlugIsIdentifiedByItsVenue() {
+        // R9 (defecto 6): con datos reales el slug es `tombocho-2027`: no se inventa el artista, pero el recinto identifica el show.
+        val real = PublicShowDto(id = "s", slug = "tombocho-2027", title = "Edición Especial", venue = "Auditorio GNP Seguros")
+        assertEquals("Edición Especial · Auditorio GNP Seguros", CarteleraRules.displayTitle(real))
+        // El slug que sí trae el nombre gana sobre el recinto.
+        val named = PublicShowDto(id = "s", slug = "tombocho-edicion-especial", title = "Edición Especial", venue = "Auditorio GNP Seguros")
+        assertEquals("Tombocho · Edición Especial", CarteleraRules.displayTitle(named))
+        // Un título normal no se toca aunque haya recinto.
+        assertEquals("Soy Luna", CarteleraRules.displayTitle(PublicShowDto(id = "s", slug = "soy-luna", title = "Soy Luna", venue = "Teatro")))
+    }
+
     // ─── Defecto 8: un solo vocabulario de semana ─────────────────────────────
 
     private fun event(day: String) = EventSummaryDto(id = "e$day", name = "Evento $day", startsAt = "${day}T18:00:00.000Z")
@@ -68,11 +80,19 @@ class Ronda8bRulesTest {
     }
 
     @Test
-    fun theEventsSubtitleUsesTheSameWordsAsTasks() {
-        assertEquals("4 próximos · 1 en los próximos 7 días", eventsSubtitle(4, 1))
-        assertEquals("1 próximo · 1 en los próximos 7 días", eventsSubtitle(1, 1))
-        assertEquals("3 próximos", eventsSubtitle(3, 0))
-        assertEquals("Sin eventos próximos", eventsSubtitle(0, 0))
+    fun theEventsSubtitleCountsEventsWithoutRepeatingTheWordProximos() {
+        // R9 (defecto 11): el chip «Próximos» y la sección «Próximos 7 días» ya dicen la ventana; el subtítulo cuenta eventos y cuándo es el primero.
+        assertEquals("4 eventos · el primero en 4 días", eventsSubtitle(4, 4))
+        assertEquals("1 evento · en 4 días", eventsSubtitle(1, 4))
+        assertEquals("3 eventos · el primero es mañana", eventsSubtitle(3, 1))
+        assertEquals("2 eventos · el primero es hoy", eventsSubtitle(2, 0))
+        // Ya empezó y sigue: se dice como hoy.
+        assertEquals("1 evento · hoy", eventsSubtitle(1, -2))
+        assertEquals("3 eventos", eventsSubtitle(3, null))
+        assertEquals("Sin eventos por venir", eventsSubtitle(0, null))
+        listOf(eventsSubtitle(4, 4), eventsSubtitle(1, 1), eventsSubtitle(0, null)).forEach {
+            assertFalse("«$it» repite «próximo»", it.lowercase().contains("próxim"))
+        }
     }
 
     // ─── Defecto 13: colores de persona ───────────────────────────────────────

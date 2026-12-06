@@ -249,6 +249,17 @@ class RedisenoRulesTest {
     }
 
     @Test
+    fun hospedajeYCarpetasTienenSuPropioColorYElIconoBlancoSeLee() {
+        // R9 (igual que iOS): Hospedaje café y Carpetas dorado, ya no confundibles con Boletera / Sitio web / Seguridad.
+        assertEquals(Color(0xFF8B5E3C), moduleColor("/hospitality"))
+        assertEquals(Color(0xFF9A7B00), moduleColor("/folders"))
+        listOf("/hospitality", "/folders").forEach { route ->
+            // El ícono blanco del mosaico de «Todo» (28 dp) pide 3:1 como mínimo.
+            assertTrue("$route ícono ${contrast(Color.White, moduleColor(route))}", contrast(Color.White, moduleColor(route)) >= 3.0)
+        }
+    }
+
+    @Test
     fun moduleColorsAsTextAreReadableOnPaperAndOnDark() {
         val paper = Color(0xFFF5F5F7)
         val white = Color.White

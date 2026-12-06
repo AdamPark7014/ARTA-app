@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -113,6 +114,8 @@ internal data class NextSteps(
     val actionLabel: String?,
     val action: (() -> Unit)?,
     val extras: List<NextExtra>,
+    /** El formato que «Lo siguiente» nombra en su detalle (el más atrasado): la lista de abajo no lo repite (R9, defecto 7). */
+    val named: EventChecklistRef? = null,
 )
 
 /** `eventNextSteps` de la web. */
@@ -138,6 +141,7 @@ internal fun eventNextSteps(
     var detail: String? = null
     var label: String? = null
     var action: (() -> Unit)? = null
+    var named: EventChecklistRef? = null
     when {
         ev.checklists.isEmpty() -> {
             headline = "Este evento aún no tiene formatos"
@@ -156,6 +160,7 @@ internal fun eventNextSteps(
             ).joinToString(" · ")
             label = "Abrir formato"
             action = { openChecklist(worst) }
+            named = worst
         }
         review.isNotEmpty() -> {
             headline = "${plural(review.size, "formato espera", "formatos esperan")} autorización"
@@ -177,7 +182,7 @@ internal fun eventNextSteps(
         val overdue = ev.tasks.count { it.status != "DONE" && it.isOverdue() }
         if (overdue > 0 && seesTasks) add(NextExtra(plural(overdue, "tarea vencida", "tareas vencidas"), "Ver", openTasks))
     }.take(3)
-    return NextSteps(headline, detail, label, action, extras)
+    return NextSteps(headline, detail, label, action, extras, named = if (seesFormats) named else null)
 }
 
 /**
@@ -194,12 +199,13 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
     val until = if (closed) "" else daysUntilLabel(ev.startsAt).takeIf { !it.startsWith("Hace") && it != "Ayer" }.orEmpty()
     // El punto va pegado al dato anterior (espacio duro antes): nunca abre un renglón.
     val dateLine = listOfNotNull(until.takeIf { it.isNotEmpty() }, day).joinToString(" · ") { it.replace(' ', ' ') }
-    // R7 (defecto 7): con póster el héroe mide al menos 200 dp y el recorte baja (sesgo 0.35) para que entren los músicos y no
-    // solo el marco dorado; el velo oscuro cubre el tercio inferior, donde va el texto.
+    // R7 (defecto 7): con póster el héroe mide al menos 200 dp y el recorte se ajusta con el sesgo vertical; el velo oscuro cubre el
+    // tercio inferior, donde va el texto. R9 (defecto 7): la barra de arriba (flecha y acción) flota sobre el héroe: el póster llega
+    // hasta el borde de la pantalla y el héroe suma su alto (barra de estado y 56 dp de barra) para que el texto y las cabezas del
+    // póster no queden debajo de ella.
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = if (poster != null) 200.dp else 0.dp)
             .background(Brush.linearGradient(listOf(ModuleTint.EventosDeep, ModuleTint.Eventos))),
     ) {
         if (poster != null) {
@@ -207,40 +213,52 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
                 model = poster,
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                alignment = androidx.compose.ui.BiasAlignment(0f, 0.35f),
+                // R9 (defecto 7): sesgo hacia arriba (-0.35, antes 0.35): con el póster 3:4 el recorte bajaba a las guitarras y no
+                // entraba ninguna cabeza del trío.
+                alignment = androidx.compose.ui.BiasAlignment(0f, -0.35f),
                 modifier = Modifier.matchParentSize(),
             )
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.3f to Color.Transparent,
-                        0.58f to Color(0xB3120816),
+                        0f to Color(0x66120816),
+                        0.22f to Color.Transparent,
+                        0.5f to Color.Transparent,
+                        0.72f to Color(0xB3120816),
                         1f to Color(0xE6120816),
                     ),
                 ),
             )
         }
-        Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                ev.name,
-                style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
-                color = Color.White,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (dateLine.isNotEmpty()) {
-                Text(dateLine, color = Color.White, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR))
+        Column(Modifier.fillMaxWidth()) {
+            // El hueco de la barra: libra la barra de estado igual que ella (`statusBarsPadding` descuenta lo ya consumido).
+            Spacer(Modifier.statusBarsPadding().height(EVENT_BAR_HEIGHT))
+            Box(Modifier.fillMaxWidth().heightIn(min = if (poster != null) 200.dp else 0.dp)) {
+                Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        ev.name,
+                        style = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    if (dateLine.isNotEmpty()) {
+                        Text(dateLine, color = Color.White, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR))
+                    }
+                    if (schedule != null) {
+                        Text(schedule, color = Color(0xFFF1E4F5), style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR))
+                    }
+                    if (closed) Text("Evento cerrado: solo lectura.", color = Color(0xFFF1E4F5), style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
+                }
             }
-            if (schedule != null) {
-                Text(schedule, color = Color(0xFFF1E4F5), style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR))
-            }
-            if (closed) Text("Evento cerrado: solo lectura.", color = Color(0xFFF1E4F5), style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp))
         }
     }
 }
+
+/** Alto de la barra de arriba del detalle del evento (flecha y acción) sin la barra de estado: la que flota sobre el héroe. */
+internal val EVENT_BAR_HEIGHT = 56.dp
 
 /**
  * Barra de grupos del evento (R6, defecto 5): `SecondaryTabRow` de Material 3 con el indicador morado de Eventos (antes una
@@ -346,7 +364,8 @@ internal fun EventNextInk(steps: NextSteps, modifier: Modifier = Modifier) {
         if (steps.actionLabel != null && steps.action != null) {
             androidx.compose.material3.FilledTonalButton(
                 onClick = steps.action,
-                modifier = Modifier.padding(top = 16.dp).heightIn(min = 48.dp),
+                // R9 (defecto 7): 40 dp como los demás botones de la pantalla (el área táctil de 48 dp la pone Material).
+                modifier = Modifier.padding(top = 16.dp).heightIn(min = 40.dp),
                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(
                     containerColor = if (t.isDark) purple.copy(alpha = 0.40f) else Color(0xFFE1BEE7),
                     contentColor = if (t.isDark) Color.White else Color(0xFF4A148C),

@@ -26,6 +26,8 @@ import androidx.compose.material.icons.outlined.RequestQuote
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.artaproducciones.ops.ui.theme.fadingEdges
@@ -38,11 +40,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Event
@@ -53,6 +57,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
@@ -269,13 +274,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     // El nombre sube a la barra solo cuando el encabezado (que ya lo dice en grande) se fue de vista.
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
 
-    Column(Modifier.fillMaxSize()) {
-        // R7 (defecto 7): sin el rótulo «Evento» mientras el héroe ya dice el nombre en grande; el nombre sube al desplazar.
-        DetailTopBar(if (headerGone && ev != null) ev.name else "", onBack = { nav.back() }) {
-            IconButton(onClick = { nav.openWeb("/events/$eventId", ev?.name) }) {
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Abrir en la web")
-            }
-        }
+    Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = {
@@ -286,13 +285,15 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
         ) {
             PhaseSwap(listPhase(ev != null && p != null, error)) { phase ->
                 when (phase) {
-                    ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
-                    ListPhase.Loading -> SkeletonList(4)
+                    // R9: la barra flota sobre el contenido; el error y el esqueleto (sin héroe) empiezan debajo de ella.
+                    ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, modifier = Modifier.statusBarsPadding().padding(top = EVENT_BAR_HEIGHT), accent = ModuleTint.Eventos)
+                    ListPhase.Loading -> Box(Modifier.statusBarsPadding().padding(top = EVENT_BAR_HEIGHT)) { SkeletonList(4) }
                     ListPhase.Ready -> if (ev != null && p != null) // Sin degradado propio arriba (R6, defecto 19): la barra M3 ya cambia de tono al desplazar.
                     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset())) {
                         // Siempre el mismo número de renglones antes del encabezado (el título de la barra los cuenta).
-                        item { error?.let { msg -> InlineError(msg) { tick++ } } }
+                        // R9: primero el héroe (llega hasta arriba, bajo la barra flotante) y luego el aviso de error, si lo hay.
                         item { EventWebHeader(ev, closed) }
+                        item { error?.let { msg -> InlineError(msg) { tick++ } } }
                         // Barra de la web: Resumen | Producción | Dinero | Venta y, debajo, los módulos del grupo.
                         // Lo nativo se pinta aquí; lo demás abre la vista web.
                         item {
@@ -465,6 +466,15 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                 }
             }
         }
+        // R9 (defecto 7): la barra flota sobre el héroe (el póster llega hasta arriba, como en Material 3) con la flecha y la acción en
+        // círculos translúcidos; al desplazar toma el fondo de la página y dice el nombre del evento (R7: sin el rótulo «Evento»
+        // mientras el héroe ya lo dice en grande).
+        EventTopBar(
+            title = if (headerGone && ev != null) ev.name else "",
+            overHero = ev != null && p != null && !headerGone,
+            onBack = { nav.back() },
+            onOpenWeb = { nav.openWeb("/events/$eventId", ev?.name) },
+        )
     }
 
     if (creatingTask && ev != null) {
@@ -478,6 +488,44 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                 tick++
             },
         )
+    }
+}
+
+/**
+ * La barra de arriba del detalle del evento. Sobre el héroe ([overHero]) es transparente y la flecha y la acción van en un círculo
+ * translúcido del color de la página (legibles sobre cualquier póster); con el héroe fuera de vista toma el fondo de la página con
+ * su línea fina y el nombre del evento.
+ */
+@Composable
+private fun EventTopBar(title: String, overHero: Boolean, onBack: () -> Unit, onOpenWeb: () -> Unit) {
+    val t = LocalArtaTokens.current
+    val background by androidx.compose.animation.animateColorAsState(if (overHero) Color.Transparent else t.bg, label = "eventBar")
+    val line = ArtaColors.Line
+    val chip = IconButtonDefaults.iconButtonColors(
+        containerColor = if (overHero) t.surface.copy(alpha = 0.6f) else Color.Transparent,
+        contentColor = t.text,
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(background)
+            .drawBehind { if (!overHero) drawLine(line, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+            .statusBarsPadding()
+            .height(EVENT_BAR_HEIGHT)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, colors = chip) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
+        Text(
+            title,
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        IconButton(onClick = onOpenWeb, colors = chip) { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Abrir en la web") }
     }
 }
 
@@ -622,7 +670,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     val todo = checklists.count { it.bucket(closed) == ChecklistBucket.TODO }
     val review = checklists.count { it.bucket(closed) == ChecklistBucket.REVIEW }
     val behind = checklists.filter { it.bucket(closed) != ChecklistBucket.READY }.sortedBy { it.progressPct ?: 0.0 }
-    val fmtList = (behind.ifEmpty { checklists }).take(4)
     val orders = ev.purchaseOrders
     val pending = orders.count { it.status == "PENDING_AUTH" }
     val pendingSum = orders.filter { it.status == "PENDING_AUTH" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
@@ -642,7 +689,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
         openOrders = { openWeb("ocs", "Órdenes de compra") },
         openTasks = openTasks,
     )
-    if (next != null) item(key = "next") { EventNextInk(next, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+    // R9 (defecto 7): «Lo siguiente» ya nombra al formato más atrasado (con su responsable y su plazo); la lista de abajo no lo repite.
+    val named = next?.named
+    val others = behind.filter { it.id != named?.id }
+    val fmtList = when {
+        named == null -> behind.ifEmpty { checklists }
+        others.isNotEmpty() -> others
+        else -> checklists.filter { it.id != named.id }
+    }.take(4)
+    val fmtTitle = when {
+        named != null && others.isNotEmpty() -> "Otros formatos atrasados"
+        named == null && behind.isNotEmpty() -> "Formatos más atrasados"
+        else -> "Formatos"
+    }
+    // R9 (defecto 7): 12 dp bajo las pestañas, como entre tarjetas (eran 8).
+    if (next != null) item(key = "next") { EventNextInk(next, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp)) }
     if (checklists.isNotEmpty() || (seesPo && orders.isNotEmpty())) {
         item(key = "tiles") {
             EventTilesRow { m ->
@@ -684,10 +745,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
             }
         }
     }
-    if (checklists.isNotEmpty()) {
+    if (fmtList.isNotEmpty()) {
         item(key = "fmts") {
             EventWebSurface(
-                if (behind.isEmpty()) "Formatos" else "Formatos más atrasados",
+                fmtTitle,
                 trailing = if (seesFormats) ({ EventQuietButton("Ver los ${checklists.size}", outlined = false) { openWeb("checklists", "Formatos") } }) else null,
             ) {
                 fmtList.forEachIndexed { i, c ->

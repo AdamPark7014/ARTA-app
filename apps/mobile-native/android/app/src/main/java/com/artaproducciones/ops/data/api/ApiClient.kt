@@ -100,7 +100,32 @@ object ApiClient {
     }
 }
 
-/** Mensaje legible de un error del API (Nest manda `{ message }`, a veces lista). */
+/** Los textos propios de la app para un error (no los del servidor): una sola fuente para [userMessage] y para las pantallas de error. */
+object ApiMessages {
+    const val SESSION_ENDED = "Tu sesión terminó. Vuelve a entrar."
+    const val NO_PERMISSION = "No tienes permiso para esto."
+    const val GONE = "Ya no existe."
+    const val SERVER_PROBLEM = "El servidor tuvo un problema. Intenta de nuevo."
+    const val OFFLINE = "Sin conexión. Revisa tu internet."
+
+    /** Lo que dice una pantalla que no pudo cargar cuando no hay un mensaje propio útil (R9, defecto 4). */
+    const val LOAD_FAILED_TITLE = "No pudimos cargar esto"
+    const val LOAD_FAILED_HELP = "Revisa tu conexión e inténtalo de nuevo."
+
+    /** Los mensajes propios que sí dicen algo distinto y útil en una pantalla de error. */
+    private val OWN = setOf(SESSION_ENDED, NO_PERMISSION, GONE, OFFLINE)
+
+    /**
+     * R9 (defecto 4): el texto de una pantalla de error. Un mensaje del servidor («Internal server error», «Error simulado…») no es para
+     * el usuario: solo pasan los textos propios de arriba; todo lo demás se dice con [LOAD_FAILED_HELP]. El detalle técnico va al log.
+     */
+    fun loadErrorText(message: String?): String = if (message != null && message in OWN) message else LOAD_FAILED_HELP
+}
+
+/**
+ * Mensaje legible de un error del API (Nest manda `{ message }`, a veces lista). Un error del servidor (5xx) nunca enseña el texto
+ * que mandó el servidor («Internal server error»): es técnico; se registra y el usuario lee [ApiMessages.SERVER_PROBLEM].
+ */
 fun Throwable.userMessage(): String = when (this) {
     is HttpException -> {
         val raw = runCatching { response()?.errorBody()?.string() }.getOrNull().orEmpty()
@@ -110,14 +135,17 @@ fun Throwable.userMessage(): String = when (this) {
                 ?: o.optString("message")
         }.getOrNull()
         when {
+            code() >= 500 -> {
+                android.util.Log.w("ArtaApi", "Error ${code()} del servidor: ${msg.orEmpty()}")
+                ApiMessages.SERVER_PROBLEM
+            }
             !msg.isNullOrBlank() -> msg
-            code() == 401 -> "Tu sesión terminó. Vuelve a entrar."
-            code() == 403 -> "No tienes permiso para esto."
-            code() == 404 -> "Ya no existe."
-            code() >= 500 -> "El servidor tuvo un problema. Intenta de nuevo."
+            code() == 401 -> ApiMessages.SESSION_ENDED
+            code() == 403 -> ApiMessages.NO_PERMISSION
+            code() == 404 -> ApiMessages.GONE
             else -> "Error ${code()}"
         }
     }
-    is IOException -> "Sin conexión. Revisa tu internet."
+    is IOException -> ApiMessages.OFFLINE
     else -> message ?: "Algo salió mal"
 }

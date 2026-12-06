@@ -195,13 +195,20 @@ val ChatTeal = Color(0xFF008274)
 val ChatTealText = Color(0xFF00695C)
 
 /**
+ * El verde azulado del Chat como texto en el tema oscuro (R9, defecto 3): `#4DB6AC`, 6.97:1 sobre el fondo `#1C1C1E` y 5.86:1 sobre las
+ * tarjetas `#2A2A2D`. Antes la hora de lo no leído y las palomitas tomaban el acento oscuro (el azul de iOS `#0A84FF`) junto a globos
+ * verde azulado: era la única pantalla oscura donde un módulo cambiaba de color.
+ */
+val ChatTealTextDark = Color(0xFF4DB6AC)
+
+/**
  * El verde azulado del Chat como texto o palomita (R8, defectos 8 y 17): [ChatTealText] sobre los fondos claros (6.1:1 sobre
- * #F5F5F7, 5.5:1 sobre el fondo del chat y sobre mis burbujas) y el acento claro del tema oscuro. La lista y el hilo lo usan
+ * #F5F5F7, 5.5:1 sobre el fondo del chat y sobre mis burbujas) y [ChatTealTextDark] en el tema oscuro (R9, defecto 3: ya no el azul del acento). La lista y el hilo lo usan
  * igual para la hora de lo no leído y las palomitas de «visto».
  */
 @Composable
 @ReadOnlyComposable
-fun chatTealText(): Color = LocalArtaTokens.current.let { if (it.isDark) it.accent else ChatTealText }
+fun chatTealText(): Color = if (LocalArtaTokens.current.isDark) ChatTealTextDark else ChatTealText
 
 val LocalArtaTokens = staticCompositionLocalOf { ArtaTokens.ARTA }
 

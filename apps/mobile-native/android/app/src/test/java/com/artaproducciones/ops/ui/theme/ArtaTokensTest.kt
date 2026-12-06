@@ -76,3 +76,20 @@ class ArtaTokensTest {
         }
     }
 }
+
+/** R9 (defecto 3): el Chat conserva su verde azulado en el tema oscuro (no el azul de iOS #0A84FF). */
+class ChatTealDarkTest {
+    private fun contrast(fg: Color, bg: Color): Double {
+        val a = fg.luminance() + 0.05
+        val b = bg.luminance() + 0.05
+        return maxOf(a, b) / minOf(a, b)
+    }
+
+    @Test
+    fun theDarkChatTextIsTealAndPassesAAOnTheDarkSurfaces() {
+        assertEquals(Color(0xFF4DB6AC), ChatTealTextDark)
+        assertTrue(ChatTealTextDark != ArtaTokens.AUDITORIO.accent)
+        assertTrue("sobre el fondo ${contrast(ChatTealTextDark, ArtaTokens.AUDITORIO.bg)}", contrast(ChatTealTextDark, ArtaTokens.AUDITORIO.bg) >= 4.5)
+        assertTrue("sobre las tarjetas ${contrast(ChatTealTextDark, ArtaTokens.AUDITORIO.surface)}", contrast(ChatTealTextDark, ArtaTokens.AUDITORIO.surface) >= 4.5)
+    }
+}

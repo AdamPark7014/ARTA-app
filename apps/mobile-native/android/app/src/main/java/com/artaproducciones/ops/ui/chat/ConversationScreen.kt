@@ -178,6 +178,7 @@ import com.artaproducciones.ops.ui.theme.chatTealText
 import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.solid
+import com.artaproducciones.ops.ui.common.PersonTones
 import com.artaproducciones.ops.ui.common.assignPersonTones
 import com.artaproducciones.ops.ui.common.personColor
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
@@ -453,7 +454,9 @@ fun ConversationScreen(
     // Lista invertida: índice 0 = mensaje más nuevo, así el teclado y lo nuevo quedan abajo.
     val rows = remember(messages, state.firstUnreadId) { buildRows(messages, parentId, state.firstUnreadId) }
     // Un color por persona que no se repite entre quienes escriben aquí (R6, defecto 10).
-    val tones = remember(messages) { assignPersonTones(messages.map { it.author.id to it.author.fullName }) }
+    val localTones = remember(messages) { assignPersonTones(messages.map { it.author.id to it.author.fullName }) }
+    // R9 (defecto 10): el color del directorio (el mismo de la lista, el perfil y el equipo) gana sobre el reparto local del hilo.
+    val tones = localTones.mapValues { (id, tone) -> PersonTones.forId(id) ?: tone }
     val newest = messages.lastOrNull()
     var unseen by remember { mutableIntStateOf(0) }
     var positioned by rememberSaveable { mutableStateOf(false) }

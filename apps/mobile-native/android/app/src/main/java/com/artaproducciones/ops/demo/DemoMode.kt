@@ -41,6 +41,14 @@ object DemoMode {
     var forcedState: ForcedState? = null
         internal set
 
+    /**
+     * Entidad con la que arranca la sesión de la demo (extra `arta_demo_entity`, solo variante debug): la matriz del capataz abre cada
+     * pantalla ya en el tema oscuro de Auditorio. La consume el cascarón al entrar ([com.artaproducciones.ops.ui.ArtaApp]).
+     */
+    @Volatile
+    var launchEntity: com.artaproducciones.ops.data.BizEntity? = null
+        internal set
+
     /** Seguro de leer desde cualquier hilo (el interceptor corre en los de OkHttp). */
     val isActive: Boolean get() = active
 
@@ -75,6 +83,7 @@ object DemoMode {
         active = false
         fromLogin = false
         forcedState = null
+        launchEntity = null
         synchronized(this) { interceptor }?.reset()
     }
 }

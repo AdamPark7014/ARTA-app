@@ -2,6 +2,7 @@ package com.artaproducciones.ops.demo
 
 import android.content.Intent
 import android.util.Log
+import com.artaproducciones.ops.data.BizEntity
 import com.artaproducciones.ops.ui.DeepLink
 import com.artaproducciones.ops.ui.Tab
 
@@ -21,6 +22,8 @@ import com.artaproducciones.ops.ui.Tab
  * - `arta_demo_path`: cualquier ruta del panel que la app sepa abrir (`/events/<id>?tab=tasks`).
  * - `arta_demo_state`: `empty` | `loading` | `error` fuerza ese estado en las listas de Eventos, Tareas, Chat y Avisos (capturas de
  *   apoyo de la matriz del capataz); sin el extra, o con otro valor, las listas traen sus datos de siempre.
+ * - `arta_demo_entity`: `auditorio` (el tema oscuro) o `arta`: la entidad con la que arranca la sesión de la demo (R9: la matriz del
+ *   capataz en oscuro recorre todas las pantallas sin tocar el selector de Todo). Solo cuenta en el arranque con `-S`.
  *
  * Con el modo ya encendido, otro `am start` sin `-S` cambia de pantalla sin reiniciar.
  */
@@ -33,6 +36,7 @@ object DemoLaunch {
     const val EXTRA_EVENT = "arta_demo_event"
     const val EXTRA_PATH = "arta_demo_path"
     const val EXTRA_STATE = "arta_demo_state"
+    const val EXTRA_ENTITY = "arta_demo_entity"
 
     @Volatile
     private var first = true
@@ -53,6 +57,11 @@ object DemoLaunch {
             "empty", "vacio", "vacío" -> DemoMode.ForcedState.EMPTY
             "loading", "carga", "cargando" -> DemoMode.ForcedState.LOADING
             "error" -> DemoMode.ForcedState.ERROR
+            else -> null
+        }
+        DemoMode.launchEntity = when (intent.getStringExtra(EXTRA_ENTITY)?.trim()?.lowercase()) {
+            "auditorio", "explanada", "oscuro", "dark" -> BizEntity.EXPLANADA
+            "arta", "claro" -> BizEntity.ARTA
             else -> null
         }
         return linkFrom(intent)

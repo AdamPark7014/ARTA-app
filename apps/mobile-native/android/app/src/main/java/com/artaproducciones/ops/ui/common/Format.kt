@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -188,7 +192,37 @@ private val PERSON_TONES = listOf(
     0x66680A, // 7 oliva
 ).map { Color(0xFF000000L or it.toLong()) }
 
-fun personColor(name: String): Color = PERSON_TONES[toneFor(name)]
+/**
+ * El color de una persona en TODAS las pantallas (R9, defecto 10): Valeria era morada en el hilo del evento (donde el reparto sin
+ * repetidos la movía de su tono propio) y café en la lista de chats. El reparto sin repetidos de [assignPersonTones] se calcula
+ * una vez sobre el directorio del equipo (ordenado por id, así no cambia según qué mensajes estén cargados) y se guarda aquí; la
+ * lista, el hilo, el perfil y el equipo leen el mismo mapa. Mientras el directorio no llega, cada quien usa su tono estable
+ * ([toneFor]) y el hilo su reparto local, como antes. Es estado de Compose: al llegar el directorio las fotos se repintan.
+ */
+object PersonTones {
+    private var byId by mutableStateOf<Map<String, Color>>(emptyMap())
+    private var byName by mutableStateOf<Map<String, Color>>(emptyMap())
+
+    /** Reparte los tonos entre [people] (id → nombre) y los guarda para toda la app. */
+    fun load(people: List<Pair<String, String>>) {
+        val tones = assignPersonTones(people)
+        byId = tones
+        byName = people.mapNotNull { (id, name) -> tones[id]?.let { name to it } }.toMap()
+    }
+
+    fun clear() {
+        byId = emptyMap()
+        byName = emptyMap()
+    }
+
+    /** Lo guardado por id (para el hilo: gana sobre su reparto local). */
+    fun forId(id: String): Color? = byId[id]
+
+    /** Lo guardado por nombre (para los avatares que solo saben el nombre). */
+    fun forName(name: String): Color? = byName[name]
+}
+
+fun personColor(name: String): Color = PersonTones.forName(name) ?: PERSON_TONES[toneFor(name)]
 
 /** Matiz (0–360) de un tono, para medir qué tan distinto es de los que ya usa la conversación. */
 private fun hueOf(c: Color): Float {
@@ -250,7 +284,8 @@ fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier, channe
             text = if (channel) "#" else initialsOf(name),
             color = if (channel) t.text else Color.White,
             fontWeight = FontWeight.Bold,
-            fontSize = (size.value * 0.38f).sp,
+            // R9 (defecto 1): las iniciales miden dp, no sp; con letra al 200 % desbordaban el círculo.
+            fontSize = with(LocalDensity.current) { (size * 0.38f).toSp() },
         )
     }
 }

@@ -491,36 +491,48 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
             )
             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = ArtaColors.Tertiary)
         }
-        // Ronda 5: los pósters de Inicio arrancan al margen de las tarjetas (16) y sangran a la orilla al desplazar.
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(shows, key = { it.id }) { show ->
-                Column(
-                    Modifier
-                        .width(112.dp)
-                        .clickable(onClickLabel = "Abrir ${CarteleraRules.displayTitle(show)}") { onOpenShow(show.id) }
-                        .semantics { contentDescription = CarteleraRules.displayTitle(show) },
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // Misma proporción 4:5 y mismo recorte que la lista de la Cartelera.
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(INK)) {
-                        FramedPoster(show, Modifier.matchParentSize())
-                    }
-                    // R8b (defecto 1): el título va con el póster (sin él, un mosaico solo con la fecha no dice de qué show es).
-                    Text(
-                        CarteleraRules.displayTitle(show),
-                        color = ArtaColors.Text,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2,
-                    )
-                    Text(
-                        CarteleraRules.dayMonth(show).orEmpty(),
-                        color = ArtaColors.Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                    )
+        if (shows.size <= 2) {
+            // R9 (defecto 8): con uno o dos shows los mosaicos llenan el ancho (antes dos de 112 dp dejaban el 38 % del renglón en blanco).
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                shows.forEach { show ->
+                    ShowTile(show, Modifier.weight(1f), aspect = if (shows.size == 1) 1.6f else 0.8f, onOpenShow = onOpenShow)
                 }
             }
+        } else {
+            // Ronda 5: los pósters de Inicio arrancan al margen de las tarjetas (16) y sangran a la orilla al desplazar.
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(shows, key = { it.id }) { show -> ShowTile(show, Modifier.width(112.dp), aspect = 0.8f, onOpenShow = onOpenShow) }
+            }
         }
+    }
+}
+
+/** Un mosaico de «En cartelera»: póster con su recorte de la Cartelera, título y fecha. [aspect] es ancho / alto del póster. */
+@Composable
+private fun ShowTile(show: PublicShowDto, modifier: Modifier, aspect: Float, onOpenShow: (String) -> Unit) {
+    Column(
+        modifier
+            .clickable(onClickLabel = "Abrir ${CarteleraRules.displayTitle(show)}") { onOpenShow(show.id) }
+            .semantics { contentDescription = CarteleraRules.displayTitle(show) },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // Misma proporción 4:5 y mismo recorte que la lista de la Cartelera (más ancho con un solo show).
+        Box(Modifier.fillMaxWidth().aspectRatio(aspect).clip(RoundedCornerShape(10.dp)).background(INK)) {
+            FramedPoster(show, Modifier.matchParentSize())
+        }
+        // R8b (defecto 1): el título va con el póster (sin él, un mosaico solo con la fecha no dice de qué show es).
+        Text(
+            CarteleraRules.displayTitle(show),
+            color = ArtaColors.Text,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+        )
+        Text(
+            CarteleraRules.dayMonth(show).orEmpty(),
+            color = ArtaColors.Muted,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+        )
     }
 }

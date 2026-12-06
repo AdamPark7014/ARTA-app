@@ -279,6 +279,8 @@ fun TasksScreen(nav: ModuleNav) {
     // El botón se encoge al bajar: deja ver lo último de la lista.
     val atTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val accent = ModuleTint.Tareas
+    // R9 (defecto 4): el botón flotante «Nueva tarea» solo con la lista cargada y sin error; el vacío no lo repite.
+    val fabVisible = canCreate && error == null && rows != null
     // Mostrar al lado de cada tarea quién la tiene solo cuando no son las mías.
     val showAssignee = view != TaskView.MINE
 
@@ -336,7 +338,7 @@ fun TasksScreen(nav: ModuleNav) {
             ) {
                 PhaseSwap(listPhase(rows != null, error)) { phase ->
                     when (phase) {
-                        ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ })
+                        ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, accent = accent)
                         ListPhase.Loading -> SkeletonCards(4, leading = { Box(Modifier.size(24.dp).skeleton(CircleShape)) })
                         ListPhase.Ready -> LazyColumn(
                             Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),
@@ -358,7 +360,8 @@ fun TasksScreen(nav: ModuleNav) {
                             if (groups.isEmpty()) {
                                 item(key = "empty") {
                                     val filtered = query.isNotBlank() || (filter != StatusFilter.OPEN && filter != StatusFilter.ALL)
-                                    val create = if (canCreate) ("Nueva tarea" to { creating = true }) else null
+                                    // R9 (defecto 4): con el botón flotante a la vista no se repite el mismo botón en el vacío.
+                                    val create = if (canCreate && !fabVisible) ("Nueva tarea" to { creating = true }) else null
                                     when {
                                         filtered -> EmptyState(
                                             "Nada coincide",
@@ -396,7 +399,7 @@ fun TasksScreen(nav: ModuleNav) {
             }
         }
 
-        if (canCreate && error == null && rows != null) {
+        if (fabVisible) {
             ArtaFab(
                 label = "Nueva tarea",
                 color = accent,

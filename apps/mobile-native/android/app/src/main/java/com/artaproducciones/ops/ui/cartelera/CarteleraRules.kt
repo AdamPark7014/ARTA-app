@@ -61,9 +61,11 @@ object CarteleraRules {
     private val GENERICO = Regex("^(edici[oó]n especial|nueva fecha|cambio de fecha)$", RegexOption.IGNORE_CASE)
 
     /**
-     * Título para mostrar (R8b, defecto 10). Si el título es solo «Edición Especial» / «Nueva fecha» / «Cambio de fecha», el nombre
-     * del show sale del `slug` (`tombocho-edicion-especial` → «Tombocho · Edición Especial»). Con un título normal, o si el slug no
-     * trae más palabras que el propio título genérico, se deja tal cual (lo mejor es corregirlo en el sitio, que es el origen).
+     * Título para mostrar (R8b, defecto 10; R9, defecto 6). Si el título es solo «Edición Especial» / «Nueva fecha» / «Cambio de fecha»,
+     * el nombre del show sale del `slug` (`tombocho-edicion-especial` → «Tombocho · Edición Especial»). Con un título normal se deja
+     * tal cual. R9: si el slug tampoco trae el nombre (con datos reales de producción el de «Edición Especial» es `tombocho-2027`), no
+     * se inventa el artista: el título genérico se acompaña del recinto («Edición Especial · Auditorio GNP Seguros»), que al menos
+     * identifica el show. Lo correcto es corregirlo en el sitio, que es el origen: «Tombocho · Edición Especial».
      */
     fun displayTitle(show: PublicShowDto): String {
         val titulo = show.title.trim()
@@ -73,7 +75,10 @@ object CarteleraRules {
         // Se quita del slug la cola que repite el propio título genérico; lo que queda es el nombre del show.
         var nombre = palabras
         if (palabras.size > genericas.size && palabras.takeLast(genericas.size) == genericas) nombre = palabras.dropLast(genericas.size)
-        if (nombre.isEmpty() || nombre.size == palabras.size) return show.title
+        if (nombre.isEmpty() || nombre.size == palabras.size) {
+            val recinto = show.venue?.trim().orEmpty()
+            return if (recinto.isEmpty()) show.title else "$titulo · $recinto"
+        }
         return nombre.joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } } + " · " + titulo
     }
 

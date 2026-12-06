@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +47,9 @@ import com.artaproducciones.ops.ui.theme.ArtaIconTile
 import com.artaproducciones.ops.ui.theme.ArtaTile
 import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.ModuleTint
+import com.artaproducciones.ops.data.api.ApiMessages
 import com.artaproducciones.ops.ui.theme.Button
+import com.artaproducciones.ops.ui.theme.solid
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.skeleton
 
@@ -219,22 +222,24 @@ fun ConversationSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Error del Chat: «Reintentar» en el verde azulado del módulo ([accent]). R9 (defecto 4): el texto es de la app, nunca el mensaje crudo
+ * del servidor ([ApiMessages.loadErrorText]); el mismo que el de Eventos y Tareas.
+ */
 @Composable
-fun ErrorState(message: String?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorState(message: String?, onRetry: () -> Unit, modifier: Modifier = Modifier, accent: Color = ModuleTint.Chat) {
     Column(
         modifier.fillMaxWidth().padding(Space.XL),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Space.S),
     ) {
         Icon(Icons.Outlined.CloudOff, null, tint = ArtaColors.Muted, modifier = Modifier.size(40.dp))
-        Text("No se pudo cargar", style = MaterialTheme.typography.titleMedium)
-        if (!message.isNullOrBlank()) {
-            Text(message, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        }
+        Text(ApiMessages.LOAD_FAILED_TITLE, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(ApiMessages.loadErrorText(message), color = ArtaColors.Muted, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Space.XS))
         Button(
             onClick = onRetry,
-            
+            colors = ButtonDefaults.buttonColors(containerColor = accent.solid(), contentColor = Color.White),
         ) { Text("Reintentar") }
     }
 }
