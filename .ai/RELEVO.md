@@ -20,6 +20,26 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Turno claude-code — 06-12-2026 (13:00–15:30 México): iOS ronda 11 y Android ronda 10 — iOS 8.8, Android 8.9
+
+- **Calificaciones (revisores frescos):** iOS R10 8.4 → **R11 8.8** (`C:\dev\datos\capataz\arta-apps-2026-12-06-r11\REVISION-IOS-R11.md`,
+  run `ios-screenshots` 47692689096 sobre `2952a0b`, `failedTests: 0`, 10 capturas de tienda únicas y paquete de iPhone chico);
+  Android R9 8.6 → **R10 8.9** (`C:\dev\datos\capataz\arta-apps-2026-12-06-r10\REVISION-ANDROID-R10.md`, run `android-capturas`
+  47694426314 sobre `4214f6a`, 97 capturas; partes b, c y e marcadas por el guion: 15b y 19 son del guion, la barra negra sobre el héroe del
+  evento en claro es defecto real). Ninguna llega a 9.5: no se envía a tiendas.
+- **iOS ronda 11 (`2952a0b`):** píldora «Ayer» sin encimarse, cifras del perfil parejas (HStack), prueba de capturas en verde (mapa `gemelas`),
+  Inicio en dos renglones, demo con 2 chats y 1 evento más (fixtures: canal `prensa`, directo con Valeria, «Concierto de Año Nuevo» 30 dic,
+  póster `fixtures/posters/ano-nuevo.jpg` hecho con ComfyUI/Z-Image), estados con color de módulo, sin «Abrir en la web/Safari» en demo,
+  segmentado de 44 pt, Hospedaje café `0x8B5E3C` y Carpetas dorado `0x9A7B00` (igual en Android), paso «iPhone chico» en `ios-screenshots.yml`.
+- **Android ronda 10 (`4214f6a`):** letra 2.0 sin cortes en pestañas/Todo/segmentado, `NavigationRail` en horizontal con contenido a 640 dp,
+  chat oscuro en `#4DB6AC`, errores amables (nunca el texto del servidor), evento con barra sobre el héroe, `PersonTones` por id para todas las
+  pantallas, colores de módulo iguales a iOS, parte `e` del guion (Avisos, Evento, Conversación y Perfil en la matriz). Gradle 262 pruebas.
+- **Siguiente ronda (defectos principales):** iOS: Enviados con velo de barra de estado (`SentNoticesView.swift:132` → `artaTabBarScrim(top:false)`),
+  banner del perfil en iPhone SE, campana de «No molestar» = luna, `eventHealth` del 5.º evento. Android: íconos de la barra de estado negros sobre
+  el héroe del evento, capturas 11 y 13 desplazadas (`tope=0`), texto cortado del evento a 1.3/360 dp, Avisos a 2.0, horizontal pegado al riel.
+- **Para Adam:** hojas antes/ahora en `C:\dev\temporal\capturas-ultimas\ios-antes-ahora.jpg` y `android-antes-ahora.jpg`. Él dijo (06-12):
+  «después de esta ronda me enseñas cómo queda y si me gusta lo subimos a producción». Espera su respuesta; no desplegar ni enviar antes.
+
 ## Turno claude-code — 06-12-2026 (12:00–13:00 México / 18:00–19:00 UTC): Android ronda 9 e iOS ronda 10
 
 Retomado donde se cortó el 05-12 (pedido de Adam: «revisa en dónde se quedó y continúa desde ahí»). Nada se envió a tiendas ni se desplegó.
