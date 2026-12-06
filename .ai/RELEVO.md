@@ -1,7 +1,7 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-05
+- **Fecha:** 2026-12-06
 - **Rama:** main
   (Adam es el único programador).
 - **Producción:** `1b1228a` desplegado el 2026-12-04 ~18:20 UTC con `ARTA_DEPLOY_MAX_DISK=87 bash deploy/update.sh --no-pull`
@@ -19,6 +19,35 @@
 - **Publicar:** iOS `ios-testflight` → `scripts/asc_version.py preparar 1.0.6 <build> "<novedades>"` → capturas (sin script) →
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
+
+## Turno claude-code — 06-12-2026 (12:00–13:00 México / 18:00–19:00 UTC): Android ronda 9 e iOS ronda 10
+
+Retomado donde se cortó el 05-12 (pedido de Adam: «revisa en dónde se quedó y continúa desde ahí»). Nada se envió a tiendas ni se desplegó.
+
+- **Revisión fresca Android sobre el run 47575469146 (931f250):** 8.4/10 (antes 7.8), informe
+  `C:\dev\datos\capataz\arta-apps-2026-12-05-r8\REVISION-ANDROID-R8B.md` (el `REVISION-ANDROID-R8.md` de la mañana del 05-12 se conserva).
+- **iOS ronda 10** (sobre `REVISION-IOS-R9.md`, 8.0/10; commits `0d11cd4`, `7215778`, tonos `d64ba7f+1`): paquete de tienda de **10** capturas
+  con el número = orden de subida (01 Inicio, 02 Eventos, 03 Evento, 04 Tareas, 05 Tarea, 06 Avisos, 07 Chats, 08 Chat del evento,
+  09 Todo, 10 Perfil-otro; el evento en Producción pasa a `debug` como `arta-28-evento-produccion`); 03/05/10 en scroll 0 con
+  `Corte` (`.ninguno/.limpio/.encabezado`) y la regla «tarjeta entera bajo la barra no es corte si su encabezado se ve»; azul de módulo
+  en «Nueva tarea del evento» y puntos del historial; OC dentro de la burbuja; Inicio «3 cosas esperan tu decisión · 1 por pagar» y
+  «Ver las N»; `PersonTone` sin `@MainActor` (con `NSLock`), paleta igual a Android y `register` desde `HomeView`/`ProfileView`;
+  «Entregada · espera visto bueno» único; encabezado del evento sin año actual y con recinto; Todo con columnas = min(módulos, 4),
+  «Sitio y seguridad», Hospedaje cian; etiquetas de VoiceOver (`spokenLabel`); Chat en letra grande; Enviados sin hueco; «···» solo
+  «No molestar»; día pegajoso en el chat; MD5 repetidos hacen fallar el guion; `-ArtaDemoEstado vacio|error|lento` y capturas
+  `estado-*`. `ios-build` en verde en `7215778` (run 47685477950; el primero, 47684960770, falló por un `/` ambiguo en `ProfileView`).
+  **Pendiente iOS:** defecto 20 (séptimo canal y quinto evento en fixtures), iPhone SE en `ios-screenshots.yml`, ARTA oscuro (no existe).
+- **Android ronda 9** (`d64ba7f`, sobre R8B): cartelera con póster y título del demo, barra de estado demo verificada antes de cada
+  captura (sale con código 2 si queda doble Wi-Fi), evento sin «Siguiente:» repetido y «Ver formatos», perfil con barra superior al
+  desplazar, píldora «Ayer» solo al desplazar, «Te toca a ti» 20 sp, guion que no deja contenido bajo la píldora de gestos,
+  «Próximos 7 días» único (`NEXT_DAYS`), «Tombocho · Edición Especial», chevrons sin alfa, tonos de persona sin chocar con módulos,
+  casilla sin doble toque, fecha corta «mar, 2 mar 2027»; parte `d` del guion con Auditorio oscuro, letra 1.3/2.0, 360 dp, horizontal y
+  estados vacío/carga/error (`arta_demo_state`). Gradle: 249 pruebas, 0 fallas, lint 0 errores. **Pendiente Android:** los tres
+  morados/azules de `moduleColor` (acordar con iOS); la parte `d` nunca ha corrido.
+- **Fixtures tocados:** `studio__public__shows.json` (demo-show-1 = «Gala sinfónica de fin de año», 20:00, Teatro Bosque Azul, pósters
+  `fixtures/posters/sinfonico.jpg` y `festival.jpg`); `dueAt` de «Revisar el presupuesto del festival» a 2026-12-11T16:00Z (10:00 México)
+  en el perfil y en `tasks__c4d5e6f708192a3b4c5d6e7f8.json`.
+- **Verificación:** en curso `ios-screenshots` 47685481329 (7215778) y `android-capturas` 47686836296 (d64ba7f); después, revisores frescos.
 
 ## Turno claude-code — 05-12-2026 (14:05 México / 20:05 UTC): iOS ronda 8 (revisor 7.5/10, informe `C:\dev\datos\capataz\arta-apps-2026-12-05-r8\REVISION-IOS-R8.md`)
 
