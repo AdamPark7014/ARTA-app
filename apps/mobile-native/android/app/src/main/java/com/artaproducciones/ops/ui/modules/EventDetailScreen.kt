@@ -653,7 +653,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                         if (todo > 0) "$todo por terminar" else if (review > 0) "$review por autorizar" else "Todos terminados",
                         warn = false, onClick = { openWeb("checklists", "Formatos") }, modifier = m,
                         progress = ready.toFloat() / checklists.size,
-                        footnote = nextFormatLine(checklists, closed),
+                        // R8b (defecto 3): sin el renglón «Siguiente: …» (ya lo dice «Lo siguiente»); la tarjeta remata en botón como Órdenes.
+                        actionLabel = if (seesFormats) "Ver formatos" else null,
+                        onAction = { openWeb("checklists", "Formatos") },
+                        actionColor = ModuleTint.Eventos,
                     )
                 }
                 if (seesPo) {

@@ -10,7 +10,7 @@ on:
 jobs:
   capturas:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     defaults:
       run:
         working-directory: apps/mobile-native/android
@@ -34,6 +34,9 @@ jobs:
       # R8: el emulador del runner se caía (3 de 5 corridas) al abrir la ficha del evento, con ~25 min de uso seguido. La corrida va en
       # tres emuladores nuevos (a: entrada, cartelera e Inicio; b: pestañas y Avisos; c: ficha del evento, conversación y perfil),
       # con más RAM y heap. Cada parte sigue aunque otra falle, y al final se falla si alguna falló.
+      # R8b: una cuarta parte (d) con la matriz del capataz como capturas de apoyo (Auditorio/oscuro, letra 1.3 y 2.0, 360 dp,
+      # horizontal y los estados vacío, cargando y con error); y el script sale con código 2 si una captura trae un ícono de red de más
+      # en la barra de estado o contenido bajo la píldora de gestos donde se exige limpia.
       - name: 'Capturar en el emulador (a: entrada, cartelera, Inicio)'
         id: pa
         continue-on-error: true
@@ -83,6 +86,22 @@ jobs:
           disable-animations: false
           working-directory: apps/mobile-native/android
           script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas" c
+      - name: 'Capturar en el emulador (d: matriz del capataz, capturas de apoyo)'
+        id: pd
+        if: always()
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -timezone America/Mexico_City
+          ram-size: 3072M
+          heap-size: 576M
+          disable-animations: false
+          working-directory: apps/mobile-native/android
+          script: python3 scripts/capturas-cartelera.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/capturas" d
       # La descarga de artefactos no siempre está a la mano: cada captura también va al log (JPEG, base64).
       - name: Capturas en el log (vista previa)
         if: always()
@@ -105,7 +124,7 @@ jobs:
           path: ${{ runner.temp }}/capturas
           if-no-files-found: warn
       - name: Fallar si alguna parte de las capturas falló
-        if: steps.pa.outcome == 'failure' || steps.pb.outcome == 'failure' || steps.pc.outcome == 'failure'
+        if: steps.pa.outcome == 'failure' || steps.pb.outcome == 'failure' || steps.pc.outcome == 'failure' || steps.pd.outcome == 'failure'
         run: |
-          echo "pa=${{ steps.pa.outcome }} pb=${{ steps.pb.outcome }} pc=${{ steps.pc.outcome }}"
+          echo "pa=${{ steps.pa.outcome }} pb=${{ steps.pb.outcome }} pc=${{ steps.pc.outcome }} pd=${{ steps.pd.outcome }}"
           exit 1

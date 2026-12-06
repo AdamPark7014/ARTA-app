@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.text.Normalizer
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -54,6 +55,26 @@ object CarteleraRules {
             days == 1L -> "Es mañana"
             else -> "Faltan $days días"
         }
+    }
+
+    // Títulos que no dicen de quién es el show: la cartelera pública los trae a veces solos («Edición Especial», «Nueva fecha»).
+    private val GENERICO = Regex("^(edici[oó]n especial|nueva fecha|cambio de fecha)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Título para mostrar (R8b, defecto 10). Si el título es solo «Edición Especial» / «Nueva fecha» / «Cambio de fecha», el nombre
+     * del show sale del `slug` (`tombocho-edicion-especial` → «Tombocho · Edición Especial»). Con un título normal, o si el slug no
+     * trae más palabras que el propio título genérico, se deja tal cual (lo mejor es corregirlo en el sitio, que es el origen).
+     */
+    fun displayTitle(show: PublicShowDto): String {
+        val titulo = show.title.trim()
+        if (!GENERICO.matches(titulo)) return show.title
+        val genericas = Normalizer.normalize(titulo, Normalizer.Form.NFD).replace(Regex("""\p{M}+"""), "").lowercase().split(Regex("""\s+"""))
+        val palabras = show.slug.lowercase().split('-').filter { it.isNotBlank() }
+        // Se quita del slug la cola que repite el propio título genérico; lo que queda es el nombre del show.
+        var nombre = palabras
+        if (palabras.size > genericas.size && palabras.takeLast(genericas.size) == genericas) nombre = palabras.dropLast(genericas.size)
+        if (nombre.isEmpty() || nombre.size == palabras.size) return show.title
+        return nombre.joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } } + " · " + titulo
     }
 
     /** Sin repetidos: el mismo título del mismo año es un solo show (la cartelera pública traía dos pósters iguales seguidos). */

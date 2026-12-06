@@ -30,6 +30,17 @@ object DemoMode {
 
     private var interceptor: DemoInterceptor? = null
 
+    /**
+     * Estado forzado de las listas principales (Eventos, Tareas, Chat y Avisos) para las capturas de apoyo de la matriz del capataz
+     * (R8b, defecto 9): vacío, cargando o con error. Solo lo fija [DemoLaunch] con el extra `arta_demo_state` de la variante debug;
+     * nunca queda puesto en una sesión de persona (se apaga con [deactivate]).
+     */
+    enum class ForcedState { EMPTY, LOADING, ERROR }
+
+    @Volatile
+    var forcedState: ForcedState? = null
+        internal set
+
     /** Seguro de leer desde cualquier hilo (el interceptor corre en los de OkHttp). */
     val isActive: Boolean get() = active
 
@@ -63,6 +74,7 @@ object DemoMode {
     fun deactivate() {
         active = false
         fromLogin = false
+        forcedState = null
         synchronized(this) { interceptor }?.reset()
     }
 }

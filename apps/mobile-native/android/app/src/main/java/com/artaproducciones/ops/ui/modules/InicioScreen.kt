@@ -308,7 +308,8 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
 /** Saludo y la línea del día («Viernes 4 de diciembre · 3 cosas esperan tu decisión»), bajo la barra superior. */
 @Composable
 private fun Greeting(title: String, subtitle: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp)) {
+    // R8b (defecto 6): el saludo arranca al margen de 16 dp de las tarjetas y del logo (antes 20 dp).
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp)) {
         Text(title, style = ArtaType.Greeting, color = ArtaColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
         Text(subtitle, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp), color = LocalArtaTokens.current.secondary, modifier = Modifier.padding(top = 2.dp))
     }

@@ -103,11 +103,11 @@ class FormatRulesTest {
 
     @Test
     fun marchSpellsItsMonthWhenTheWeekdayIsAlsoMar() {
-        // R7, defecto 12: «mar 2 mar» (martes 2 de marzo) se leía con dos «mar» pegados. R8, defecto 9: se escribe el día completo
-        // y el mes corto («martes 2 mar 2027»), con el orden de las demás fechas, no «mar 2 de marzo».
+        // R7, defecto 12: «mar 2 mar» (martes 2 de marzo) se leía con dos «mar» pegados. R8b, defecto 15: una coma tras el día corto
+        // («mar, 2 mar 2027»), no el día completo («martes 2 mar 2027») que mezclaba una palabra entera con abreviaturas.
         val tuesday = LocalDate.of(2027, 3, 2)
-        assertEquals("martes 2 mar", dateShort(tuesday))
-        assertEquals("martes 2 mar 2027", dateShort(tuesday, LocalDate.of(2026, 12, 5)))
+        assertEquals("mar, 2 mar", dateShort(tuesday))
+        assertEquals("mar, 2 mar 2027", dateShort(tuesday, LocalDate.of(2026, 12, 5)))
         // Los demás días de marzo y los martes de otros meses siguen en el formato corto de siempre.
         assertEquals("mié 3 mar", dateShort(LocalDate.of(2027, 3, 3)))
         assertEquals("mar 1 dic", dateShort(LocalDate.of(2026, 12, 1)))

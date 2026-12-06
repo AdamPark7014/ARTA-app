@@ -488,7 +488,7 @@ object EventPosters {
         runCatching { ModulesClient.api.publicShows() }
             .onSuccess { shows ->
                 byName = (shows.upcoming + shows.past)
-                    .mapNotNull { s -> s.coverUrl?.takeIf { it.isNotBlank() }?.let { key(s.title) to ApiClient.resolveUrl(it) } }
+                    .mapNotNull { s -> s.coverUrl?.takeIf { it.isNotBlank() }?.let { key(s.title) to resolve(it) } }
                     .toMap()
             }
             .onFailure { loaded = false }
@@ -503,7 +503,8 @@ object EventPosters {
     fun modelFor(eventName: String, posterUrl: String?): String? =
         posterUrl?.takeIf { it.isNotBlank() }?.let(::resolve) ?: urlFor(eventName)
 
-    private fun resolve(path: String): String =
+    /** Dirección que se le da a Coil: en el demo, `fixtures/…` es un asset de la app; fuera del demo, el mismo host del API. */
+    fun resolve(path: String): String =
         if (DemoMode.isActive && !path.startsWith("http") && !path.startsWith("/")) "file:///android_asset/$path"
         else ApiClient.resolveUrl(path)
 }

@@ -14,6 +14,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -782,8 +783,16 @@ fun ConversationScreen(
                         hiddenDaySeparator(rowIsDay, seen)?.let { (rows[it] as ListRow.Day).label }
                     }
                 }
-                if (messages.isNotEmpty()) floatingDay?.let { label ->
-                    DayPill(label, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+                // R8b (defecto 5): como en WhatsApp, la píldora del día flota solo mientras la lista se mueve y 1.5 s después; con la
+                // lista quieta se montaba sobre la primera burbuja que asoma bajo la barra (9 dp de choque en la captura 18).
+                val scrolling by remember { derivedStateOf { listState.isScrollInProgress } }
+                var recentlyScrolled by remember { mutableStateOf(false) }
+                LaunchedEffect(scrolling) {
+                    if (scrolling) recentlyScrolled = true else { delay(1500); recentlyScrolled = false }
+                }
+                val pillAlpha by animateFloatAsState(if (recentlyScrolled) 1f else 0f, label = "dayPill")
+                if (messages.isNotEmpty() && pillAlpha > 0f) floatingDay?.let { label ->
+                    DayPill(label, Modifier.align(Alignment.TopCenter).padding(top = 8.dp).alpha(pillAlpha))
                 }
                 val pastThird by remember { derivedStateOf { listState.firstVisibleItemIndex > 3 } }
                 val showJump = messages.isNotEmpty() && (pastThird || state.hasNewer)

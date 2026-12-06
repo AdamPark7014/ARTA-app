@@ -1,7 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
 import com.artaproducciones.ops.data.api.AdvanceDto
-import com.artaproducciones.ops.data.api.EventChecklistRef
 import com.artaproducciones.ops.data.api.ModulesMe
 import com.artaproducciones.ops.data.api.PoRowDto
 import com.artaproducciones.ops.data.api.TaskDto
@@ -15,19 +14,16 @@ import com.artaproducciones.ops.ui.more.todoOrdered
 import com.artaproducciones.ops.ui.more.WebModules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
-import java.time.Instant
 import java.time.LocalDate
 
 /**
  * Ronda 8 (Android): una sola cuenta del globo de Órdenes, el orden de «Te toca a ti» como el de iOS, Todo e Inicio con el
- * orden y los nombres de la maqueta, dinero sin «.00», «esta semana» y el separador de día que sube con el scroll.
+ * orden y los nombres de la maqueta, dinero sin «.00» y el separador de día que sube con el scroll.
  */
 class Ronda8RulesTest {
     private val today = LocalDate.of(2026, 12, 5)
-    private val now = Instant.parse("2026-12-05T15:41:00Z") // sáb 5 dic 09:41 en México
 
     private fun po(id: String, status: String, amount: Double = 1000.0) =
         PoItem(PoRowDto(id = id, eventId = "e1", eventName = "Noche de Boleros", eventStatus = "ACTIVE", vendorName = "Prov $id", status = status, amount = amount), entity = "ARTA")
@@ -121,32 +117,6 @@ class Ronda8RulesTest {
         assertEquals("$12,800", moneyShort(12_800.0))
         assertEquals("$1,234.50", moneyShort(1234.5))
         assertEquals("—", moneyShort(null))
-    }
-
-    // ─── Defecto 13: Formatos ──────────────────────────────────────────────────
-
-    private fun fmt(title: String, due: String?, status: String = "OPEN") = EventChecklistRef(id = title, title = title, status = status, dueAt = due)
-
-    @Test
-    fun theNextFormatIsTheUnfinishedOneThatDuesFirst() {
-        val list = listOf(
-            fmt("Producción", "2026-12-09T18:00:00.000Z"),
-            fmt("Seguridad", "2026-12-07T18:00:00.000Z"),
-            fmt("Hospitalidad", "2026-12-06T18:00:00.000Z", status = "APPROVED"), // terminado: no cuenta
-            fmt("Sin fecha", null),
-        )
-        assertEquals("Siguiente: Seguridad · vence en 2 días", nextFormatLine(list, closed = false, today = today, now = now))
-        assertNull(nextFormatLine(listOf(fmt("Sin fecha", null)), closed = false, today = today, now = now))
-    }
-
-    // ─── Defecto 16: Eventos ───────────────────────────────────────────────────
-
-    @Test
-    fun theEventsSubtitleSaysThisWeek() {
-        assertEquals("4 próximos · 1 esta semana", eventsSubtitle(4, 1))
-        assertEquals("1 próximo · 1 esta semana", eventsSubtitle(1, 1))
-        assertEquals("3 próximos", eventsSubtitle(3, 0))
-        assertEquals("Sin eventos próximos", eventsSubtitle(0, 0))
     }
 
     // ─── Defecto 12: el día de lo de arriba ────────────────────────────────────

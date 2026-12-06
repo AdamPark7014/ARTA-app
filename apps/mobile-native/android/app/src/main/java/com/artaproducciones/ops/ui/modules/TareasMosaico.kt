@@ -154,14 +154,10 @@ internal fun TaskCheckRow(
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        // R8 (defecto 15): la caja de 48 dp es el control (casilla), no solo el aire alrededor del círculo de 24.
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Checkbox, onClickLabel = "Abrir tarea", onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { TaskCircle(t) }
+        // R8 (defecto 15): la caja de 48 dp es área de toque, no solo el aire alrededor del círculo de 24. R8b (defecto 14): el toque
+        // vive una sola vez, en la fila (`Role.Button`); la caja ya no es una «casilla» que no alterna ni un segundo nodo accionable
+        // con la misma acción. El círculo sigue aportando su estado («Hecha», «Esperando visto bueno») a la fila ya fusionada.
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { TaskCircle(t) }
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             Text(
                 t.title,

@@ -7,6 +7,13 @@ cartelera pública (datos reales de producción) y al detalle de un show. Luego 
 
 El emulador queda en America/Mexico_City con la hora a las 09:41 y la barra de estado en modo demo de SystemUI
 (09:41, batería 100, sin avisos), para que las capturas se vean como la maqueta y no dependan de la hora del flujo.
+
+Partes (cada una en su emulador nuevo, ver android-capturas.yml): `a` entrada, cartelera e Inicio; `b` pestañas y Avisos; `c` ficha del
+evento, conversación y perfil; `d` (R8b, defecto 9) matriz del capataz como capturas de apoyo: Auditorio (el tema oscuro de la app),
+letra 1.3 y 2.0, 360 dp, horizontal y los estados vacío, cargando y con error de Eventos, Tareas, Chat y Avisos.
+
+R8b: la corrida FALLA (sale con código 2, después de dejar todas las capturas) si alguna captura de 1080 x 2400 trae más de un ícono
+de red en la barra de estado (defecto 2) o si una captura que debe terminar limpia deja contenido bajo la píldora de gestos (defecto 7).
 """
 import hashlib
 import os
@@ -34,7 +41,69 @@ def shell(*args, check=True):
     return adb('shell', *args, check=check)
 
 
+# ── Barra de estado igual en todas las capturas (R8b, defecto 2) ─────────────────────────────────────────────────
+# El modo demo de SystemUI se pedía una sola vez al arrancar; en los emuladores nuevos de las partes b y c el ícono de señal móvil
+# volvía a pintarse (dos abanicos seguidos junto al Wi-Fi en 7 de 18 capturas). Ahora se pide limpia antes de CADA captura y se
+# comprueba: en una captura de 1080 x 2400 la zona x 860-980, y 35-95 debe traer un solo ícono (el abanico del Wi-Fi, en x ≈ 931-969;
+# el de señal móvil caía en x ≈ 885-923; la batería empieza en x ≈ 986). Medido contra las 18 capturas de R8b: acierta las 11 buenas
+# y las 7 malas.
+ORDENES_BARRA = (
+    ('enter',),
+    ('clock', '-e', 'hhmm', '0941'),
+    ('battery', '-e', 'level', '100', '-e', 'plugged', 'false'),
+    ('network', '-e', 'airplane', 'hide'),
+    ('network', '-e', 'wifi', 'show', '-e', 'level', '4', '-e', 'fully', 'true', '-e', 'mobile', 'hide', '-e', 'nosim', 'hide'),
+    ('notifications', '-e', 'visible', 'false'),
+)
+BARRAS = []  # capturas que quedaron con un ícono de red de más en la barra de estado
+FALLOS = []  # lo que la corrida exige y no se logró: sale con código 2 al final
+
+
+def barra_demo():
+    """Barra de estado limpia (modo demo de SystemUI): 09:41, batería llena y sin cargar, solo Wi-Fi completo, sin avisos."""
+    for orden, *extras in ORDENES_BARRA:
+        shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', orden, *extras, check=False)
+
+
+def iconos_de_red(datos, ancho, x0=860, x1=980, y0=35, y1=95, tolerancia=60, hueco=6):
+    """Cuántos íconos separados hay en la zona de la barra de estado donde va el de red: una columna es «tinta» si algún píxel
+    difiere del de arriba (el fondo de esa columna) en más de `tolerancia` (suma de canales). Sirve con íconos oscuros sobre papel
+    y con íconos blancos sobre la portada del perfil."""
+    grupos, ultimo = 0, -99
+    for x in range(x0, x1):
+        ref = (y0 * ancho + x) * 4
+        r0, g0, b0 = datos[ref], datos[ref + 1], datos[ref + 2]
+        for y in range(y0, y1, 2):
+            i = (y * ancho + x) * 4
+            if abs(datos[i] - r0) + abs(datos[i + 1] - g0) + abs(datos[i + 2] - b0) > tolerancia:
+                if x - ultimo > hueco:
+                    grupos += 1
+                ultimo = x
+                break
+    return grupos
+
+
+def barra_lista(nombre):
+    """Pide la barra limpia y la comprueba (hasta 3 veces). Solo mide cuadros de 1080 x 2400 (la geometría de arriba)."""
+    barra_demo()
+    for intento in range(3):
+        ancho, alto, datos = pixeles()
+        if (ancho, alto) != (1080, 2400):
+            return True
+        n = iconos_de_red(datos, ancho)
+        if n == 1:
+            return True
+        print(f'[{nombre}] barra de estado con {n} íconos de red (debe ser 1); se pide limpia otra vez (intento {intento + 1})', flush=True)
+        time.sleep(2)
+        barra_demo()
+        time.sleep(1)
+    BARRAS.append(nombre)
+    FALLOS.append(f'{nombre}: barra de estado con más de un ícono de red')
+    return False
+
+
 def captura(nombre):
+    barra_lista(nombre)
     with open(os.path.join(SALIDA, f'{nombre}.png'), 'wb') as f:
         subprocess.run(['adb', 'exec-out', 'screencap', '-p'], check=True, stdout=f)
     print('captura:', nombre, flush=True)
@@ -95,6 +164,9 @@ def por_texto(parte):
 # entre tarjetas); en los últimos píxeles solo se miran los costados, para no contar la píldora de gestos. Se mide la captura
 # cruda (RGBA, sin PIL) y se sube el scroll lo justo para que el borde de abajo caiga dentro de un hueco entre tarjetas.
 HUECO_MIN = 20  # px: lo que debe medir el hueco que queda pegado al borde de abajo (un hueco entre tarjetas ≈ 31–42 px)
+# R8b (defecto 7): si la lista llega hasta el borde de la pantalla (sin barra de pestañas), la píldora de gestos (≈ y 2366-2374 en
+# 2400) se dibuja sobre ese borde: el hueco debe cubrir sus filas (de alto-50 a alto-20), no solo los últimos 20 px.
+HUECO_PILDORA = 48
 CORTES = []  # capturas que terminaron con contenido partido; se listan al final del log
 
 
@@ -108,10 +180,13 @@ def pixeles():
 MARGEN_INTERIOR = 64  # px: de aquí hacia adentro es el interior de una tarjeta (las tarjetas empiezan a ≈ 42 px del borde)
 
 
+def _colores(tramo):
+    return len(set(memoryview(tramo[:len(tramo) // 4 * 4]).cast('I')))
+
+
 def _pocos_colores(tramo):
-    """True si el tramo de píldoras RGBA tiene a lo más 2 colores: fondo liso, o fondo y una línea divisoria. Un texto, un botón o
-    una barra de avance siempre traen más (suavizado de bordes, relleno y pista)."""
-    return len(set(memoryview(tramo[:len(tramo) // 4 * 4]).cast('I'))) <= 2
+    """True si el tramo de píxeles RGBA tiene a lo más 2 colores: fondo liso, o fondo y una línea divisoria."""
+    return _colores(tramo) <= 2
 
 
 def fila_limpia(datos, ancho, alto, y, interior=False):
@@ -121,10 +196,26 @@ def fila_limpia(datos, ancho, alto, y, interior=False):
         # filas. Así el borde de abajo puede caer entre dos filas de una misma tarjeta, que es el único corte posible en una lista
         # larga dentro de una sola tarjeta.
         ini, fin = base + MARGEN_INTERIOR * 4, base + (ancho - MARGEN_INTERIOR) * 4
-        if y >= alto - 64:  # zona de la píldora de gestos: solo los costados del interior
-            lado = 216 * 4
-            return _pocos_colores(datos[ini:ini + lado]) and _pocos_colores(datos[fin - lado:fin])
-        return _pocos_colores(datos[ini:fin])
+        if y >= alto - 64:
+            # Zona de la píldora de gestos (R8b, defecto 7): el centro es de la píldora; a cada lado debe haber UN solo color. Antes
+            # bastaban dos colores, y la barra de avance del formato «Seguridad» (relleno y pista) pasaba por una línea divisoria.
+            pildora_ini, pildora_fin = ancho * 380 // 1080, ancho * 700 // 1080
+            return _colores(datos[ini:base + pildora_ini * 4]) <= 1 and _colores(datos[base + pildora_fin * 4:fin]) <= 1
+        n = _colores(datos[ini:fin])
+        if n <= 1:
+            return True
+        if n > 2:
+            return False
+        # Dos colores: solo vale una línea fina (la divisoria no llega al margen de la tarjeta); 4 px arriba y abajo el fondo es liso.
+        # Una barra de avance (≥ 8 px de alto, con relleno y pista) sigue con dos colores en esas filas y no vale.
+        for dy in (-4, 4):
+            yy = y + dy
+            if not 0 <= yy < alto:
+                return False
+            b2 = yy * ancho * 4
+            if _colores(datos[b2 + MARGEN_INTERIOR * 4:b2 + (ancho - MARGEN_INTERIOR) * 4]) > 1:
+                return False
+        return True
     if y >= alto - 64:  # zona de la píldora de gestos: solo los costados
         cuarto = (ancho // 4) * 4
         izq = datos[base:base + cuarto]
@@ -133,6 +224,19 @@ def fila_limpia(datos, ancho, alto, y, interior=False):
         return izq == izq[:4] * n and der == izq[:4] * n
     fila = datos[base:base + ancho * 4]
     return fila == fila[:4] * ancho
+
+
+def pildora_limpia(datos, ancho, alto):
+    """True si bajo la píldora de gestos (las filas alto-50 a alto-20, de margen a margen) solo hay fondo y la propia píldora: en las
+    capturas limpias de R8b son 11 colores (fondo y antialiasing de la píldora); con una barra de avance, texto o una tarjeta debajo
+    son 21 a más de 4000. Solo mide cuadros de 1080 x 2400."""
+    if (ancho, alto) != (1080, 2400):
+        return True
+    colores = set()
+    for y in range(alto - 50, alto - 20):
+        base = y * ancho * 4
+        colores |= set(memoryview(datos[base + 64 * 4:base + (ancho - 64) * 4]).cast('I'))
+    return len(colores) <= 16
 
 
 def pie_util(datos, ancho, alto):
@@ -164,15 +268,21 @@ def tramos_limpios(datos, ancho, alto, pie, minimo=16, interior=False):
     return tramos
 
 
-def pie_ya_limpio(pie, tramos):
-    return any(b >= pie - 2 and b - a >= HUECO_MIN for a, b in tramos)
+def hueco_minimo(pie, alto):
+    """Lo que debe medir el hueco pegado al borde de abajo: con la lista hasta el borde de la pantalla, cubre la píldora de gestos."""
+    return HUECO_PILDORA if pie >= alto - 10 else HUECO_MIN
+
+
+def pie_ya_limpio(pie, tramos, minimo=HUECO_MIN):
+    return any(b >= pie - 2 and b - a >= minimo for a, b in tramos)
 
 
 def analizar(interior=False, pie_fijo=None):
     ancho, alto, datos = pixeles()
     pie = pie_fijo or pie_util(datos, ancho, alto)
     # Se descartan los huecos de la parte de arriba (barra de estado y encabezado): solo importa el borde de abajo.
-    return pie, [t for t in tramos_limpios(datos, ancho, alto, pie, interior=interior) if t[0] >= pie * 0.3]
+    tramos = [t for t in tramos_limpios(datos, ancho, alto, pie, interior=interior) if t[0] >= pie * 0.3]
+    return pie, tramos, hueco_minimo(pie, alto)
 
 
 def deslizar(dy):
@@ -199,9 +309,9 @@ def alinear_pie(que, intentos=10, tope=None, interior=False, pie_fijo=None):
     subido = 0  # cuánto subió el contenido desde el principio (se pide y se mueve lo mismo, ±3 px)
     anterior, subio = None, False
     for i in range(intentos):
-        pie, tramos = analizar(interior, pie_fijo)
+        pie, tramos, minimo = analizar(interior, pie_fijo)
         print(f'[{que}] ajuste {i}: subido {subido}, pie {pie}, huecos {tramos[-5:]}', flush=True)
-        if pie_ya_limpio(pie, tramos):
+        if pie_ya_limpio(pie, tramos, minimo):
             return True
         if subio and tramos == anterior:
             # Subir no movió nada: la pantalla no se desplaza, todo su contenido cabe (lo de abajo es un botón flotante).
@@ -212,7 +322,7 @@ def alinear_pie(que, intentos=10, tope=None, interior=False, pie_fijo=None):
         if tocando:
             # Un hueco que asoma por el borde de abajo: se sube un poco más para que se vea entero.
             a, b = tocando[-1]
-            paso = HUECO_MIN - (b - a) + 6
+            paso = minimo - (b - a) + 6
             if tope is not None and subido + paso > tope:
                 break
             deslizar(paso)
@@ -222,8 +332,8 @@ def alinear_pie(que, intentos=10, tope=None, interior=False, pie_fijo=None):
         # Hueco entero dentro de la pantalla que se puede traer al borde (con la mitad de su holgura pasando el borde).
         factibles = []
         for a, b in tramos:
-            if b - a >= 24:
-                falta = pie + (b - a - HUECO_MIN) // 2 - b
+            if b - a >= minimo + 4:
+                falta = pie + (b - a - minimo) // 2 - b
                 if 0 < falta <= subido - 25:
                     factibles.append(falta)
         if factibles:
@@ -291,22 +401,35 @@ def al_inicio(maximo=14):
         anterior = d
 
 
-def captura_ajustada(nombre, alinear=True, tope=None, interior=False, pie_fijo=None):
+def captura_ajustada(nombre, alinear=True, tope=None, interior=False, pie_fijo=None, exigir_pildora=False):
     """Una captura real, sin contenido partido abajo cuando se puede: antes de tomarla se alinea el scroll (`alinear_pie`). Si no
-    hay posición que lo logre, queda el corte natural y se anota en el log. Con `alinear=False` (final de lista) solo se mide."""
+    hay posición que lo logre, queda el corte natural y se anota en el log. Con `alinear=False` (final de lista) solo se mide.
+
+    `exigir_pildora` (R8b, defecto 7): la captura debe terminar sin contenido bajo la píldora de gestos (`pildora_limpia`); si no se
+    logra, la corrida deja la captura de todos modos y sale con código 2 al final."""
     limpio = True
     try:
         if alinear:
-            limpio = alinear_pie(nombre, tope=tope, pie_fijo=pie_fijo)
-            if not limpio and interior:
-                print(f'[{nombre}] sin hueco entre tarjetas: se busca un corte entre dos filas de una tarjeta', flush=True)
-                limpio = alinear_pie(nombre, tope=tope, interior=True, pie_fijo=pie_fijo)
+            # `tope` puede ser una lista de topes de menor a mayor (px): se prueba con el primero y, si no hay corte limpio, con el
+            # siguiente (R8b: primero se cuida que el héroe del evento siga a la vista; si no alcanza, vale más un pie limpio).
+            for t in (tope if isinstance(tope, (list, tuple)) else [tope]):
+                limpio = alinear_pie(nombre, tope=t, pie_fijo=pie_fijo)
+                if not limpio and interior:
+                    print(f'[{nombre}] sin hueco entre tarjetas: se busca un corte entre dos filas de una tarjeta', flush=True)
+                    limpio = alinear_pie(nombre, tope=t, interior=True, pie_fijo=pie_fijo)
+                if limpio:
+                    break
         else:
-            pie, tramos = analizar()
-            limpio = pie_ya_limpio(pie, tramos)
+            pie, tramos, minimo = analizar(interior)
+            limpio = pie_ya_limpio(pie, tramos, minimo)
     except Exception as e:  # una medición fallida no debe tumbar el resto
         print('no se pudo alinear', nombre, e, flush=True)
         limpio = False
+    if exigir_pildora and pie_fijo is None:
+        ancho, alto, datos = pixeles()
+        if not pildora_limpia(datos, ancho, alto):
+            limpio = False
+            FALLOS.append(f'{nombre}: contenido bajo la píldora de gestos')
     captura(nombre)
     if not limpio:
         CORTES.append(nombre)
@@ -339,26 +462,21 @@ _utc = _mx.astimezone(_dt.timezone.utc)
 shell('date', '-u', _utc.strftime('%m%d%H%M%Y.%S'), check=False)
 print('emulador:', shell('date', '+%Z %H:%M', check=False).strip(), '| zona', shell('getprop', 'persist.sys.timezone', check=False).strip(), flush=True)
 
-# Barra de estado limpia (modo demo de SystemUI): 09:41, batería llena y sin cargar, wifi completo, sin avisos.
+# Barra de estado limpia (modo demo de SystemUI): 09:41, batería llena y sin cargar, solo Wi-Fi completo, sin avisos.
 # R7 (defecto 4): el Wi-Fi salía con «!» (conectado sin internet validado) en todas las capturas. `fully true` lo pinta como
 # validado y, por si acaso, se apaga la detección de portal cautivo del emulador (no hay internet validado en el runner).
+# R8b (defecto 2): ver `barra_demo`: se vuelve a pedir antes de cada captura y se comprueba que no haya un ícono de red de más.
 shell('settings', 'put', 'global', 'captive_portal_mode', '0', check=False)
 shell('settings', 'put', 'global', 'captive_portal_detection_enabled', '0', check=False)
 shell('settings', 'put', 'global', 'sysui_demo_allowed', '1', check=False)
-for _orden, *_extras in (
-    ('enter',),
-    ('clock', '-e', 'hhmm', '0941'),
-    ('battery', '-e', 'level', '100', '-e', 'plugged', 'false'),
-    ('network', '-e', 'wifi', 'show', '-e', 'level', '4', '-e', 'fully', 'true', '-e', 'mobile', 'hide'),
-    ('notifications', '-e', 'visible', 'false'),
-):
-    shell('am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command', _orden, *_extras, check=False)
+barra_demo()
 shell('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS')
 
 
 def iniciar_demo_home():
     """Abre la app en modo demo (sin cuenta) en Inicio y espera a que se dibuje el saludo (el emulador sin GPU tarda)."""
     shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', 'arta_demo_tab', 'home', check=False)
+    barra_demo()
     for _ in range(60):
         if buscar(por_texto('Buenos días')):
             break
@@ -510,18 +628,25 @@ if PARTE in ('todo', 'b'):
         # R8 (defecto 2): con «Todos» salen también las ya leídas, con su grupo «Ayer» (la mención de ayer 14:08, del fixture de iOS).
         tocar(lambda n: n.get('text', '') == 'Todos' and n.get('clickable', '') == 'true' or n.get('text', '').startswith('Todos'), 'filtro «Todos»', intentos=6)
         time.sleep(4)
-        # Se sube a lo más 500 px para que el borde de abajo no atraviese la mención de ayer; el grupo «Ayer» sigue a la vista.
-        captura_ajustada('15b-avisos-todos', tope=500, interior=True)
+        # R8b (defecto 7): hasta el final de la lista, donde la tarjeta «Ayer» (con la mención de las 14:08) termina entera y debajo de ella
+        # no hay nada bajo la píldora de gestos. Antes se subía a lo más 500 px y la tarjeta quedaba atravesada por la píldora.
+        al_final()
+        time.sleep(2)
+        if not buscar(por_texto('Ayer')):
+            print('AVISO: 15b-avisos-todos no muestra el grupo «Ayer»', flush=True)
+            CORTES.append('15b-avisos-todos (sin «Ayer»)')
+        captura_ajustada('15b-avisos-todos', alinear=False, exigir_pildora=True)
     except SystemExit as e:
         print(e, flush=True)
 if PARTE in ('todo', 'c'):
     # Pantallas de adentro abiertas directo con los extras del modo demo (DemoLaunch): ficha del evento, la conversación
     # del evento (con la OC citada) y el perfil de otra persona. Así no dependen de tocar botones que cambian de lugar.
-    def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None, interior=False):
+    def abrir_demo(extra, valor, nombre, esperar, espera=8, modo='pie', tope=None, interior=False, exigir_pildora=False):
         """`pie`: scroll alineado a un hueco entre tarjetas; `tope`: igual pero sin subir más de `tope` px (lo que se ve primero, como
         el héroe del evento, no se esconde por alinear); `natural`: arriba del todo, solo se mide; `cabecera`: la conversación, sin la
         primera fila a medias."""
         shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', '--es', extra, valor, check=False)
+        barra_demo()
         time.sleep(espera)
         # Hasta que la pantalla pedida esté dibujada (en un emulador lento Inicio puede seguir en esqueleto): se espera su texto.
         for _ in range(60):
@@ -533,13 +658,17 @@ if PARTE in ('todo', 'c'):
             alinear_cabecera(nombre)
             captura(nombre)
         else:
-            captura_ajustada(nombre, alinear=(modo in ('pie', 'tope')), tope=tope if modo == 'tope' else None, interior=interior)
+            captura_ajustada(nombre, alinear=(modo in ('pie', 'tope')), tope=tope if modo == 'tope' else None, interior=interior,
+                             exigir_pildora=exigir_pildora)
 
 
     # R8 (defecto 5): el evento sube lo mínimo (hasta 300 px, el héroe y «Lo siguiente» siguen a la vista) para que la última fila no
     # quede atravesada por la barra de gestos. Entre tarjetas no hay hueco en ese tramo (los formatos son una sola tarjeta larga): se
-    # busca un corte entre dos filas de esa tarjeta (`interior`); si tampoco hay, queda arriba del todo con el corte natural.
-    abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', 'Resumen', modo='tope', tope=300, interior=True)
+    # busca un corte entre dos filas de esa tarjeta (`interior`). R8b (defecto 7): la píldora de gestos no puede caer sobre la barra de
+    # avance de un formato; si con 300 px no hay corte limpio se prueba con 480 (el héroe se ve a medias, pero el pie queda limpio), y
+    # si ni así la corrida sale con código 2.
+    abrir_demo('arta_demo_event', 'cbf9b2784b0797342c1629b09', '16-evento', 'Resumen', modo='tope', tope=(300, 480), interior=True,
+               exigir_pildora=True)
     al_final()
     captura_ajustada('17-evento-baja', alinear=False)
     # La conversación abre en lo más reciente. R8 (defecto 12): arriba flota la píldora del día de lo que se ve («Ayer») y, en una
@@ -551,25 +680,139 @@ if PARTE in ('todo', 'c'):
     campo = buscar(por_texto('Escribe un mensaje'))
     captura_ajustada('18b-conversacion-ayer', tope=300, pie_fijo=(campo[1] - 84) if campo else None)
     abrir_demo('arta_demo_path', '/perfil/c56ea4d06e6e4b57237532cd4', '19-perfil', 'Lo que le toca', modo='natural')
-    # R8 (defecto 3): al desplazar el perfil, la franja de la barra de estado tapa lo que sube; el nombre debe verse debajo de ella.
-    # Se baja hasta donde el nombre queda completo bajo la franja (≈ 110 px de la parte alta) y de ahí, hasta 60 px menos, se busca
-    # un hueco entre tarjetas para el borde de abajo.
+    # R8b (defecto 4): al desplazar el perfil, la portada sale y una barra superior (flecha y, cuando el nombre del cuerpo sube bajo ella, el
+    # nombre) cubre hasta 56 dp bajo la barra de estado. Antes la franja solo medía la barra de estado y media foto verde colgaba bajo ella.
+    # La captura va hasta el final de la lista: la foto ya salió, el contacto se ve entero y debajo no queda nada bajo la píldora de gestos.
     NOMBRE_PERFIL = 'Lucía Méndez Arriaga'
-    punto_nombre = buscar(por_texto(NOMBRE_PERFIL))
-    if punto_nombre:
-        tope_perfil = max(0, punto_nombre[1] - 160)
-        print('20-perfil-baja: el nombre está en y=%d; tope de scroll %d' % (punto_nombre[1], tope_perfil), flush=True)
-        captura_ajustada('20-perfil-baja', tope=tope_perfil)
-        nombre_final = buscar(por_texto(NOMBRE_PERFIL))
-        if not nombre_final or nombre_final[1] < 100:
-            print('AVISO: 20-perfil-baja no deja el nombre visible bajo la barra de estado', flush=True)
-            CORTES.append('20-perfil-baja (nombre bajo la barra)')
-    else:
-        print('AVISO: no se encontró el nombre del perfil; 20-perfil-baja se toma al final', flush=True)
-        al_final()
-        captura_ajustada('20-perfil-baja', alinear=False)
-    # (R8) Sin «20b-perfil-final»: al final del scroll el nombre queda cortado bajo la franja de la barra de estado y el contacto ya se ve
-    # completo en 20-perfil-baja.
+    al_final()
+    time.sleep(2)
+    en_barra = buscar(por_texto(NOMBRE_PERFIL))
+    if not en_barra or en_barra[1] > 230:
+        print('AVISO: 20-perfil-baja no muestra el nombre en la barra superior', flush=True)
+        CORTES.append('20-perfil-baja (sin el nombre en la barra)')
+    captura_ajustada('20-perfil-baja', alinear=False)
+    # (R8) Sin «20b-perfil-final»: ya no hace falta, el final de la lista es 20-perfil-baja.
+
+if PARTE in ('todo', 'd'):
+    # ── Matriz del capataz como capturas de apoyo (R8b, defecto 9) ───────────────────────────────────────────────────
+    # Las 18 capturas de la ficha son un teléfono, tema claro, español y letra normal; el capataz exige además lo de abajo. No van a la
+    # tienda: sirven para revisar que nada se encime, se corte o se amontone. Cada pasada cambia UNA variable del sistema, abre la
+    # app en modo demo, recorre las cinco pestañas y deja todo como estaba. «Oscuro» es el tema de Auditorio (la app no sigue el
+    # modo oscuro del sistema: su tema oscuro es el de la entidad Auditorio, con el selector de Todo).
+    PANTALLAS = [('inicio', 'Inicio'), ('eventos', 'Eventos'), ('tareas', 'Tareas'), ('chat', 'Chat'), ('todo', 'Todo')]
+    # Pantallas con estado forzado (extra `arta_demo_state` del modo demo, solo en la variante debug): pestaña de DemoLaunch por pantalla.
+    LISTAS = [('eventos', 'events'), ('tareas', 'tasks'), ('chat', 'chats'), ('avisos', 'notifications')]
+
+    def tamano_pantalla():
+        """Ancho y alto en px de la pantalla (el primer nodo del volcado abarca todo)."""
+        for n in pantalla().iter('node'):
+            m = re.match(r'\[0,0\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+            if m:
+                return int(m.group(1)), int(m.group(2))
+        return 1080, 2400
+
+    def tocar_pestana(etiqueta, intentos=10):
+        """La pestaña de la barra de abajo (o del riel de la izquierda si la pantalla es ancha) con ese texto."""
+        ancho, alto = tamano_pantalla()
+
+        def cond(n):
+            if n.get('text', '') != etiqueta:
+                return False
+            m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+            if not m:
+                return False
+            x1, y1, x2, y2 = map(int, m.groups())
+            return (y1 + y2) / 2 > alto * 0.75 or (x1 + x2) / 2 < ancho * 0.12
+        tocar(cond, 'pestaña ' + etiqueta, intentos=intentos)
+
+    def lanzar(tab, estado=None):
+        extras = ['--es', 'arta_demo_tab', tab] + (['--es', 'arta_demo_state', estado] if estado else [])
+        shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', '--ez', 'arta_demo', 'true', *extras, check=False)
+        barra_demo()
+
+    def esperar_inicio():
+        for _ in range(60):
+            if buscar(por_texto('Buenos')):
+                break
+            time.sleep(1)
+        time.sleep(15)
+
+    def recorrer(clave, saltar_inicio_si_ya=False):
+        """Las cinco pestañas con su captura `clave-pantalla` (Inicio ya está a la vista tras `lanzar` + `esperar_inicio`)."""
+        for nombre, etiqueta in PANTALLAS:
+            try:
+                if nombre != 'inicio':
+                    tocar_pestana(etiqueta)
+                    time.sleep(10)
+                captura(f'{clave}-{nombre}')
+            except SystemExit as e:
+                print(e, flush=True)
+
+    def pasada(clave, ajustar, restaurar):
+        print(f'── matriz: {clave}', flush=True)
+        try:
+            ajustar()
+            time.sleep(3)
+            lanzar('home')
+            esperar_inicio()
+            recorrer(clave)
+        except SystemExit as e:
+            print(e, flush=True)
+        finally:
+            restaurar()
+            time.sleep(3)
+
+    def sin_cambio():
+        pass
+
+    def fijar_letra(escala):
+        shell('settings', 'put', 'system', 'font_scale', str(escala), check=False)
+
+    # Auditorio (tema oscuro): se abre Todo, se elige «Auditorio» en el selector de entidad y se recorren las pestañas.
+    print('── matriz: oscuro (Auditorio)', flush=True)
+    try:
+        lanzar('more')
+        for _ in range(60):
+            if buscar(por_texto('Productora')):
+                break
+            time.sleep(1)
+        time.sleep(10)
+        tocar(lambda n: n.get('text', '') == 'Auditorio', 'entidad Auditorio', intentos=10)
+        time.sleep(10)
+        captura('30-oscuro-todo')
+        for nombre, etiqueta in PANTALLAS[:-1]:
+            tocar_pestana(etiqueta)
+            time.sleep(10)
+            captura(f'30-oscuro-{nombre}')
+    except SystemExit as e:
+        print(e, flush=True)
+
+    pasada('31-letra13', lambda: fijar_letra(1.3), lambda: fijar_letra(1.0))
+    pasada('32-letra20', lambda: fijar_letra(2.0), lambda: fijar_letra(1.0))
+    # 360 dp: 1080 px a 480 dpi (3.0) son 360 dp, el teléfono chico de la matriz.
+    pasada('33-360dp', lambda: (shell('wm', 'size', '1080x1920', check=False), shell('wm', 'density', '480', check=False)),
+           lambda: (shell('wm', 'size', 'reset', check=False), shell('wm', 'density', 'reset', check=False)))
+    # Horizontal: sin giro automático y rotación fija a 90°.
+    pasada('34-horizontal', lambda: (shell('settings', 'put', 'system', 'accelerometer_rotation', '0', check=False),
+                                      shell('settings', 'put', 'system', 'user_rotation', '1', check=False)),
+           lambda: (shell('settings', 'put', 'system', 'user_rotation', '0', check=False),
+                    shell('settings', 'put', 'system', 'accelerometer_rotation', '1', check=False)))
+
+    # Vacío, cargando y con error de las listas principales (extra `arta_demo_state`; el proceso se reinicia en cada una porque las
+    # listas se guardan en memoria al abrirse).
+    for clave, estado in (('35-vacio', 'empty'), ('36-carga', 'loading'), ('37-error', 'error')):
+        print(f'── matriz: {clave}', flush=True)
+        for nombre, tab in LISTAS:
+            try:
+                lanzar(tab, estado)
+                time.sleep(22 if estado != 'loading' else 12)
+                captura(f'{clave}-{nombre}')
+            except SystemExit as e:
+                print(e, flush=True)
 if CORTES:
     print('AVISO capturas con contenido cortado abajo:', ', '.join(CORTES), flush=True)
 print('listo', SALIDA, flush=True)
+if FALLOS:
+    # R8b: las capturas quedaron (el flujo las sube de todos modos), pero la corrida no se da por buena.
+    print('FALLO: capturas que no cumplen lo exigido:\n  ' + '\n  '.join(FALLOS), flush=True)
+    sys.exit(2)

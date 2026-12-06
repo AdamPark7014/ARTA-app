@@ -5,6 +5,9 @@ import android.app.Activity
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +44,8 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +69,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -182,6 +190,11 @@ fun ProfileScreen(
     val statusBarPx = WindowInsets.statusBars.getTop(density)
     val coverPx = statusBarPx + with(density) { COVER_BODY.toPx() }
     val overCover by remember { derivedStateOf { scroll.value < coverPx - statusBarPx } }
+    // R8b (defecto 4): al salir la portada, una barra superior (flecha, nombre cuando el del cuerpo ya empieza a quedar bajo ella y un filete) cubre
+    // hasta 56 dp bajo la barra de estado, como el TopAppBar colapsable de M3: la foto que sube ya no queda cortada recta a media altura.
+    var nameTop by remember(userId) { mutableFloatStateOf(Float.MAX_VALUE) }
+    val barBottomPx = statusBarPx + with(density) { PROFILE_BAR.toPx() }
+    val barShowsName by remember { derivedStateOf { nameTop < barBottomPx } }
     LightStatusIconsOverCover(p != null && overCover)
     Box(Modifier.fillMaxSize().background(ArtaColors.Bg)) {
         when {
@@ -234,7 +247,10 @@ fun ProfileScreen(
                         style = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
                         color = ArtaColors.Text,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .onGloballyPositioned { nameTop = it.boundsInRoot().top }
+                            .semantics { heading() },
                     )
                     val since = p.createdAt?.let { runCatching { OffsetDateTime.parse(it).year }.getOrNull() }
                     Text(
@@ -368,22 +384,41 @@ fun ProfileScreen(
                 }
             }
         }
-        // Franja del color de la pantalla bajo la barra de estado cuando la portada ya salió: lo que sube no se dibuja debajo
-        // de la hora ni de los íconos (que vuelven a ser oscuros). Solo con el perfil cargado.
-        if (p != null && !overCover) {
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .fillMaxWidth()
-                    .height(with(density) { statusBarPx.toDp() })
-                    .background(ArtaColors.Bg),
-            )
+        // Barra superior cuando la portada ya salió: del color de la pantalla, con la flecha de regreso y, si el nombre del cuerpo ya
+        // subió bajo ella, el nombre. Lo que sube no se dibuja debajo de la hora ni de los íconos (que vuelven a ser oscuros).
+        AnimatedVisibility(
+            visible = p != null && !overCover,
+            modifier = Modifier.align(Alignment.TopStart),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Surface(Modifier.fillMaxWidth(), color = ArtaColors.Bg, shadowElevation = 1.dp) {
+                Row(
+                    Modifier.statusBarsPadding().height(PROFILE_BAR).padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = ArtaColors.Text) }
+                    if (barShowsName && p != null) {
+                        Text(
+                            p.fullName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ArtaColors.Text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 /** Alto de la portada bajo la barra de estado. */
 private val COVER_BODY = 104.dp
+
+/** Alto de la barra superior (sin la barra de estado) cuando la portada ya salió. */
+private val PROFILE_BAR = 56.dp
 
 /** Íconos claros en la barra de estado mientras [enabled]; al salir devuelve el estilo que tenía. */
 @Composable

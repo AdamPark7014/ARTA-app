@@ -215,13 +215,23 @@ val TASK_ACTION_LABEL = mapOf(
     "deleted" to "Eliminada",
 )
 
+/**
+ * Un solo nombre y una sola regla para «lo que viene» en Tareas y en Eventos (R8b, defecto 8: Eventos decía «Esta semana» y Tareas
+ * «Próximos 7 días» para la misma ventana): hoy y los 6 días siguientes. El día 7 ya es «Más adelante» / «Después».
+ */
+const val NEXT_DAYS = 7
+const val NEXT_DAYS_LABEL = "Próximos 7 días"
+
+/** ¿Cae dentro de la ventana de [NEXT_DAYS] días? [daysFromToday] ya es positivo o cero (lo vencido se agrupa aparte). */
+fun inNextDays(daysFromToday: Long): Boolean = daysFromToday < NEXT_DAYS
+
 enum class DueBucket(val label: String) {
     // Los mismos grupos y palabras que la web (`BUCKET_LABEL`): mañana cae en «Esta semana».
     OVERDUE("Vencidas"),
     TODAY("Para hoy"),
     // R6 (05-12-2026): «Esta semana» agrupaba el jueves y el martes de la semana siguiente; son los próximos 7 días.
-    TOMORROW("Próximos 7 días"),
-    WEEK("Próximos 7 días"),
+    TOMORROW(NEXT_DAYS_LABEL),
+    WEEK(NEXT_DAYS_LABEL),
     LATER("Más adelante"),
     NONE("Sin fecha"),
     DONE("Hechas"),
@@ -272,7 +282,7 @@ fun TaskDto.bucket(today: LocalDate = todayInArta(), zone: ZoneId = ArtaZone, no
         diff < 0 -> DueBucket.OVERDUE
         diff == 0L -> DueBucket.TODAY
         // R7 (defecto 18): «Próximos 7 días» son los días 1 a 6 desde hoy; el séptimo ya cae en «Más adelante».
-        diff < 7 -> DueBucket.WEEK
+        inNextDays(diff) -> DueBucket.WEEK
         else -> DueBucket.LATER
     }
 }

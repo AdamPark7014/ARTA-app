@@ -84,7 +84,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.artaproducciones.ops.R
-import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.ModulesClient
 import com.artaproducciones.ops.data.api.PublicShowDto
 import com.artaproducciones.ops.data.api.PublicShowsDto
@@ -92,14 +91,15 @@ import com.artaproducciones.ops.ui.common.LegalLinks
 import com.artaproducciones.ops.ui.modules.ErrorState
 import com.artaproducciones.ops.ui.theme.ArtaCard
 import com.artaproducciones.ops.ui.theme.ArtaColors
+import com.artaproducciones.ops.ui.theme.EventPosters
 import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.InterTight
 import com.artaproducciones.ops.ui.theme.OutlinedButton
 
 private val INK = Color(0xFF0C0C0D)
 
-/** `/uploads/x.jpg` → dirección completa del mismo host. */
-private fun posterUrl(path: String?): String? = path?.let { ApiClient.resolveUrl(it) }
+/** `/uploads/x.jpg` → dirección completa del mismo host; en el demo, `fixtures/posters/x.jpg` → el asset de la app (R8b, defecto 1). */
+private fun posterUrl(path: String?): String? = path?.let { EventPosters.resolve(it) }
 
 /**
  * Póster de un show. Sin póster, la marca sobre tinta: nunca un hueco. En el detalle va entero (ancho completo); en la lista y
@@ -115,7 +115,7 @@ private fun ShowPoster(
 ) {
     val url = posterUrl(show.coverUrl)
     if (url != null) {
-        AsyncImage(model = url, contentDescription = "Póster de ${show.title}", modifier = modifier, contentScale = scale, alignment = alignment)
+        AsyncImage(model = url, contentDescription = "Póster de ${CarteleraRules.displayTitle(show)}", modifier = modifier, contentScale = scale, alignment = alignment)
     } else {
         Box(
             (if (scale == ContentScale.FillWidth) modifier.aspectRatio(0.72f) else modifier)
@@ -160,7 +160,7 @@ private fun addToCalendar(context: Context, show: PublicShowDto) {
     val span = CarteleraRules.calendarSpan(show) ?: return
     val intent = Intent(Intent.ACTION_INSERT)
         .setData(CalendarContract.Events.CONTENT_URI)
-        .putExtra(CalendarContract.Events.TITLE, show.title)
+        .putExtra(CalendarContract.Events.TITLE, CarteleraRules.displayTitle(show))
         .putExtra(CalendarContract.Events.EVENT_LOCATION, CarteleraRules.place(show).orEmpty())
         .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, span.startMillis)
         .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, span.endMillis)
@@ -172,8 +172,8 @@ private fun addToCalendar(context: Context, show: PublicShowDto) {
 private fun share(context: Context, show: PublicShowDto) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
-        .putExtra(Intent.EXTRA_SUBJECT, show.title)
-        .putExtra(Intent.EXTRA_TEXT, "${show.title}\n${CarteleraRules.siteUrl(show)}")
+        .putExtra(Intent.EXTRA_SUBJECT, CarteleraRules.displayTitle(show))
+        .putExtra(Intent.EXTRA_TEXT, "${CarteleraRules.displayTitle(show)}\n${CarteleraRules.siteUrl(show)}")
     context.startActivity(Intent.createChooser(send, "Compartir"))
 }
 
@@ -347,7 +347,7 @@ private fun ShowTile(show: PublicShowDto, onOpen: () -> Unit) {
             modifier = Modifier.padding(top = 10.dp),
         )
         Text(
-            show.title,
+            CarteleraRules.displayTitle(show),
             color = ArtaColors.Text,
             fontFamily = InterTight,
             fontWeight = FontWeight.SemiBold,
@@ -401,7 +401,7 @@ private fun ShowDetail(show: PublicShowDto, onBack: () -> Unit) {
                         .clip(RoundedCornerShape(14.dp)),
                 )
             }
-            BigTitle(show.title)
+            BigTitle(CarteleraRules.displayTitle(show))
             show.excerpt?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = ArtaColors.Muted, style = MaterialTheme.typography.bodyLarge)
             }
@@ -497,14 +497,22 @@ fun CarteleraStrip(onOpen: () -> Unit, onOpenShow: (String) -> Unit) {
                 Column(
                     Modifier
                         .width(112.dp)
-                        .clickable(onClickLabel = "Abrir ${show.title}") { onOpenShow(show.id) }
-                        .semantics { contentDescription = show.title },
+                        .clickable(onClickLabel = "Abrir ${CarteleraRules.displayTitle(show)}") { onOpenShow(show.id) }
+                        .semantics { contentDescription = CarteleraRules.displayTitle(show) },
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     // Misma proporción 4:5 y mismo recorte que la lista de la Cartelera.
                     Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(INK)) {
                         FramedPoster(show, Modifier.matchParentSize())
                     }
+                    // R8b (defecto 1): el título va con el póster (sin él, un mosaico solo con la fecha no dice de qué show es).
+                    Text(
+                        CarteleraRules.displayTitle(show),
+                        color = ArtaColors.Text,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                    )
                     Text(
                         CarteleraRules.dayMonth(show).orEmpty(),
                         color = ArtaColors.Muted,

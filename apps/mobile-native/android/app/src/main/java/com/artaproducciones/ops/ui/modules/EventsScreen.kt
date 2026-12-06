@@ -98,27 +98,29 @@ internal fun EventSummaryDto.occursOn(day: LocalDate): Boolean {
     return !day.isBefore(start) && !day.isAfter(end)
 }
 
-/** El subtítulo de la barra de Eventos: «4 próximos · 1 esta semana». */
-internal fun eventsSubtitle(upcoming: Int, thisWeek: Int): String = when {
+/**
+ * El subtítulo de la barra de Eventos: «4 próximos · 1 en los próximos 7 días». R8b (defecto 8): ya no dice «esta semana»; es la
+ * misma ventana y las mismas palabras que Tareas ([NEXT_DAYS_LABEL]).
+ */
+internal fun eventsSubtitle(upcoming: Int, inNextDays: Int): String = when {
     upcoming == 0 -> "Sin eventos próximos"
-    thisWeek > 0 -> "${if (upcoming == 1) "1 próximo" else "$upcoming próximos"} · $thisWeek esta semana"
+    inNextDays > 0 -> "${if (upcoming == 1) "1 próximo" else "$upcoming próximos"} · $inNextDays en los próximos $NEXT_DAYS días"
     else -> if (upcoming == 1) "1 próximo" else "$upcoming próximos"
 }
 
 /**
- * «Esta semana» (R8, defecto 16: «1 en 7 días» se leía como un evento a siete días y la maqueta dice «1 esta semana»): ya empezó
- * y sigue, o empieza hoy o en los 6 días siguientes.
+ * «Próximos 7 días» ([NEXT_DAYS_LABEL], la misma ventana que Tareas vía [inNextDays]): ya empezó y sigue, o empieza hoy o en los 6
+ * días siguientes. El día 7 (sáb 12 dic si hoy es sáb 5) pasa a «Después».
  */
-private fun EventSummaryDto.isThisWeek(today: LocalDate): Boolean {
+internal fun EventSummaryDto.isInNextDays(today: LocalDate): Boolean {
     val start = startDay() ?: return false
     val end = endDay() ?: start
     if (end.isBefore(today)) return false
-    // R7 (defecto 18): hoy y los 6 días siguientes; el día 7 (sáb 12 dic si hoy es sáb 5) pasa a «Después».
-    return daysUntil(start, today) < 7
+    return inNextDays(daysUntil(start, today))
 }
 
 /**
- * Eventos con la barra superior de Material 3, chips con palomita (Próximos / Pasados / Todos), secciones «Esta semana» y
+ * Eventos con la barra superior de Material 3, chips con palomita (Próximos / Pasados / Todos), secciones «Próximos 7 días» y
  * «Después», póster en cada evento y el botón flotante «Nuevo evento» (revisión 05-12-2026, maqueta aprobada).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -201,10 +203,10 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                     it.venue.orEmpty().lowercase().contains(n) || it.city.orEmpty().lowercase().contains(n)
             }
     }
-    // «4 próximos · 1 esta semana»: cuenta sobre todos los eventos, no sobre lo filtrado.
+    // «4 próximos · 1 en los próximos 7 días»: cuenta sobre todos los eventos, no sobre lo filtrado.
     val upcomingCount = remember(events) { events.orEmpty().count { !it.isPast(today) } }
-    val weekCount = remember(events) { events.orEmpty().count { !it.isPast(today) && it.isThisWeek(today) } }
-    val subtitle = if (events == null) null else eventsSubtitle(upcomingCount, weekCount)
+    val nextDaysCount = remember(events) { events.orEmpty().count { !it.isPast(today) && it.isInNextDays(today) } }
+    val subtitle = if (events == null) null else eventsSubtitle(upcomingCount, nextDaysCount)
     val canCreate = perms?.let { it.opsEntity != null && it.has("event.create") } == true
 
     val listState = rememberLazyListState()
@@ -326,10 +328,10 @@ fun EventsScreen(nav: ModuleNav, showBack: Boolean = true) {
                             val upcoming = visible.filter { !it.isPast(today) }.sortedBy { it.startsAt ?: "9999" }
                             val past = visible.filter { it.isPast(today) }.sortedByDescending { it.startsAt ?: "" }
                             if (segment != EventSegment.PAST && upcoming.isNotEmpty()) {
-                                val week = upcoming.filter { it.isThisWeek(today) }
-                                val later = upcoming.filter { !it.isThisWeek(today) }
+                                val week = upcoming.filter { it.isInNextDays(today) }
+                                val later = upcoming.filter { !it.isInNextDays(today) }
                                 if (week.isNotEmpty()) {
-                                    item(key = "h-week") { ArtaSectionLabel("Esta semana") }
+                                    item(key = "h-week") { ArtaSectionLabel(NEXT_DAYS_LABEL) }
                                     item(key = "g-week") { EventsGroupCard(week, overview, ordersByEvent, showFormats = true, onOpen = open) }
                                 }
                                 if (later.isNotEmpty()) {

@@ -973,7 +973,7 @@ private fun MoreRow(
             Text(label, color = textColor, fontSize = 17.sp, lineHeight = 22.sp)
             supporting?.let { Text(it, color = ArtaColors.Tertiary, fontSize = 13.sp, lineHeight = 18.sp) }
         }
-        if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+        if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary, modifier = Modifier.size(20.dp))
     }
 }
 

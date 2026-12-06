@@ -52,11 +52,34 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             return respond(request, 404, NOT_FOUND.toResponseBody(JSON))
         }
         val method = request.method.uppercase()
+        forcedResponse(request, method, path)?.let { return it }
         val body = runCatching {
             synchronized(this) { if (method == "GET" || method == "HEAD") read(path, request.url) else write(method, path, request) }
         }.onFailure { Log.w(TAG, "$method $path", it) }.getOrNull()
         if (body == null) Log.i(TAG, "sin datos: $method $path")
         return respond(request, if (body != null) 200 else 404, (body ?: NOT_FOUND).toResponseBody(JSON))
+    }
+
+    /**
+     * Estado forzado de las listas principales ([DemoMode.forcedState], solo por extras de la variante debug): vacío contesta `[]`,
+     * error un 500 y cargando deja la petición colgada (el esqueleto de la pantalla) sin darle respuesta en el tiempo de la captura.
+     */
+    private fun forcedResponse(request: Request, method: String, path: String): Response? {
+        val forced = DemoMode.forcedState ?: return null
+        if (method != "GET" || path !in FORCED_LISTS) return null
+        return when (forced) {
+            DemoMode.ForcedState.EMPTY -> respond(request, 200, "[]".toResponseBody(JSON))
+            DemoMode.ForcedState.ERROR -> respond(request, 500, ERROR_BODY.toResponseBody(JSON))
+            DemoMode.ForcedState.LOADING -> {
+                try {
+                    Thread.sleep(LOADING_HOLD_MS)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.io.IOException("Carga interrumpida", e)
+                }
+                respond(request, 200, "[]".toResponseBody(JSON))
+            }
+        }
     }
 
     /** Al salir del demo: mensajes, tareas y archivos de esta sesión se olvidan. */
@@ -69,7 +92,7 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         .request(request)
         .protocol(Protocol.HTTP_1_1)
         .code(code)
-        .message(if (code == 200) "OK" else "Not Found")
+        .message(when (code) { 200 -> "OK"; 500 -> "Internal Server Error"; else -> "Not Found" })
         .header("X-Arta-Demo", "1")
         .body(body)
         .build()
@@ -696,6 +719,8 @@ internal class DemoInterceptor(context: Context) : Interceptor {
         private const val TAG = "ArtaDemo"
         private const val OK = """{"ok":true}"""
         private const val NOT_FOUND = """{"statusCode":404,"message":"Sin datos en el modo demo"}"""
+        private const val ERROR_BODY = """{"statusCode":500,"message":"Error simulado del modo demo"}"""
+        private const val LOADING_HOLD_MS = 180_000L
         private const val EMPTY_PAGE = """{"messages":[],"hasMore":false,"hasNewer":false}"""
         private const val MAX_UPLOAD = 32 * 1024 * 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
@@ -708,6 +733,9 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             "BLOCKED" to "Bloqueada",
             "DONE" to "Terminada",
         )
+
+        /** Las listas que mueve [DemoMode.forcedState]: Eventos, Tareas (mías y pedidas), Chat y Avisos. */
+        private val FORCED_LISTS = setOf("events", "tasks/mine", "tasks/requested", "chat/channels", "notifications")
 
         /** Endpoints cuyo DTO es una lista: sin fixture contestan `[]` en vez de 404. */
         private val LISTS = setOf(

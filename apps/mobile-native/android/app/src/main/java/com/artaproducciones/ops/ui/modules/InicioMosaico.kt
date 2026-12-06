@@ -227,7 +227,8 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, total: Int, onSe
         Text(
             "Te toca a ti",
             color = ArtaColors.Text,
-            style = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+            // R8b (defecto 6): el rótulo manda sobre sus filas (16 sp Medium): 20 sp SemiBold, como los rótulos del evento.
+            style = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
         )
         if (total == 0) {

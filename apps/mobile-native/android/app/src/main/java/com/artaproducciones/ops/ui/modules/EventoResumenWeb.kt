@@ -1,9 +1,5 @@
 package com.artaproducciones.ops.ui.modules
 
-import com.artaproducciones.ops.ui.common.artaNow
-import com.artaproducciones.ops.ui.common.todayInArta
-import java.time.Instant
-import java.time.LocalDate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,22 +94,6 @@ internal fun shortTitleWeb(title: String?, max: Int = 48): String {
         t = (if (sp > 24) cut.take(sp) else cut).trimEnd(' ', ',', '.', ';') + "…"
     }
     return t
-}
-
-/**
- * «Siguiente: Seguridad · vence en 2 días»: el formato sin terminar que vence primero, para el mosaico «Formatos» (R8, defecto 13).
- * Null si ninguno lleva fecha.
- */
-internal fun nextFormatLine(
-    checklists: List<EventChecklistRef>,
-    closed: Boolean,
-    today: LocalDate = todayInArta(),
-    now: Instant = artaNow(),
-): String? {
-    val next = checklists.filter { it.bucket(closed) != ChecklistBucket.READY }
-        .mapNotNull { c -> dueDate(c.dueAt)?.let { c to it } }
-        .minByOrNull { it.second }?.first ?: return null
-    return "Siguiente: ${shortTitleWeb(next.title ?: next.template?.name, 24)} · ${dueLabel(next.dueAt, today, now).replaceFirstChar { it.lowercase() }}"
 }
 
 internal enum class ChecklistBucket { TODO, REVIEW, READY }
@@ -405,7 +385,7 @@ internal fun EventWebTile(
     onAction: (() -> Unit)? = null,
     progress: Float? = null,
     progressColor: Color = ModuleTint.Eventos,
-    footnote: String? = null,
+    actionColor: Color = ModuleTint.Ordenes,
 ) {
     Column(
         modifier
@@ -425,16 +405,13 @@ internal fun EventWebTile(
         )
         Text(sub, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = TABULAR), maxLines = 2)
         // R8 (defecto 13): la barra va pegada bajo la cifra (antes se anclaba al pie y dejaba 97 dp de aire con el mosaico de
-        // órdenes, que es más alto por su botón); lo que sobra se lo lleva el último renglón útil, anclado al pie como el botón.
+        // órdenes, que es más alto por su botón). R8b (defecto 3): ya no hay renglón extra («Siguiente: …» repetía «Lo siguiente»);
+        // las dos tarjetas de la fila terminan en un botón anclado al pie (Autorizar en Órdenes, Ver formatos en Formatos).
         if (progress != null) ArtaProgressBar(progress, progressColor, Modifier.padding(top = 12.dp))
-        if (footnote != null) {
-            Spacer(Modifier.weight(1f))
-            Text(footnote, color = ArtaColors.Muted, style = TextStyle(fontSize = 14.sp, lineHeight = 19.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.height(8.dp))
-            ArtaActionButton(actionLabel, onClick = onAction, color = ModuleTint.Ordenes)
+            ArtaActionButton(actionLabel, onClick = onAction, color = actionColor)
         }
     }
 }
