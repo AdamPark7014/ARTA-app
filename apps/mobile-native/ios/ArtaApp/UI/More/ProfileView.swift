@@ -96,7 +96,7 @@ struct ProfileView: View {
         // Ronda 9 (defecto 4): la maqueta no tiene losa crema sobre la portada. La franja de la barra de estado se pinta solo
         // cuando la portada ya subió bajo la hora (de 24 pt de desplazamiento en adelante, con 16 pt de entrada suave).
         .overlay(alignment: .top) {
-            ArtaStatusBarScrim().opacity(min(max((scrollY - 24) / 16, 0), 1))
+            ArtaStatusBarScrim().opacity(Double(min(max((scrollY - CGFloat(24)) / CGFloat(16), CGFloat(0)), CGFloat(1))))
         }
         .overlay(alignment: .topLeading) { backButton }
         .background(SwipeBackEnabler())
