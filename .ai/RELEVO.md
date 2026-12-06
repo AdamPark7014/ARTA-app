@@ -20,6 +20,20 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Turno claude-code — 06-12-2026 (15:15–16:00 México): las dos apps enviadas a revisión
+
+- **Decisión de Adam (06-12, 15:11):** «súbelas a revisión», con iOS en 8.8 y Android en 8.9 (sin esperar el 9.5). La web NO se desplegó
+  (no dijo «despliega»).
+- **iOS:** `ios-testflight` 47702571923 (main `c98a124`) subió **1.0.6 (19)**; capturas de App Store reemplazadas por las 10 de la ronda 11
+  (`scripts/asc_capturas.py`, nuevo: borra el juego `APP_IPHONE_67` de cada idioma y sube en orden; las 10 quedaron `COMPLETE`);
+  `ios-revision` 47703511757 ligó el build 19, puso las novedades en es-MX y envió: estado **WAITING_FOR_REVIEW**.
+- **Android:** capturas de Play reemplazadas (8, es-419) con `C:\dev\scripts\play\capturas-play.py` (nuevo): 10-inicio, 10b, 12, 15, 18, 19,
+  14-mas y 02-cartelera de la ronda 10. `android-play` 47703508544 (`7e95ec2`, que agrega `chmod +x gradlew`: el primer intento 47702764109
+  falló con «./gradlew: Permission denied») subió **1.0.7 (10)** a production `completed` (entra a revisión de Google y sale sola al aprobarse).
+  **Siguiente versionCode libre: 11.** `gradle.properties` en main sigue en 9/1.0.6 (el flujo lo cambia solo en el runner).
+- **Pendiente:** las preguntas nuevas de clasificación por edad de Apple (ubicación, citas) no eran obligatorias para este envío (Apple las
+  exige desde el 15-01-2027); la siguiente ronda de capataz (defectos en «Siguiente ronda» del turno de abajo).
+
 ## Turno claude-code — 06-12-2026 (13:00–15:30 México): iOS ronda 11 y Android ronda 10 — iOS 8.8, Android 8.9
 
 - **Calificaciones (revisores frescos):** iOS R10 8.4 → **R11 8.8** (`C:\dev\datos\capataz\arta-apps-2026-12-06-r11\REVISION-IOS-R11.md`,
