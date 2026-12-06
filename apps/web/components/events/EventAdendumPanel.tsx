@@ -169,9 +169,9 @@ export function EventAdendumPanel({
                     const acct = groupAccount(po.adendumAccount);
                     const who = po.adendumPerson || po.vendorName || 'Sin nombre';
                     return (
-                      <tr key={po.id} className="ad-row">
+                      <tr key={po.id} className="ad-row is-link" data-href={`/purchase-orders/${po.id}`}>
                         <td className="card-full ad-cell-who">
-                          <Link className="ad-who" href={`/events/${event.id}?tab=ocs&po=${po.id}`}>
+                          <Link className="ad-who" href={`/purchase-orders/${po.id}`}>
                             {who}
                           </Link>
                           {po.createdAt ? <span className="ad-who__sub">Pedido {poDateShort(po.createdAt)}</span> : null}
