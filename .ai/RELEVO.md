@@ -4,9 +4,12 @@
 - **Fecha:** 2026-12-06
 - **Rama:** main
   (Adam es el único programador).
-- **Producción:** `1b1228a` desplegado el 2026-12-04 ~18:20 UTC con `ARTA_DEPLOY_MAX_DISK=87 bash deploy/update.sh --no-pull`
-  (disco 85 % antes, 12 GB libres). Sin migraciones. Verificado: contenedores sanos, `/login` y `/api/ready` 200, ícono
-  nuevo servido (mismo md5). Rollback: `bash deploy/rollback.sh`.
+- **Producción:** `e168cbb` desplegado el 2026-12-06 ~23:25 UTC (pedido de Adam: «despliega») con
+  `ARTA_DEPLOY_MAX_DISK=88 bash deploy/update.sh` en `/var/www/arta-app` (log `/root/arta-deploy-20261206.log`). Antes estaba `1b1228a`.
+  Sin migraciones nuevas. Verificado: contenedores sanos, `/login`, `/api/ready`, `/p/arta` y `/p/arta/servicios` 200, sin errores en
+  `arta-api`. Disco 86 % (93 % durante el build). Fotos de la galería en 5120 px (carin-leon, grupo-frontera, humbe, junior-h-2,
+  lupita-dalessio, panteon-rococo) en el volumen `arta_arta_uploads/_data/site/galeria`; originales en `/root/fotos-originales-20261206`.
+  Rollback: `bash deploy/rollback.sh` y, para las fotos, copiar de vuelta las de `/root/fotos-originales-20261206`.
 - **En curso:** apps 1.0.6 sin enviar. Adam dijo «sí» a mandarlas y luego pidió «revisado súper riguroso de casi 10».
   Android-play (corría directo a revisión) se canceló antes de subir; iOS 1.0.6 se subió a TestFlight (run 47460829752),
   no a revisión. Tres rondas con revisores frescos: iOS 5.1 → 5.4 → 5.0 · Android 4.4 → 4.8 → 4.4 (informes en
