@@ -113,7 +113,7 @@ jobs:
           echo "Versión $IN_NAME (código $code)"
 
       - name: Compilar AAB firmado
-        run: ./gradlew --no-daemon :app:bundleRelease
+        run: chmod +x gradlew && ./gradlew --no-daemon :app:bundleRelease
 
       - name: Revisar firma (no debug)
         run: |
