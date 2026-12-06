@@ -403,7 +403,11 @@ function ModuleChecklistIndexInner({ title, description, templateKeys, fields = 
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <tr key={r.checklistId} className="eq-row op-row">
+                      <tr
+                        key={r.checklistId}
+                        className="eq-row op-row is-link"
+                        data-href={`/events/${r.event.id}?tab=checklists&checklist=${r.checklistId}`}
+                      >
                         <td className="eq-row__who">
                           <span className="eq-row__copy">
                             <Link

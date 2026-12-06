@@ -59,6 +59,9 @@ describe('UbicacionController', () => {
 
   describe('puntos', () => {
     it('guarda con la hora del teléfono y marca que el GPS funciona', async () => {
+      // Reloj fijo en un martes a mediodía (Puebla): en fin de semana no hay instante «reciente y en horario»
+      // y la prueba fallaba según el día en que corría CI.
+      jest.useFakeTimers({ now: new Date('2026-11-03T12:00:00.000-06:00'), doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
       const { controller, prisma } = build();
       const at = recentInWindow();
       const res = await controller.puntos(person('compras'), {
@@ -70,6 +73,7 @@ describe('UbicacionController', () => {
         data: [expect.objectContaining({ userId: 'u-compras', lat: 19.04, capturedAt: at, platform: 'android' })],
       });
       expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ locationState: 'ok' }) }));
+      jest.useRealTimers();
     });
 
     it('fuera del horario no guarda nada aunque la app lo mande', async () => {
