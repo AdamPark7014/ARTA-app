@@ -142,13 +142,15 @@ struct ProfileView: View {
 
     private static let brandPurple = Color(hex: 0x6B3F9E)
 
-    /// Portada bajo la barra de estado (ronda 9, defecto 4; maqueta aprobada): degradado del tono hondo de la persona
-    /// (`PersonTone.deep`, 100 %) a un 70 % de él. El disco de las iniciales lleva el tono de la persona, más claro que la
-    /// portada, así que se separa de ella además del aro blanco (antes eran casi el mismo verde).
+    /// Portada bajo la barra de estado (ronda 9, defecto 4; maqueta aprobada): degradado del color vivo de la persona. Ronda 11
+    /// (defecto 14): antes partía de `PersonTone.deep` (61 % del brillo) y lo oscurecía otro 30 %, un bloque casi negro (#402F1C en
+    /// Lucía); ahora el tono mismo con 10 % y 30 % de negro (marrón #6B4E2F a #4F3A23) y, para quien usa la app, el morado de la
+    /// marca sin el 39 % de negro de antes. El disco de las iniciales lleva el tono de la persona, algo más claro que la portada, y su
+    /// aro blanco lo separa de ella.
     private func cover(_ name: String) -> some View {
-        let deep = isSelf ? Self.brandPurple.darkened(0.39) : PersonTone.deep(for: name)
+        let base: Color = isSelf ? Self.brandPurple : PersonTone.color(for: name)
         return LinearGradient(
-            colors: [deep, deep.darkened(0.30)],
+            colors: [base.darkened(0.10), base.darkened(0.30)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -372,30 +374,53 @@ struct ProfileView: View {
                 }
             }
         } else {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: items.count == 3 ? 3 : 2), spacing: 8) {
-                ForEach(items) { item in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.value)
-                            .font(.arta(22, .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(item.label)
-                            .font(.arta(12.5, .regular))
-                            .foregroundStyle(ArtaColor.muted)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
+            // Ronda 11 (defecto 2): con `LazyVGrid` cada celda se centraba en su renglón y la que partía su etiqueta en dos
+            // («Hechas en 30 días») sobresalía 3 pt por arriba y por abajo. Cada renglón es un `HStack` alineado arriba cuyo alto
+            // es el de la celda más alta (`fixedSize` vertical + `maxHeight: .infinity` en cada tarjeta): las cifras miden igual.
+            let perRow: Int = items.count == 3 ? 3 : 2
+            let rows: [[StatItem]] = stride(from: 0, to: items.count, by: perRow).map { start in
+                Array(items[start..<min(start + perRow, items.count)])
+            }
+            VStack(spacing: 8) {
+                ForEach(0..<rows.count, id: \.self) { index in
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(rows[index]) { item in
+                            statTile(item)
+                        }
+                        // Renglón incompleto (p. ej. 5 cifras): hueco vacío en lugar de estirar la última tarjeta.
+                        if rows[index].count < perRow {
+                            ForEach(0..<(perRow - rows[index].count), id: \.self) { _ in
+                                Color.clear.frame(maxWidth: .infinity)
+                            }
+                        }
                     }
-                    // Misma altura en todas, por contenido (ronda 6: 72 pt; ronda 9: 52, para que «Contacto» termine antes de la barra).
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .topLeading)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .accessibilityElement(children: .combine)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
+    }
+
+    /// Tarjeta de una cifra del perfil; toma el alto de su renglón.
+    private func statTile(_ item: StatItem) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.value)
+                .font(.arta(22, .bold))
+                .monospacedDigit()
+                .foregroundStyle(item.alert ? ArtaColor.danger : ArtaColor.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(item.label)
+                .font(.arta(12.5, .regular))
+                .foregroundStyle(ArtaColor.muted)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        // Alto mínimo por contenido (ronda 6: 72 pt; ronda 9: 52, para que «Contacto» termine antes de la barra).
+        .frame(maxWidth: .infinity, minHeight: 52, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(ArtaColor.bgElev, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     /// Cuántas filas de «Lo que le toca» caben sin empujar lo demás: dos completas y «Ver todas (N)» (ronda 7, defecto 8: la tercera

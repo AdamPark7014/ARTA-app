@@ -129,6 +129,9 @@ enum DemoState {
                 return DemoBackend.Reply(status: 200, data: Data("[]".utf8))
             case "notifications/unread-count":
                 return DemoBackend.Reply(status: 200, data: Data(#"{"count":0}"#.utf8))
+            case "chat/unread":
+                // Ronda 11 (defecto 6): sin conversaciones tampoco hay «4» en la pestaña Chat.
+                return DemoBackend.Reply(status: 200, data: Data(#"{"total":0}"#.utf8))
             default:
                 return nil
             }

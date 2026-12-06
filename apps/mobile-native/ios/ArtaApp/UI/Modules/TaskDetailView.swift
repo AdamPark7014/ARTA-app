@@ -51,7 +51,7 @@ struct TaskDetailView: View {
             } else if loading {
                 ModuleSkeletonList(rows: 4)
             } else {
-                ModuleErrorView(message: error ?? "No se encontró la tarea.") {
+                ModuleErrorView(message: error ?? "No se encontró la tarea.", module: tasksStyle) {
                     Task { await load(showSkeleton: true) }
                 }
             }
@@ -184,9 +184,10 @@ struct TaskDetailView: View {
         .artaTabBarScrim()
     }
 
-    /// El estado normal en palabras («En curso», «Sin avance») para la línea de metadatos; vacío si pide atención (va en etiqueta).
+    /// El estado normal en palabras («En curso», «Sin abrir») para la línea de metadatos; vacío si pide atención (va en etiqueta).
+    /// Ronda 11 (defecto 16): «Sin avance» es el estado por omisión y no dice nada; se calla como en la lista de Tareas.
     private static func plainStateParts(_ t: ArtaTask) -> [String] {
-        guard let state = TaskInfo.webState(t), state.plain else { return [] }
+        guard let state = TaskInfo.webState(t), state.plain, state.label != "Sin avance" else { return [] }
         return [state.label]
     }
 
@@ -202,7 +203,7 @@ struct TaskDetailView: View {
                     .textSelection(.enabled)
                     .padding(.bottom, ArtaSpace.xxs)
                 // Ronda 5 (05-12-2026): las mismas etiquetas que la lista («Vence hoy 23:00» en rojo, «Entregada · espera visto
-                // bueno» en ámbar, la fecha en gris) y el estado normal en palabras («Sin avance»).
+                // bueno» en ámbar, la fecha en gris) y el estado normal en palabras («En curso», «Sin abrir»).
                 TaskMetaLine(
                     tags: TaskListRow.tags(for: t),
                     parts: Self.plainStateParts(t)

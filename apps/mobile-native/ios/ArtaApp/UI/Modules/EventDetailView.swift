@@ -91,7 +91,7 @@ struct EventDetailView: View {
             } else if loading {
                 ModuleSkeletonList(rows: 4)
             } else {
-                ModuleErrorView(message: error ?? "No se encontró el evento.") {
+                ModuleErrorView(message: error ?? "No se encontró el evento.", module: ModuleTint.style(tab: .eventos)) {
                     loading = true
                     Task { await load() }
                 }
@@ -165,7 +165,9 @@ struct EventDetailView: View {
                     testigosPane
                         .transition(.opacity)
                 }
-                openInWebButton
+                // Ronda 11 (defecto 7): con datos de muestra no se ofrece salir a la web; quien revisa la app (guía 4.2) ve solo pantallas
+                // nativas (y en el demo no hay sesión web que firmar).
+                if !DemoMode.isActive { openInWebButton }
             }
             .padding(.horizontal, ArtaLayout.gutter)
             .padding(.vertical, ArtaSpace.l)

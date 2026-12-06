@@ -14,6 +14,9 @@ name: iOS · capturas de App Store (simulador)
 #     verticales, sin canal alfa) + LEEME.txt con dispositivo, runtime y Xcode.
 #   - Artefacto `ios-screenshots-logs`: logs de xcodebuild, el .xcresult y los
 #     árboles de accesibilidad (`dbg-*`) por si alguna pantalla no salió.
+#   - Artefacto `ios-screenshots-iphone-chico` (ronda 11, defecto 12): paquete de REVISIÓN en un iPhone de 375 pt (SE de 3.ª
+#     generación o mini), `se-01-inicio` … `se-05-perfil-otro`. No va a la tienda. Si la imagen del runner no trae ese
+#     simulador, el paso lo avisa y sigue: el job no falla por eso.
 # No commitea nada y no toca la firma: ios-testflight.yml sigue igual.
 
 on:
@@ -150,6 +153,7 @@ jobs:
 
               resolver.py runtime     -> identificador del runtime de iOS más nuevo
               resolver.py candidatos  -> líneas "nombre<TAB>identificador", del Pro Max más nuevo al más viejo
+              resolver.py chicos      -> líneas "nombre<TAB>identificador" de iPhone de 375 pt (SE 3.ª generación, 13 mini, 12 mini)
           """
           import json
           import re
@@ -186,12 +190,24 @@ jobs:
               return [(nombre, ident) for _, nombre, ident in pro]
 
 
+          def chicos():
+              # 375 pt de ancho (ronda 11, defecto 12): el SE de 3.ª generación y, si no está, los mini.
+              orden = ["iPhone SE (3rd generation)", "iPhone 13 mini", "iPhone 12 mini"]
+              por_nombre = {}
+              for t in simctl_json("devicetypes").get("devicetypes", []):
+                  por_nombre[t.get("name", "")] = t.get("identifier", "")
+              return [(n, por_nombre[n]) for n in orden if por_nombre.get(n)]
+
+
           if __name__ == "__main__":
               modo = sys.argv[1] if len(sys.argv) > 1 else ""
               if modo == "runtime":
                   print(runtime())
               elif modo == "candidatos":
                   for nombre, ident in candidatos():
+                      print(nombre + "\t" + ident)
+              elif modo == "chicos":
+                  for nombre, ident in chicos():
                       print(nombre + "\t" + ident)
               else:
                   print(__doc__)
@@ -431,7 +447,7 @@ jobs:
                 -derivedDataPath "$DERIVED" \
                 -resultBundlePath "$RESULT" \
                 -clonedSourcePackagesDirPath .spm-cache \
-                -only-testing:ArtaAppUITests/StoreScreenshotsUITests \
+                -only-testing:ArtaAppUITests/StoreScreenshotsUITests/testCapturasDeTienda \
                 -parallel-testing-enabled NO \
                 -enableCodeCoverage NO \
                 "$@"
@@ -490,6 +506,97 @@ jobs:
             echo "Capturas: $N"
           } > "$OUT_DIR/LEEME.txt"
 
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl delete "$UDID" || true
+          exit 0
+
+      # Ronda 11 (defecto 12): revisión en un iPhone de 375 pt. Segundo simulador, mismo código y mismas fixtures; la prueba
+      # `testRevisionIphoneChico` deja `se-*` (no son capturas de tienda). Nunca hace fallar el job: si el runner no trae un iPhone
+      # chico o la prueba se cae, se avisa y se sube lo que haya.
+      - name: Revisión en iPhone chico (375 pt)
+        if: ${{ always() }}
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          set +e
+          set -uo pipefail
+          SE_DIR="$GITHUB_WORKSPACE/build/iphone-chico"
+          SE_RAW="$SE_DIR/raw"
+          SE_OUT="$SE_DIR/ios-screenshots-se"
+          SE_DIRECT="$SE_DIR/direct"
+          SE_LOGS="$SE_DIR/logs"
+          SE_RESULT="$SE_DIR/xcresult/iphone-chico.xcresult"
+          mkdir -p "$SE_RAW" "$SE_OUT" "$SE_DIRECT" "$SE_LOGS" "$(dirname "$SE_RESULT")" "$DERIVED"
+          if [ ! -f "${HELPERS:-/nonexistent}/resolver.py" ]; then
+            echo "::warning::Faltan los ayudantes; no se hace la revisión en iPhone chico"
+            exit 0
+          fi
+          if command -v xcbeautify >/dev/null 2>&1; then PRETTY=xcbeautify; else PRETTY=cat; fi
+          RUNTIME="${RUNTIME_ID:-$(python3 "$HELPERS/resolver.py" runtime)}"
+          UDID=""
+          NOMBRE_SE=""
+          while IFS="$(printf '\t')" read -r CAND TIPO; do
+            [ -n "$TIPO" ] || continue
+            if UDID="$(xcrun simctl create "ARTA-iphone-chico" "$TIPO" "$RUNTIME" 2>"$SE_LOGS/create.err")"; then
+              NOMBRE_SE="$CAND"
+              break
+            fi
+            UDID=""
+            echo "  $CAND no se pudo crear con $RUNTIME: $(cat "$SE_LOGS/create.err")"
+          done < <(python3 "$HELPERS/resolver.py" chicos)
+          if [ -z "$UDID" ]; then
+            echo "::warning::Sin iPhone chico (375 pt) en esta imagen de macOS: la revisión de iPhone chico queda pendiente"
+            echo "Sin iPhone chico en el runner" > "$SE_OUT/LEEME.txt"
+            exit 0
+          fi
+          echo "Simulador chico: $NOMBRE_SE ($UDID)"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override \
+            --time 9:41 \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState discharging --batteryLevel 100 || echo "::warning::status_bar override falló"
+          xcrun simctl ui "$UDID" appearance dark || true
+
+          export TEST_RUNNER_ARTA_SHOT_DIR="$SE_DIRECT"
+          rm -rf "$SE_RESULT"
+          (
+            cd "$IOS_DIR" || exit 99
+            xcodebuild test \
+              -project ArtaApp.xcodeproj \
+              -scheme ArtaApp \
+              -configuration Debug \
+              -destination "id=$UDID" \
+              -derivedDataPath "$DERIVED" \
+              -resultBundlePath "$SE_RESULT" \
+              -clonedSourcePackagesDirPath .spm-cache \
+              -only-testing:ArtaAppUITests/StoreScreenshotsUITests/testRevisionIphoneChico \
+              -parallel-testing-enabled NO \
+              -enableCodeCoverage NO \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM=
+          ) 2>&1 | tee "$SE_LOGS/xcodebuild-iphone-chico.log" | $PRETTY
+          ESTADO_SE="${PIPESTATUS[0]}"
+          echo "xcodebuild (iPhone chico) terminó con código $ESTADO_SE"
+          if [ -d "$SE_RESULT" ]; then
+            xcrun xcresulttool export attachments --path "$SE_RESULT" --output-path "$SE_RAW" > "$SE_LOGS/export.log" 2>&1 \
+              || { echo "::warning::xcresulttool export attachments falló (iPhone chico)"; tail -n 20 "$SE_LOGS/export.log"; }
+            xcrun xcresulttool get test-results summary --path "$SE_RESULT" > "$SE_LOGS/resumen-tests.json" 2>&1 || true
+          fi
+          # Todo lo que no es `NN-nombre` (aquí: `se-*`, `dbg-*`, el resumen) se copia a `iphone-chico/debug`.
+          python3 "$HELPERS/procesar.py" "$SE_RAW" "$SE_OUT" "$SE_DIRECT" "$SE_RESULT" || true
+          {
+            echo "Dispositivo: $NOMBRE_SE"
+            echo "Runtime: $RUNTIME"
+            echo "Commit: $GITHUB_SHA"
+            echo "Código de xcodebuild test: $ESTADO_SE"
+            echo "Capturas de revisión: $(ls "$SE_DIR"/debug/*se-0* 2>/dev/null | wc -l | tr -d ' ')"
+          } > "$SE_DIR/debug/LEEME.txt" 2>/dev/null || true
+          {
+            echo ""
+            echo "### iPhone chico (revisión, no es de tienda)"
+            echo "Simulador: $NOMBRE_SE · código de xcodebuild: $ESTADO_SE · artefacto \`ios-screenshots-iphone-chico\`."
+          } >> "$GITHUB_STEP_SUMMARY"
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl delete "$UDID" || true
           exit 0
@@ -593,6 +700,17 @@ jobs:
           path: build/ios-screenshots/
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Subir revisión de iPhone chico
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots-iphone-chico
+          path: |
+            build/iphone-chico/debug/
+            build/iphone-chico/logs/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Subir logs y resultados de xcodebuild
         if: ${{ always() }}

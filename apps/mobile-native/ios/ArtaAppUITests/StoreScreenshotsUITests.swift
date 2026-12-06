@@ -311,17 +311,82 @@ final class StoreScreenshotsUITests: XCTestCase {
         adjuntarResumen()
     }
 
+    // MARK: - iPhone chico (ronda 11, defecto 12)
+
+    /// Revisión en un iPhone de 375 pt (SE de tercera generación o mini): Inicio, Tareas, Chat, Todo y el perfil de otra persona.
+    /// NO son capturas de tienda (App Store Connect no las pide a este tamaño): se llaman `se-NN-…`, van al artefacto
+    /// `ios-screenshots-iphone-chico` y sirven para ver cortes, botones montados o texto partido en la pantalla más angosta.
+    /// El flujo lo lanza aparte (`-only-testing:…/testRevisionIphoneChico`) en un segundo simulador; en el de 6.9" se omite.
+    func testRevisionIphoneChico() throws {
+        try XCTSkipUnless(app.frame.width <= 400, "Solo para iPhone chico (ancho \(Int(app.frame.width)) pt)")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "La app no llegó a primer plano")
+        despejarAlertas()
+        guard buscar(elementosDePestana(.inicio), timeout: 40) != nil else {
+            adjuntarJerarquia("dbg-se-sin-pestanas")
+            adjuntarCapturaDebug("dbg-se-sin-pestanas")
+            XCTFail("No aparece la barra de pestañas en el iPhone chico")
+            return
+        }
+        adjuntarTexto("se-medidas", "Ancho de pantalla: \(Int(app.frame.width)) pt; alto: \(Int(app.frame.height)) pt")
+
+        _ = buscar([porId("inicio-greeting"), porId("inicio-approvals-card")], timeout: 20)
+        pausa(1.5)
+        revisar("se-01-inicio")
+
+        if irAPestana(.tareas) {
+            _ = buscar([porPrefijo("task-row-")], timeout: 10)
+            pausa(1.5)
+            revisar("se-02-tareas")
+        } else {
+            omitir("se: no se encontró la pestaña Tareas")
+        }
+
+        if irAPestana(.chats) {
+            _ = buscar([porPrefijo("chat-event-"), porPrefijo("chat-row-"), app.cells.firstMatch], timeout: 15)
+            pausa(1.0)
+            revisar("se-03-chats")
+        } else {
+            omitir("se: no se encontró la pestaña Chat")
+        }
+
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+            pausa(1.5)
+            revisar("se-04-todo")
+        } else {
+            omitir("se: no se encontró la pestaña Todo")
+        }
+
+        // El perfil de otra persona (Lucía), abierto directo como la captura 10 de tienda.
+        app.terminate()
+        app.launchEnvironment["ARTA_DEMO_OPEN"] = "/perfil/c56ea4d06e6e4b57237532cd4"
+        app.launch()
+        _ = buscar([porId("profile-back")], timeout: 40)
+        pausa(5.0)
+        revisar("se-05-perfil-otro")
+        app.launchEnvironment["ARTA_DEMO_OPEN"] = nil
+
+        comprobarCapturasDistintas()
+        adjuntarResumen()
+    }
+
     /// Ningún par de capturas de tienda puede tener el mismo contenido (ronda 6: `05-aprobaciones` salió byte a byte igual a
     /// `01-inicio`). Un duplicado casi siempre es una navegación que no ocurrió.
     ///
     /// Ronda 9 (defecto 17): también las de revisión (`debug/`). En R9 `auditorio-09-inicio-abajo` salió igual a
     /// `auditorio-01-inicio` y el resumen decía «Omitidas (0)». Las de letra grande (`xxl-`, `ax1-` … `ax5-`) tienen su propia
     /// comprobación por nivel (`comprobarLetraGrandeDistinta`).
+    ///
+    /// Ronda 11 (defecto 3): cuatro capturas de revisión son A PROPÓSITO la misma pantalla que su captura de tienda (la del paquete
+    /// de revisión se deja para verla en `debug/`): `gemelas` las declara una por una. Solo se perdona la pareja declarada
+    /// (misma huella que SU captura de tienda); si la gemela sale distinta se compara como cualquier otra, y si coincide con una
+    /// tercera captura el grupo se sigue marcando (la de tienda se queda en el grupo). Antes el detector las juntaba a todas y el
+    /// job terminaba en rojo (código 65) con las diez imágenes bien.
     private func comprobarCapturasDistintas() {
         var porHash: [String: [String]] = [:]
         for (etiqueta, huella) in huellas { porHash[huella, default: []].append(etiqueta) }
         let niveles = ["xxl-", "ax1-", "ax2-", "ax3-", "ax4-", "ax5-"]
         for (etiqueta, huella) in huellasDebug where !niveles.contains(where: { etiqueta.hasPrefix($0) }) {
+            if let tienda = Self.gemelas[etiqueta], huellas[tienda] == huella { continue }
             porHash[huella, default: []].append(etiqueta)
         }
         let repetidas = porHash.values.filter { $0.count > 1 }
@@ -332,6 +397,15 @@ final class StoreScreenshotsUITests: XCTestCase {
             XCTFail("Capturas idénticas: \(nombres)")
         }
     }
+
+    /// Capturas de revisión (`debug/`) que repiten a propósito una captura de tienda: revisión → captura de tienda.
+    /// Los nombres de tienda llevan el número de orden (`NN-nombre`): si cambian en el guion, hay que cambiarlos aquí.
+    private static let gemelas: [String: String] = [
+        "arta-08-tareas-filtros-al-final": "04-tareas",
+        "arta-09-tarea": "05-tarea",
+        "arta-20-avisos-por-atender": "06-avisos",
+        "arta-17-mas": "09-todo"
+    ]
 
     private func adjuntarResumen() {
         let listaCapturadas = capturadas.joined(separator: ", ")

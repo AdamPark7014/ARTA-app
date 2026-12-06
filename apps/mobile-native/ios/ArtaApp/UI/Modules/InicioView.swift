@@ -139,7 +139,7 @@ struct InicioView: View {
         if !loaded && loading {
             ArtaSkeletonRows(rows: 3)
         } else if !loaded, let error {
-            ModuleErrorView(message: error) {
+            ModuleErrorView(message: error, module: ModuleTint.style(tab: .inicio)) {
                 Task { await load(showSkeleton: true) }
             }
             .frame(minHeight: 360)
@@ -185,16 +185,25 @@ struct InicioView: View {
     private var payCount: Int { approvalItems.filter { Self.isPayItem($0) }.count }
     private var waitingCount: Int { max(turnRows.count - payCount, 0) }
 
-    /// «Viernes 4 de diciembre · 3 cosas esperan tu decisión · 1 por pagar».
-    private var greetingSubtitle: String {
-        let date = HomeText.longDate()
-        guard loaded else { return date }
-        let pay = payCount > 0 ? " · \(payCount) por pagar" : ""
+    /// La fecha, sola en su renglón: «sábado 5 de diciembre».
+    private var greetingDate: String { HomeText.longDate() }
+
+    /// Segundo renglón del saludo (ronda 11, defecto 4): «3 cosas esperan tu decisión · 1 por pagar». Antes era una sola cadena con
+    /// la fecha y partía «· 1 / por pagar» (el número separado de su sustantivo). Ahora son dos renglones deliberados; las cifras
+    /// van pegadas a su palabra (espacio duro) y el «·» pegado a la idea de antes, así que si hace falta partir, parte entre las
+    /// dos ideas («… decisión ·» / «1 por pagar») y nunca dentro de «1 por pagar». Nil mientras carga: no se anuncia lo que no se sabe.
+    private var greetingStatus: String? {
+        guard loaded else { return nil }
+        let nbsp: String = "\u{00A0}"
+        let pay: String? = payCount > 0 ? "\(payCount)\(nbsp)por\(nbsp)pagar" : nil
+        let waiting: String
         switch waitingCount {
-        case 0: return date + (payCount > 0 ? pay : " · todo al día")
-        case 1: return date + " · 1 cosa espera tu decisión" + pay
-        default: return date + " · \(waitingCount) cosas esperan tu decisión" + pay
+        case 0: return pay ?? "todo al día"
+        case 1: waiting = "1\(nbsp)cosa espera tu decisión"
+        default: waiting = "\(waitingCount)\(nbsp)cosas esperan tu decisión"
         }
+        guard let pay else { return waiting }
+        return waiting + nbsp + "· " + pay
     }
 
     private var greetingBlock: some View {
@@ -208,10 +217,17 @@ struct InicioView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("inicio-greeting")
-            Text(greetingSubtitle)
+            Text(greetingDate)
                 .font(.arta(15, .regular))
                 .foregroundStyle(ArtaColor.muted)
                 .fixedSize(horizontal: false, vertical: true)
+            if let status = greetingStatus {
+                Text(status)
+                    .font(.arta(15, .regular))
+                    .foregroundStyle(ArtaColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("inicio-greeting-status")
+            }
         }
         // Mismo alto de título que las demás pestañas: allá hay una rayita de color entre la barra y el título.
         .padding(.top, 14)

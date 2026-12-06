@@ -415,6 +415,9 @@ struct ArtaSegmented<Option: Hashable>: View {
         }
         .padding(3)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(track))
+        // Ronda 11 (defecto 9): VoiceOver lo oye como un grupo («Vista») con sus opciones dentro, una seleccionada, no como botones sueltos.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Vista")
     }
 
     private var track: Color { ArtaTheme.isLight ? Color(hex: 0xE7E5E0) : ArtaColor.surface2 }
@@ -434,7 +437,8 @@ struct ArtaSegmented<Option: Hashable>: View {
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)
                 .padding(.vertical, 4)
-                .frame(maxWidth: .infinity, minHeight: 38)
+                // Ronda 11 (defecto 9): 44 pt (antes 38) para el dedo; el riel pasa de 44 a 50 pt.
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background {
                     if on {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)

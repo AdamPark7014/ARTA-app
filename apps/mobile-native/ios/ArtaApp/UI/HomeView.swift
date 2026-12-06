@@ -398,15 +398,19 @@ struct ArtaFloatingTabBar: View {
             onSelect(item.tab)
         } label: {
             VStack(spacing: 2) {
+                // Ronda 11 (defecto 10): el símbolo `checkmark.square` trae su propia descripción («Seleccionado»), que se sumaba al
+                // botón y hacía que «Tareas» saliera seleccionada siempre. El botón ya dice todo con su rótulo y su rasgo (abajo).
                 Image(systemName: item.symbol)
                     .font(.system(size: 22, weight: .regular))
                     .frame(height: 26)
                     .overlay(alignment: .topTrailing) {
                         if unread > 0 { ArtaBadge(count: unread).offset(x: 12, y: -6) }
                     }
+                    .accessibilityHidden(true)
                 Text(item.title)
                     .font(.arta(10.5, .semibold))
                     .lineLimit(1)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(on ? module.ink : ArtaColor.tertiary)
             .frame(maxWidth: .infinity)

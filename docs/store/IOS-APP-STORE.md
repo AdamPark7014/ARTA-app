@@ -118,9 +118,12 @@ de iPhone (NEXARA fue rechazada por subir capturas de Android). Las saca el fluj
 `ArtaAppUITests/StoreScreenshotsUITests` con el modo demo (artefacto `ios-screenshots`). Ronda 9 (05-12-2026): son 10 y el
 número del archivo es el orden de subida, de lo que más vende a lo de apoyo (los pósters de Eventos van segundo):
 `01-inicio` · `02-eventos` · `03-evento-detalle` · `04-tareas` · `05-tarea` · `06-avisos` · `07-chats` · `08-chat-evento` ·
-`09-todo` · `10-perfil-otro`. El detalle del evento en Producción (`arta-28-evento-produccion`, con «Abrir en la web») y todo lo
+`09-todo` · `10-perfil-otro`. El detalle del evento en Producción (`arta-28-evento-produccion`) y todo lo
 demás quedan en `debug/` del artefacto `ios-screenshots-logs`, no en la tienda. Ninguna captura de tienda muestra una página web:
-las diez son pantallas nativas de la lista de abajo.
+las diez son pantallas nativas de la lista de abajo. Ronda 11 (06-12-2026): con datos de muestra la app ya no ofrece «Abrir en la
+web» (pestañas del evento) ni «Abrir en Safari» (Todo > Sitio y app), así que quien revisa sin cuenta solo llega a pantallas nativas.
+Aparte, el flujo deja un paquete de REVISIÓN en un iPhone de 375 pt (`se-01-inicio` … `se-05-perfil-otro`, artefacto
+`ios-screenshots-iphone-chico`): no se sube a la tienda.
 
 **Información para la revisión**: inicio de sesión requerido → usuario y contraseña de
 [`CUENTA-REVISION.md`](CUENTA-REVISION.md); contacto: Adam. Adjuntar la carta de autorización de Arta
@@ -140,7 +143,8 @@ HOW TO REVIEW WITHOUT AN ACCOUNT
 On the sign-in screen tap "Explorar ARTA con datos de muestra" (Explore ARTA with sample data). Demo mode needs
 no account and no network: it opens the full app (Inicio, Chats, Tareas, Avisos, Más, approvals, events) with
 fictional data from a sample production company and shows a "Modo demostración" pill with "Salir" (exit).
-Sections of "Más" that open the web panel show an explanatory notice in demo mode.
+Sections of "Más" that open the web panel show an explanatory notice in demo mode. In demo mode the app never offers
+"Open on the web" or "Open in Safari": only the native screens listed below can be reached.
 
 NATIVE VS. WEB CONTENT (guideline 4.2)
 Every screenshot of the listing is a native SwiftUI screen, and all of them open in demo mode without an account:

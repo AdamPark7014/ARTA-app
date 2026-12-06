@@ -458,9 +458,15 @@ struct ConversationView: View {
                             .onDisappear { atBottom = false }
                     }
                     .padding(.horizontal, 10)
-                    // Ronda 8: 14 pt abajo (antes 8): la lista sube 6 pt y la píldora «Ayer» ya no asoma cortada bajo la barra de arriba.
+                    // Ronda 11 (defecto 1): la lista va anclada abajo; reservar sitio arriba no mueve nada cuando el contenido ya desborda
+                    // (`contentMargins` no sirve aquí). Lo que sube la fila de día «Ayer» a la vista, en su lugar natural y sin píldora
+                    // flotante encima de la primera burbuja, es quitar altura de lo de abajo: 2 pt al pie (antes 14; el campo de mensaje
+                    // trae 8 pt propios), 6 pt en lugar de 8 pt en las filas de día y de «Mensajes nuevos» y 5 pt en lugar de 6 pt
+                    // entre grupos. En `08-chat-evento` (medido en R10: primera burbuja a 13 pt del borde) suman ≈ 25 pt: la burbuja
+                    // queda a ≈ 38 pt y la fila de día cabe entera (34 pt) sobre ella. Si el contenido crece, la píldora fija
+                    // vuelve a salir, ahora de 3 a 25 pt.
                     .padding(.top, 8)
-                    .padding(.bottom, 14)
+                    .padding(.bottom, 2)
                 }
                 .coordinateSpace(name: Self.listSpace)
                 .onPreferenceChange(ChatRowFramesKey.self) { updateStickyDay($0) }
@@ -522,6 +528,8 @@ struct ConversationView: View {
     // MARK: Día pegajoso (ronda 9, defecto 19)
 
     private static let listSpace = "conversation-list"
+    /// Separación entre el borde de arriba de la lista y la píldora fija; con su alto (≈ 22 pt) ocupa de 3 a 25 pt.
+    private static let stickyPillTop: CGFloat = 3
 
     /// Mide dónde está cada fila de la lista (sin cambiar su tamaño).
     private func rowFrameReader(_ id: String) -> some View {
@@ -561,9 +569,10 @@ struct ConversationView: View {
                 .padding(.vertical, 4)
                 .background(ArtaControlShape().fill(ArtaColor.surface))
                 .overlay(ArtaControlShape().strokeBorder(ArtaColor.line, lineWidth: 1))
-                .padding(.top, 6)
+                .padding(.top, Self.stickyPillTop)
                 .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                // Ronda 11: VoiceOver oye de qué día es el primer mensaje que se ve (la fila real de día ya salió de la pantalla).
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -621,7 +630,7 @@ struct ConversationView: View {
                 .padding(.vertical, 4)
                 .background(ArtaControlShape().fill(ArtaColor.surface))
                 .overlay(ArtaControlShape().strokeBorder(ArtaColor.line, lineWidth: 1))
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
         case .unread:
             HStack(spacing: 8) {
                 Rectangle().fill(ArtaColor.chatInk.opacity(0.35)).frame(height: 1)
@@ -631,7 +640,7 @@ struct ConversationView: View {
                     .fixedSize()
                 Rectangle().fill(ArtaColor.chatInk.opacity(0.35)).frame(height: 1)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
         case .threadDivider(let count):
             HStack {
                 Rectangle().fill(ArtaColor.line).frame(height: 1)
@@ -679,7 +688,7 @@ struct ConversationView: View {
                     onQuote: { model.jump(to: $0) },
                     onRefAction: { ref, action in runRefAction(ref, action) }
                 )
-                .padding(.top, showAuthor ? 6 : 0)
+                .padding(.top, showAuthor ? 5 : 0)
                 .modifier(SwipeToReply(enabled: interactive) { startReply(m) })
                 .simultaneousGesture(
                     LongPressGesture(minimumDuration: 0.4).onEnded { _ in openActions(m) },

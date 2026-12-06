@@ -93,7 +93,6 @@ struct SentNoticesView: View {
     private var list: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: ArtaSpace.m) {
-                if !model.rows.isEmpty { help }
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: ArtaSpace.s) {
                         Text(section.title)
@@ -110,6 +109,9 @@ struct SentNoticesView: View {
                         .moduleCard()
                     }
                 }
+                // Ronda 11 (defecto 8): la nota de «Visto» pasa al pie de la lista. Arriba reservaba ≈ 46 pt bajo el segmentado que en
+                // la captura salían en blanco; ahora el primer día («Hoy») arranca pegado al segmentado, como en «Por atender».
+                if !model.rows.isEmpty { help }
             }
             .padding(.horizontal, ArtaLayout.gutter)
             .padding(.top, ArtaSpace.xs)

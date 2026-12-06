@@ -147,6 +147,8 @@ struct ModuleSkeletonList: View {
 
 struct ModuleErrorView: View {
     let message: String
+    /// Ronda 11 (defecto 6): el color del módulo para «Reintentar» (sin él, el azul del sistema de siempre).
+    var module: ModuleStyle?
     let retry: () -> Void
 
     var body: some View {
@@ -155,7 +157,8 @@ struct ModuleErrorView: View {
             title: "No se pudo cargar",
             message: message,
             actionTitle: "Reintentar",
-            action: retry
+            action: retry,
+            module: module
         )
     }
 }

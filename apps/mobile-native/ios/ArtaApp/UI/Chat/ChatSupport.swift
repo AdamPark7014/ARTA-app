@@ -323,7 +323,8 @@ struct ChatErrorState: View {
             title: "No se pudo cargar",
             message: message,
             actionTitle: "Reintentar",
-            action: onRetry
+            action: onRetry,
+            module: ModuleTint.style(tab: .chats)
         )
     }
 }

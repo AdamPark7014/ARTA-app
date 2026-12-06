@@ -1,0 +1,69 @@
+{
+ "messages": [
+  {
+   "id": "cf05f7b9d1c3e6802f4b6d8a0",
+   "channelId": "cfc1b3d5f7e9a2468b0d2f4c6",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "¿Ya tienes el contrato del patrocinio del festival?",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-11-29T20:10:00.000Z",
+   "author": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna",
+    "title": "Convenios y patrocinios"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cf16a8c0e2d4f7913a5c7e9b1",
+   "channelId": "cfc1b3d5f7e9a2468b0d2f4c6",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Sí, te lo mando el lunes a primera hora.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-11-29T20:20:00.000Z",
+   "author": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "title": "Coordinación de producción"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cf27b9d1f3e5a8024b6d8f0c2",
+   "channelId": "cfc1b3d5f7e9a2468b0d2f4c6",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Perfecto, quedo atenta al contrato.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-11-29T20:30:00.000Z",
+   "author": {
+    "id": "ce08d1dd4a18c703877519be3",
+    "fullName": "Valeria Ortega Luna",
+    "title": "Convenios y patrocinios"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  }
+ ],
+ "hasMore": false,
+ "hasNewer": false
+}

@@ -115,6 +115,8 @@ struct TasksView: View {
     /// «4 abiertas · 1 vence hoy».
     private var headerSubtitle: String? {
         guard !loading || !tasks.isEmpty else { return nil }
+        // Ronda 11 (defecto 6): si la carga falló no se sabe cuántas hay; «Sin pendientes» sobre «No se pudo cargar» se contradecía.
+        if error != nil && tasks.isEmpty { return nil }
         let open = tasks.filter { !$0.isDone }.count
         if open == 0 { return "Sin pendientes" }
         var parts: [String] = ["\(open) \(open == 1 ? "abierta" : "abiertas")"]
@@ -255,7 +257,7 @@ struct TasksView: View {
         if loading && tasks.isEmpty {
             ArtaSkeletonRows(rows: 4, leading: .circle)
         } else if let error, tasks.isEmpty {
-            ModuleErrorView(message: error) {
+            ModuleErrorView(message: error, module: module) {
                 Task { await load(resetting: true) }
             }
             .frame(minHeight: 320)
@@ -324,7 +326,7 @@ struct TasksView: View {
                                filter = .open
                                query = ""
                            }
-                       })
+                       }, module: module)
         } else {
             switch scope {
             case .mine:

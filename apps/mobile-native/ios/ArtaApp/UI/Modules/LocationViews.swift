@@ -8,6 +8,19 @@ struct LocationConsentSheet: View {
     @State private var busy = false
     @State private var errorMessage: String?
     @State private var privacyPage: SafariPage?
+    /// Alto del contenido (con sus márgenes), medido; la hoja se ajusta a él (ronda 11, defecto 15).
+    @State private var contentHeight: CGFloat = 0
+
+    /// Ronda 11 (defecto 15): antes la hoja medía el 62 % de la pantalla y dejaba ≈ 130 pt en blanco al pie (24 %). Con el alto
+    /// medido del contenido más la franja del indicador de inicio (34 pt) queda ajustada; «grande» sigue disponible para letra
+    /// grande. Mientras no se mide, el 62 % de siempre.
+    private var detents: Set<PresentationDetent> {
+        if contentHeight > 0 {
+            let fitted: CGFloat = contentHeight + CGFloat(34)
+            return [.height(fitted), .large]
+        }
+        return [.fraction(CGFloat(0.62)), .large]
+    }
 
     var body: some View {
         ScrollView {
@@ -72,8 +85,17 @@ struct LocationConsentSheet: View {
             .padding(.horizontal, ArtaSpace.xl)
             .padding(.top, ArtaSpace.xxl)
             .padding(.bottom, ArtaSpace.l)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: LocationSheetHeightKey.self, value: proxy.size.height)
+                }
+            )
         }
-        .presentationDetents([.fraction(0.62), .large])
+        .onPreferenceChange(LocationSheetHeightKey.self) { height in
+            let delta: CGFloat = abs(height - contentHeight)
+            if delta > CGFloat(1) { contentHeight = height }
+        }
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(ArtaColor.bgElev)
         .accessibilityIdentifier("location-sheet")
@@ -108,6 +130,12 @@ struct LocationConsentSheet: View {
             errorMessage = failure
         }
     }
+}
+
+/// Alto del contenido de la hoja de ubicación (para ajustar su detente).
+private struct LocationSheetHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 /// Aviso discreto en Inicio: permiso negado o ubicación apagada, con el camino a Ajustes.

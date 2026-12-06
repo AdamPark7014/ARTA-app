@@ -588,6 +588,9 @@ struct EmptyState: View {
     var message: String?
     var actionTitle: String?
     var action: (() -> Void)?
+    /// Ronda 11 (defecto 6): el módulo dueño de la pantalla. Con él, la acción («Reintentar», «Nueva conversación») va en el
+    /// color de su módulo (naranja en Tareas, verde azulado en Chat, morado en Eventos) y no en el azul del sistema.
+    var module: ModuleStyle?
 
     var body: some View {
         VStack(spacing: ArtaSpace.m) {
@@ -614,9 +617,15 @@ struct EmptyState: View {
                     .frame(maxWidth: 300)
             }
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .buttonStyle(ArtaPrimaryButtonStyle(fullWidth: false))
-                    .padding(.top, ArtaSpace.xs)
+                if let module {
+                    Button(actionTitle, action: action)
+                        .buttonStyle(ModulePrimaryButtonStyle(module: module, fullWidth: false))
+                        .padding(.top, ArtaSpace.xs)
+                } else {
+                    Button(actionTitle, action: action)
+                        .buttonStyle(ArtaPrimaryButtonStyle(fullWidth: false))
+                        .padding(.top, ArtaSpace.xs)
+                }
             }
         }
         .padding(ArtaSpace.xxxl)

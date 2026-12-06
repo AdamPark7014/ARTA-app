@@ -262,20 +262,23 @@ struct MoreView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("more-cartelera")
-                    ArtaDivider(leading: 58)
-                    Button {
-                        Haptics.tap()
-                        openingSafari = true
-                        Task {
-                            let url = await WebSession.signedURL(path: "/dashboard")
-                            _ = await UIApplication.shared.open(url)
-                            openingSafari = false
+                    // Ronda 11 (defecto 7): con datos de muestra no hay salida a Safari (el revisor de Apple ve solo pantallas nativas).
+                    if !DemoMode.isActive {
+                        ArtaDivider(leading: 58)
+                        Button {
+                            Haptics.tap()
+                            openingSafari = true
+                            Task {
+                                let url = await WebSession.signedURL(path: "/dashboard")
+                                _ = await UIApplication.shared.open(url)
+                                openingSafari = false
+                            }
+                        } label: {
+                            settingsRow("Abrir en Safari", symbol: "safari", tint: 0x0B57D0, trailing: "arrow.up.right", busy: openingSafari)
                         }
-                    } label: {
-                        settingsRow("Abrir en Safari", symbol: "safari", tint: 0x0B57D0, trailing: "arrow.up.right", busy: openingSafari)
+                        .buttonStyle(.plain)
+                        .disabled(openingSafari)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(openingSafari)
                 }
                 .moduleCard()
             }
@@ -756,13 +759,18 @@ enum ModuleTint {
         case "testigos": return 0xAD1457
         case "ticketing": return 0x5E35B1
         // Ronda 9 (defecto 11): Hospedaje en cian; con Boletera (violeta) y Seguridad (índigo) eran tres tonos casi iguales.
-        case "hospitality": return 0x00838F
+        // Ronda 11 (defecto 13): el cian (#00838F) era primo del verde azulado de Chat (#00897B); Hospedaje pasa a un café propio
+        // (#8B5E3C, ningún otro módulo es café). Android (`MoreScreen.kt`) tiene hoy #4527A0: igualarlo a #8B5E3C.
+        case "hospitality": return 0x8B5E3C
         case "studio": return 0x00838F
         case "transport": return 0x006064
         case "site": return 0x0B57D0
         case "users": return 0x5C4DB1
         // Carpetas en el azul de la maqueta (antes un morado más entre cinco).
-        case "folders": return 0x0277BD
+        // Ronda 11 (defecto 13): ese azul se confundía con el de Sitio web a tamaño de ícono; Carpetas pasa a un dorado (#9A7B00,
+        // el color de carpeta de siempre; el gris azulado #546E7A de la revisión chocaba con Plantillas, #455A64, en la misma
+        // tarjeta). Android (`MoreScreen.kt`) tiene hoy #0277BD: igualarlo a #9A7B00.
+        case "folders": return 0x9A7B00
         case "security": return 0x3949AB
         case "pendones": return 0xC62828
         case "notifications": return 0xC62828

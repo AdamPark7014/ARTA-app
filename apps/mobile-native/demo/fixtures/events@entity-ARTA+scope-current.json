@@ -122,5 +122,36 @@
    "purchaseOrders": 0,
    "tasks": 1
   }
+ },
+ {
+  "id": "cfd4e7a9c1b3f5628d0a2c4e6",
+  "organizationId": "org_arta_store_review",
+  "entity": "ARTA",
+  "name": "Concierto de Año Nuevo",
+  "artist": "Mariachi Real de Puebla",
+  "promoter": "ARTA Producciones",
+  "venue": "Foro Cielo Abierto",
+  "city": "Puebla, Puebla",
+  "startsAt": "2026-12-31T02:00:00.000Z",
+  "endsAt": "2026-12-31T04:30:00.000Z",
+  "status": "ACTIVE",
+  "campaignType": "NONE",
+  "notes": "Prueba de sonido el martes 29 por la tarde.",
+  "description": "Concierto para recibir el año con mariachi, canciones de siempre y cierre con pirotecnia.",
+  "schedule": "20:00 a 22:30",
+  "functions": 1,
+  "createdById": "c56ea4d06e6e4b57237532cd4",
+  "createdAt": "2026-12-03T16:00:00.000Z",
+  "updatedAt": "2026-12-04T18:00:00.000Z",
+  "createdBy": {
+   "id": "c56ea4d06e6e4b57237532cd4",
+   "fullName": "Lucía Méndez Arriaga"
+  },
+  "posterUrl": "fixtures/posters/ano-nuevo.jpg",
+  "_count": {
+   "checklists": 0,
+   "purchaseOrders": 0,
+   "tasks": 0
+  }
  }
 ]

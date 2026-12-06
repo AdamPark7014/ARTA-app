@@ -209,7 +209,7 @@ struct EventsView: View {
         if !loaded && loading {
             ArtaSkeletonRows(rows: 3, leading: .poster)
         } else if !loaded, let error {
-            ModuleErrorView(message: error) {
+            ModuleErrorView(message: error, module: module) {
                 Task { await load(showSkeleton: true) }
             }
             .frame(minHeight: 360)
@@ -233,7 +233,8 @@ struct EventsView: View {
                     title: emptyTitle,
                     message: emptyMessage,
                     actionTitle: "Nuevo evento",
-                    action: { openNewEvent() }
+                    action: { openNewEvent() },
+                    module: module
                 )
                 .frame(minHeight: 360)
             } else {

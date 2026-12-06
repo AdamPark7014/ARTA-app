@@ -285,7 +285,7 @@ struct ChatListView: View {
 
     /// «Chat» con la rayita del módulo, «No molestar» y el «+» relleno. Ronda 9 (defecto 15): el círculo de tres puntos no decía
     /// qué escondía y repetía lo que ya está a la vista («Nueva conversación» es el «+»; «Guardados», un chip). Queda solo
-    /// «No molestar», con su campana tachada; al activarlo el botón dice «No molestar» con su rótulo visible.
+    /// «No molestar», con su campana; al activarlo el botón dice «No molestar» con su rótulo visible.
     private var header: some View {
         ArtaScreenHeader("Chat", module: module) {
             Menu {
@@ -307,10 +307,12 @@ struct ChatListView: View {
                         .background(Capsule().fill(module.soft))
                         .contentShape(Capsule())
                 } else {
-                    ArtaRoundLabel(systemImage: "bell.slash")
+                    // Ronda 11 (defecto 11): campana normal; la tachada se leía como «avisos apagados», lo contrario de lo que pasa con
+                    // «No molestar» apagado. Al activarlo cambia a la luna con su rótulo (rama de arriba).
+                    ArtaRoundLabel(systemImage: "bell")
                 }
             }
-            .accessibilityLabel(model.dndActive ? "No molestar activado" : "No molestar")
+            .accessibilityLabel(model.dndActive ? "No molestar activado" : "No molestar, apagado")
             .accessibilityIdentifier("chat-more")
             ArtaRoundButton(systemImage: "plus", label: "Nueva conversación", fill: module.fill, glyph: module.onFill, identifier: "chat-new") {
                 composing = true
@@ -384,7 +386,8 @@ struct ChatListView: View {
                 title: "Sin conversaciones",
                 message: "Escríbele a alguien del equipo para empezar.",
                 actionTitle: "Nueva conversación",
-                action: { composing = true }
+                action: { composing = true },
+                module: module
             )
             .frame(minHeight: 320)
         }

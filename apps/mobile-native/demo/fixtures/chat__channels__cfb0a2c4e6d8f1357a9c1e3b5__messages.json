@@ -1,0 +1,69 @@
+{
+ "messages": [
+  {
+   "id": "cfd2c4e6a8f0b3579c1e3a5d7",
+   "channelId": "cfb0a2c4e6d8f1357a9c1e3b5",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "La rueda de prensa de la temporada ya tiene sede; hoy envío el boletín.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-11-30T17:00:00.000Z",
+   "author": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga",
+    "title": "Producción ejecutiva"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cfe3d5f7b9a1c4680d2f4b6e8",
+   "channelId": "cfb0a2c4e6d8f1357a9c1e3b5",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Perfecto, lo reviso antes de que salga.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-11-30T17:15:00.000Z",
+   "author": {
+    "id": "cff66a001f339cdbbe0796ce0",
+    "fullName": "Daniela Reyes Montes",
+    "title": "Coordinación de producción"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  },
+  {
+   "id": "cff4e6a8c0b2d5791e3a5c7f9",
+   "channelId": "cfb0a2c4e6d8f1357a9c1e3b5",
+   "parentId": null,
+   "kind": "TEXT",
+   "body": "Listo, gracias. Ya salió el boletín.",
+   "attachment": null,
+   "pinnedAt": null,
+   "editedAt": null,
+   "createdAt": "2026-11-30T19:10:00.000Z",
+   "author": {
+    "id": "c56ea4d06e6e4b57237532cd4",
+    "fullName": "Lucía Méndez Arriaga",
+    "title": "Producción ejecutiva"
+   },
+   "replyCount": 0,
+   "reactions": [],
+   "replyTo": null,
+   "deleted": false,
+   "saved": false
+  }
+ ],
+ "hasMore": false,
+ "hasNewer": false
+}
