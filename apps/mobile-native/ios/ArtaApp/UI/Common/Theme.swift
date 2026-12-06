@@ -434,7 +434,7 @@ struct Avatar: View {
 /// los tonos cuando se conoce a la gente (directorio, chat, perfil). No lleva `@MainActor`: se llama desde cualquier contexto
 /// (vistas, tareas, utilidades) y el estado va protegido con un cerrojo.
 enum PersonTone {
-    private static let tones: [UInt32] = [0x6D338A, 0x0B57D0, 0x4F46B8, 0x9A5B00, 0x7B5A36, 0xA0185E, 0x00738A, 0x66680A]
+    private static let tones: [UInt32] = [0x6D338A, 0x4A5F6B, 0x4F46B8, 0x9A5B00, 0x7B5A36, 0x4D7C0F, 0x00738A, 0x66680A]
 
     /// Avisa a quien dibuja avatares cuando se reparten de nuevo los tonos (`Avatar` lo observa).
     final class Store: ObservableObject {
