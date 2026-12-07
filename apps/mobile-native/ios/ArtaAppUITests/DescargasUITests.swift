@@ -124,15 +124,23 @@ final class DescargasUITests: XCTestCase {
     private func esperarVistaPrevia(_ nombre: String) {
         let compartir = app.buttons.matching(NSPredicate(format: "label IN %@", ["Compartir", "Share"])).firstMatch
         let ok = compartir.waitForExistence(timeout: 60)
-        sleep(1)
+        sleep(4) // que Quick Look termine de pintar el PDF
         shot("\(nombre)-despues")
         XCTAssertTrue(ok, "\(nombre): no se abrió la vista previa del PDF")
         print("DESCARGAS iOS · \(nombre): vista previa abierta")
-        for label in ["Listo", "OK", "Done", "Cerrar", "Close"] {
-            let b = app.navigationBars.buttons[label].firstMatch
-            if b.exists { b.tap(); break }
+        // Quick Look esconde sus barras al tocar o con el aviso de autollenado encima: se le pide que las muestre.
+        let listo = app.buttons.matching(NSPredicate(format: "label IN %@", ["Listo", "OK", "Done", "Cerrar", "Close"])).firstMatch
+        for _ in 0..<3 where !(listo.exists && listo.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            sleep(1)
+        }
+        if listo.exists && listo.isHittable {
+            listo.tap()
+        } else {
+            app.swipeDown(velocity: .fast)
         }
         sleep(2)
+        XCTAssertFalse(compartir.exists && compartir.isHittable, "\(nombre): la vista previa no se cerró")
     }
 
     private func shot(_ nombre: String) {
