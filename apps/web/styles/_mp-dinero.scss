@@ -221,8 +221,37 @@
     background: var(--card-bg);
   }
 
+  /* La rejilla nunca crece más que la tarjeta: sin esto el renglón (y su menú «⋯») se salía de la pantalla. */
+  .oc-panel .oc-table.dtable--cards {
+    width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
+  }
+
   .oc-panel .oc-table.dtable--cards > tbody {
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .oc-panel .oc-table.dtable--cards td.dtable__detail,
+  .oc-panel .oc-detail {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .oc-panel .oc-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-panel .oc-detail > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   /* Tres columnas: el proveedor usa también el hueco sobre la acción (no se aprieta a su ancho). */

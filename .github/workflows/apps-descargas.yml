@@ -298,5 +298,5 @@ jobs:
         if: always()
         run: |
           echo "── API"; grep -E "handoff|export|ERROR|Error" api.log | tail -40 || true
-          echo "── árbol de la pantalla si algo no apareció"; sed -n '/DESCARGAS iOS · árbol/,+160p' "$RUNNER_TEMP/xcodebuild.log" | head -400 || true
+          echo "── árbol de la pantalla si algo no apareció"; sed -n '/DESCARGAS iOS · árbol/,+900p' "$RUNNER_TEMP/xcodebuild.log" | grep -E 'Button|Link|MenuItem|árbol' | head -300 || true
           echo "── xcodebuild (final)"; tail -80 "$RUNNER_TEMP/xcodebuild.log" || true

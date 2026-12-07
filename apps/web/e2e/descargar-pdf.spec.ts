@@ -207,3 +207,45 @@ for (const [platform, ua] of [
     await context.close();
   });
 }
+
+/* En el celular el menú «⋯» (donde vive «Descargar PDF») de las órdenes del evento quedaba medio fuera de la pantalla:
+   el renglón y el detalle medían 401 px dentro de una tarjeta de 343. Nada de la pestaña puede pasar del ancho. */
+const OC_EVENT = {
+  id: 'evt-e2e-1', name: 'Tour Centro · León', artist: 'X', venue: 'V', city: 'León', status: 'ACTIVE', entity: 'ARTA',
+  campaignType: 'INTERNAL', startsAt: '2026-12-29T02:00:00.000Z', checklists: [], financeRuns: [], campaign: null,
+  ticketingSetups: [], files: [], tasks: [], sponsors: [],
+  purchaseOrders: [{
+    id: 'po-1', rubro: 'catering', vendorName: 'Gourmet Live', description: 'catering', amount: 48000, status: 'PENDING_AUTH',
+    paymentMethod: 'TRANSFERENCIA', lines: [{ id: 'l1', concept: 'catering - servicio', qty: 1, unitPrice: 48000, total: 48000 }],
+    proofs: [], createdAt: '2026-12-05T10:00:00Z',
+  }],
+};
+
+for (const width of [375, 390]) {
+  test(`OC del evento a ${width} px en la app: el menú «⋯» se ve completo y nada se sale`, async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true, userAgent: APP_UA_IOS });
+    const page = await ctx.newPage();
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, { '/events/evt-e2e-1': OC_EVENT, '/documents/event/evt-e2e-1': [], '/vendor/event/evt-e2e-1': [] });
+    await page.goto('/events/evt-e2e-1?tab=ocs&po=po-1');
+    const more = page.locator('.oc-panel tr.oc-row .tk-menu__btn').first();
+    await expect(more).toBeVisible();
+    await expect(page.locator('.oc-panel .oc-detail').first()).toBeVisible();
+    const r = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const btn = document.querySelector('.oc-panel tr.oc-row .tk-menu__btn')!.getBoundingClientRect();
+      const card = document.querySelector('.oc-panel .oc-table')!.getBoundingClientRect();
+      // Las tiras de pestañas se deslizan a propósito; todo lo demás debe caber.
+      const wide = [...document.querySelectorAll('.oc-panel *')]
+        .filter((e) => !e.closest('.seg, .event-subtabs, .ev-more, .ltoasts'))
+        .map((e) => ({ e, b: e.getBoundingClientRect() }))
+        .filter((x) => x.b.width > 0 && x.b.right > card.right + 1)
+        .map((x) => `${x.e.tagName}.${(x.e as HTMLElement).className} right=${Math.round(x.b.right)}`);
+      return { vw, sw: document.scrollingElement!.scrollWidth, btnRight: btn.right, cardRight: card.right, wide };
+    });
+    expect(r.wide).toEqual([]);
+    expect(r.btnRight).toBeLessThanOrEqual(r.cardRight);
+    expect(r.sw).toBeLessThanOrEqual(r.vw);
+    await ctx.close();
+  });
+}

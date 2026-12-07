@@ -116,7 +116,7 @@ final class DescargasUITests: XCTestCase {
     private func esperar(_ el: XCUIElement, _ nombre: String, _ mensaje: String) {
         if el.waitForExistence(timeout: 90) { return }
         shot("\(nombre)-error")
-        print("DESCARGAS iOS · árbol:\n\(app.debugDescription.prefix(6000))")
+        print("DESCARGAS iOS · árbol:\n\(app.debugDescription.prefix(60000))")
         XCTFail(mensaje)
     }
 
