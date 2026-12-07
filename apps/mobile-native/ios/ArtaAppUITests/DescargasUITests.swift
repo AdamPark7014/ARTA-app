@@ -58,7 +58,10 @@ final class DescargasUITests: XCTestCase {
         shot("01-inicio")
 
         // 1. La OC sola, como llega una persona: Inicio › Órdenes › la orden › «Descargar PDF».
-        app.buttons["Órdenes de compra"].firstMatch.tap()
+        let ordenes = app.buttons["Órdenes de compra"].firstMatch
+        esperar(ordenes, "1-inicio-ordenes", "No apareció el acceso a Órdenes en Inicio")
+        for _ in 0..<4 where !ordenes.isHittable { app.swipeUp() }
+        ordenes.tap()
         let fila = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", vendor)).firstMatch
         esperar(fila, "1-lista-ordenes", "No abrió la lista de órdenes")
         fila.tap()
