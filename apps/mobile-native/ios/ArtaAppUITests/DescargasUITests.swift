@@ -1,0 +1,112 @@
+import XCTest
+
+/// Descargas de PDF dentro de la app, de punta a punta (07-12-2026).
+///
+/// Adam: «le puse descargar pdf y no se descargó… checa que todo eso ya quede perfecto en las aplicaciones».
+/// Corre en `.github/workflows/apps-descargas.yml` contra el API y la web de verdad del runner
+/// (`ARTA_API_BASE_URL=http://localhost:3100/api`). Sin las variables `ARTA_E2E_*` se salta: el resto de los
+/// flujos de UI (capturas, video) no la corren.
+///
+/// 1. OC › «Descargar PDF» (el PDF lo arma el navegador: el caso de Adam).
+/// 2. Evento › Órdenes › «⋯» › «Descargar PDF» (el PDF lo arma el servidor).
+///
+/// En los dos tiene que abrirse la vista previa del sistema (con «Compartir») y, al cerrarla, la página sigue ahí.
+/// El flujo revisa después que los PDF estén en la carpeta de la app y empiecen con `%PDF-`.
+final class DescargasUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private var out: String?
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    func testDescargarPdfDentroDeLaApp() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let email = env["ARTA_E2E_EMAIL"], !email.isEmpty,
+              let password = env["ARTA_E2E_PASSWORD"],
+              let po = env["ARTA_E2E_PO"],
+              let event = env["ARTA_E2E_EVENT"],
+              let vendor = env["ARTA_E2E_VENDOR"]
+        else { throw XCTSkip("Solo corre en apps-descargas.yml (faltan ARTA_E2E_*)") }
+        out = env["ARTA_E2E_OUT"]
+
+        addUIInterruptionMonitor(withDescription: "Permisos") { alert in
+            for label in ["Permitir", "Allow", "Permitir al usar la app", "Allow While Using App", "OK"] {
+                let b = alert.buttons[label]
+                if b.exists { b.tap(); return true }
+            }
+            return false
+        }
+
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"]
+        app.launch()
+
+        // Entrada
+        let correo = app.textFields["login-email"]
+        XCTAssertTrue(correo.waitForExistence(timeout: 90), "No apareció la entrada")
+        shot("00-entrada")
+        correo.tap()
+        correo.typeText(email)
+        let clave = app.secureTextFields["login-password"].exists ? app.secureTextFields["login-password"] : app.textFields["login-password"]
+        clave.tap()
+        clave.typeText(password)
+        app.buttons["Entrar"].firstMatch.tap()
+        let inicio = app.buttons["Inicio"].firstMatch
+        XCTAssertTrue(inicio.waitForExistence(timeout: 90), "No entró")
+        app.tap() // dispara el monitor si quedó un permiso encima
+        sleep(2)
+        shot("01-inicio")
+
+        // 1. La OC sola: el botón de la captura de Adam.
+        app.open(URL(string: "arta://purchase-orders/\(po)")!)
+        let descargar = app.webViews.buttons["Descargar PDF"].firstMatch
+        XCTAssertTrue(descargar.waitForExistence(timeout: 90), "No abrió la OC en la vista web")
+        shot("1-oc-detalle-antes")
+        descargar.tap()
+        esperarVistaPrevia("1-oc-detalle")
+        XCTAssertTrue(app.webViews.buttons["Descargar PDF"].firstMatch.waitForExistence(timeout: 20), "La OC no siguió en su lugar")
+
+        // 2. Las órdenes del evento: menú «⋯» › «Descargar PDF».
+        app.open(URL(string: "arta://events/\(event)?tab=ocs")!)
+        let mas = app.webViews.buttons["Más acciones de la orden de \(vendor)"].firstMatch
+        XCTAssertTrue(mas.waitForExistence(timeout: 90), "No abrió las órdenes del evento")
+        shot("2-evento-ordenes-antes")
+        mas.tap()
+        let opcion = app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)",
+                                  "Descargar PDF", XCUIElement.ElementType.menuItem.rawValue, XCUIElement.ElementType.button.rawValue))
+            .firstMatch
+        XCTAssertTrue(opcion.waitForExistence(timeout: 20), "No apareció «Descargar PDF» en el menú")
+        opcion.tap()
+        esperarVistaPrevia("2-evento-ordenes")
+        XCTAssertTrue(mas.waitForExistence(timeout: 20), "Las órdenes del evento no siguieron en su lugar")
+    }
+
+    /// La vista previa del sistema (Quick Look) con su botón «Compartir»; se cierra y se vuelve a la página.
+    private func esperarVistaPrevia(_ nombre: String) {
+        let compartir = app.buttons.matching(NSPredicate(format: "label IN %@", ["Compartir", "Share"])).firstMatch
+        let ok = compartir.waitForExistence(timeout: 60)
+        sleep(1)
+        shot("\(nombre)-despues")
+        XCTAssertTrue(ok, "\(nombre): no se abrió la vista previa del PDF")
+        print("DESCARGAS iOS · \(nombre): vista previa abierta")
+        for label in ["Listo", "OK", "Done", "Cerrar", "Close"] {
+            let b = app.navigationBars.buttons[label].firstMatch
+            if b.exists { b.tap(); break }
+        }
+        sleep(2)
+    }
+
+    private func shot(_ nombre: String) {
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        let adjunto = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        adjunto.name = nombre
+        adjunto.lifetime = .keepAlways
+        add(adjunto)
+        if let out {
+            try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
+            try? png.write(to: URL(fileURLWithPath: out).appendingPathComponent("\(nombre).png"))
+        }
+    }
+}
