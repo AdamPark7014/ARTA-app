@@ -161,10 +161,11 @@ async function vistaWeb(device, contiene) {
   const todo = adb('logcat', '-d', '-b', 'all', '-v', 'brief');
   const fallo = todo
     .split('\n')
-    .filter((l) => /artaproducciones|AndroidRuntime|lowmemorykiller|lmkd|libc|DEBUG|tombstone|Process .* has died|Killing|ANR|FATAL/.test(l))
-    .slice(-80)
+    .filter((l) => !/aware_available|SemanticLocation|AppsFilter|libcore\.io/.test(l))
+    .filter((l) => /artaproducciones|chromium|cr_|[Rr]ender|crash|signal|tombstone|DEBUG|has died|Killing|lowmemorykiller|ActivityManager|ActivityTaskManager|WindowManager|FATAL|ANR/.test(l))
+    .slice(-150)
     .join('\n');
-  console.log('── logcat (fallas)\n' + fallo.split('\n').slice(-80).join('\n'));
+  console.log('── logcat (fallas)\n' + fallo.split('\n').slice(-150).join('\n'));
   throw new Error(`La vista web no llegó a ${contiene}. Último: ${ultimo}. Vistas: ${vistas}. Sockets: ${sockets}. En pantalla: ${JSON.stringify(enPantalla)}`);
 }
 
