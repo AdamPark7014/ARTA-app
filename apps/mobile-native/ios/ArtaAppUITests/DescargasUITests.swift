@@ -87,13 +87,15 @@ final class DescargasUITests: XCTestCase {
         let alEvento = app.webViews.links.matching(NSPredicate(format: "label IN %@", ["Editar en el evento", "Ver en el evento"])).firstMatch
         esperar(alEvento, "2-enlace-evento", "No apareció «Editar en el evento»")
         alEvento.tap()
-        let mas = app.webViews.buttons["Más acciones de la orden de \(vendor)"].firstMatch
+        // WebKit expone el «⋯» (botón con menú) como «Other», no como «Button»: se busca por su nombre.
+        let mas = app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Más acciones de la orden de \(vendor)"))
+            .firstMatch
         esperar(mas, "2-evento-ordenes", "No abrió las órdenes del evento")
         shot("2-evento-ordenes-antes")
         mas.tap()
         let opcion = app.webViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)",
-                                  "Descargar PDF", XCUIElement.ElementType.menuItem.rawValue, XCUIElement.ElementType.button.rawValue))
+            .matching(NSPredicate(format: "label == %@ AND elementType != %d", "Descargar PDF", XCUIElement.ElementType.staticText.rawValue))
             .firstMatch
         XCTAssertTrue(opcion.waitForExistence(timeout: 20), "No apareció «Descargar PDF» en el menú")
         opcion.tap()

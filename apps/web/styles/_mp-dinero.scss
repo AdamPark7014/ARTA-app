@@ -242,7 +242,6 @@
   .oc-panel .oc-detail {
     min-width: 0;
     max-width: 100%;
-    overflow-wrap: anywhere;
   }
 
   .oc-panel .oc-detail {
@@ -456,13 +455,31 @@
     color: var(--muted);
   }
 
+  /* En el celular las acciones van apiladas a todo lo ancho, la principal arriba (como una hoja de iOS):
+     ningún importe se corta y «Ver orden completa» ya no se aplasta en vertical. */
   .oc-panel .oc-detail__foot {
+    flex-direction: column;
     flex-wrap: nowrap;
+    align-items: stretch;
+    margin-left: 0;
   }
 
   .oc-panel .oc-detail__foot > .btn {
-    flex: 1 1 0;
+    flex: none;
     min-height: var(--tap);
+    white-space: nowrap;
+  }
+
+  .oc-panel .oc-detail__foot > .btn:not(.ghost) {
+    order: -1;
+  }
+
+  .oc-panel .oc-detail__foot > .oc-full {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    white-space: nowrap;
   }
 
   .oc-panel .oc-table.dtable--cards > tbody > tr:has(> td.oc-empty-row) {

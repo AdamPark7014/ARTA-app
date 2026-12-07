@@ -243,6 +243,14 @@ for (const width of [375, 390]) {
         .map((x) => `${x.e.tagName}.${(x.e as HTMLElement).className} right=${Math.round(x.b.right)}`);
       return { vw, sw: document.scrollingElement!.scrollWidth, btnRight: btn.right, cardRight: card.right, wide };
     });
+    // El pie del detalle: cada acción a todo lo ancho y en un solo renglón (antes «Ver orden completa» salía en vertical).
+    const pie = await page.locator('.oc-panel .oc-detail__foot').first().evaluate((f) =>
+      [...f.children].map((c) => { const b = c.getBoundingClientRect(); return { t: (c.textContent || '').trim(), w: b.width, h: b.height }; }),
+    );
+    for (const a of pie) {
+      expect(a.w, `${a.t} a todo lo ancho`).toBeGreaterThan(width - 80);
+      expect(a.h, `${a.t} en un renglón`).toBeLessThanOrEqual(48);
+    }
     expect(r.wide).toEqual([]);
     expect(r.btnRight).toBeLessThanOrEqual(r.cardRight);
     expect(r.sw).toBeLessThanOrEqual(r.vw);

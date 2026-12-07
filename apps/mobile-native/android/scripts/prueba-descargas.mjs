@@ -20,7 +20,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
 
 const PKG = 'com.artaproducciones.ops';
 const [apk, out] = process.argv.slice(2);
@@ -126,31 +125,124 @@ const logcatAhora = () => sh('date "+%m-%d %H:%M:%S.000"').trim();
 
 /**
  * La vista web de la app por su depurador (solo build debug): `adb forward` al socket
- * `webview_devtools_remote_<pid>` y Playwright por CDP. Sin el driver de Playwright para Android.
+ * `webview_devtools_remote_<pid>` y CDP directo por WebSocket. Playwright `connectOverCDP` no sirve:
+ * pide `Browser.setDownloadBehavior` y el WebView de Android responde «Browser context management is not supported».
  */
-let navegador = null;
+class Pagina {
+  constructor(ws, url) {
+    this.ws = ws;
+    this._url = url;
+    this.n = 0;
+    this.esperando = new Map();
+    ws.addEventListener('message', (ev) => {
+      const m = JSON.parse(String(ev.data));
+      const w = m.id && this.esperando.get(m.id);
+      if (!w) return;
+      this.esperando.delete(m.id);
+      if (m.error) w.reject(new Error(`${m.error.message} (${w.method})`));
+      else w.resolve(m.result);
+    });
+  }
+  static async abrir(wsUrl, url) {
+    const ws = new WebSocket(wsUrl);
+    await new Promise((res, rej) => {
+      ws.addEventListener('open', res, { once: true });
+      ws.addEventListener('error', () => rej(new Error('no abrió el WebSocket del depurador')), { once: true });
+    });
+    return new Pagina(ws, url);
+  }
+  send(method, params = {}) {
+    const id = ++this.n;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => {
+      this.esperando.set(id, { resolve, reject, method });
+      setTimeout(() => this.esperando.has(id) && (this.esperando.delete(id), reject(new Error(`sin respuesta: ${method}`))), 20_000);
+    });
+  }
+  async eval(expr) {
+    const r = await this.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(`JS: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
+    return r.result.value;
+  }
+  isClosed() {
+    return this.ws.readyState !== WebSocket.OPEN;
+  }
+  url() {
+    return this._url;
+  }
+  async urlViva() {
+    this._url = await this.eval('location.href');
+    return this._url;
+  }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
+  /** Busca un elemento visible con `buscar` (código JS que recibe `nombre(el)` y regresa el elemento) y lo toca en su centro. */
+  async tocar(que, buscar, ms = 60_000) {
+    const t0 = Date.now();
+    let caja = null;
+    while (Date.now() - t0 < ms) {
+      caja = await this.eval(`(() => {
+        const nombre = (el) => (el.getAttribute('aria-label') || el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
+        const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+        const el = (${buscar})(nombre, visible);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: innerWidth };
+      })()`);
+      if (caja) break;
+      await sleep(1000);
+    }
+    if (!caja) throw new Error(`No apareció en la vista web: ${que} (en ${await this.urlViva()})`);
+    if (caja.x < 0 || caja.x > caja.w) throw new Error(`${que} está fuera de la pantalla (x=${Math.round(caja.x)}, ancho ${caja.w})`);
+    await sleep(300);
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await this.send('Input.dispatchMouseEvent', { type, x: caja.x, y: caja.y, button: 'left', clickCount: 1 });
+    }
+    console.log('tocó en la vista web:', que);
+  }
+  async esperarUrl(re, ms = 30_000) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (re.test(await this.urlViva())) return;
+      await sleep(500);
+    }
+    throw new Error(`La vista web no llegó a ${re} (está en ${this._url})`);
+  }
+}
+
+const porTexto = (t) => `(nombre, visible) => [...document.querySelectorAll('a, button, [role=button], [role=link], tr, li, span, div, p')].filter((e) => visible(e) && nombre(e) === ${JSON.stringify(t)}).pop()`;
+const boton = (t) => `(nombre, visible) => [...document.querySelectorAll('button, [role=button]')].find((e) => visible(e) && nombre(e) === ${JSON.stringify(t)})`;
+const menuItem = (t) => `(nombre, visible) => [...document.querySelectorAll('[role=menuitem]')].find((e) => visible(e) && nombre(e) === ${JSON.stringify(t)})`;
+const enlace = (re) => `(nombre, visible) => [...document.querySelectorAll('a, [role=link]')].find((e) => visible(e) && ${re}.test(nombre(e)))`;
+
+let pagina = null;
 async function vistaWeb(device, contiene) {
   const t0 = Date.now();
   let ultimo = '';
   while (Date.now() - t0 < 60_000) {
     try {
-      if (!navegador || !navegador.isConnected()) {
-        const pid = sh(`pidof ${PKG} || true`).trim().split(/\s+/)[0];
-        if (!pid) throw new Error('la app no está corriendo');
-        const sockets = sh('cat /proc/net/unix | grep -a devtools_remote || true');
-        const m = sockets.match(new RegExp(`@(webview_devtools_remote_${pid})\\b`));
-        if (!m) throw new Error(`sin depurador de la vista web (pid ${pid})`);
-        adb('forward', 'tcp:9333', `localabstract:${m[1]}`);
-        navegador = await chromium.connectOverCDP('http://127.0.0.1:9333', { timeout: 10_000 });
+      const pid = sh(`pidof ${PKG} || true`).trim().split(/\s+/)[0];
+      if (!pid) throw new Error('la app no está corriendo');
+      const sockets = sh('cat /proc/net/unix | grep -a devtools_remote || true');
+      const m = sockets.match(new RegExp(`@(webview_devtools_remote_${pid})\\b`));
+      if (!m) throw new Error(`sin depurador de la vista web (pid ${pid})`);
+      adb('forward', 'tcp:9333', `localabstract:${m[1]}`);
+      const lista = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+      const pages = lista.filter((t) => t.type === 'page');
+      ultimo = `páginas: ${pages.map((p) => p.url).join(', ')}`;
+      const t = pages.find((p) => p.url.includes(contiene));
+      if (t) {
+        if (pagina) pagina.close();
+        pagina = await Pagina.abrir(t.webSocketDebuggerUrl, t.url);
+        await pagina.send('Runtime.enable');
+        return pagina;
       }
-      const pages = navegador.contexts().flatMap((c) => c.pages());
-      ultimo = `páginas: ${pages.map((p) => p.url()).join(', ')}`;
-      const page = pages.find((p) => p.url().includes(contiene));
-      if (page) return page;
     } catch (e) {
       ultimo = String(e?.message || e).slice(0, 300);
-      if (navegador) await navegador.close().catch(() => {});
-      navegador = null;
     }
     await sleep(1500);
   }
@@ -161,7 +253,7 @@ async function vistaWeb(device, contiene) {
   const todo = adb('logcat', '-d', '-b', 'all', '-v', 'brief');
   const fallo = todo
     .split('\n')
-    .filter((l) => !/aware_available|SemanticLocation|AppsFilter|libcore\.io/.test(l))
+    .filter((l) => !/aware_available|SemanticLocation|AppsFilter|libcore\.io|NamespaceManager|crashrecovery/.test(l))
     .filter((l) => /artaproducciones|chromium|cr_|[Rr]ender|crash|signal|tombstone|DEBUG|has died|Killing|lowmemorykiller|ActivityManager|ActivityTaskManager|WindowManager|FATAL|ANR/.test(l))
     .slice(-150)
     .join('\n');
@@ -179,7 +271,7 @@ async function caso(device, nombre, abrir, tocar, debeQuedarEn) {
   const pdf = await esperarPdf([]);
   await sleep(2500);
   await shot(device, `${nombre}-despues`);
-  const url = page.isClosed() ? '(cerrada)' : page.url();
+  const url = page.isClosed() ? '(cerrada)' : await page.urlViva().catch(() => page.url());
   const ok = Boolean(pdf && pdf.cabecera.startsWith('%PDF-'));
   const enSuLugar = url.includes(debeQuedarEn);
   const visor = intentoDeAbrir(desde);
@@ -243,13 +335,11 @@ async function main() {
       }
       await tocarNodo(esOrdenes, 'Órdenes en Inicio');
       const lista = await vistaWeb(device, '/purchase-orders');
-      await lista.getByText(PO_VENDOR, { exact: true }).first().click();
-      await lista.waitForURL(/\/purchase-orders\/[^/?]+/, { timeout: 30_000 });
-      const page = lista;
-      await page.getByRole('button', { name: 'Descargar PDF' }).waitFor({ timeout: 60_000 });
-      return page;
+      await lista.tocar(`la orden de ${PO_VENDOR}`, porTexto(PO_VENDOR));
+      await lista.esperarUrl(/\/purchase-orders\/[^/?]+/);
+      return lista;
     },
-    (page) => page.getByRole('button', { name: 'Descargar PDF' }).click(),
+    (page) => page.tocar('Descargar PDF', boton('Descargar PDF')),
     '/purchase-orders/',
   );
 
@@ -263,19 +353,18 @@ async function main() {
     async () => {
       // Como una persona: desde la OC, «Editar en el evento» (la vista web sigue siendo la misma).
       const oc = await vistaWeb(device, '/purchase-orders/');
-      await oc.getByRole('link', { name: /(Editar|Ver) en el evento/ }).click();
-      const page = await vistaWeb(device, '/events/');
-      await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().waitFor({ timeout: 60_000 });
-      return page;
+      await oc.tocar('Editar en el evento', enlace('/(Editar|Ver) en el evento/'));
+      await oc.esperarUrl(/\/events\//);
+      return oc;
     },
     async (page) => {
-      await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().click();
-      await page.getByRole('menuitem', { name: 'Descargar PDF' }).click();
+      await page.tocar('el menú «⋯» de la orden', boton(`Más acciones de la orden de ${PO_VENDOR}`));
+      await page.tocar('Descargar PDF del menú', menuItem('Descargar PDF'));
     },
     '/events/',
   );
 
-  if (navegador) await navegador.close().catch(() => {});
+  if (pagina) pagina.close();
   if (fallas.length) {
     console.log(`::error title=Descargas en Android::${fallas.join(' · ')}`);
     process.exit(1);
