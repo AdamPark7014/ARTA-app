@@ -215,7 +215,13 @@ async function main() {
     '1-oc-detalle',
     async () => {
       // Como una persona: Inicio › Órdenes › la orden.
-      await tocarNodo((n) => n.text === 'Órdenes' || n.text === 'Órdenes de compra' || n.desc.startsWith('Órdenes'), 'Órdenes en Inicio');
+      // Los accesos van debajo de «Te toca a ti»: se baja hasta verlos.
+      const esOrdenes = (n) => n.text === 'Órdenes' || n.text === 'Órdenes de compra' || n.desc.startsWith('Órdenes');
+      for (let i = 0; i < 8 && !nodos().some(esOrdenes); i += 1) {
+        sh('input swipe 540 1700 540 700 400');
+        await sleep(1200);
+      }
+      await tocarNodo(esOrdenes, 'Órdenes en Inicio');
       const lista = await vistaWeb(device, '/purchase-orders');
       await lista.getByText(PO_VENDOR, { exact: true }).first().click();
       await lista.waitForURL(/\/purchase-orders\/[^/?]+/, { timeout: 30_000 });
