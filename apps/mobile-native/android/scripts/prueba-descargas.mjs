@@ -209,14 +209,17 @@ async function main() {
     `/purchase-orders/${PO_ID}`,
   );
 
-  sh('input keyevent 4'); // atrás: cierra el visor o el aviso si quedó encima
+  // Si el sistema abrió un visor de PDF encima, se vuelve a la app.
+  if (!sh('dumpsys activity activities | grep -m1 mResumedActivity || true').includes(PKG)) sh('input keyevent 4');
   await sleep(1500);
 
   await caso(
     device,
     '2-evento-ordenes',
     async () => {
-      sh(`am start -W -a android.intent.action.VIEW -d "arta://events/${EVENT_ID}?tab=ocs" ${PKG}`);
+      // Como una persona: desde la OC, «Editar en el evento» (la vista web sigue siendo la misma).
+      const oc = await vistaWeb(device, `/purchase-orders/${PO_ID}`);
+      await oc.getByRole('link', { name: /(Editar|Ver) en el evento/ }).click();
       const page = await vistaWeb(device, `/events/${EVENT_ID}`);
       await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().waitFor({ timeout: 60_000 });
       return page;

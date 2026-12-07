@@ -25,7 +25,6 @@ final class DescargasUITests: XCTestCase {
         guard let email = env["ARTA_E2E_EMAIL"], !email.isEmpty,
               let password = env["ARTA_E2E_PASSWORD"],
               let po = env["ARTA_E2E_PO"],
-              let event = env["ARTA_E2E_EVENT"],
               let vendor = env["ARTA_E2E_VENDOR"]
         else { throw XCTSkip("Solo corre en apps-descargas.yml (faltan ARTA_E2E_*)") }
         out = env["ARTA_E2E_OUT"]
@@ -58,8 +57,11 @@ final class DescargasUITests: XCTestCase {
         sleep(2)
         shot("01-inicio")
 
-        // 1. La OC sola: el botón de la captura de Adam.
-        abrir("arta://purchase-orders/\(po)")
+        // 1. La OC sola, como llega una persona: Inicio › Órdenes › la orden › «Descargar PDF».
+        app.buttons["Órdenes de compra"].firstMatch.tap()
+        let fila = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", vendor)).firstMatch
+        esperar(fila, "1-lista-ordenes", "No abrió la lista de órdenes")
+        fila.tap()
         let descargar = app.webViews.buttons["Descargar PDF"].firstMatch
         esperar(descargar, "1-oc-detalle", "No abrió la OC en la vista web")
         shot("1-oc-detalle-antes")
@@ -67,8 +69,10 @@ final class DescargasUITests: XCTestCase {
         esperarVistaPrevia("1-oc-detalle")
         XCTAssertTrue(app.webViews.buttons["Descargar PDF"].firstMatch.waitForExistence(timeout: 20), "La OC no siguió en su lugar")
 
-        // 2. Las órdenes del evento: menú «⋯» › «Descargar PDF».
-        abrir("arta://events/\(event)?tab=ocs")
+        // 2. Las órdenes del evento («Editar en el evento»): menú «⋯» › «Descargar PDF».
+        let alEvento = app.webViews.links.matching(NSPredicate(format: "label IN %@", ["Editar en el evento", "Ver en el evento"])).firstMatch
+        esperar(alEvento, "2-enlace-evento", "No apareció «Editar en el evento»")
+        alEvento.tap()
         let mas = app.webViews.buttons["Más acciones de la orden de \(vendor)"].firstMatch
         esperar(mas, "2-evento-ordenes", "No abrió las órdenes del evento")
         shot("2-evento-ordenes-antes")

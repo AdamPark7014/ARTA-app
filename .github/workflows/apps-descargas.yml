@@ -82,7 +82,7 @@ jobs:
       - name: Elegir una orden de compra de ARTA
         run: |
           row=$(psql "postgresql://arta:arta@localhost:5432/arta" -At -F '|' -c \
-            "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY po.\"createdAt\" DESC LIMIT 1")
+            "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY (po.status = 'PENDING_AUTH') DESC, po.\"createdAt\" DESC LIMIT 1")
           echo "OC: $row"
           test -n "$row"
           echo "PO_ID=$(echo "$row" | cut -d'|' -f1)" >> "$GITHUB_ENV"
@@ -204,7 +204,7 @@ jobs:
       - name: Elegir una orden de compra de ARTA
         run: |
           row=$(psql "postgresql://arta:arta@localhost:5432/arta" -At -F '|' -c \
-            "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY po.\"createdAt\" DESC LIMIT 1")
+            "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY (po.status = 'PENDING_AUTH') DESC, po.\"createdAt\" DESC LIMIT 1")
           echo "OC: $row"
           test -n "$row"
           echo "PO_ID=$(echo "$row" | cut -d'|' -f1)" >> "$GITHUB_ENV"
