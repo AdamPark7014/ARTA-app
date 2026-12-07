@@ -44,6 +44,8 @@ import { DevicesModule } from './devices/devices.module';
 import { SlotsController } from './slots/slots.controller';
 import { OriginalDownloadController } from './files/original-download.controller';
 import { FileInlineController } from './files/file-inline.controller';
+import { FileHandoffController } from './files/file-handoff.controller';
+import { FileHandoffStore } from './files/file-handoff.store';
 import { DirectionService } from './common/rbac/direction.service';
 
 @Module({
@@ -88,8 +90,12 @@ import { DirectionService } from './common/rbac/direction.service';
     TestigosModule,
     UbicacionModule,
   ],
-  controllers: [SlotsController, OriginalDownloadController, FileInlineController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, DirectionService],
+  controllers: [SlotsController, OriginalDownloadController, FileInlineController, FileHandoffController],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    DirectionService,
+    { provide: FileHandoffStore, useValue: new FileHandoffStore() },
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

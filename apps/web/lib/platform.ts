@@ -10,6 +10,11 @@ export function isIos(): boolean {
   return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
 }
 
+/** Vista web dentro de las apps ARTA de iPhone o Android (agente `ArtaApp/`). */
+export function isArtaApp(): boolean {
+  return typeof navigator !== 'undefined' && (navigator.userAgent || '').includes('ArtaApp/');
+}
+
 /**
  * Teléfono o tableta. Ahí un PDF dentro de un iframe no sirve: Safari de iPhone
  * y iPad pinta solo la primera página y Chrome de Android no lo pinta.

@@ -8,6 +8,9 @@
  */
 import type { PDFDocument, PDFFont, PDFImage, PDFPage, RGB } from 'pdf-lib';
 
+import { api } from '@/lib/api';
+import { isArtaApp, isIos } from '@/lib/platform';
+
 export type PdfKit = {
   pdf: PDFDocument;
   regular: PDFFont;
@@ -220,8 +223,22 @@ export function fileSlug(value: string, fallback = 'documento'): string {
   );
 }
 
-/** Descarga un blob generado en el navegador. */
-export function downloadBlob(blob: Blob, fileName: string) {
+/**
+ * Descarga un PDF generado en el navegador.
+ *
+ * En Safari, Chrome y Edge basta un enlace `blob:` con `download`. Dentro de las
+ * apps de iPhone y Android eso no hace nada (07-12-2026, Adam: «le puse
+ * descargar pdf y no se descargó»): WKWebView no tiene a dónde mandar una
+ * descarga `blob:` y el WebView de Android no puede pedírsela a su gestor de
+ * descargas. Ahí —y en la web instalada en la pantalla de inicio del iPhone,
+ * que tampoco las baja— el PDF se sube al API y se abre su URL normal, que las
+ * apps ya muestran con su vista previa y «Compartir» (`file-handoff.store.ts`).
+ */
+export async function downloadBlob(blob: Blob, fileName: string): Promise<void> {
+  if (needsServerDownload()) {
+    await openViaServer(blob, fileName);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -231,4 +248,20 @@ export function downloadBlob(blob: Blob, fileName: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+/** Vista web de las apps ARTA o web instalada en la pantalla de inicio del iPhone/iPad. */
+export function needsServerDownload(): boolean {
+  if (isArtaApp()) return true;
+  if (!isIos() || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(display-mode: standalone)').matches;
+}
+
+async function openViaServer(blob: Blob, fileName: string) {
+  const fd = new FormData();
+  fd.append('fileName', fileName);
+  fd.append('file', new Blob([blob], { type: 'application/pdf' }), fileName);
+  const { url } = await api<{ url: string }>('/files/handoff', { method: 'POST', body: fd });
+  // Misma pestaña: la app intercepta la navegación (es un PDF) y la página no se mueve.
+  window.location.assign(url);
 }

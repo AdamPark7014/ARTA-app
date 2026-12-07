@@ -388,5 +388,5 @@ export function poPdfFileName(po: Pick<Po, 'vendorName'>, event: { name: string 
 /** Genera y descarga. */
 export async function downloadPurchaseOrderPdf(input: PoPdfInput): Promise<void> {
   const blob = await buildPurchaseOrderPdf(input);
-  downloadBlob(blob, poPdfFileName(input.po, input.event));
+  await downloadBlob(blob, poPdfFileName(input.po, input.event));
 }
