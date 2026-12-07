@@ -27,7 +27,7 @@
 
 - **Pedido de Adam (07-12):** «checa que todo eso ya quede perfecto en las aplicaciones»; luego, 10:56: **«no hagas capturas nuevas»**. Desde ahí no
   se corren `ios-screenshots` ni `android-capturas` ni se generan capturas de tienda; se verifica con compilación y pruebas. Nada enviado a tiendas ni desplegado.
-- **iOS R13 (`fa736c0`):** revisor fresco 9.0 (`C:\dev\datos\capatazrta-apps-2026-12-07-r13\REVISION-IOS-R13.md`).
+- **iOS R13 (`fa736c0`):** revisor fresco 9.0 (`C:\dev\datos\capataz\arta-apps-2026-12-07-r13\REVISION-IOS-R13.md`).
 - **iOS R14 (`009797f`, `2be120d`):** hoja de ubicación con detente calculado en el primer cuadro (`LocationSheetMetrics`, `safeAreaRegions = []`), medida
   del guion sin la esquina y que falla si no mide; barra del evento fuera del desvanecido; Anticipos `#157548`, Plantillas `#2F6B7C`, Mateo `#1D65A5`;
   portada ámbar viva de Daniela con hora oscura; botón de 44 pt en Inicio; iPhone SE sin operador; `ios-screenshots.yml` ahora falla si `failedTests > 0`.
