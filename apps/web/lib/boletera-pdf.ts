@@ -352,5 +352,5 @@ export async function buildBoleteraPdf({
 /** Genera y descarga `BOLETERA-<evento>.pdf`. */
 export async function downloadBoleteraPdf(input: { setup: BoleteraPdfSetup; event: BoleteraPdfEvent }) {
   const blob = await buildBoleteraPdf(input);
-  downloadBlob(blob, boleteraPdfFileName(input.event.name));
+  await downloadBlob(blob, boleteraPdfFileName(input.event.name));
 }

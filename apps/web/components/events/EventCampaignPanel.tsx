@@ -367,7 +367,7 @@ export function EventCampaignPanel({
     try {
       const { buildCampaignPdf, campaignPdfName } = await import('@/lib/campaign-pdf');
       const blob = await buildCampaignPdf({ event, rows, kind, finalNotes: notes });
-      downloadBlob(blob, campaignPdfName(event.name, kind));
+      await downloadBlob(blob, campaignPdfName(event.name, kind));
     } catch (e) {
       flash(userMessage(e, 'generar el PDF'), 'error');
     }

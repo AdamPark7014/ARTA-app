@@ -221,8 +221,36 @@
     background: var(--card-bg);
   }
 
+  /* La rejilla nunca crece más que la tarjeta: sin esto el renglón (y su menú «⋯») se salía de la pantalla. */
+  .oc-panel .oc-table.dtable--cards {
+    width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
+  }
+
   .oc-panel .oc-table.dtable--cards > tbody {
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+
+  .oc-panel .oc-table.dtable--cards > tbody > tr {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .oc-panel .oc-table.dtable--cards td.dtable__detail,
+  .oc-panel .oc-detail {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .oc-panel .oc-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .oc-panel .oc-detail > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   /* Tres columnas: el proveedor usa también el hueco sobre la acción (no se aprieta a su ancho). */
@@ -427,13 +455,31 @@
     color: var(--muted);
   }
 
+  /* En el celular las acciones van apiladas a todo lo ancho, la principal arriba (como una hoja de iOS):
+     ningún importe se corta y «Ver orden completa» ya no se aplasta en vertical. */
   .oc-panel .oc-detail__foot {
+    flex-direction: column;
     flex-wrap: nowrap;
+    align-items: stretch;
+    margin-left: 0;
   }
 
   .oc-panel .oc-detail__foot > .btn {
-    flex: 1 1 0;
+    flex: none;
     min-height: var(--tap);
+    white-space: nowrap;
+  }
+
+  .oc-panel .oc-detail__foot > .btn:not(.ghost) {
+    order: -1;
+  }
+
+  .oc-panel .oc-detail__foot > .oc-full {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    white-space: nowrap;
   }
 
   .oc-panel .oc-table.dtable--cards > tbody > tr:has(> td.oc-empty-row) {

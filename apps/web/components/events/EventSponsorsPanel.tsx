@@ -263,7 +263,7 @@ export function EventSponsorsPanel({
   async function pdf(kind: 'interno' | 'externo') {
     try {
       const { buildConveniosPdf, conveniosPdfName } = await import('@/lib/campaign-pdf');
-      downloadBlob(await buildConveniosPdf({ event, rows, kind }), conveniosPdfName(event.name, kind));
+      await downloadBlob(await buildConveniosPdf({ event, rows, kind }), conveniosPdfName(event.name, kind));
     } catch (e) {
       flash(userMessage(e, 'generar el PDF'), 'error');
     }
@@ -904,7 +904,7 @@ function Sponsors({
       promoter: event.promoter,
       sponsor: { ...payload(toForm(s)), amount: s.amount ?? null },
     });
-    downloadBlob(blob, sponsorConvenioPdfFileName(s.name, event.name));
+    await downloadBlob(blob, sponsorConvenioPdfFileName(s.name, event.name));
   }
 
   function upload(file: File) {

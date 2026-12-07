@@ -256,7 +256,7 @@ export default function PurchaseOrderPage() {
       await downloadPurchaseOrderPdf({ po, event: { name: eventName }, payDaysLabel: payDaysLabel(win) });
     } catch (e) {
       console.error(e);
-      setNotice({ tone: 'error', text: 'No se pudo generar el PDF. Intenta de nuevo.' });
+      setNotice({ tone: 'error', text: userMessage(e, 'descargar el PDF') });
     } finally {
       setBusy(null);
     }
