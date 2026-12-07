@@ -81,6 +81,10 @@ jobs:
 
       - name: Elegir una orden de compra de ARTA
         run: |
+          # Los eventos de muestra del seed nacen sin organización y el panel filtra por organización: se le dan
+          # a la de la cuenta de prueba, como los tendría un equipo de verdad.
+          psql "postgresql://arta:arta@localhost:5432/arta" -c \
+            "UPDATE \"Event\" SET \"organizationId\" = (SELECT \"organizationId\" FROM \"User\" WHERE email = 'direccion@prueba.example') WHERE \"organizationId\" IS NULL"
           row=$(psql "postgresql://arta:arta@localhost:5432/arta" -At -F '|' -c \
             "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY (po.status = 'PENDING_AUTH') DESC, po.\"createdAt\" DESC LIMIT 1")
           echo "OC: $row"
@@ -203,6 +207,10 @@ jobs:
 
       - name: Elegir una orden de compra de ARTA
         run: |
+          # Los eventos de muestra del seed nacen sin organización y el panel filtra por organización: se le dan
+          # a la de la cuenta de prueba, como los tendría un equipo de verdad.
+          psql "postgresql://arta:arta@localhost:5432/arta" -c \
+            "UPDATE \"Event\" SET \"organizationId\" = (SELECT \"organizationId\" FROM \"User\" WHERE email = 'direccion@prueba.example') WHERE \"organizationId\" IS NULL"
           row=$(psql "postgresql://arta:arta@localhost:5432/arta" -At -F '|' -c \
             "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY (po.status = 'PENDING_AUTH') DESC, po.\"createdAt\" DESC LIMIT 1")
           echo "OC: $row"
