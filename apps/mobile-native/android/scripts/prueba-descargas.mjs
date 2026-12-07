@@ -214,13 +214,17 @@ async function main() {
     device,
     '1-oc-detalle',
     async () => {
-      sh(`am start -W -a android.intent.action.VIEW -d "arta://purchase-orders/${PO_ID}" ${PKG}`);
-      const page = await vistaWeb(device, `/purchase-orders/${PO_ID}`);
+      // Como una persona: Inicio › Órdenes › la orden.
+      await tocarNodo((n) => n.text === 'Órdenes' || n.text === 'Órdenes de compra' || n.desc.startsWith('Órdenes'), 'Órdenes en Inicio');
+      const lista = await vistaWeb(device, '/purchase-orders');
+      await lista.getByText(PO_VENDOR, { exact: true }).first().click();
+      await lista.waitForURL(/\/purchase-orders\/[^/?]+/, { timeout: 30_000 });
+      const page = lista;
       await page.getByRole('button', { name: 'Descargar PDF' }).waitFor({ timeout: 60_000 });
       return page;
     },
     (page) => page.getByRole('button', { name: 'Descargar PDF' }).click(),
-    `/purchase-orders/${PO_ID}`,
+    '/purchase-orders/',
   );
 
   // Si el sistema abrió un visor de PDF encima, se vuelve a la app.
@@ -232,9 +236,9 @@ async function main() {
     '2-evento-ordenes',
     async () => {
       // Como una persona: desde la OC, «Editar en el evento» (la vista web sigue siendo la misma).
-      const oc = await vistaWeb(device, `/purchase-orders/${PO_ID}`);
+      const oc = await vistaWeb(device, '/purchase-orders/');
       await oc.getByRole('link', { name: /(Editar|Ver) en el evento/ }).click();
-      const page = await vistaWeb(device, `/events/${EVENT_ID}`);
+      const page = await vistaWeb(device, '/events/');
       await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().waitFor({ timeout: 60_000 });
       return page;
     },
@@ -242,7 +246,7 @@ async function main() {
       await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().click();
       await page.getByRole('menuitem', { name: 'Descargar PDF' }).click();
     },
-    `/events/${EVENT_ID}`,
+    '/events/',
   );
 
   await device.close();
