@@ -1355,13 +1355,16 @@ if PARTE in ('todo', 'e'):
     OTRAS_ARTA = [
         ('avisos', 'arta_demo_tab', 'notifications', 'Avisos', False, None),
         ('evento', 'arta_demo_event', EVENTO_ID, 'Resumen', True, 'Noche de Boleros'),
-        ('conversacion', 'arta_demo_channel', CANAL_ID, 'Escribe un mensaje', False, 'Trío Luna de Plata'),
+        # R12b: el texto de ayuda cambia con la letra y el canal («Escribe un mensaje», «Mensaje en #…» o «Mensaje», ver
+        # `ConversationScreen.composerHint`); en R12 32-letra20 (que dice «Mensaje») y 30-oscuro no se dieron por abiertas. «ensaje» casa
+        # con los tres; la cabecera (nombre del canal) sigue comprobándose aparte.
+        ('conversacion', 'arta_demo_channel', CANAL_ID, 'ensaje', False, 'Trío Luna de Plata'),
         ('perfil', 'arta_demo_path', PERFIL, 'Lo que le toca', True, 'Lucía Méndez Arriaga'),
     ]
     OTRAS_AUDITORIO = [
         ('avisos', 'arta_demo_tab', 'notifications', 'Avisos', False, None),
         ('evento', 'arta_demo_event', EVENTO_AUD, 'Resumen', True, 'Eco de Volcanes'),
-        ('conversacion', 'arta_demo_channel', CANAL_AUD, 'Escribe un mensaje', False, 'Eco de Volcanes'),
+        ('conversacion', 'arta_demo_channel', CANAL_AUD, 'ensaje', False, 'Eco de Volcanes'),
         ('perfil', 'arta_demo_path', PERFIL_AUD, 'Lo que le toca', True, 'Valeria Ortega Luna'),
     ]
     # Lo que no puede verse en una pantalla de Auditorio: el evento y el canal de ARTA.
@@ -1388,6 +1391,10 @@ if PARTE in ('todo', 'e'):
                 # R12 (defecto 5): en R11 `34-horizontal-perfil` (y `-baja`) salió con la Entrada («Entra a tu cuenta»): la pantalla no abrió y la captura se
                 # guardó igual. Ahora se reintenta hasta 3 veces mientras no aparezca el texto de la pantalla pedida y, si sigue sin aparecer, la captura NO
                 # se guarda y la corrida sale con código 2.
+                # R12b: en horizontal «Lo que le toca» queda bajo el pliegue (el árbol solo trae lo visible); ahí la señal de que abrió el
+                # perfil es el nombre de la persona en la cabecera.
+                if horizontal and nombre == 'perfil' and cabecera:
+                    texto = cabecera
                 abierta = False
                 for intento in range(3):
                     lanzar_e(extra, valor, entidad=entidad)

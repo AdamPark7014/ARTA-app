@@ -196,6 +196,9 @@ enum LocationSheetMetrics {
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         let anfitrion = UIHostingController(rootView: muestra)
+        // Ronda 14b: sin esto el controlador suelto sumaba el área segura (≈ 34 pt del indicador de inicio) al alto ideal y la hoja
+        // salió con 45 pt vacíos al pie (run 47809891351, intento 2: hoja 456 pt, último renglón a 44 pt del borde).
+        anfitrion.safeAreaRegions = []
         let tamano: CGSize = anfitrion.sizeThatFits(in: CGSize(width: width, height: CGFloat(10000)))
         let alto: CGFloat = tamano.height.rounded(.up)
         // Un alto absurdo (cero, infinito, o de una pantalla entera) es una medida fallida: mejor el 62 % que una hoja mal puesta.
