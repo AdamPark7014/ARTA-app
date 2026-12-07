@@ -48,7 +48,16 @@ function nodos() {
 async function esperarNodo(prueba, que, ms = 90_000) {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
-    const n = nodos().find(prueba);
+    const todos = nodos();
+    // En un runner lento el emulador avisa «Pixel Launcher isn't responding» y tapa la app: «Wait» y se sigue.
+    const esperarBoton = todos.some((n) => /isn't responding|no responde/.test(n.text)) && todos.find((n) => ['Wait', 'Esperar'].includes(n.text));
+    if (esperarBoton) {
+      sh(`input tap ${Math.round(esperarBoton.x)} ${Math.round(esperarBoton.y)}`);
+      console.log('cerró un aviso de «no responde»');
+      await sleep(2000);
+      continue;
+    }
+    const n = todos.find(prueba);
     if (n) return n;
     await sleep(1000);
   }
