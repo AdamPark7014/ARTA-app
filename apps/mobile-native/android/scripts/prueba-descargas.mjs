@@ -20,7 +20,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { _android as android } from 'playwright-core';
+import { chromium } from 'playwright-core';
 
 const PKG = 'com.artaproducciones.ops';
 const [apk, out] = process.argv.slice(2);
@@ -82,7 +82,7 @@ function notice(title, text) {
 
 async function shot(device, name) {
   const file = join(out, `${name}.png`);
-  writeFileSync(file, await device.screenshot());
+  writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
   console.log('captura:', file);
 }
 
@@ -124,25 +124,38 @@ function intentoDeAbrir(desde) {
 
 const logcatAhora = () => sh('date "+%m-%d %H:%M:%S.000"').trim();
 
+/**
+ * La vista web de la app por su depurador (solo build debug): `adb forward` al socket
+ * `webview_devtools_remote_<pid>` y Playwright por CDP. Sin el driver de Playwright para Android.
+ */
+let navegador = null;
 async function vistaWeb(device, contiene) {
   const t0 = Date.now();
   let ultimo = '';
   while (Date.now() - t0 < 60_000) {
     try {
-      const webview = await device.webView({ pkg: PKG }, { timeout: 5_000 });
-      const page = await webview.page();
-      ultimo = `url ${page.url()}`;
-      if (page.url().includes(contiene)) return page;
-      await page.waitForURL((u) => u.toString().includes(contiene), { timeout: 10_000 }).catch(() => {});
-      ultimo = `url ${page.url()}`;
-      if (page.url().includes(contiene)) return page;
+      if (!navegador || !navegador.isConnected()) {
+        const pid = sh(`pidof ${PKG} || true`).trim().split(/\s+/)[0];
+        if (!pid) throw new Error('la app no está corriendo');
+        const sockets = sh('cat /proc/net/unix | grep -a devtools_remote || true');
+        const m = sockets.match(new RegExp(`@(webview_devtools_remote_${pid})\\b`));
+        if (!m) throw new Error(`sin depurador de la vista web (pid ${pid})`);
+        adb('forward', 'tcp:9333', `localabstract:${m[1]}`);
+        navegador = await chromium.connectOverCDP('http://127.0.0.1:9333', { timeout: 10_000 });
+      }
+      const pages = navegador.contexts().flatMap((c) => c.pages());
+      ultimo = `páginas: ${pages.map((p) => p.url()).join(', ')}`;
+      const page = pages.find((p) => p.url().includes(contiene));
+      if (page) return page;
     } catch (e) {
       ultimo = String(e?.message || e).slice(0, 300);
+      if (navegador) await navegador.close().catch(() => {});
+      navegador = null;
     }
-    await sleep(1000);
+    await sleep(1500);
   }
   writeFileSync(join(out, `error-vista-web.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
-  const vistas = device.webViews().map((w) => `${w.pkg()}:${w.pid()}`);
+  const vistas = sh(`pidof ${PKG} || true`).trim() || 'app sin proceso';
   const enPantalla = nodos().map((n) => n.text || n.desc).filter(Boolean).slice(0, 40);
   const sockets = sh('cat /proc/net/unix | grep -a devtools_remote || true').trim();
   const fallo = adb('logcat', '-d', '-b', 'crash').trim() || adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E', 'cr_AwContents:E').split('\n').slice(-60).join('\n');
@@ -174,10 +187,9 @@ async function caso(device, nombre, abrir, tocar, debeQuedarEn) {
 }
 
 async function main() {
-  const [device] = await android.devices();
-  if (!device) throw new Error('No hay emulador');
-  console.log('dispositivo:', device.model(), device.serial());
-  await device.installApk(apk);
+  const device = null; // todo por adb: el driver de Playwright para Android fallaba con este uiautomator
+  console.log('dispositivo:', adb('devices').trim());
+  adb('install', '-r', '-g', apk);
   for (const p of ['android.permission.POST_NOTIFICATIONS']) sh(`pm grant ${PKG} ${p} || true`);
   adb('reverse', 'tcp:3100', 'tcp:3100');
   adb('logcat', '-c');
@@ -257,7 +269,7 @@ async function main() {
     '/events/',
   );
 
-  await device.close();
+  if (navegador) await navegador.close().catch(() => {});
   if (fallas.length) {
     console.log(`::error title=Descargas en Android::${fallas.join(' · ')}`);
     process.exit(1);
