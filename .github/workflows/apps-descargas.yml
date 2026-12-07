@@ -258,7 +258,7 @@ jobs:
             -enableCodeCoverage NO \
             ARTA_API_BASE_URL=http://localhost:3100/api \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
-            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|DESCARGAS|Test Case|XCTAssert|failed|passed|\*\* TEST" || true
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|DESCARGAS|Test Case|XCTAssert|failed|passed|\*\* TEST|^ +[A-Z][a-zA-Z]+, 0x" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/xcodebuild.log"
 
       - name: PDF en la carpeta de la app
@@ -293,4 +293,5 @@ jobs:
         if: always()
         run: |
           echo "── API"; grep -E "handoff|export|ERROR|Error" api.log | tail -40 || true
+          echo "── árbol de la pantalla si algo no apareció"; sed -n '/DESCARGAS iOS · árbol/,+160p' "$RUNNER_TEMP/xcodebuild.log" | head -400 || true
           echo "── xcodebuild (final)"; tail -80 "$RUNNER_TEMP/xcodebuild.log" || true

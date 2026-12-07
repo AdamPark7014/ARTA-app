@@ -59,18 +59,18 @@ final class DescargasUITests: XCTestCase {
         shot("01-inicio")
 
         // 1. La OC sola: el botón de la captura de Adam.
-        app.open(URL(string: "arta://purchase-orders/\(po)")!)
+        abrir("arta://purchase-orders/\(po)")
         let descargar = app.webViews.buttons["Descargar PDF"].firstMatch
-        XCTAssertTrue(descargar.waitForExistence(timeout: 90), "No abrió la OC en la vista web")
+        esperar(descargar, "1-oc-detalle", "No abrió la OC en la vista web")
         shot("1-oc-detalle-antes")
         descargar.tap()
         esperarVistaPrevia("1-oc-detalle")
         XCTAssertTrue(app.webViews.buttons["Descargar PDF"].firstMatch.waitForExistence(timeout: 20), "La OC no siguió en su lugar")
 
         // 2. Las órdenes del evento: menú «⋯» › «Descargar PDF».
-        app.open(URL(string: "arta://events/\(event)?tab=ocs")!)
+        abrir("arta://events/\(event)?tab=ocs")
         let mas = app.webViews.buttons["Más acciones de la orden de \(vendor)"].firstMatch
-        XCTAssertTrue(mas.waitForExistence(timeout: 90), "No abrió las órdenes del evento")
+        esperar(mas, "2-evento-ordenes", "No abrió las órdenes del evento")
         shot("2-evento-ordenes-antes")
         mas.tap()
         let opcion = app.webViews.descendants(matching: .any)
@@ -81,6 +81,25 @@ final class DescargasUITests: XCTestCase {
         opcion.tap()
         esperarVistaPrevia("2-evento-ordenes")
         XCTAssertTrue(mas.waitForExistence(timeout: 20), "Las órdenes del evento no siguieron en su lugar")
+    }
+
+    /// `arta://…` como lo abre un aviso. iOS puede preguntar «¿Abrir en ARTA?»: se acepta.
+    private func abrir(_ link: String) {
+        app.open(URL(string: link)!)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Abrir", "Open"] {
+            let b = springboard.buttons[label]
+            if b.waitForExistence(timeout: 3) { b.tap(); break }
+        }
+        app.activate()
+    }
+
+    /// Espera el elemento; si no llega, deja captura y el árbol de la pantalla en el log.
+    private func esperar(_ el: XCUIElement, _ nombre: String, _ mensaje: String) {
+        if el.waitForExistence(timeout: 90) { return }
+        shot("\(nombre)-error")
+        print("DESCARGAS iOS · árbol:\n\(app.debugDescription.prefix(6000))")
+        XCTFail(mensaje)
     }
 
     /// La vista previa del sistema (Quick Look) con su botón «Compartir»; se cierra y se vuelve a la página.
