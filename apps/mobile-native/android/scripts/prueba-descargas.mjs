@@ -185,7 +185,12 @@ async function main() {
   await esperarNodo(contiene('Correo'), 'la entrada');
   await shot(device, '00-entrada');
   // Los dos campos de texto de la entrada, en orden: correo y contraseña.
-  const campos = nodos().filter((n) => n.cls.includes('EditText'));
+  await esperarNodo(contiene('Contraseña'), 'el campo de contraseña');
+  let campos = [];
+  for (let i = 0; i < 30 && campos.length < 2; i += 1) {
+    campos = nodos().filter((n) => n.cls.includes('EditText'));
+    if (campos.length < 2) await sleep(1000);
+  }
   console.log('campos:', JSON.stringify(campos));
   if (campos.length < 2) throw new Error('La entrada no trae los dos campos');
   sh(`input tap ${Math.round(campos[0].x)} ${Math.round(campos[0].y)}`);
