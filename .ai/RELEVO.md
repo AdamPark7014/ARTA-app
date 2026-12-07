@@ -1,7 +1,7 @@
 # RELEVO
 
 - **Último turno:** claude-code
-- **Fecha:** 2026-12-06
+- **Fecha:** 2026-12-07
 - **Rama:** main
   (Adam es el único programador).
 - **Producción:** `e168cbb` desplegado el 2026-12-06 ~23:25 UTC (pedido de Adam: «despliega») con
@@ -22,6 +22,23 @@
 - **Publicar:** iOS `ios-testflight` → `scripts/asc_version.py preparar 1.0.6 <build> "<novedades>"` → capturas (sin script) →
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
+
+## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
+
+- **Pedido de Adam (07-12):** «checa que todo eso ya quede perfecto en las aplicaciones»; luego, 10:56: **«no hagas capturas nuevas»**. Desde ahí no
+  se corren `ios-screenshots` ni `android-capturas` ni se generan capturas de tienda; se verifica con compilación y pruebas. Nada enviado a tiendas ni desplegado.
+- **iOS R13 (`fa736c0`):** revisor fresco 9.0 (`C:\dev\datos\capatazrta-apps-2026-12-07-r13\REVISION-IOS-R13.md`).
+- **iOS R14 (`009797f`, `2be120d`):** hoja de ubicación con detente calculado en el primer cuadro (`LocationSheetMetrics`, `safeAreaRegions = []`), medida
+  del guion sin la esquina y que falla si no mide; barra del evento fuera del desvanecido; Anticipos `#157548`, Plantillas `#2F6B7C`, Mateo `#1D65A5`;
+  portada ámbar viva de Daniela con hora oscura; botón de 44 pt en Inicio; iPhone SE sin operador; `ios-screenshots.yml` ahora falla si `failedTests > 0`.
+  `ios-build` verde sobre `2be120d`. Última corrida de capturas sobre `009797f` (intento 2): 10 capturas, solo falló la hoja (45 pt vacíos; el arreglo de
+  `2be120d` no se volvió a capturar por la orden de Adam).
+- **Android R12 (`dee4586`, `2be120d`):** barras de Auditorio sin guarda, Evento horizontal de borde a borde, perfil oscuro 6.8:1, flecha fija, demo que no se
+  apaga al girar (`CancellationException`), cortes medidos, letra 2.0, descargas sin duplicar y `share` solo del marco principal, Anticipos `#12541F`
+  (iOS ya pasó a `#157548`: igualar), chips 13 dp. Gradle local: 293 pruebas verdes, lint 0 errores. Guion: 14 → 5 avisos (15b cortada, 30-oscuro-evento
+  barra de estado; el resto eran del guion y se corrigió en `2be120d`).
+- **Pendiente:** igualar en Android los colores nuevos de iOS (Anticipos `#157548`, Plantillas `#2F6B7C`, tono 1 `#1D65A5`, portada ámbar); preguntas a Adam:
+  TabView/Picker nativos en iOS, barra inferior en el Perfil de Android, coma en «mar, 2 mar 2027»; descargas de punta a punta cuando PR #7 se fusione y despliegue.
 
 ## Turno claude-code — 06-12-2026 (15:15–16:00 México): las dos apps enviadas a revisión
 
