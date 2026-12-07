@@ -61,7 +61,7 @@ final class DescargasUITests: XCTestCase {
         // Los accesos van debajo de «Te toca a ti»: se baja hasta verlos.
         XCTAssertTrue(app.staticTexts["inicio-greeting"].waitForExistence(timeout: 30))
         sleep(3)
-        let ordenes = app.buttons["Órdenes de compra"].firstMatch
+        let ordenes = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Órdenes de compra")).firstMatch
         for _ in 0..<8 where !(ordenes.exists && ordenes.isHittable) {
             app.swipeUp()
             sleep(1)
