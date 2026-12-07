@@ -33,9 +33,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fallas = [];
 
 /** Toques nativos con `uiautomator dump` + `input tap` (el driver de Playwright falla con este uiautomator). */
+let ultimoVolcado = '';
 function nodos() {
-  sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true');
-  const xml = adb('exec-out', 'cat', '/sdcard/ui.xml');
+  sh('rm -f /sdcard/ui.xml');
+  ultimoVolcado = sh('uiautomator dump /sdcard/ui.xml 2>&1 || true').trim();
+  const xml = sh('cat /sdcard/ui.xml 2>/dev/null || true');
   return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
     const attr = (k) => (m[0].match(new RegExp(` ${k}="([^"]*)"`)) || [])[1] || '';
     const b = attr('bounds').match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
@@ -50,7 +52,9 @@ async function esperarNodo(prueba, que, ms = 90_000) {
     if (n) return n;
     await sleep(1000);
   }
-  throw new Error(`No apareció: ${que}`);
+  const vistos = nodos().map((n) => n.text || n.desc).filter(Boolean);
+  writeFileSync(join(out, `error-${que.replace(/\W+/g, '-')}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p']));
+  throw new Error(`No apareció: ${que}. uiautomator: «${ultimoVolcado}». En pantalla: ${JSON.stringify(vistos.slice(0, 40))}`);
 }
 
 async function tocarNodo(prueba, que) {
