@@ -3,59 +3,48 @@ import UIKit
 
 /// La hoja de aceptar la ubicación (docs/UBICACION.md). La app nunca se bloquea por esto (Apple 5.1.1):
 /// con «Ahora no» sigue igual y vuelve a preguntar a otro día.
+///
+/// Ronda 14 (defecto 1, tercera ronda con 136 pt vacíos al pie, 24.9 %): en R11, R12 y R13 la hoja midió siempre 546.3 pt =
+/// 0.62 × 881.1 pt, o sea el detente PROVISIONAL del 62 % (`.fraction(0.62)`) con el que arrancaba; el `.height(medida)` que
+/// llegaba después (de un `GeometryReader` y un `onPreferenceChange`, con o sin `selection`) nunca se aplicó: las tres rondas dieron
+/// la misma altura aunque el alto medido y el relleno cambiaran. No hay forma de probar en este equipo (sin Mac) por qué iOS ignora
+/// el cambio de detentes con la hoja ya presentada; por eso ahora NO hay cambio posterior: el detente se calcula en el primer
+/// cuadro (`LocationSheetMetrics`, con el contenido real puesto en un `UIHostingController` al ancho real de la hoja) y es el
+/// único que la hoja conoce al presentarse. Sin `selection`: la hoja abre en el más bajo del conjunto.
+@MainActor
 struct LocationConsentSheet: View {
     @ObservedObject private var tracker = LocationTracker.shared
     @State private var busy = false
     @State private var errorMessage: String?
     @State private var privacyPage: SafariPage?
-    /// Alto del contenido (con sus márgenes), medido; la hoja se ajusta a él (ronda 11, defecto 15).
-    @State private var contentHeight: CGFloat = 0
-    /// Detente en el que está la hoja. Ronda 12 (defecto 6): sin `selection`, la hoja abría en el primer detente y, aunque la
-    /// medida cambiara después, se quedaba en esa altura vieja. Ahora cada medida nueva mueve también el detente puesto, salvo
-    /// que la persona ya la haya subido a «grande».
-    @State private var selectedDetent: PresentationDetent = .fraction(CGFloat(0.62))
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// Aire bajo el último renglón (la hoja termina ahí: el indicador de inicio solo ocupa los ~13 pt de abajo).
-    /// Ronda 13 (defecto 2): el hueco de la hoja (del último renglón a su borde) debe quedar en ≤ 24 pt; con 18 pt de aire y
-    /// ≈ 3 pt de la línea del texto salen ≈ 21 pt. La prueba de captura lo mide y falla si pasa de 24.
-    private static let bottomPadding: CGFloat = 18
-
-    /// Ronda 13 (defecto 2): el detente es EXACTAMENTE el alto medido del contenido, sin sumarle los 34 pt del indicador de
-    /// inicio (con ellos el hueco ya salía de 50 pt aunque la medida fuera exacta). El `ScrollView` ignora el inset de abajo
-    /// (ver `body`) para que ese alto sea el del área visible y nada se recorte.
-    private var fittedDetent: PresentationDetent {
-        .height(contentHeight)
-    }
-
-    /// Ronda 11 (defecto 15): antes la hoja medía el 62 % de la pantalla y dejaba ≈ 130 pt en blanco al pie (24 %). Con el alto
-    /// medido del contenido queda ajustada; «grande» sigue disponible para letra grande. Mientras no se mide, el 62 % de siempre.
+    /// Detentes: el alto medido del contenido y «grande» (para letra de accesibilidad o para leer con calma). Si la medida falla
+    /// (no debería), el 62 % de siempre.
     private var detents: Set<PresentationDetent> {
-        if contentHeight > 0 {
-            return [fittedDetent, .large]
+        if let alto = LocationSheetMetrics.height(typeSize: typeSize, errorMessage: errorMessage) {
+            return [.height(alto), .large]
         }
         return [.fraction(CGFloat(0.62)), .large]
     }
 
     var body: some View {
         ScrollView {
-            contenido
+            LocationConsentContent(
+                busy: busy,
+                errorMessage: errorMessage,
+                onPrivacy: { privacyPage = SafariPage(url: ArtaAppMeta.privacidadURL) },
+                onAccept: { accept() },
+                onLater: {
+                    Haptics.tap()
+                    tracker.showsConsent = false
+                }
+            )
         }
-        // Ronda 13 (defecto 2): sin el inset de abajo del `ScrollView` (el área visible = la hoja entera) y sin rebote si cabe.
+        // Sin el inset de abajo del `ScrollView` (el área visible = la hoja entera) y sin rebote si cabe.
         .ignoresSafeArea(.container, edges: .bottom)
         .scrollBounceBehavior(.basedOnSize)
-        // Ronda 13 (defecto 2): la medida sale de una COPIA invisible del contenido (`regla`), fuera del `ScrollView`: R11 y R12 la
-        // tomaban con un `GeometryReader` en el fondo del propio contenido y la hoja salía 136 pt más alta que el texto (la
-        // medida no bajaba aunque la hoja se ajustara). La copia lleva `fixedSize` en vertical: su alto es el ideal del texto al
-        // ancho real, no el que le proponga el `ScrollView` ni la hoja.
-        .background(alignment: .top) { regla }
-        .onPreferenceChange(LocationSheetHeightKey.self) { height in
-            let delta: CGFloat = abs(height - contentHeight)
-            guard height > 0, delta > CGFloat(1) else { return }
-            contentHeight = height
-            // Si la hoja sigue en el detente ajustado (o en el provisional del 62 %), se ajusta a la medida nueva.
-            if selectedDetent != .large { selectedDetent = .height(height) }
-        }
-        .presentationDetents(detents, selection: $selectedDetent)
+        .presentationDetents(detents)
         .presentationDragIndicator(.visible)
         .presentationBackground(ArtaColor.bgElev)
         .accessibilityIdentifier("location-sheet")
@@ -65,23 +54,33 @@ struct LocationConsentSheet: View {
         }
     }
 
-    /// Copia invisible del contenido que solo sirve para medir su alto ideal (sin toques ni lectura de pantalla: así los
-    /// identificadores de la prueba, p. ej. `location-accept`, siguen siendo únicos).
-    private var regla: some View {
-        contenido
-            .fixedSize(horizontal: false, vertical: true)
-            .background(
-                GeometryReader { proxy in
-                    Color.clear.preference(key: LocationSheetHeightKey.self, value: proxy.size.height)
-                }
-            )
-            .opacity(0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    private func accept() {
+        Haptics.tap()
+        busy = true
+        errorMessage = nil
+        Task {
+            let failure = await tracker.acceptConsent()
+            busy = false
+            errorMessage = failure
+        }
     }
+}
 
-    /// El contenido de la hoja con sus márgenes (arriba 24, abajo `bottomPadding`).
-    private var contenido: some View {
+/// El contenido de la hoja con sus márgenes (arriba 24, abajo `bottomPadding`). Sin estado propio: lo usan la hoja y la medida
+/// (`LocationSheetMetrics`), así que lo que se mide es exactamente lo que se dibuja.
+struct LocationConsentContent: View {
+    let busy: Bool
+    let errorMessage: String?
+    let onPrivacy: () -> Void
+    let onAccept: () -> Void
+    let onLater: () -> Void
+
+    /// Aire bajo el último renglón. Ronda 14: 12 pt (el hueco del último renglón al borde de la hoja queda en ≈ 15 pt con los ≈ 3 pt
+    /// de la línea del texto; la prueba de captura falla si pasa de 24). Aun si la hoja saliera hasta 8 pt más baja o más alta que
+    /// la medida, el texto no se corta (queda relleno) y el hueco sigue en ≤ 24 pt.
+    static let bottomPadding: CGFloat = 12
+
+    var body: some View {
         VStack(alignment: .leading, spacing: ArtaSpace.l) {
             Text("Compartir tu ubicación")
                 .font(ArtaFont.display(24, weight: .semibold))
@@ -100,7 +99,7 @@ struct LocationConsentSheet: View {
             }
 
             Button {
-                privacyPage = SafariPage(url: ArtaAppMeta.privacidadURL)
+                onPrivacy()
             } label: {
                 Label("Aviso de privacidad", systemImage: "hand.raised")
                     .font(.subheadline.weight(.semibold))
@@ -116,7 +115,7 @@ struct LocationConsentSheet: View {
 
             VStack(spacing: ArtaSpace.s) {
                 Button {
-                    accept()
+                    onAccept()
                 } label: {
                     Text(busy ? "Guardando…" : "Aceptar")
                 }
@@ -125,8 +124,7 @@ struct LocationConsentSheet: View {
                 .accessibilityIdentifier("location-accept")
 
                 Button {
-                    Haptics.tap()
-                    tracker.showsConsent = false
+                    onLater()
                 } label: {
                     Text("Ahora no")
                 }
@@ -159,23 +157,52 @@ struct LocationConsentSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
-
-    private func accept() {
-        Haptics.tap()
-        busy = true
-        errorMessage = nil
-        Task {
-            let failure = await tracker.acceptConsent()
-            busy = false
-            errorMessage = failure
-        }
-    }
 }
 
-/// Alto del contenido de la hoja de ubicación (para ajustar su detente).
-private struct LocationSheetHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+/// Alto que debe tener la hoja de ubicación, calculado SIN esperar a que la hoja se dibuje (ronda 14, defecto 1): el contenido real
+/// (`LocationConsentContent`) se pone en un `UIHostingController` suelto, al ancho que tendrá la hoja, y se le pide su tamaño ideal.
+/// Es síncrono, así que el primer cuadro de la hoja ya trae su detente definitivo. El resultado se guarda por ancho, tamaño de letra
+/// y mensaje de error para no armar un controlador en cada `body`.
+@MainActor
+enum LocationSheetMetrics {
+    private static var cache: [String: CGFloat] = [:]
+
+    /// Ancho de la hoja en pt. Con iPhone la hoja de iOS 17 y 18 llega de borde a borde; la de iOS 26 flota con 8 pt de margen a cada
+    /// lado (medido en la captura de R13: 424 pt de 440). En iPad es una hoja de formulario de 540 pt.
+    static func sheetWidth() -> CGFloat {
+        let screen: CGFloat? = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first?
+            .screen.bounds.width
+        let full: CGFloat = screen ?? CGFloat(390)
+        var width: CGFloat = full
+        if #available(iOS 26, *) { width = full - CGFloat(16) }
+        return min(width, CGFloat(540))
+    }
+
+    /// Alto del contenido con sus márgenes, redondeado hacia arriba; `nil` si no se pudo medir (la hoja usa entonces el 62 %).
+    static func height(typeSize: DynamicTypeSize, errorMessage: String?) -> CGFloat? {
+        let width: CGFloat = sheetWidth()
+        let key = "\(Int(width.rounded()))|\(typeSize)|\(errorMessage ?? "")"
+        if let guardado = cache[key] { return guardado }
+        let muestra = LocationConsentContent(
+            busy: false,
+            errorMessage: errorMessage,
+            onPrivacy: {},
+            onAccept: {},
+            onLater: {}
+        )
+        .environment(\.dynamicTypeSize, typeSize)
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true)
+        let anfitrion = UIHostingController(rootView: muestra)
+        let tamano: CGSize = anfitrion.sizeThatFits(in: CGSize(width: width, height: CGFloat(10000)))
+        let alto: CGFloat = tamano.height.rounded(.up)
+        // Un alto absurdo (cero, infinito, o de una pantalla entera) es una medida fallida: mejor el 62 % que una hoja mal puesta.
+        guard alto.isFinite, alto >= CGFloat(160), alto <= CGFloat(2000) else { return nil }
+        cache[key] = alto
+        return alto
+    }
 }
 
 /// Aviso discreto en Inicio: permiso negado o ubicación apagada, con el camino a Ajustes.

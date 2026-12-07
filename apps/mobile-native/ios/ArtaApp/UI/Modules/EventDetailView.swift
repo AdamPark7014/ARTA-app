@@ -226,7 +226,12 @@ struct EventDetailView: View {
         // quedaba cortada por la barra de pestañas (corrida 47567685116); con 2 la tarjeta cierra sobre la barra y «Notas» queda bajo ella.
         // Ronda 13 (defecto 1): «Lo siguiente» ya no lleva su frase de detalle (la pantalla se acortó ~30 pt) y con 2 formatos el
         // título de «Notas» (825–841 pt) asomaba a medio fundir sobre la barra (arranca en 852 pt). Con más de 2 atrasados se muestran
-        // 3: la tarjeta crece ≈ 57 pt, cierra a ≈ 3 pt sobre la barra y «Notas» queda entera bajo ella. Con 2 o menos, igual que antes.
+        // 3: la tarjeta crece ≈ 57 pt y «Notas» queda bajo la barra. Con 2 o menos, igual que antes.
+        // Ronda 14 (defecto 2): la cuenta de R13 («cierra a ≈ 3 pt sobre la barra») estaba mal: con 3 formatos la barra de progreso del
+        // tercero caía en 832–835 pt, DENTRO del desvanecido de la barra flotante (828–852 pt), a media luz (hasta 45 % más pálida),
+        // y la prueba lo marcaba NO LIMPIO. No se baja (el texto del tercero, a 813–825 pt, entraría al desvanecido): se SUBE ≈ 18 pt
+        // quitando el alto que el enlace «Ver los 8» (44 pt de toque) le sumaba al renglón del título (ver más abajo). El tercero
+        // queda con su barra en ≈ 814–817 pt y su texto en ≈ 795–807 pt: todo sobre los 828 pt.
         let fmtLimit = behind.count > 2 ? 3 : 2
         let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(fmtLimit))
         let createsFormats = profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false
@@ -293,6 +298,11 @@ struct EventDetailView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        // Ronda 14 (defecto 2): el botón sigue midiendo 44 pt (toque y accesibilidad), pero el renglón del título solo
+                        // le presta 24: el relleno negativo (−10 arriba y abajo) quita de la maqueta el alto que le sumaba (el
+                        // renglón pasa de 44 a ≈ 26 pt y todo lo de abajo sube ≈ 18 pt). Los 10 pt que el botón sobresale caen en el
+                        // relleno de la tarjeta (arriba) y en los 12 pt de aire bajo el título (abajo), sin tocar la primera fila.
+                        .padding(.vertical, -10)
                     }
                 } content: {
                     VStack(alignment: .leading, spacing: 0) {

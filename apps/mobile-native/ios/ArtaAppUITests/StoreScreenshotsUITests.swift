@@ -705,19 +705,28 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     /// Ronda 13 (defecto 2): mide en una captura cuántos pt en blanco quedan bajo el último renglón de la hoja de ubicación y
     /// FALLA la prueba si pasan de 24 (en R12 eran 136). El borde de abajo de la hoja es la primera fila blanca de la columna
-    /// central contando desde abajo (bajo la hoja se ve la pantalla atenuada, gris); el último renglón es la primera fila con
-    /// algo oscuro, hacia arriba desde ese borde, entre x = 56 pt y el ancho − 56 pt (fuera de las esquinas redondeadas).
+    /// central contando desde abajo (bajo la hoja se ve la pantalla atenuada, gris).
+    ///
+    /// Ronda 14 (defecto 1): la medida de R13 decía 0.3 pt en una hoja con 136.0 pt vacíos. El «último renglón» era la primera fila con
+    /// `luz < 232` entre x = 56 pt y el ancho − 56 pt, y la hoja de iOS 26 flota con esquinas de ≈ 51 pt de radio (su borde recto
+    /// de abajo empieza en x = 59 pt): en x = 56 pt la fila del borde ya cae FUERA de la curva, en el gris atenuado (196), y ese gris
+    /// se contaba como texto. Ahora: (1) solo se mira entre x = 100 pt y el ancho − 100 pt, bien dentro del tramo recto; (2) se
+    /// descartan las 10 pt de arriba del borde (el indicador de inicio y el filo de la hoja); (3) «tinta» es algo claramente más
+    /// oscuro que el blanco de LA HOJA (el blanco medido en su centro − 40 niveles), no un número fijo. Probado contra
+    /// `18-arta-25-hoja-ubicacion.png` de R13 con la misma lógica en Python (PIL): borde 947.7 pt, último renglón 811.7 pt, hueco
+    /// 136.0 pt (la medida vieja da 0.3 pt). Si no se puede medir con la hoja a la vista, la prueba también FALLA: un «no medí»
+    /// silencioso es lo que dejó pasar el defecto dos rondas.
     @discardableResult
     private func medirHuecoDeLaHoja() -> Double? {
         let captura = XCUIScreen.main.screenshot()
         guard let imagen = captura.image.cgImage else {
-            omitir("hoja de ubicación: no se pudo leer la captura para medir el hueco")
+            fallarMedidaDeLaHoja("no se pudo leer la captura para medir el hueco")
             return nil
         }
         let ancho = imagen.width
         let alto = imagen.height
         guard ancho > 0, alto > 0 else {
-            omitir("hoja de ubicación: la captura salió vacía; no se midió el hueco")
+            fallarMedidaDeLaHoja("la captura salió vacía; no se midió el hueco")
             return nil
         }
         var datos = [UInt8](repeating: 0, count: ancho * alto * 4)
@@ -735,7 +744,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             return true
         }
         guard dibujada else {
-            omitir("hoja de ubicación: no se pudo decodificar la captura para medir el hueco")
+            fallarMedidaDeLaHoja("no se pudo decodificar la captura para medir el hueco")
             return nil
         }
         let pixeles = datos
@@ -761,41 +770,62 @@ final class StoreScreenshotsUITests: XCTestCase {
             y -= 1
         }
         guard let borde = bordeAbajo else {
-            omitir("hoja de ubicación: no se encontró el borde de abajo de la hoja; no se midió el hueco")
+            fallarMedidaDeLaHoja("no se encontró el borde de abajo de la hoja; no se midió el hueco")
             return nil
         }
 
-        // Último renglón: la primera fila con algo oscuro (texto, botón) subiendo desde el borde.
-        let desdeX: Int = Int(56 * escala)
-        let hastaX: Int = ancho - Int(56 * escala)
+        // Último renglón (ronda 14): la primera fila con tinta subiendo desde el borde, SOLO entre x = 100 pt y el ancho − 100 pt
+        // (el tramo recto del borde: las esquinas de la hoja de iOS 26 llegan hasta x ≈ 59 pt y su gris atenuado no es texto) y sin
+        // las 10 pt de arriba del borde. «Tinta» = más oscuro que el blanco de la propia hoja por más de 40 niveles.
+        let blancoDeLaHoja: Double = luz(centro, borde - 1)
+        let umbralDeTinta: Double = blancoDeLaHoja - 40
+        let desdeX: Int = Int(100 * escala)
+        let hastaX: Int = ancho - Int(100 * escala)
         let paso: Int = max(Int(2 * escala), 1)
+        let descartar: Int = Int(10 * escala)
         var ultimo: Int?
-        var fila: Int = borde - 1
+        var fila: Int = borde - 1 - descartar
         while fila > borde - Int(400 * escala), fila > 0 {
             var x: Int = desdeX
             var hayTinta = false
             while x < hastaX {
-                if luz(x, fila) < 232 { hayTinta = true; break }
+                if luz(x, fila) < umbralDeTinta { hayTinta = true; break }
                 x += paso
             }
             if hayTinta { ultimo = fila; break }
             fila -= 1
         }
         guard let ultimaFila = ultimo else {
-            omitir("hoja de ubicación: no se encontró ningún renglón sobre el borde de abajo; no se midió el hueco")
+            fallarMedidaDeLaHoja("no se encontró ningún renglón sobre el borde de abajo; no se midió el hueco")
             return nil
         }
 
         let hueco: Double = Double(borde - ultimaFila) / escala
-        let texto = "borde de abajo de la hoja: y=\(String(format: "%.1f", Double(borde) / escala)) pt\n"
+        var texto = "borde de abajo de la hoja: y=\(String(format: "%.1f", Double(borde) / escala)) pt\n"
             + "último renglón (tinta): y=\(String(format: "%.1f", Double(ultimaFila) / escala)) pt\n"
+            + "blanco de la hoja: \(Int(blancoDeLaHoja)) · tinta: luz < \(Int(umbralDeTinta)) · columnas x = \(Int(100)) … ancho − \(Int(100)) pt\n"
             + "hueco: \(String(format: "%.1f", hueco)) pt (máximo \(Int(Self.huecoMaximoHoja)) pt)"
+        // Comprobación cruzada por accesibilidad (solo informativa): el alto de la hoja y el pie del último texto.
+        let hoja = porId("location-sheet")
+        let pie = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Si eliges")).firstMatch
+        if hoja.exists, pie.exists {
+            texto += "\naccesibilidad: hoja y=\(String(format: "%.1f", Double(hoja.frame.minY))) … \(String(format: "%.1f", Double(hoja.frame.maxY))) pt"
+                + " · último texto termina en y=\(String(format: "%.1f", Double(pie.frame.maxY))) pt"
+        }
         adjuntarTexto("medida-hoja-ubicacion", texto)
         if hueco > Self.huecoMaximoHoja {
             omitir("hoja de ubicación: \(String(format: "%.1f", hueco)) pt vacíos bajo el último renglón (máximo \(Int(Self.huecoMaximoHoja)))")
             XCTFail("La hoja de ubicación deja \(String(format: "%.1f", hueco)) pt vacíos bajo el último renglón (máximo \(Int(Self.huecoMaximoHoja)) pt)")
         }
         return hueco
+    }
+
+    /// No poder medir la hoja ya a la vista es un fallo, no una omisión (ronda 14): una medida que «no encuentra nada» y deja pasar
+    /// la prueba fue justo lo que escondió 136 pt vacíos en R13.
+    private func fallarMedidaDeLaHoja(_ motivo: String) {
+        omitir("hoja de ubicación: \(motivo)")
+        adjuntarTexto("medida-hoja-ubicacion", "SIN MEDIR: \(motivo)")
+        XCTFail("hoja de ubicación: \(motivo)")
     }
 
     /// Arrastre lento desde abajo hasta que la fila de módulos del evento quede sobre la barra de pestañas.

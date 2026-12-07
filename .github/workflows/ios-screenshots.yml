@@ -384,6 +384,7 @@ jobs:
       # los adjuntos. Nada de aquí aborta el job: si el test falla a medias, se sigue
       # para subir lo que haya. El veredicto lo da el paso «Resultado».
       - name: Capturar en el simulador
+        id: capturar
         timeout-minutes: 60
         run: |
           set +e
@@ -506,6 +507,14 @@ jobs:
             echo "Capturas: $N"
           } > "$OUT_DIR/LEEME.txt"
 
+          # Ronda 14: el veredicto de la prueba de capturas llega al paso «Resultado». En R13 la corrida salió verde con
+          # `failedTests: 1` en resumen-tests.json (y código 65 en el LEEME) porque este paso siempre termina en 0 para poder subir
+          # los artefactos. Aquí solo se anota; «Resultado» (que corre después de subir todo) hace fallar el job.
+          FALLIDAS="$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1], encoding="utf-8")).get("failedTests", 0)))' "$LOGS_DIR/resumen-tests.json" 2>/dev/null || echo "?")"
+          echo "xcodebuild_estado=$ESTADO" >> "$GITHUB_OUTPUT"
+          echo "pruebas_fallidas=$FALLIDAS" >> "$GITHUB_OUTPUT"
+          echo "Veredicto de la prueba de capturas: xcodebuild=$ESTADO · pruebas fallidas=$FALLIDAS"
+
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl delete "$UDID" || true
           exit 0
@@ -552,8 +561,12 @@ jobs:
           echo "Simulador chico: $NOMBRE_SE ($UDID)"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+          # Ronda 14 (defecto 6): en el iPhone SE la barra de estado traía «Carrier» (el nombre del operador del simulador). Se deja
+          # vacío con `--operatorName ""`. «9:41 AM»: el SE dibuja la hora en el formato del idioma del simulador (12 horas, inglés) y
+          # `status_bar override --time` no tiene bandera para quitar el «AM»; forzar 24 horas cambiaría también cómo se pintan las horas
+          # de la app en esa prueba, así que NO se toca (queda anotado: es solo la revisión del iPhone chico, no va a la tienda).
           xcrun simctl status_bar "$UDID" override \
-            --time 9:41 \
+            --time 9:41 --operatorName "" \
             --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 \
             --batteryState discharging --batteryLevel 100 || echo "::warning::status_bar override falló"
@@ -725,9 +738,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      # Ronda 14: este paso corre DESPUÉS de subir capturas, logs y .xcresult (todos `if: always()`), así que un fallo de la prueba
+      # deja el job en rojo sin perder los artefactos para revisarlos.
       - name: Resultado
         if: ${{ always() }}
         run: |
+          ESTADO_XC="${{ steps.capturar.outputs.xcodebuild_estado }}"
+          FALLIDAS="${{ steps.capturar.outputs.pruebas_fallidas }}"
+          if [ -n "$ESTADO_XC" ] && [ "$ESTADO_XC" != "0" ]; then
+            echo "::error::La prueba de capturas de tienda FALLÓ (xcodebuild test devolvió $ESTADO_XC; pruebas fallidas: ${FALLIDAS:-?}). Los artefactos se subieron: revisa failedTests y failureText en logs/resumen-tests.json y los adjuntos corte-* y medida-* de debug/."
+            echo "**La prueba de capturas falló** (xcodebuild $ESTADO_XC, pruebas fallidas: ${FALLIDAS:-?}). Ver el artefacto ios-screenshots-logs." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ -n "$FALLIDAS" ] && [ "$FALLIDAS" != "0" ] && [ "$FALLIDAS" != "?" ]; then
+            echo "::error::resumen-tests.json declara $FALLIDAS prueba(s) fallida(s) aunque xcodebuild devolvió 0."
+            exit 1
+          fi
           if [ "${{ steps.verificar.outputs.validas || '0' }}" = "0" ]; then
             echo "::error::Ninguna captura válida (1320x2868 o 1290x2796, sin alfa)."
             exit 1

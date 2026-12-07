@@ -383,9 +383,16 @@ struct InicioView: View {
                         amountText(amount)
                     }
                 }
+                // Ronda 14 (defecto 5): «Anticipo de hospedaje · Valeria O.» medía 36 pt (el alto del ícono; título y detalle de un
+                // renglón cada uno). +4 pt arriba y abajo llevan el botón a ≥ 44 pt (toque y accesibilidad)…
+                .padding(.vertical, ArtaSpace.xs)
                 .contentShape(Rectangle())
             }
             .buttonStyle(ArtaPressStyle(scale: 0.99))
+            // …y el relleno negativo devuelve esos 8 pt a la maqueta: la fila no crece (la captura 01-inicio cierra a 24 pt de la
+            // barra y no hay de dónde sacar 8 pt). El botón sobresale 4 pt por arriba (relleno de la fila) y 4 por abajo (los 4 pt de
+            // aire sobre los botones «Autorizar» / «Aprobar»), sin pisarlos.
+            .padding(.vertical, -ArtaSpace.xs)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { turnButtons(item) }
                 VStack(alignment: .leading, spacing: 0) { turnButtons(item) }

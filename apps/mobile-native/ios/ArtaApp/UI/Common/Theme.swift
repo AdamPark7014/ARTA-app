@@ -433,8 +433,12 @@ struct Avatar: View {
 /// Dos personas del equipo no pueden verse iguales (en la demo Lucía y Valeria caían las dos en el índice 4): `register` reparte
 /// los tonos cuando se conoce a la gente (directorio, chat, perfil). No lleva `@MainActor`: se llama desde cualquier contexto
 /// (vistas, tareas, utilidades) y el estado va protegido con un cerrojo.
+///
+/// Ronda 14 (defecto 3): el índice 1 pasa de la pizarra apagada #4A5F6B (S 18 %, casi la de «Plantillas») al azul vaquero #1D65A5
+/// (H 208°, S 70 %, L 38 %; blanco 6.1:1): 39 de distancia CIELAB al índigo de Lucía (#4F46B8) y ≥ 28 a cualquier módulo. Android
+/// (`PersonTone`): índice 1 → #1D65A5. La web (`$person-tones`) conserva el suyo hasta que se decida igualarlo.
 enum PersonTone {
-    private static let tones: [UInt32] = [0x6D338A, 0x4A5F6B, 0x4F46B8, 0x9A5B00, 0x7B5A36, 0x4D7C0F, 0x00738A, 0x66680A]
+    private static let tones: [UInt32] = [0x6D338A, 0x1D65A5, 0x4F46B8, 0x9A5B00, 0x7B5A36, 0x4D7C0F, 0x00738A, 0x66680A]
 
     /// Ronda 12 (defecto 5): tonos fijos de las personas del modo de muestra (las cuatro de `demo/fixtures`), para que la captura de
     /// tienda no dependa del azar del nombre. Lucía pasa del café (#7B5A36, café sobre el banner café de su perfil) al índigo vivo;
@@ -570,6 +574,36 @@ enum PersonTone {
         let top = UIColor(hue: hue, saturation: min(1, sat + 0.04), brightness: min(1, bri * 1.06), alpha: 1)
         let bottom = UIColor(hue: hue, saturation: min(1, sat + 0.10), brightness: bri * 0.74, alpha: 1)
         return [Color(top), Color(bottom)]
+    }
+
+    /// Portada del perfil: el degradado y si la hora de la barra de estado que queda encima va en BLANCO (`whiteTime`).
+    ///
+    /// Ronda 14 (defecto 3): el ámbar de Daniela (#9A5B00) con 10 % y 30 % de negro daba #8B5200 a #6C4000, que se lee café: un ámbar
+    /// que deja pasar texto blanco a ≥ 4.5:1 es, por física, un naranja oscuro (con S 100 %, a 4.6:1 el más claro es #A96500). Por eso
+    /// los tonos cálidos (matiz 20° a 60°) llevan una portada de ámbar VIVO (#F5960C a #CC6E00) y la hora va OSCURA encima (7.5:1);
+    /// el disco de las iniciales conserva el tono de la persona (#9A5B00, iniciales blancas) y su aro blanco lo separa de la portada.
+    /// Solo con el tema claro (ARTA) y con tonos de ámbar o naranja saturados (S ≥ 85 %: el café #7B5A36 no entra): el Auditorio
+    /// oscuro lleva la hora blanca de siempre y el degradado de antes. Los demás tonos no cambian (el índigo de Lucía ya se leía vivo).
+    /// Android: mismo criterio (ámbar #F5960C → #CC6E00, iconos de estado oscuros).
+    static func cover(for name: String) -> (colors: [Color], whiteTime: Bool) {
+        let rgb = rgbOf(name)
+        let r: Double = Double((rgb >> 16) & 0xFF) / 255
+        let g: Double = Double((rgb >> 8) & 0xFF) / 255
+        let b: Double = Double(rgb & 0xFF) / 255
+        let hi: Double = max(r, g, b)
+        let lo: Double = min(r, g, b)
+        let saturacion: Double = hi == 0 ? 0 : (hi - lo) / hi
+        let matiz: Double = hue(of: rgb)
+        if ArtaTheme.isLight, saturacion >= 0.85, matiz >= 20, matiz <= 60 {
+            let cima = Color(hue: matiz / 360, saturation: 0.95, brightness: 0.96)
+            let fondo = Color(hue: max(matiz - 3, 0) / 360, saturation: 1.0, brightness: 0.80)
+            return ([cima, fondo], false)
+        }
+        // Como hasta la ronda 13: el tono de la persona con 10 % y 30 % de negro.
+        func conNegro(_ k: Double) -> Color {
+            Color(red: r * (1 - k), green: g * (1 - k), blue: b * (1 - k))
+        }
+        return ([conNegro(0.10), conNegro(0.30)], true)
     }
 
     /// Revisión 05-12-2026: el nombre de quien escribe, en su color y legible sobre la burbuja. En claro es el mismo tono de

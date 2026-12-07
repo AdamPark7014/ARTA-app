@@ -155,7 +155,11 @@ struct ProfileView: View {
 
     /// Mientras la portada de color está bajo la barra de estado (sin desplazar), la hora va en blanco; en cuanto sube y entra el
     /// velo de la barra, vuelve a ser oscura. Solo esta pantalla: `StatusBarOverride` lo lee la raíz (`ArtaApp`).
-    private var timeOverCover: Bool { profile != nil && scrollY < Self.lightTimeUntil }
+    /// Ronda 14: salvo que la portada sea de ámbar vivo (`PersonTone.cover(for:).whiteTime == false`): ahí la hora se queda oscura.
+    private var timeOverCover: Bool {
+        guard let p = profile else { return false }
+        return scrollY < Self.lightTimeUntil && PersonTone.cover(for: p.fullName).whiteTime
+    }
 
     /// Portada bajo la barra de estado (ronda 9, defecto 4; maqueta aprobada): degradado del color vivo de la persona. Ronda 11
     /// (defecto 14): antes partía de `PersonTone.deep` (61 % del brillo) y lo oscurecía otro 30 %, un bloque casi negro (#402F1C en
@@ -166,10 +170,12 @@ struct ProfileView: View {
     /// Ronda 13 (defecto 3): `height` ya incluye la barra de estado (`coverTop + 140`): la portada arranca en el borde de la pantalla
     /// y el color llega por detrás de la hora (antes una franja de ≈ 54 pt de gris con la hora y la portada pegada debajo, como un
     /// rectángulo suelto). El borde de abajo queda donde estaba, así que nada de lo de debajo se mueve.
+    ///
+    /// Ronda 14 (defecto 3): la portada de Daniela (#8B5200 a #6C4000) se leía café, no ámbar. Los tonos cálidos saturados llevan ahora
+    /// una portada de ámbar vivo y la hora va oscura encima (`PersonTone.cover`); el resto, como antes.
     private func cover(_ name: String, height: CGFloat) -> some View {
-        let base: Color = personColor(name)
         return LinearGradient(
-            colors: [base.darkened(0.10), base.darkened(0.30)],
+            colors: PersonTone.cover(for: name).colors,
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -564,16 +570,6 @@ struct ProfileView: View {
         VStack(spacing: 0) { content() }
             .moduleCard()
             .padding(.horizontal, ArtaLayout.gutter)
-    }
-}
-
-private extension Color {
-    /// El mismo color con `amount` (0 a 1) de negro mezclado (`Color.mix` es de iOS 18).
-    func darkened(_ amount: Double) -> Color {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
-        let k = 1 - amount
-        return Color(red: Double(r) * k, green: Double(g) * k, blue: Double(b) * k)
     }
 }
 

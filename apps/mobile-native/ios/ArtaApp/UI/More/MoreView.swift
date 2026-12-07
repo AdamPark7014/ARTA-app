@@ -742,13 +742,18 @@ enum ModuleTint {
         case "finanzas": return 0x1E8E3E
         case "finance": return 0x1E8E3E
         // Ronda 13 (defecto 7): Anticipos era #2E7D32, casi el verde de Finanzas (#1E8E3E; 9.5 de distancia CIELAB, en la misma tarjeta
-        // «Dinero»). Pasa a un verde bosque propio (#12541F: ≥ 27 de distancia a Finanzas, al olivo de Valeria y al verde azulado de
-        // Chat; blanco 9:1). Sus avisos, su fila de Inicio y sus referencias del chat usan este mismo color (`/advances`).
-        // Android (`MoreScreen.kt`) debe quedar con #12541F para «advances» (y sus avisos/filas de anticipo).
-        case "advances": return 0x12541F
+        // «Dinero»). Pasaba a un verde bosque propio (#12541F, blanco 9:1). Sus avisos, su fila de Inicio y sus referencias del chat
+        // usan este mismo color (`/advances`). Ronda 14: ahora #157548 (ver abajo).
+        // Ronda 14 (defecto 3): #12541F (L 20 %, el mosaico más oscuro de Todo, casi negro junto a Finanzas) sube a un esmeralda
+        // #157548 (H 152°, S 70 %, L 27 %): 21 de distancia CIELAB a Finanzas (#1E8E3E, H 137°), 31 al olivo de Valeria y 21 al verde
+        // azulado de Chat; blanco 5.7:1 (el ícono pide 3:1). Android (`MoreScreen.kt`): «advances» y sus avisos/filas → #157548.
+        case "advances": return 0x157548
         case "tasks": return 0xC2510A
         // Ronda 8 (defecto 7): Plantillas en pizarra (antes el mismo morado que Campañas).
-        case "checklists": return 0x455A64
+        // Ronda 14 (defecto 3): #455A64 (S 18 %) era casi la pizarra de Mateo (#4A5F6B) y de Auditoría. Pasa a un petróleo
+        // #2F6B7C (H 193°, S 45 %, L 34 %; blanco 6:1), a 30 de distancia CIELAB del azul de Mateo (#1D65A5). Android: «checklists»
+        // → #2F6B7C. Auditoría (`audit`) conserva #455A64.
+        case "checklists": return 0x2F6B7C
         case "digests": return 0x546E7A
         case "risk": return 0xBF360C
         case "calendar": return 0xD93025
