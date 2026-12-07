@@ -68,8 +68,13 @@ final class DescargasUITests: XCTestCase {
         }
         esperar(ordenes, "1-inicio-ordenes", "No apareció el acceso a Órdenes en Inicio")
         ordenes.tap()
-        let fila = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", vendor)).firstMatch
-        esperar(fila, "1-lista-ordenes", "No abrió la lista de órdenes")
+        XCTAssertTrue(app.webViews.staticTexts["Órdenes de compra"].firstMatch.waitForExistence(timeout: 60), "No abrió la lista de órdenes")
+        let fila = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", vendor)).firstMatch
+        for _ in 0..<8 where !(fila.exists && fila.isHittable) {
+            app.webViews.firstMatch.swipeUp()
+            sleep(1)
+        }
+        esperar(fila, "1-lista-ordenes", "No apareció la orden en la lista")
         fila.tap()
         let descargar = app.webViews.buttons["Descargar PDF"].firstMatch
         esperar(descargar, "1-oc-detalle", "No abrió la OC en la vista web")
