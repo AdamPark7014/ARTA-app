@@ -117,19 +117,26 @@ const logcatAhora = () => sh('date "+%m-%d %H:%M:%S.000"').trim();
 
 async function vistaWeb(device, contiene) {
   const t0 = Date.now();
+  let ultimo = '';
   while (Date.now() - t0 < 60_000) {
     try {
       const webview = await device.webView({ pkg: PKG }, { timeout: 5_000 });
       const page = await webview.page();
+      ultimo = `url ${page.url()}`;
       if (page.url().includes(contiene)) return page;
       await page.waitForURL((u) => u.toString().includes(contiene), { timeout: 10_000 }).catch(() => {});
+      ultimo = `url ${page.url()}`;
       if (page.url().includes(contiene)) return page;
-    } catch {
-      /* la vista web aún no existe */
+    } catch (e) {
+      ultimo = String(e?.message || e).slice(0, 300);
     }
     await sleep(1000);
   }
-  throw new Error(`La vista web no llegó a ${contiene}`);
+  writeFileSync(join(out, `error-vista-web.png`), execFileSync('adb', ['exec-out', 'screencap', '-p']));
+  const vistas = device.webViews().map((w) => `${w.pkg()}:${w.pid()}`);
+  const enPantalla = nodos().map((n) => n.text || n.desc).filter(Boolean).slice(0, 40);
+  const sockets = sh('cat /proc/net/unix | grep -a devtools_remote || true').trim();
+  throw new Error(`La vista web no llegó a ${contiene}. Último: ${ultimo}. Vistas: ${vistas}. Sockets: ${sockets}. En pantalla: ${JSON.stringify(enPantalla)}`);
 }
 
 async function caso(device, nombre, abrir, tocar, debeQuedarEn) {
