@@ -14,6 +14,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -51,8 +55,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
-        super.onCreate(savedInstanceState)
+        // Borde a borde (Android 15 lo exige con targetSdk 35+): antes de `super.onCreate`, como indica AndroidX, para que la primera
+        // ventana ya salga sin barras opacas. Los colores de las barras los pone `enableEdgeToEdge` (el tema ya no fija
+        // `statusBarColor` ni `navigationBarColor`, obsoletos) y cada pantalla respeta sus insets.
         applySystemBars(ActiveEntity.current)
+        super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { Session.state.value is Session.State.Loading }
         // Solo debug: `--ez arta_demo true` enciende el modo demo; tiene que ir antes de restaurar la sesión.
         val demoLink = demoLaunch(intent)
@@ -63,7 +70,15 @@ class MainActivity : ComponentActivity() {
             // ARTA es clara y Auditorio oscura sin importar el modo del teléfono: los íconos de
             // las barras siguen a la entidad (con el estilo automático salían del color del fondo).
             val entity = ActiveEntity.current
-            LaunchedEffect(entity) { applySystemBars(entity) }
+            // `onCreate` ya aplicó la entidad de arranque: aquí solo cuando cambia. Volver a aplicarla en la primera composición pisaba
+            // los íconos claros que ponen `LightStatusIconsOverCover` (Evento, Perfil) al recrear la actividad con la pantalla abierta.
+            var applied by remember { mutableStateOf(entity) }
+            LaunchedEffect(entity) {
+                if (entity != applied) {
+                    applied = entity
+                    applySystemBars(entity)
+                }
+            }
             ArtaTheme {
                 ArtaApp(pendingLink = pendingLink, onLinkConsumed = { pendingLink.value = null })
             }

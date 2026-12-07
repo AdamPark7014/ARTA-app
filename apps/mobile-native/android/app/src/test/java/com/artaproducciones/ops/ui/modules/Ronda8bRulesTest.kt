@@ -48,10 +48,11 @@ class Ronda8bRulesTest {
     }
 
     @Test
-    fun aGenericTitleWithoutAnArtistInTheSlugIsIdentifiedByItsVenue() {
-        // R9 (defecto 6): con datos reales el slug es `tombocho-2027`: no se inventa el artista, pero el recinto identifica el show.
+    fun aGenericTitleWithoutAnArtistInTheSlugStaysAsItIsAndDoesNotRepeatTheVenue() {
+        // R9 (defecto 6): con datos reales el slug es `tombocho-2027`: no se inventa el artista. R10 (defecto 8): tampoco se le pega el
+        // recinto: la tarjeta ya lo dice en la línea de abajo y salía dos veces.
         val real = PublicShowDto(id = "s", slug = "tombocho-2027", title = "Edición Especial", venue = "Auditorio GNP Seguros")
-        assertEquals("Edición Especial · Auditorio GNP Seguros", CarteleraRules.displayTitle(real))
+        assertEquals("Edición Especial", CarteleraRules.displayTitle(real))
         // El slug que sí trae el nombre gana sobre el recinto.
         val named = PublicShowDto(id = "s", slug = "tombocho-edicion-especial", title = "Edición Especial", venue = "Auditorio GNP Seguros")
         assertEquals("Tombocho · Edición Especial", CarteleraRules.displayTitle(named))

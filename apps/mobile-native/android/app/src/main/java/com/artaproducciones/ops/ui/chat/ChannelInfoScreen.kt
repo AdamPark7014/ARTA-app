@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -500,7 +501,8 @@ private fun AddMembersSheet(exclude: Set<String>, max: Int?, onDismiss: () -> Un
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = ArtaColors.BgElev,
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f)) {
+        // Borde a borde: el teclado ya no redimensiona la ventana; la búsqueda y la lista suben con él.
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.L), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Agregar personas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = { onAdd(selected.keys.toList()) }, enabled = selected.isNotEmpty()) {

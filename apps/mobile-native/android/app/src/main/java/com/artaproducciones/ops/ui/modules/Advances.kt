@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -184,6 +185,8 @@ internal fun AdvanceRejectSheet(advance: AdvanceDto, onConfirm: (String) -> Unit
         Column(
             Modifier
                 .fillMaxWidth()
+                // Borde a borde: el teclado ya no redimensiona la ventana; el motivo sube con él.
+                .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

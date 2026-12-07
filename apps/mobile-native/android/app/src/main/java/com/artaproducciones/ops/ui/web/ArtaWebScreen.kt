@@ -8,10 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.Message
 import android.provider.MediaStore
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -27,7 +29,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.artaproducciones.ops.data.Session
 import com.artaproducciones.ops.data.api.ApiClient
@@ -78,16 +83,24 @@ import com.artaproducciones.ops.ui.modules.ModuleNav
 import com.artaproducciones.ops.ui.more.WebModules
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.Button
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
-private val FILE_EXTENSIONS = setOf("pdf", "xlsx", "xls", "docx", "doc", "pptx", "csv", "zip", "png", "jpg", "jpeg")
+/** Cuánto se espera a que la página entregue un `blob:` antes de avisar que no se pudo leer. */
+private const val BLOB_TIMEOUT_MS = 30_000L
+
+/** Cuánto vive una ventana nueva (`window.open`) que no llega a ninguna dirección antes de descartarla. */
+private const val POPUP_TIMEOUT_MS = 60_000L
+
+/** Un `blob:` que se le pidió leer a la página; la respuesta llega por [ArtaWebBridge] con el mismo `nonce`. */
+private class BlobRequest(val name: String, val mime: String?)
 
 /** Estado que no debe provocar recomposición (callbacks del WebView, banderas de reintento). */
 private class WebHost {
@@ -99,6 +112,9 @@ private class WebHost {
     var verifying = false
     var retriedWithCookies = false
     var lastInterceptAt = 0L
+
+    /** `blob:` pendientes por `nonce` (solo se toca en el hilo principal). */
+    val blobRequests = mutableMapOf<String, BlobRequest>()
 }
 
 /**
@@ -169,20 +185,88 @@ fun ArtaWebScreen(
         }
     }
 
-    fun download(url: String, contentDisposition: String?, mime: String?) {
-        val uri = Uri.parse(url)
-        when {
-            url.startsWith("blob:") || url.startsWith("data:") ->
-                toast(context, "Este archivo solo se puede bajar desde el navegador.")
-            !isSameOrigin(uri) -> openExternal(context, uri)
-            else -> {
-                downloading = true
-                scope.launch {
-                    runCatching { fetchToCache(context, url, contentDisposition, mime) }
-                        .onSuccess { (file, type) -> openFile(context, file, type) }
-                        .onFailure { toast(context, it.userMessage()) }
-                    downloading = false
+    /** Corre una descarga con la barra de progreso: al terminar guarda, avisa y abre el archivo; si falla, lo dice en palabras. */
+    fun runDownload(block: suspend () -> SavedFile) {
+        downloading = true
+        scope.launch {
+            runCatching { block() }
+                .onSuccess { WebFiles.finish(context, it) }
+                .onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    WebFiles.toast(context, if (failure is DownloadFailedException) failure.message.orEmpty() else failure.userMessage())
                 }
+            downloading = false
+        }
+    }
+
+    /** El `blob:` solo existe dentro de la página: se le pide que lo lea y lo entregue por [ArtaWebBridge] (ver `handleBlob`). */
+    fun readBlob(url: String, contentDisposition: String?, mime: String?) {
+        val wv = host.webView ?: return
+        val nonce = UUID.randomUUID().toString()
+        host.blobRequests[nonce] = BlobRequest(fileNameFor(url, contentDisposition, mime), mime)
+        downloading = true
+        wv.evaluateJavascript(ArtaWebBridge.readBlobScript(nonce, url, mime), null)
+        scope.launch {
+            delay(BLOB_TIMEOUT_MS)
+            if (host.blobRequests.remove(nonce) != null) {
+                downloading = false
+                WebFiles.toast(context, "No se pudo leer el archivo. Vuelve a intentarlo.")
+            }
+        }
+    }
+
+    /** La página entregó el `blob:` pedido (base64): se guarda y se abre como cualquier descarga. */
+    fun handleBlob(nonce: String, mime: String, base64: String) {
+        val request = host.blobRequests.remove(nonce) ?: return
+        runDownload {
+            val bytes = withContext(Dispatchers.Default) { decodeBase64(base64) } ?: throw IOException("El archivo es demasiado grande para bajarlo aquí.")
+            WebFiles.saveInline(context, request.name, mime.ifBlank { request.mime }, bytes)
+        }
+    }
+
+    fun handleBlobError(nonce: String) {
+        if (host.blobRequests.remove(nonce) == null) return
+        downloading = false
+        WebFiles.toast(context, "No se pudo leer el archivo. Vuelve a intentarlo.")
+    }
+
+    /** `navigator.share`: solo lo que pide una página de la propia web; se ignora lo que llegue de otra. */
+    fun handleShare(json: String) {
+        val page = host.webView?.url?.toUri()
+        if (page == null || !isSameOrigin(page)) return
+        val payload = parseSharePayload(json)
+        if (payload == null) {
+            WebFiles.toast(context, "No se pudo compartir.")
+            return
+        }
+        scope.launch {
+            runCatching { WebFiles.share(context, payload) }
+                .onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    WebFiles.toast(context, "No se pudo compartir.")
+                }
+        }
+    }
+
+    /**
+     * Lo que la vista web pide bajar: `blob:` y `data:` se leen en la página; el mismo origen se baja con la sesión nativa (así entra
+     * la entrega de PDF `/api/files/handoff/…`); lo de otro sitio va al navegador.
+     */
+    fun download(url: String, contentDisposition: String?, mime: String?) {
+        val clean = url.trim()
+        when {
+            clean.startsWith("blob:", ignoreCase = true) -> readBlob(clean, contentDisposition, mime)
+            clean.startsWith("data:", ignoreCase = true) -> {
+                val inline = parseDataUrl(clean)
+                if (inline == null) {
+                    WebFiles.toast(context, "No se pudo leer el archivo.")
+                } else {
+                    runDownload { WebFiles.saveInline(context, fileNameFor(clean, contentDisposition, inline.mime), inline.mime, inline.bytes) }
+                }
+            }
+            else -> {
+                val uri = clean.toUri()
+                if (!isSameOrigin(uri)) openExternal(context, uri) else runDownload { WebFiles.fetch(context, clean, contentDisposition, mime) }
             }
         }
     }
@@ -203,7 +287,7 @@ fun ArtaWebScreen(
             verifySession(fromLogin = true)
             return true
         }
-        if (looksLikeFile(uri)) {
+        if (looksLikeFile(uri.path)) {
             download(uri.toString(), null, null)
             return true
         }
@@ -215,7 +299,7 @@ fun ArtaWebScreen(
 
     /** Navegación interna de la web (pushState) que no pasa por shouldOverrideUrlLoading. */
     fun onUrlChanged(view: WebView, url: String?) {
-        val uri = url?.let(Uri::parse) ?: return
+        val uri = url?.toUri() ?: return
         if (!isSameOrigin(uri)) return
         if (isLoginPath(uri.path)) {
             verifySession(fromLogin = true)
@@ -234,6 +318,16 @@ fun ArtaWebScreen(
         action()
     }
 
+    /** Una ventana que la página quiso abrir (`window.open`, `target="_blank"`): la misma regla que una navegación, sin dejar la página. */
+    fun openFromPopup(url: String) {
+        val uri = url.toUri()
+        when (uri.scheme?.lowercase().orEmpty()) {
+            "about", "javascript", "" -> Unit
+            "blob", "data" -> download(url, null, null)
+            else -> if (!handleNavigation(uri)) host.webView?.loadUrl(url)
+        }
+    }
+
     BackHandler {
         val wv = host.webView
         if (wv != null && wv.canGoBack()) wv.goBack() else currentNav.back()
@@ -243,8 +337,10 @@ fun ArtaWebScreen(
         onDispose {
             host.fileCallback?.onReceiveValue(null)
             host.fileCallback = null
+            host.blobRequests.clear()
             host.webView?.apply {
                 stopLoading()
+                removeJavascriptInterface(ArtaWebBridge.NAME)
                 destroy()
             }
             host.webView = null
@@ -289,7 +385,7 @@ fun ArtaWebScreen(
                                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                                 onClick = {
                                     menuOpen = false
-                                    openExternal(context, Uri.parse(publicUrl()))
+                                    openExternal(context, publicUrl().toUri())
                                 },
                             )
                             DropdownMenuItem(
@@ -312,7 +408,8 @@ fun ArtaWebScreen(
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        // Borde a borde: el teclado ya no redimensiona la ventana; la web (formularios) sube con él.
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when {
                 downloading -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = ArtaColors.Gold, trackColor = ArtaColors.Surface2)
                 progress in 1..99 -> LinearProgressIndicator(
@@ -332,6 +429,16 @@ fun ArtaWebScreen(
                     factory = { ctx ->
                         val wv = WebView(ctx)
                         configure(wv, webBg)
+                        // Compartir y `blob:` (ver ArtaWebBridge): los métodos llegan en otro hilo; todo pasa al principal.
+                        val main = Handler(Looper.getMainLooper())
+                        wv.addJavascriptInterface(
+                            ArtaWebBridge(
+                                onShare = { json -> main.post { handleShare(json) } },
+                                onBlob = { nonce, type, data -> main.post { handleBlob(nonce, type, data) } },
+                                onBlobError = { nonce -> main.post { handleBlobError(nonce) } },
+                            ),
+                            ArtaWebBridge.NAME,
+                        )
                         wv.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
                             download(url, contentDisposition, mimeType)
                         }
@@ -343,7 +450,17 @@ fun ArtaWebScreen(
                                 error = null
                             }
 
+                            /** `navigator.share` para la web de la app: en cuanto el documento nuevo se ve y otra vez al terminar. */
+                            private fun installShim(view: WebView, url: String?) {
+                                if (url != null && isSameOrigin(url.toUri())) view.evaluateJavascript(ArtaWebBridge.SHIM, null)
+                            }
+
+                            override fun onPageCommitVisible(view: WebView, url: String?) {
+                                installShim(view, url)
+                            }
+
                             override fun onPageFinished(view: WebView, url: String?) {
+                                installShim(view, url)
                                 loaded = true
                                 host.swipe?.isRefreshing = false
                                 canGoBack = view.canGoBack()
@@ -381,6 +498,39 @@ fun ArtaWebScreen(
                                 if (!title.isNullOrBlank()) return
                                 val clean = t?.trim().orEmpty()
                                 if (clean.isNotBlank() && !clean.startsWith("http")) pageTitle = clean
+                            }
+
+                            /**
+                             * `window.open` y `target="_blank"`: la ventana nueva solo sirve para saber a dónde iba. Se descarta y esa
+                             * dirección pasa por las mismas reglas de siempre (archivo → se baja, otro sitio → navegador, panel → aquí).
+                             */
+                            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                                val popup = WebView(ctx)
+                                val handler = Handler(Looper.getMainLooper())
+                                var routed = false
+                                fun route(url: String?) {
+                                    if (routed || url.isNullOrBlank() || url == "about:blank") return
+                                    routed = true
+                                    popup.stopLoading()
+                                    openFromPopup(url)
+                                    handler.post { popup.destroy() }
+                                }
+                                // `window.open('')` que nunca navega a nada: la ventana vacía no se queda viva.
+                                handler.postDelayed({ if (!routed) popup.destroy() }, POPUP_TIMEOUT_MS)
+                                popup.webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                                        route(request.url.toString())
+                                        return true
+                                    }
+
+                                    override fun onPageStarted(v: WebView, url: String?, favicon: Bitmap?) {
+                                        route(url)
+                                    }
+                                }
+                                transport.webView = popup
+                                resultMsg.sendToTarget()
+                                return true
                             }
 
                             override fun onShowFileChooser(
@@ -459,8 +609,12 @@ private fun configure(wv: WebView, background: Int) {
         allowContentAccess = true
         loadWithOverviewMode = true
         useWideViewPort = true
-        setSupportMultipleWindows(false)
-        userAgentString = "${ApiClient.userAgent} $userAgentString"
+        // `window.open` y `target="_blank"` llegan a `onCreateWindow`, que los manda por las reglas de navegación (sin esto, con
+        // `false`, la página cargaba el destino encima de sí misma y un `window.open` tras un `await` se perdía en silencio).
+        setSupportMultipleWindows(true)
+        javaScriptCanOpenWindowsAutomatically = true
+        // La web detecta la app por `ArtaApp/` en el agente (`isArtaApp()`): así sube el PDF al API en vez de un enlace `blob:`.
+        userAgentString = webViewUserAgent(userAgentString, ApiClient.userAgent)
     }
     CookieManager.getInstance().apply {
         setAcceptCookie(true)
@@ -477,12 +631,6 @@ private fun isSameOrigin(uri: Uri): Boolean {
 }
 
 private fun isLoginPath(path: String?): Boolean = path == "/login" || path?.startsWith("/login/") == true
-
-private fun looksLikeFile(uri: Uri): Boolean {
-    val path = uri.path.orEmpty()
-    if (path.startsWith("/uploads/")) return true
-    return path.substringAfterLast('/').substringAfterLast('.', "").lowercase() in FILE_EXTENSIONS
-}
 
 /** `/ruta?query` sin el código de un solo uso. */
 private fun relativeOf(uri: Uri): String {
@@ -534,33 +682,6 @@ private fun pickedUris(resultCode: Int, data: Intent?, cameraFile: File?, camera
     data?.data?.let { return arrayOf(it) }
     if (cameraFile != null && cameraUri != null && cameraFile.length() > 0) return arrayOf(cameraUri)
     return null
-}
-
-/** Baja el archivo con la sesión nativa a la caché compartible (misma carpeta que los adjuntos del chat). */
-private suspend fun fetchToCache(context: Context, url: String, contentDisposition: String?, mime: String?): Pair<File, String> =
-    withContext(Dispatchers.IO) {
-        ApiClient.http.newCall(Request.Builder().url(url).build()).execute().use { res ->
-            if (!res.isSuccessful) throw IOException("No se pudo bajar el archivo (${res.code}).")
-            val type = res.body?.contentType()?.let { "${it.type}/${it.subtype}" } ?: mime ?: "application/octet-stream"
-            val name = URLUtil.guessFileName(url, contentDisposition ?: res.header("Content-Disposition"), type)
-            val dir = File(context.cacheDir, "chat-files").apply { mkdirs() }
-            val file = File(dir, name)
-            res.body?.byteStream()?.use { input -> file.outputStream().use { input.copyTo(it) } }
-                ?: throw IOException("El archivo llegó vacío.")
-            file to type
-        }
-    }
-
-private fun openFile(context: Context, file: File, mime: String) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, mime)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        toast(context, "No hay una app para abrir este archivo.")
-    }
 }
 
 private fun openExternal(context: Context, uri: Uri) {

@@ -144,3 +144,13 @@
 # Gson: no es dependencia directa; Socket.IO puede referenciarla.
 # ---------------------------------------------------------------------------
 -dontwarn com.google.gson.**
+
+# ---------------------------------------------------------------------------
+# Puente JavaScript de la vista web (ui/web/WebFiles.kt › ArtaWebBridge)
+#
+# La página llama `ArtaNative.share(...)`, `.blob(...)` y `.blobError(...)` por nombre: nadie las llama desde Kotlin, así que sin esta
+# regla R8 las quita o las renombra solo en release y «Compartir» y las descargas `blob:` dejan de funcionar sin error.
+# ---------------------------------------------------------------------------
+-keepclassmembers class com.artaproducciones.ops.ui.web.ArtaWebBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

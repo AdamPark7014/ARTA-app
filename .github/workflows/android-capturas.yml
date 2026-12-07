@@ -39,6 +39,9 @@ jobs:
       # en la barra de estado o contenido bajo la píldora de gestos donde se exige limpia.
       # R9: el script también sale con 2 si el reloj de la barra de estado no está donde va (defecto 5) o si 15b / 20 dejan contenido
       # partido bajo la barra de arriba (defecto 9); y una quinta parte (e) cubre las demás pantallas en la matriz (defecto 12).
+      # R11: el script también sale con 2 si 11 o 13 salen desplazadas, si una captura horizontal sale vertical, si algo queda partido bajo
+      # la barra de arriba (10b, 14b, 15b, 17, 19, 20) o si el oscuro de Auditorio abre algo de ARTA; los artefactos se suben siempre
+      # para poder mirar qué falló.
       - name: 'Capturar en el emulador (a: entrada, cartelera, Inicio)'
         id: pa
         continue-on-error: true

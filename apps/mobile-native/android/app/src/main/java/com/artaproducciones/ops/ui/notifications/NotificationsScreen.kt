@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.notifications
 
+import com.artaproducciones.ops.ui.common.CONTENT_MAX_WIDTH_DP
 import com.artaproducciones.ops.ui.common.artaNow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.items
@@ -379,16 +381,18 @@ fun NotificationsScreen(
         }.filter { it }.collect { loadMore() }
     }
 
+    // R10 (defecto 11): con la carga fallida los contadores y «marcar todo leído» serían de datos viejos: no se enseñan.
+    val failed = listPhase(feed != null, error) == ListPhase.Error
     // Abierta desde la campana es una pantalla aparte (fuera del andamio de pestañas): baja de la barra de estado.
     Box(Modifier.fillMaxSize().then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             // Barra superior de Material 3: flecha atrás, «Avisos» y, a la derecha, «marcar todo leído» y las preferencias
             // como íconos (maqueta de Android aprobada).
             ArtaTopBar(
                 title = "Avisos",
                 onBack = onBack,
                 actions = {
-                    if (unreadTotal > 0 && filter != NoticeFilter.SENT) {
+                    if (unreadTotal > 0 && filter != NoticeFilter.SENT && !failed) {
                         IconButton(onClick = ::markAll) { Icon(Icons.Outlined.DoneAll, contentDescription = "Marcar todo leído") }
                     }
                     // Ronda 5: las preferencias van en el menú de tres puntos (ya no un segundo ícono suelto).
@@ -405,64 +409,68 @@ fun NotificationsScreen(
                     }
                 },
             )
-            // «Por atender 3» y «Sin leer 4» siempre con su cifra. «Por atender» se cuenta de lo no leído que ya cargó
-            // (la lista de «Sin leer» o la de «Todos»).
-            val waitingCount = NoticeKinds.waitingCount((feeds[true] ?: feeds[false])?.items.orEmpty())
-            ChipRow(Modifier.padding(bottom = 8.dp)) {
-                items(listOf(NoticeFilter.ACTION, NoticeFilter.UNREAD, NoticeFilter.ALL, NoticeFilter.SENT)) { f ->
-                    val label = when {
-                        f == NoticeFilter.UNREAD && unreadTotal in 1..99 -> "${f.label} $unreadTotal"
-                        f == NoticeFilter.ACTION && waitingCount in 1..99 -> "${f.label} $waitingCount"
-                        else -> f.label
+            // R10 (defecto 6): la barra va de borde a borde y el cuerpo (chips y lista) se centra a 640 dp.
+            Column(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxWidth().weight(1f)) {
+                // «Por atender 3» y «Sin leer 4» siempre con su cifra. «Por atender» se cuenta de lo no leído que ya cargó
+                // (la lista de «Sin leer» o la de «Todos»).
+                val waitingCount = NoticeKinds.waitingCount((feeds[true] ?: feeds[false])?.items.orEmpty())
+                ChipRow(Modifier.padding(bottom = 8.dp)) {
+                    items(listOf(NoticeFilter.ACTION, NoticeFilter.UNREAD, NoticeFilter.ALL, NoticeFilter.SENT)) { f ->
+                        val label = when {
+                            failed -> f.label
+                            f == NoticeFilter.UNREAD && unreadTotal in 1..99 -> "${f.label} $unreadTotal"
+                            f == NoticeFilter.ACTION && waitingCount in 1..99 -> "${f.label} $waitingCount"
+                            else -> f.label
+                        }
+                        ArtaFilterChip(label, selected = filter == f, color = ModuleTint.Inicio, onClick = { filter = f })
                     }
-                    ArtaFilterChip(label, selected = filter == f, color = ModuleTint.Inicio, onClick = { filter = f })
                 }
-            }
-            if (filter == NoticeFilter.SENT) {
-                SentNotices(now = now, openLink = openLink)
-            } else {
-                PullToRefreshBox(
-                    isRefreshing = refreshing,
-                    onRefresh = {
-                        refreshing = true
-                        tick++
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    PhaseSwap(listPhase(feed != null, error)) { phase ->
-                        when (phase) {
-                            ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, accent = ModuleTint.Inicio)
-                            ListPhase.Loading -> SkeletonCards(3, leading = { Box(Modifier.size(30.dp).skeleton(RoundedCornerShape(8.dp))) })
-                            ListPhase.Ready -> LazyColumn(
-                                Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),
-                                state = listState,
-                                contentPadding = PaddingValues(top = 0.dp, bottom = if (onBack != null) bottomInset() else 32.dp),
-                            ) {
-                                error?.let { msg -> item(key = "error") { InlineError(msg) { tick++ } } }
-                                if (shown.isEmpty() && feed?.hasMore != true) {
-                                    item(key = "empty") { NoticesEmpty(filter, onShowAll = { filter = NoticeFilter.ALL }, onPrefs = openPrefs, modifier = Modifier.animateItem()) }
-                                }
-                                historyGroups.forEachIndexed { gi, group ->
-                                    item(key = "h-${group.day.name}", contentType = "header") {
-                                        ArtaSectionLabel(group.day.label, Modifier.animateItem())
+                if (filter == NoticeFilter.SENT) {
+                    SentNotices(now = now, openLink = openLink)
+                } else {
+                    PullToRefreshBox(
+                        isRefreshing = refreshing,
+                        onRefresh = {
+                            refreshing = true
+                            tick++
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        PhaseSwap(listPhase(feed != null, error)) { phase ->
+                            when (phase) {
+                                ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, accent = ModuleTint.Inicio)
+                                ListPhase.Loading -> SkeletonCards(3, leading = { Box(Modifier.size(30.dp).skeleton(RoundedCornerShape(8.dp))) })
+                                ListPhase.Ready -> LazyColumn(
+                                    Modifier.fillMaxSize().fadingEdges(listState, start = 16.dp, end = 28.dp),
+                                    state = listState,
+                                    contentPadding = PaddingValues(top = 0.dp, bottom = if (onBack != null) bottomInset() else 32.dp),
+                                ) {
+                                    error?.let { msg -> item(key = "error") { InlineError(msg) { tick++ } } }
+                                    if (shown.isEmpty() && feed?.hasMore != true) {
+                                        item(key = "empty") { NoticesEmpty(filter, onShowAll = { filter = NoticeFilter.ALL }, onPrefs = openPrefs, modifier = Modifier.animateItem()) }
                                     }
-                                    items(group.items, key = { it.id }, contentType = { "notice" }) { n ->
-                                        val firstRow = n === group.items.first()
-                                        val lastRow = n === group.items.last()
-                                        NoticeCard(
-                                            n = n,
-                                            now = now,
-                                            divider = !firstRow,
-                                            modifier = Modifier.animateItem().noticeCardSlice(first = firstRow, last = lastRow),
-                                            onOpen = { open(n) },
-                                            onSee = noticeSeeLink(n)?.let { { see(n) } },
-                                            onMarkRead = { markRead(n, undoOnFailure = true) },
-                                        )
+                                    historyGroups.forEachIndexed { gi, group ->
+                                        item(key = "h-${group.day.name}", contentType = "header") {
+                                            ArtaSectionLabel(group.day.label, Modifier.animateItem())
+                                        }
+                                        items(group.items, key = { it.id }, contentType = { "notice" }) { n ->
+                                            val firstRow = n === group.items.first()
+                                            val lastRow = n === group.items.last()
+                                            NoticeCard(
+                                                n = n,
+                                                now = now,
+                                                divider = !firstRow,
+                                                modifier = Modifier.animateItem().noticeCardSlice(first = firstRow, last = lastRow),
+                                                onOpen = { open(n) },
+                                                onSee = noticeSeeLink(n)?.let { { see(n) } },
+                                                onMarkRead = { markRead(n, undoOnFailure = true) },
+                                            )
+                                        }
                                     }
-                                }
-                                if (feed?.hasMore == true) {
-                                    item(key = "more", contentType = "more") {
-                                        LoadMoreFooter(failed = moreFailed, onRetry = { moreFailed = false })
+                                    if (feed?.hasMore == true) {
+                                        item(key = "more", contentType = "more") {
+                                            LoadMoreFooter(failed = moreFailed, onRetry = { moreFailed = false })
+                                        }
                                     }
                                 }
                             }

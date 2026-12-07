@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.setValue
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.theme.ArtaDivider
@@ -134,8 +135,17 @@ private fun noticeIcon(n: NotificationDto): ImageVector {
     }
 }
 
-/** El detalle sin «·» huérfano al inicio de un renglón: el punto medio queda pegado a las dos palabras que une. */
-private fun glueDots(text: String): String = text.replace(" · ", "\u00A0·\u00A0")
+/**
+ * El detalle sin «·» huérfano al inicio de un renglón: el punto medio queda pegado solo a lo que viene antes. R10 (defecto 4): pegarlo
+ * también a lo de después juntaba «hospedaje · $8,400 · Noche» en una cadena sin cortes y el motor de texto partía «Noch/e» a media
+ * palabra con letra 2.0; así la palabra siguiente sí puede bajar al renglón de abajo.
+ */
+internal fun glueDots(text: String): String = text.replace(" · ", "\u00A0· ")
+
+/** Renglones del detalle de un aviso: con letra muy grande (más de 1.5) el nombre que cierra «la pidió …» ya no se pierde (R10, defecto 11). */
+internal fun noticeBodyMaxLines(fontScale: Float): Int = if (fontScale > NOTICE_BODY_FONT_SCALE) 4 else 3
+
+private const val NOTICE_BODY_FONT_SCALE = 1.5f
 
 /**
  * La tarjeta blanca de un grupo de avisos hecha de rebanadas: la primera redondea arriba y la última abajo. Cada aviso
@@ -170,6 +180,7 @@ internal fun NoticeCard(
     val unread = n.readAt == null
     val verb = noticeVerb(n)
     val tint = noticeTint(n.type)
+    val bodyLines = noticeBodyMaxLines(LocalDensity.current.fontScale)
     var menu by remember { mutableStateOf(false) }
     // El estado del deslizamiento vive más que esta composición: siempre lo último.
     val latestUnread by rememberUpdatedState(unread)
@@ -255,7 +266,7 @@ internal fun NoticeCard(
                             }
                         }
                         n.body?.takeIf { it.isNotBlank() }?.let {
-                            Text(glueDots(it), color = t.secondary, style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(glueDots(it), color = t.secondary, style = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp), maxLines = bodyLines, overflow = TextOverflow.Ellipsis)
                         }
                         Text(
                             NoticeKinds.age(n.createdAt, now),

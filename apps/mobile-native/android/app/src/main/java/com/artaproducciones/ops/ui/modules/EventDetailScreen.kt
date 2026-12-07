@@ -100,6 +100,7 @@ import com.artaproducciones.ops.data.api.WitnessDto
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.chat.RefBacklinksSection
 import com.artaproducciones.ops.ui.common.Avatar
+import com.artaproducciones.ops.ui.common.LightStatusIconsOverCover
 import com.artaproducciones.ops.ui.theme.ArtaProgressBar
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.ArtaColors
@@ -466,6 +467,9 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                 }
             }
         }
+        // R10 (defecto 1): con el héroe detrás, los íconos de la barra de estado van claros (en ARTA eran negros sobre la foto oscura, 1.15:1);
+        // con el héroe fuera de vista o en el tema oscuro (que ya los trae claros) se queda el estilo que tenía.
+        LightStatusIconsOverCover(enabled = ev != null && p != null && !headerGone && !LocalArtaTokens.current.isDark)
         // R9 (defecto 7): la barra flota sobre el héroe (el póster llega hasta arriba, como en Material 3) con la flecha y la acción en
         // círculos translúcidos; al desplazar toma el fondo de la página y dice el nombre del evento (R7: sin el rótulo «Evento»
         // mientras el héroe ya lo dice en grande).

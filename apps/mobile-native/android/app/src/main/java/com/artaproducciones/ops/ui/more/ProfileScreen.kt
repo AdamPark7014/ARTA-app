@@ -1,8 +1,6 @@
 package com.artaproducciones.ops.ui.more
 
 import com.artaproducciones.ops.ui.common.todayInArta
-import android.app.Activity
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -48,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -72,7 +69,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -82,7 +78,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import com.artaproducciones.ops.data.api.ApiClient
 import com.artaproducciones.ops.data.api.DirectBody
 import com.artaproducciones.ops.data.api.ModulesClient
@@ -90,6 +85,7 @@ import com.artaproducciones.ops.data.api.ProfileDto
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.chat.ChatPresence
+import com.artaproducciones.ops.ui.common.LightStatusIconsOverCover
 import com.artaproducciones.ops.ui.common.initialsOf
 import com.artaproducciones.ops.ui.common.personColor
 import com.artaproducciones.ops.ui.modules.ErrorState
@@ -419,19 +415,6 @@ private val COVER_BODY = 104.dp
 
 /** Alto de la barra superior (sin la barra de estado) cuando la portada ya salió. */
 private val PROFILE_BAR = 56.dp
-
-/** Íconos claros en la barra de estado mientras [enabled]; al salir devuelve el estilo que tenía. */
-@Composable
-private fun LightStatusIconsOverCover(enabled: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(enabled) {
-        val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val before = controller?.isAppearanceLightStatusBars
-        if (enabled) controller?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
-    }
-}
 
 /** Flecha atrás sobre la portada (blanca) o sobre el papel (en el error). */
 @Composable

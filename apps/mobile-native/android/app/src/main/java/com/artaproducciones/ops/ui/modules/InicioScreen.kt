@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -327,9 +328,10 @@ private fun NoticesBell(unread: Int, onClick: () -> Unit) {
         BadgedBox(
             badge = {
                 if (unread > 0) {
-                    Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) {
-                        // R9 (defecto 1): el número del globo va en 11 dp fijos; con letra al 200 % crecía y tapaba la campana.
-                        Text(if (unread > 99) "99+" else "$unread", fontSize = fixedSp(11f), maxLines = 1)
+                    Badge(modifier = Modifier.sizeIn(minWidth = 16.dp, minHeight = 16.dp), containerColor = ArtaColors.Badge, contentColor = Color.White) {
+                        // R9 (defecto 1): el número del globo va en 11 dp fijos; con letra al 200 % crecía y tapaba la campana. R10 (defecto 11): el
+                        // interlineado también es fijo (el de Material es de 16 sp y con letra 2.0 volvía la pastilla más alta que ancha).
+                        Text(if (unread > 99) "99+" else "$unread", fontSize = fixedSp(11f), lineHeight = fixedSp(16f), maxLines = 1)
                     }
                 }
             },

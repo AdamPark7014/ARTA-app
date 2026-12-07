@@ -63,9 +63,10 @@ object CarteleraRules {
     /**
      * Título para mostrar (R8b, defecto 10; R9, defecto 6). Si el título es solo «Edición Especial» / «Nueva fecha» / «Cambio de fecha»,
      * el nombre del show sale del `slug` (`tombocho-edicion-especial` → «Tombocho · Edición Especial»). Con un título normal se deja
-     * tal cual. R9: si el slug tampoco trae el nombre (con datos reales de producción el de «Edición Especial» es `tombocho-2027`), no
-     * se inventa el artista: el título genérico se acompaña del recinto («Edición Especial · Auditorio GNP Seguros»), que al menos
-     * identifica el show. Lo correcto es corregirlo en el sitio, que es el origen: «Tombocho · Edición Especial».
+     * tal cual. Si el slug tampoco trae el nombre (con datos reales de producción el de «Edición Especial» es `tombocho-2027`), no
+     * se inventa el artista y el título queda como viene. R10 (defecto 8): ya no se le pega el recinto (R9 lo hacía): la tarjeta y la
+     * ficha lo dicen en su propia línea de abajo y salía dos veces («Edición Especial · Auditorio GNP Seguros» y otra vez el recinto).
+     * Lo correcto es corregirlo en el sitio, que es el origen: «Tombocho · Edición Especial».
      */
     fun displayTitle(show: PublicShowDto): String {
         val titulo = show.title.trim()
@@ -75,10 +76,7 @@ object CarteleraRules {
         // Se quita del slug la cola que repite el propio título genérico; lo que queda es el nombre del show.
         var nombre = palabras
         if (palabras.size > genericas.size && palabras.takeLast(genericas.size) == genericas) nombre = palabras.dropLast(genericas.size)
-        if (nombre.isEmpty() || nombre.size == palabras.size) {
-            val recinto = show.venue?.trim().orEmpty()
-            return if (recinto.isEmpty()) show.title else "$titulo · $recinto"
-        }
+        if (nombre.isEmpty() || nombre.size == palabras.size) return show.title
         return nombre.joinToString(" ") { it.replaceFirstChar { c -> c.uppercaseChar() } } + " · " + titulo
     }
 

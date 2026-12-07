@@ -251,8 +251,9 @@ fun ChipRow(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
 @Composable
 fun Modifier.skeleton(shape: Shape): Modifier {
     val t = LocalArtaTokens.current
-    val base = if (t.isDark) Color(0xFF1B1B20) else Color(0xFFECEAE4)
-    val glint = if (t.isDark) Color(0xFF2A2B31) else Color(0xFFF7F6F2)
+    // R10 (defecto 10): el esqueleto se ve como «cargando» y no como pantalla vacía (antes 1.10:1 en claro y 1.03:1 en oscuro contra el fondo).
+    val base = if (t.isDark) Color(0xFF34353B) else Color(0xFFE2DFD6)
+    val glint = if (t.isDark) Color(0xFF44454C) else Color(0xFFF7F6F2)
     val progress = rememberInfiniteTransition(label = "shimmer").animateFloat(
         initialValue = 0f,
         targetValue = 1f,

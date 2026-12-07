@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -24,12 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -37,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.EventChecklistRef
 import com.artaproducciones.ops.data.api.EventDetailDto
 import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.cappedSp
 import com.artaproducciones.ops.ui.common.dateLong
 import com.artaproducciones.ops.ui.common.daysUntil
 import com.artaproducciones.ops.ui.theme.ArtaActionButton
@@ -221,8 +226,10 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to Color(0x66120816),
-                        0.22f to Color.Transparent,
+                        // R10 (defecto 1): velo de arriba más firme (55 %): los íconos claros de la barra de estado sobre un póster claro
+                        // pasan de 4.5:1 y la flecha y la acción conservan su círculo translúcido.
+                        0f to Color(0x8C120816),
+                        0.18f to Color.Transparent,
                         0.5f to Color.Transparent,
                         0.72f to Color(0xB3120816),
                         1f to Color(0xE6120816),
@@ -263,42 +270,91 @@ internal val EVENT_BAR_HEIGHT = 56.dp
 /**
  * Barra de grupos del evento (R6, defecto 5): `SecondaryTabRow` de Material 3 con el indicador morado de Eventos (antes una
  * píldora gris hecha a mano). Resumen | Producción | Dinero | Venta.
+ *
+ * R10 (defecto 3): la letra crece con el sistema solo hasta [EVENT_TABS_FONT_CAP] (a 1.3 «Producción» salía «Producci…») y, si aun
+ * así algún rótulo no cabe en su cuarto de ancho (360 dp, letra grande), la barra pasa a desplazarse con cada pestaña de su ancho:
+ * nunca «…».
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun EventGroupBar(groups: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
     val index = groups.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val purple = ModuleTint.Eventos
-    androidx.compose.material3.SecondaryTabRow(
-        selectedTabIndex = index,
-        containerColor = Color.Transparent,
-        contentColor = purple.asText(),
-        indicator = {
-            androidx.compose.material3.TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(index), color = purple.solid())
-        },
-        divider = { androidx.compose.material3.HorizontalDivider(color = ArtaColors.Line) },
-        modifier = Modifier.padding(top = 4.dp),
-    ) {
-        groups.forEachIndexed { i, (key, label) ->
-            androidx.compose.material3.Tab(
-                selected = i == index,
-                onClick = { onSelect(key) },
-                selectedContentColor = purple.asText(),
-                unselectedContentColor = ArtaColors.Muted,
-            ) {
-                // Ranura libre en vez de `text`: la de Material mete 16 dp a cada lado y en 360 dp «Producción» salía cortada.
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        label,
-                        style = TextStyle(fontSize = 15.sp, fontWeight = if (i == index) FontWeight.SemiBold else FontWeight.Medium),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    val density = LocalDensity.current
+    val labelSize = cappedSp(EVENT_TAB_FONT_SP, EVENT_TABS_FONT_CAP)
+    val measurer = rememberTextMeasurer()
+    // El mismo estilo base que pinta el `Text` (la familia del tema), para medir con las mismas anchuras.
+    val baseStyle = androidx.compose.material3.LocalTextStyle.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val widthPx = constraints.maxWidth
+        // El rótulo más ancho (el puesto va en seminegrita) contra su cuarto del ancho, menos el aire de 4 dp por lado.
+        val fits = remember(groups, widthPx, density, labelSize, baseStyle) {
+            val slot = widthPx / groups.size.coerceAtLeast(1) - with(density) { (EVENT_TAB_PADDING_DP * 2).dp.roundToPx() }
+            val style = baseStyle.merge(TextStyle(fontSize = labelSize, fontWeight = FontWeight.SemiBold))
+            groups.all { (_, label) -> measurer.measure(label, style, maxLines = 1).size.width <= slot }
+        }
+        val tabs: @Composable () -> Unit = {
+            groups.forEachIndexed { i, (key, label) ->
+                androidx.compose.material3.Tab(
+                    selected = i == index,
+                    onClick = { onSelect(key) },
+                    selectedContentColor = purple.asText(),
+                    unselectedContentColor = ArtaColors.Muted,
+                ) {
+                    // Ranura libre en vez de `text`: la de Material mete 16 dp a cada lado y en 360 dp «Producción» salía cortada.
+                    Box(
+                        Modifier
+                            .then(if (fits) Modifier.fillMaxWidth() else Modifier.padding(horizontal = 8.dp))
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = EVENT_TAB_PADDING_DP.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            label,
+                            style = TextStyle(fontSize = labelSize, fontWeight = if (i == index) FontWeight.SemiBold else FontWeight.Medium),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
         }
+        if (fits) {
+            androidx.compose.material3.SecondaryTabRow(
+                selectedTabIndex = index,
+                containerColor = Color.Transparent,
+                contentColor = purple.asText(),
+                indicator = {
+                    androidx.compose.material3.TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(index), color = purple.solid())
+                },
+                divider = { androidx.compose.material3.HorizontalDivider(color = ArtaColors.Line) },
+                modifier = Modifier.padding(top = 4.dp),
+                tabs = tabs,
+            )
+        } else {
+            androidx.compose.material3.ScrollableTabRow(
+                selectedTabIndex = index,
+                containerColor = Color.Transparent,
+                contentColor = purple.asText(),
+                edgePadding = 0.dp,
+                indicator = { positions ->
+                    androidx.compose.material3.TabRowDefaults.SecondaryIndicator(
+                        with(androidx.compose.material3.TabRowDefaults) { Modifier.tabIndicatorOffset(positions[index]) },
+                        color = purple.solid(),
+                    )
+                },
+                divider = { androidx.compose.material3.HorizontalDivider(color = ArtaColors.Line) },
+                modifier = Modifier.padding(top = 4.dp),
+                tabs = tabs,
+            )
+        }
     }
 }
+
+/** Tamaño base (sp) de los rótulos de la barra de grupos del evento y hasta cuánto crecen con la letra del sistema (R10, defecto 3). */
+private const val EVENT_TAB_FONT_SP = 14f
+internal const val EVENT_TABS_FONT_CAP = 1.15f
+private const val EVENT_TAB_PADDING_DP = 4
 
 /** Módulos del grupo puesto: texto gris y el puesto en una cápsula blanca, con su número. */
 @Composable
@@ -414,7 +470,8 @@ internal fun EventWebTile(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // R10 (defecto 3): el rótulo baja a un segundo renglón en vez de cortarse con «…» («Órdenes de co…» a 360 dp y letra 1.3).
+        Text(label, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp))
         // R7 (defecto 16): la etiqueta se separa 8 dp del título (antes lo tocaba).
         if (warn) Box(Modifier.padding(top = 4.dp, bottom = 4.dp)) { ArtaTag("Por autorizar", TagTone.Warn) }
         Text(

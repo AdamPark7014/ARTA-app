@@ -851,7 +851,8 @@ private fun MoreCard(content: @Composable () -> Unit) {
 }
 
 /** Colores del sistema de Apple, los mismos del mapa `$mods` de la web. */
-private val SysRed = Color(0xFFFF3B30)
+// R10 (defecto 9): el rojo claro de iOS (#FF3B30) daba 2.65:1 con el ícono blanco; este llega a 4.8:1.
+private val SysRed = Color(0xFFD93025)
 private val SysOrange = Color(0xFFFF9500)
 private val SysGreen = Color(0xFF34C759)
 private val SysMint = Color(0xFF00C7BE)
@@ -906,7 +907,7 @@ internal fun moduleColor(path: String): Color {
         "security" -> Color(0xFF3949AB)
         "pendones" -> Color(0xFFC62828)
         "notifications" -> Color(0xFFC62828)
-        "catering" -> Color(0xFFE8710A)
+        "catering" -> Color(0xFFB45309) // R10 (defecto 9): 5.0:1 con el ícono blanco (el naranja anterior daba 2.3:1)
         "audit" -> Color(0xFF455A64)
         "settings" -> Color(0xFF546E7A)
         "maintenance" -> Color(0xFF546E7A)

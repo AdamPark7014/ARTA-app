@@ -26,9 +26,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckBox
@@ -328,7 +331,15 @@ fun ArtaApp(pendingLink: StateFlow<DeepLink?>, onLinkConsumed: () -> Unit) {
     val state by Session.state.collectAsState()
     // Un solo fondo para toda la app (papel en ARTA; negro con reflector en Auditorio): las
     // pantallas van transparentes encima y el cambio de entidad lo repinta todo de una vez.
-    Box(Modifier.fillMaxSize().screenBackground(LocalArtaTokens.current).entitySwitchVeil(LocalActiveEntity.current)) {
+    // Borde a borde (Android 15): el fondo y el velo cubren toda la ventana; el contenido libra el recorte de pantalla (cámara) de los lados
+    // en horizontal. Las barras de estado y de navegación las libra cada pantalla con sus insets; `windowInsetsPadding` ya consume estos.
+    Box(
+        Modifier
+            .fillMaxSize()
+            .screenBackground(LocalArtaTokens.current)
+            .entitySwitchVeil(LocalActiveEntity.current)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+    ) {
         when (val s = state) {
             Session.State.Loading -> Box(Modifier.fillMaxSize())
             Session.State.SignedOut -> {
@@ -400,11 +411,20 @@ private fun Modifier.entitySwitchVeil(entity: BizEntity): Modifier {
 private fun NavGraphBuilder.screen(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
+    /**
+     * R10 (defecto 6): `false` = la pantalla pone ella misma el ancho máximo solo al cuerpo, y su barra superior va de borde a borde
+     * (la barra de Material 3 no se encoge a 640 dp: en horizontal la flecha de atrás quedaba a 164 dp del borde).
+     */
+    readableWidth: Boolean = true,
     content: @Composable (NavBackStackEntry) -> Unit,
 ) {
     composable(route = route, arguments = arguments) { entry ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) { content(entry) }
+        if (readableWidth) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) { content(entry) }
+            }
+        } else {
+            Box(Modifier.fillMaxSize()) { content(entry) }
         }
     }
 }
@@ -560,7 +580,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 openNotices = { go(DeepLink.Notices) },
             )
         }
-        screen(NOTIFICATIONS_ROUTE) {
+        screen(NOTIFICATIONS_ROUTE, readableWidth = false) {
             NotificationsScreen(
                 openLink = ::go,
                 onUnreadChange = { noticeUnreadState.intValue = it },
@@ -842,7 +862,9 @@ private fun HomeScreen(
             containerColor = Color.Transparent,
             bottomBar = { if (!rail) TabBar(tab, onTabClick, chatUnread, homeModifier) },
         ) { padding ->
-            Box(Modifier.padding(padding), contentAlignment = Alignment.TopCenter) {
+            // R10 (defecto 6): `fillMaxSize` para que el Box ocupe todo el espacio junto al riel y centre de verdad el contenido de 640 dp
+            // (antes medía lo que su hijo y se quedaba pegado al riel con 194 dp en blanco a la derecha).
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) {
                     AnimatedContent(
                         targetState = tab,
@@ -982,11 +1004,12 @@ private fun Counted(count: Int, icon: @Composable () -> Unit) {
     } else {
         BadgedBox(
             badge = {
-                Badge(containerColor = ArtaColors.Badge, contentColor = Color.White) {
-                    // R9 (defecto 1): el número del globo va en 11 dp fijos; con letra al 200 % crecía y tapaba casi todo el ícono.
+                Badge(modifier = Modifier.sizeIn(minWidth = 16.dp, minHeight = 16.dp), containerColor = ArtaColors.Badge, contentColor = Color.White) {
+                    // R9 (defecto 1): el número del globo va en 11 dp fijos; con letra al 200 % crecía y tapaba casi todo el ícono. R10 (defecto 11):
+                    // el interlineado también es fijo, para que la pastilla siga redonda.
                     Text(
                         if (count > 99) "99+" else "$count",
-                        style = LocalTextStyle.current.copy(fontSize = fixedSp(11f), fontFeatureSettings = TABULAR),
+                        style = LocalTextStyle.current.copy(fontSize = fixedSp(11f), lineHeight = fixedSp(16f), fontFeatureSettings = TABULAR),
                         maxLines = 1,
                     )
                 }
