@@ -58,9 +58,15 @@ final class DescargasUITests: XCTestCase {
         shot("01-inicio")
 
         // 1. La OC sola, como llega una persona: Inicio › Órdenes › la orden › «Descargar PDF».
+        // Los accesos van debajo de «Te toca a ti»: se baja hasta verlos.
+        XCTAssertTrue(app.staticTexts["inicio-greeting"].waitForExistence(timeout: 30))
+        sleep(3)
         let ordenes = app.buttons["Órdenes de compra"].firstMatch
+        for _ in 0..<8 where !(ordenes.exists && ordenes.isHittable) {
+            app.swipeUp()
+            sleep(1)
+        }
         esperar(ordenes, "1-inicio-ordenes", "No apareció el acceso a Órdenes en Inicio")
-        for _ in 0..<4 where !ordenes.isHittable { app.swipeUp() }
         ordenes.tap()
         let fila = app.webViews.staticTexts.matching(NSPredicate(format: "label == %@", vendor)).firstMatch
         esperar(fila, "1-lista-ordenes", "No abrió la lista de órdenes")
