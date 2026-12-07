@@ -1,0 +1,153 @@
+name: Apps · descargas de PDF (emulador Android con servidor real)
+
+# Adam (07-12-2026): «le puse descargar pdf y no se descargó… checa que todo eso
+# ya quede perfecto en las aplicaciones». Levanta el API y la web de verdad en el
+# runner, abre la app de Android (build debug) en un emulador apuntando a ellos y
+# toca «Descargar PDF» como una persona. Ver
+# apps/mobile-native/android/scripts/prueba-descargas.mjs.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - '.github/workflows/apps-descargas.yml'
+      - 'apps/mobile-native/android/scripts/prueba-descargas.mjs'
+      - 'apps/mobile-native/android/app/src/main/java/com/artaproducciones/ops/ui/web/**'
+      - 'apps/web/lib/pdf-kit.ts'
+      - 'apps/web/lib/open-tab.ts'
+      - 'apps/api/src/files/**'
+
+concurrency:
+  group: apps-descargas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: arta
+          POSTGRES_PASSWORD: arta
+          POSTGRES_DB: arta
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arta"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://arta:arta@localhost:5432/arta?schema=public
+      JWT_SECRET: ci-descargas-secret
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4000
+      NEXT_PUBLIC_ROOT_DOMAIN: artaproducciones.com
+      # La app del emulador ve la web como http://localhost:3100 (adb reverse): que ese host sea el panel de ARTA.
+      NEXT_PUBLIC_ARTA_HOST: localhost
+      NEXT_PUBLIC_AUDITORIO_HOST: auditorio.artaproducciones.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Base de datos (migraciones y datos de prueba)
+        working-directory: apps/api
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          E2E_PASSWORD="Aa1$(openssl rand -hex 12)"
+          echo "::add-mask::$E2E_PASSWORD"
+          echo "E2E_EMAIL=direccion@prueba.example" >> "$GITHUB_ENV"
+          echo "E2E_PASSWORD=$E2E_PASSWORD" >> "$GITHUB_ENV"
+          SEED_EQUIPO=test/equipo-prueba.json SEED_PASS_PRUEBA="$E2E_PASSWORD" npx ts-node --transpile-only prisma/seed.ts
+
+      - name: Elegir una orden de compra de ARTA
+        run: |
+          row=$(psql "postgresql://arta:arta@localhost:5432/arta" -At -F '|' -c \
+            "SELECT po.id, po.\"eventId\", po.\"vendorName\" FROM \"PurchaseOrder\" po JOIN \"Event\" e ON e.id = po.\"eventId\" WHERE e.entity = 'ARTA' AND po.\"vendorName\" IS NOT NULL ORDER BY po.\"createdAt\" DESC LIMIT 1")
+          echo "OC: $row"
+          test -n "$row"
+          echo "PO_ID=$(echo "$row" | cut -d'|' -f1)" >> "$GITHUB_ENV"
+          echo "EVENT_ID=$(echo "$row" | cut -d'|' -f2)" >> "$GITHUB_ENV"
+          echo "PO_VENDOR=$(echo "$row" | cut -d'|' -f3)" >> "$GITHUB_ENV"
+
+      - name: Compilar API y web
+        run: |
+          (cd apps/api && npm run build)
+          (cd apps/web && npm run build)
+
+      - name: Levantar API y web
+        run: |
+          nohup node apps/api/dist/main.js > api.log 2>&1 &
+          (cd apps/web && nohup npx next start -p 3100 -H 127.0.0.1 > ../../web.log 2>&1 &)
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:4000/ready >/dev/null && curl -fsS -o /dev/null http://127.0.0.1:3100/login; then echo "listos"; exit 0; fi
+            sleep 1
+          done
+          tail -50 api.log; tail -50 web.log; exit 1
+
+      - name: Compilar la app de Android (debug, contra el servidor del runner)
+        working-directory: apps/mobile-native/android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --console=plain -PDEV_API_BASE_URL=http://localhost:3100/api
+
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Tocar «Descargar PDF» en el emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -timezone America/Mexico_City
+          ram-size: 3072M
+          heap-size: 576M
+          disable-animations: true
+          script: node apps/mobile-native/android/scripts/prueba-descargas.mjs apps/mobile-native/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/descargas"
+
+      - name: Capturas en el log
+        if: always()
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          for f in "$RUNNER_TEMP"/descargas/*.png; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f" .png)
+            convert "$f" -resize 540x -quality 70 "/tmp/$n.jpg"
+            echo "=====CAPTURA-INICIO $n"
+            base64 -w 0 "/tmp/$n.jpg"; echo
+            echo "=====CAPTURA-FIN $n"
+          done
+
+      - name: Registro del servidor
+        if: always()
+        run: |
+          echo "── API (descargas)"; grep -E "handoff|export|ERROR|Error" api.log | tail -40 || true
+          echo "── web"; tail -30 web.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: descargas-android
+          path: ${{ runner.temp }}/descargas

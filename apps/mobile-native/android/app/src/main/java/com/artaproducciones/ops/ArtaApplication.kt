@@ -1,6 +1,7 @@
 package com.artaproducciones.ops
 
 import android.app.Application
+import android.webkit.WebView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -21,6 +22,9 @@ class ArtaApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        // Solo debug: deja inspeccionar la vista web (chrome://inspect y la prueba de descargas del emulador,
+        // scripts/prueba-descargas.mjs). Igual que `isInspectable` en DEBUG de iOS.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         ApiClient.init(this)
         Session.init(this)
         ArtaNotifications.ensureChannels(this)

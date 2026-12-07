@@ -137,3 +137,73 @@ async function streamBytes(file: import('@playwright/test').Download): Promise<B
   for await (const c of stream) chunks.push(Buffer.from(c));
   return Buffer.concat(chunks);
 }
+
+/**
+ * PDF que arma el servidor (boletera, documentos, hojas, checklists, testigos):
+ * en el navegador se abre una pestaña en blanco dentro del clic (Safari). En la
+ * app de Android `window.open('')` cargaba about:blank encima de la página y la
+ * mataba a media generación; en las apps se navega en la misma vista.
+ */
+const TK_SETUP = {
+  id: 'tk-e2e-1',
+  boletera: 'Funticket',
+  zonesJson: [{ zona: 'General', aforo: 500, precio: 450 }],
+  createdAt: '2026-08-20T18:00:00.000Z',
+  updatedAt: '2026-08-20T18:00:00.000Z',
+};
+const TK_EVENT = {
+  id: 'evt-e2e-1',
+  name: 'Noche de Bandas',
+  artist: 'Los Ecos',
+  promoter: 'Arta Producciones',
+  venue: 'Auditorio Arema',
+  city: 'Puebla',
+  status: 'ACTIVE',
+  entity: 'ARTA',
+  campaignType: 'INTERNAL',
+  startsAt: '2026-09-20T02:00:00.000Z',
+  endsAt: null,
+  notes: '',
+  checklists: [],
+  purchaseOrders: [],
+  financeRuns: [],
+  campaign: null,
+  ticketingSetups: [TK_SETUP],
+  files: [],
+  tasks: [],
+  sponsors: [],
+};
+
+for (const [platform, ua] of [
+  ['iPhone', APP_UA_IOS],
+  ['Android', APP_UA_ANDROID],
+] as const) {
+  test(`PDF del servidor en la app de ${platform}: sin pestaña en blanco, se abre en la misma vista`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ userAgent: ua, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/events/evt-e2e-1': TK_EVENT,
+      '/documents/event/evt-e2e-1': [],
+      '/vendor/event/evt-e2e-1': [],
+      '/ticketing/tk-e2e-1/pdf': { url: '/uploads/boletera-e2e.pdf' },
+    });
+    const opened: string[] = [];
+    await page.route('**/uploads/boletera-e2e.pdf', async (route) => {
+      opened.push(new URL(route.request().url()).pathname);
+      await route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'Content-Disposition': 'attachment' }, body: '%PDF-1.7\n%%EOF' });
+    });
+    let popups = 0;
+    context.on('page', () => (popups += 1));
+
+    await page.goto('/events/evt-e2e-1?tab=ticketing');
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Descargar PDF' }).click();
+    await download;
+
+    expect(popups).toBe(0); // ninguna pestaña nueva
+    expect(opened).toEqual(['/uploads/boletera-e2e.pdf']);
+    await expect(page).toHaveURL(/\/events\/evt-e2e-1\?tab=ticketing$/);
+    await context.close();
+  });
+}

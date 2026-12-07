@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+/**
+ * Descargas de PDF dentro de la app de Android, de punta a punta (07-12-2026).
+ *
+ * Adam: «le puse descargar pdf y no se descargó… checa que todo eso ya quede
+ * perfecto en las aplicaciones». Corre en el emulador de
+ * `.github/workflows/apps-descargas.yml`, con el API y la web de verdad en el
+ * runner (`adb reverse` 3100 → la app ve `http://localhost:3100`). Entra con la
+ * cuenta de prueba, abre la vista web de la app y toca los botones como una
+ * persona (Playwright se conecta a la vista web por su depurador, que solo
+ * existe en el build debug). Cuenta como bajado solo si el PDF llegó a la
+ * carpeta de la app y empieza con `%PDF-`.
+ *
+ *   1. OC › «Descargar PDF» (el PDF se arma en el navegador: el caso de Adam).
+ *   2. Evento › Órdenes › «⋯» › «Descargar PDF» (el PDF lo arma el servidor).
+ *
+ * Uso: node prueba-descargas.mjs <apk> <carpeta-salida>
+ * Entorno: E2E_EMAIL, E2E_PASSWORD, PO_ID, EVENT_ID, PO_VENDOR.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { _android as android } from 'playwright-core';
+
+const PKG = 'com.artaproducciones.ops';
+const [apk, out] = process.argv.slice(2);
+const { E2E_EMAIL, E2E_PASSWORD, PO_ID, EVENT_ID, PO_VENDOR } = process.env;
+mkdirSync(out, { recursive: true });
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
+const sh = (cmd) => adb('shell', cmd);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fallas = [];
+
+function notice(title, text) {
+  console.log(`::notice title=${title}::${text.replace(/\n/g, ' ')}`);
+}
+
+async function shot(device, name) {
+  const file = join(out, `${name}.png`);
+  writeFileSync(file, await device.screenshot());
+  console.log('captura:', file);
+}
+
+/** PDF en la carpeta de la app: [{ nombre, bytes, cabecera }]. */
+function pdfsBajados() {
+  const list = sh(`run-as ${PKG} ls cache/chat-files 2>/dev/null || true`)
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((s) => s.toLowerCase().endsWith('.pdf'));
+  return list.map((nombre) => {
+    const q = `'cache/chat-files/${nombre.replace(/'/g, `'\\''`)}'`;
+    const bytes = Number(sh(`run-as ${PKG} stat -c %s ${q}`).trim());
+    const cabecera = sh(`run-as ${PKG} head -c 5 ${q}`);
+    return { nombre, bytes, cabecera };
+  });
+}
+
+function limpiarBajados() {
+  sh(`run-as ${PKG} rm -rf cache/chat-files || true`);
+}
+
+async function esperarPdf(antes, ms = 45_000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const nuevos = pdfsBajados().filter((f) => !antes.includes(f.nombre) && f.bytes > 0);
+    if (nuevos.length) return nuevos[0];
+    await sleep(1000);
+  }
+  return null;
+}
+
+/** La app abre el PDF con el visor del sistema (o avisa que no hay uno, en un emulador pelón). */
+function intentoDeAbrir(desde) {
+  const log = adb('logcat', '-d', '-T', desde, '-v', 'brief');
+  const vista = /act=android\.intent\.action\.VIEW[^}]*typ=application\/pdf/.test(log) || /START u0 \{[^}]*application\/pdf/.test(log);
+  const sinVisor = log.includes('ActivityNotFoundException') && log.includes('application/pdf');
+  return vista ? 'abrió el visor de PDF del sistema' : sinVisor ? 'pidió el visor; este emulador no trae uno' : 'sin rastro en logcat';
+}
+
+const logcatAhora = () => sh('date "+%m-%d %H:%M:%S.000"').trim();
+
+async function vistaWeb(device, contiene) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 60_000) {
+    try {
+      const webview = await device.webView({ pkg: PKG }, { timeout: 5_000 });
+      const page = await webview.page();
+      if (page.url().includes(contiene)) return page;
+      await page.waitForURL((u) => u.toString().includes(contiene), { timeout: 10_000 }).catch(() => {});
+      if (page.url().includes(contiene)) return page;
+    } catch {
+      /* la vista web aún no existe */
+    }
+    await sleep(1000);
+  }
+  throw new Error(`La vista web no llegó a ${contiene}`);
+}
+
+async function caso(device, nombre, abrir, tocar, debeQuedarEn) {
+  console.log(`\n── ${nombre}`);
+  limpiarBajados();
+  const desde = logcatAhora();
+  const page = await abrir();
+  await shot(device, `${nombre}-antes`);
+  await tocar(page);
+  const pdf = await esperarPdf([]);
+  await sleep(2500);
+  await shot(device, `${nombre}-despues`);
+  const url = page.isClosed() ? '(cerrada)' : page.url();
+  const ok = Boolean(pdf && pdf.cabecera.startsWith('%PDF-'));
+  const enSuLugar = url.includes(debeQuedarEn);
+  const visor = intentoDeAbrir(desde);
+  const texto = ok
+    ? `bajó ${pdf.nombre} (${pdf.bytes} bytes, empieza con %PDF-); ${visor}; la vista web sigue en ${url}`
+    : `NO bajó el PDF (${pdf ? `${pdf.nombre}: cabecera «${pdf.cabecera}»` : 'nada en la carpeta de la app'}); vista web en ${url}`;
+  console.log(texto);
+  notice(`Android · ${nombre}`, texto);
+  if (!ok) fallas.push(`${nombre}: no bajó el PDF`);
+  if (!enSuLugar) fallas.push(`${nombre}: la página se fue a ${url}`);
+}
+
+async function main() {
+  const [device] = await android.devices();
+  if (!device) throw new Error('No hay emulador');
+  console.log('dispositivo:', device.model(), device.serial());
+  await device.installApk(apk);
+  for (const p of ['android.permission.POST_NOTIFICATIONS']) sh(`pm grant ${PKG} ${p} || true`);
+  adb('reverse', 'tcp:3100', 'tcp:3100');
+  adb('logcat', '-c');
+
+  sh(`am start -W -n ${PKG}/.MainActivity`);
+  // Entrada: correo, contraseña, «Entrar».
+  await device.wait({ textContains: 'Correo' }, { timeout: 90_000 });
+  await shot(device, '00-entrada');
+  await device.tap({ textContains: 'Correo' });
+  await device.input.type(E2E_EMAIL);
+  await device.tap({ textContains: 'Contraseña' });
+  await device.input.type(E2E_PASSWORD);
+  sh('input keyevent 111'); // cierra el teclado (ESC) para que «Entrar» quede a la vista
+  await sleep(800);
+  await device.tap({ text: 'Entrar' });
+  await device.wait({ text: 'Inicio' }, { timeout: 90_000 });
+  await sleep(3000);
+  await shot(device, '01-inicio');
+
+  await caso(
+    device,
+    '1-oc-detalle',
+    async () => {
+      sh(`am start -W -a android.intent.action.VIEW -d "arta://purchase-orders/${PO_ID}" ${PKG}`);
+      const page = await vistaWeb(device, `/purchase-orders/${PO_ID}`);
+      await page.getByRole('button', { name: 'Descargar PDF' }).waitFor({ timeout: 60_000 });
+      return page;
+    },
+    (page) => page.getByRole('button', { name: 'Descargar PDF' }).click(),
+    `/purchase-orders/${PO_ID}`,
+  );
+
+  sh('input keyevent 4'); // atrás: cierra el visor o el aviso si quedó encima
+  await sleep(1500);
+
+  await caso(
+    device,
+    '2-evento-ordenes',
+    async () => {
+      sh(`am start -W -a android.intent.action.VIEW -d "arta://events/${EVENT_ID}?tab=ocs" ${PKG}`);
+      const page = await vistaWeb(device, `/events/${EVENT_ID}`);
+      await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().waitFor({ timeout: 60_000 });
+      return page;
+    },
+    async (page) => {
+      await page.getByRole('button', { name: `Más acciones de la orden de ${PO_VENDOR}` }).first().click();
+      await page.getByRole('menuitem', { name: 'Descargar PDF' }).click();
+    },
+    `/events/${EVENT_ID}`,
+  );
+
+  await device.close();
+  if (fallas.length) {
+    console.log(`::error title=Descargas en Android::${fallas.join(' · ')}`);
+    process.exit(1);
+  }
+  notice('Descargas en Android', 'Los dos PDF bajaron dentro de la app.');
+}
+
+main().catch((e) => {
+  console.log(`::error title=Descargas en Android::${String(e?.stack || e).replace(/\n/g, ' ')}`);
+  process.exit(1);
+});
