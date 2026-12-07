@@ -106,12 +106,14 @@ internal fun noticeVerb(n: NotificationDto): String? {
     return null
 }
 
-/** Color del módulo al que pertenece el aviso: Órdenes, Finanzas, Tareas, Chat, Eventos, Carpetas… */
+/** Color del módulo al que pertenece el aviso: Órdenes, Anticipos, Finanzas, Tareas, Chat, Eventos, Carpetas… */
 internal fun noticeTint(type: String?): Color {
     val t = type.orEmpty().lowercase(Locale.ROOT)
     return when {
         t.startsWith("po.") -> ModuleTint.Ordenes
-        t.startsWith("advance.") || t.startsWith("finance.") || t.endsWith(".paid") -> ModuleTint.Finanzas
+        // R12 (igual que iOS, ronda 13): los anticipos llevan el color de su módulo (verde bosque), no el de Finanzas.
+        t.startsWith("advance.") -> ModuleTint.Anticipos
+        t.startsWith("finance.") || t.endsWith(".paid") -> ModuleTint.Finanzas
         t.startsWith("task.") || t == "chat.ref.task" -> ModuleTint.Tareas
         t.startsWith("chat.") -> ModuleTint.Chat
         t.startsWith("event.") || t.startsWith("ticketing.") || t.startsWith("checklist.") -> ModuleTint.Eventos

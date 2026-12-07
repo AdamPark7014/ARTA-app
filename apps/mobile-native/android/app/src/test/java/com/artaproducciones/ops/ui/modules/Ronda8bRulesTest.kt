@@ -123,12 +123,14 @@ class Ronda8bRulesTest {
     fun noPersonColorLooksLikeTheLinkBlueOrTheMoneyGreenOrTheOrdersMagenta() {
         val finanzas = Color(0xFF1E8E3E)
         val ordenes = Color(0xFFC2185B)
+        val anticipos = Color(0xFF12541F) // R12 (igual que iOS): el verde bosque de Anticipos
         val tones = (0 until 400).map { personColor("Persona $it Apellido") }.toSet()
         assertEquals(8, tones.size)
         tones.forEach { c ->
             assertTrue("el tono ${c.value} se parece al azul de enlace", distance(c, ArtaBlue) > 0.25f)
             assertTrue("el tono ${c.value} se parece al verde de Finanzas", distance(c, finanzas) > 0.25f)
             assertTrue("el tono ${c.value} se parece al magenta de Órdenes", distance(c, ordenes) > 0.25f)
+            assertTrue("el tono ${c.value} se parece al verde bosque de Anticipos", distance(c, anticipos) > 0.25f)
             // Las iniciales blancas se leen (4.5:1) y ninguno es el rojo de error.
             assertTrue("el tono ${c.value} no da 4.5:1 con blanco: ${contrastWithWhite(c)}", contrastWithWhite(c) >= 4.5f)
         }

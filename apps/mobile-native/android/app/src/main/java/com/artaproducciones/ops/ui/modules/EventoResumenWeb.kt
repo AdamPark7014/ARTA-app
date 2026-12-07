@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -45,11 +46,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.data.api.EventChecklistRef
 import com.artaproducciones.ops.data.api.EventDetailDto
 import com.artaproducciones.ops.ui.common.ArtaZone
+import com.artaproducciones.ops.ui.common.CONTENT_MAX_WIDTH_DP
 import com.artaproducciones.ops.ui.common.cappedSp
 import com.artaproducciones.ops.ui.common.dateLong
 import com.artaproducciones.ops.ui.common.daysUntil
@@ -196,7 +199,7 @@ internal fun eventNextSteps(
  * debajo «En 4 días · miércoles 9 de diciembre de 2026» y el horario.
  */
 @Composable
-internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
+internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean, bleed: Dp = 0.dp, compactHeight: Boolean = false) {
     androidx.compose.runtime.LaunchedEffect(Unit) { EventPosters.ensureLoaded() }
     val poster = EventPosters.modelFor(ev.name, ev.posterUrl)
     val day = eventDateWeb(ev.startsAt)
@@ -208,8 +211,12 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
     // tercio inferior, donde va el texto. R9 (defecto 7): la barra de arriba (flecha y acción) flota sobre el héroe: el póster llega
     // hasta el borde de la pantalla y el héroe suma su alto (barra de estado y 56 dp de barra) para que el texto y las cabezas del
     // póster no queden debajo de ella.
+    // R12 (defecto 2): en horizontal el cuerpo mide a lo más 640 dp pero el héroe va de borde a borde ([bleed] = lo que sobra a cada lado):
+    // la barra de estado ocupa todo el ancho y sus íconos claros deben quedar sobre la foto, no sobre el papel (1.09:1). El texto sí
+    // sigue a 640 dp, alineado con el cuerpo. En alto compacto (teléfono acostado) el héroe no pide los 200 dp de mínimo: ocupaba el 68 % del alto.
     Box(
         Modifier
+            .bleedHorizontally(bleed)
             .fillMaxWidth()
             .background(Brush.linearGradient(listOf(ModuleTint.EventosDeep, ModuleTint.Eventos))),
     ) {
@@ -240,9 +247,13 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
         Column(Modifier.fillMaxWidth()) {
             // El hueco de la barra: libra la barra de estado igual que ella (`statusBarsPadding` descuenta lo ya consumido).
             Spacer(Modifier.statusBarsPadding().height(EVENT_BAR_HEIGHT))
-            Box(Modifier.fillMaxWidth().heightIn(min = if (poster != null) 200.dp else 0.dp)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = if (poster != null && !compactHeight) 200.dp else 0.dp)) {
                 Column(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = CONTENT_MAX_WIDTH_DP.dp)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
@@ -262,6 +273,17 @@ internal fun EventWebHeader(ev: EventDetailDto, closed: Boolean) {
             }
         }
     }
+}
+
+/**
+ * Ensancha el elemento [amount] a cada lado del espacio que le dan (sin cambiar lo que ocupa en la lista): el héroe sale del relleno
+ * horizontal de la lista y llega al borde de la pantalla. Con 0 no hace nada.
+ */
+internal fun Modifier.bleedHorizontally(amount: Dp): Modifier = if (amount <= 0.dp) this else layout { measurable, constraints ->
+    val extra = amount.roundToPx()
+    val width = constraints.maxWidth + extra * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(-extra, 0) }
 }
 
 /** Alto de la barra de arriba del detalle del evento (flecha y acción) sin la barra de estado: la que flota sobre el héroe. */
@@ -473,7 +495,7 @@ internal fun EventWebTile(
         // R10 (defecto 3): el rótulo baja a un segundo renglón en vez de cortarse con «…» («Órdenes de co…» a 360 dp y letra 1.3).
         Text(label, color = ArtaColors.Muted, style = TextStyle(fontSize = 15.sp))
         // R7 (defecto 16): la etiqueta se separa 8 dp del título (antes lo tocaba).
-        if (warn) Box(Modifier.padding(top = 4.dp, bottom = 4.dp)) { ArtaTag("Por autorizar", TagTone.Warn) }
+        if (warn) Box(Modifier.padding(top = 4.dp, bottom = 4.dp)) { ArtaTag("Por autorizar", TagTone.Warn, softWrap = false) }
         Text(
             value ?: "—",
             color = if (value == null) ArtaColors.Muted else ArtaColors.Text,

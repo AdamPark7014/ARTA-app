@@ -182,7 +182,7 @@ private fun refColor(kind: String) = when (kind) {
     "po" -> ModuleTint.Ordenes
     "task" -> ModuleTint.Tareas
     "event", "format" -> ModuleTint.Eventos
-    "advance" -> ModuleTint.Finanzas
+    "advance" -> ModuleTint.Anticipos
     "doc" -> ModuleTint.Carpetas
     else -> ModuleTint.Chat
 }

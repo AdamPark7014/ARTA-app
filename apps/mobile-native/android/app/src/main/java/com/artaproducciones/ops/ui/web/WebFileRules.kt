@@ -51,6 +51,24 @@ internal fun looksLikeFile(path: String?): Boolean {
     return clean.substringAfterLast('/').substringAfterLast('.', "").lowercase(Locale.ROOT) in FILE_EXTENSIONS
 }
 
+/**
+ * ¿Lo que contestó el servidor a una petición de archivo es una página y no el archivo? (R12, defecto 9a.) Con la sesión vencida el servidor
+ * suele contestar 200 con la página de entrada (o redirigir a ella) en vez de un 401, y guardarla con nombre `.pdf` dejaba un archivo que
+ * ningún visor abre. Es una página si el tipo declarado es HTML y se pidió algo que parece archivo (`/uploads/…`, la entrega de PDF o una
+ * extensión de archivo); un `.html` que la persona sí pidió ([name] termina en `.html`) se baja normal.
+ */
+internal fun isPageInsteadOfFile(url: String, declaredMime: String?, name: String): Boolean {
+    val type = declaredMime?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    if (type != "text/html" && type != "application/xhtml+xml") return false
+    val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    if (extension == "html" || extension == "htm") return false
+    val path = runCatching { java.net.URI(url).rawPath }.getOrNull()
+    return looksLikeFile(path) || extension in FILE_EXTENSIONS
+}
+
+/** ¿El `share` del puente viene del script que la app inyectó en el marco principal? (Mismo [expected] que el del [received].) */
+internal fun isShareAllowed(expected: String, received: String): Boolean = expected.isNotEmpty() && expected == received
+
 // ─── Nombres y tipos ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 private val MIME_BY_EXTENSION = mapOf(

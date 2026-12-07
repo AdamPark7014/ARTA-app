@@ -208,12 +208,46 @@ class WebFileRulesTest {
 
     @Test
     fun theShimReplacesShareAndCanShareAndTalksToTheBridge() {
-        assertTrue(ArtaWebBridge.SHIM.contains("navigator.share ="))
-        assertTrue(ArtaWebBridge.SHIM.contains("navigator.canShare ="))
-        assertTrue(ArtaWebBridge.SHIM.contains("window.${ArtaWebBridge.NAME}"))
-        assertTrue(ArtaWebBridge.SHIM.contains("B.share("))
+        val shim = ArtaWebBridge.shim("tok-1")
+        assertTrue(shim.contains("navigator.share ="))
+        assertTrue(shim.contains("navigator.canShare ="))
+        assertTrue(shim.contains("window.${ArtaWebBridge.NAME}"))
+        // R12: el puente solo atiende el `share` que trae el token del marco principal.
+        assertTrue(shim.contains("B.share(T,"))
+        assertTrue(shim.contains("var T = \"tok-1\";"))
         // No se reinyecta dos veces en el mismo documento.
-        assertTrue(ArtaWebBridge.SHIM.contains("__artaShim"))
+        assertTrue(shim.contains("__artaShim"))
+    }
+
+    @Test
+    fun theTokenIsQuotedSoAPageCannotBreakOutOfTheScript() {
+        val shim = ArtaWebBridge.shim("a\"; alert(1); \"")
+        assertTrue(shim.contains("\\\"; alert(1); \\\""))
+    }
+
+    @Test
+    fun onlyTheMainFrameTokenCanShare() {
+        assertTrue(isShareAllowed("tok-1", "tok-1"))
+        // Un `iframe` ajeno llama a `ArtaNative.share` sin el token (o con otro).
+        assertFalse(isShareAllowed("tok-1", ""))
+        assertFalse(isShareAllowed("tok-1", "tok-2"))
+        assertFalse(isShareAllowed("", ""))
+    }
+
+    // ─── Sesión vencida: HTML en vez del archivo (R12, defecto 9a) ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun aLoginPageInsteadOfAPdfIsNotAFile() {
+        val handoff = "https://app.arta.mx/api/files/handoff/abc/orden.pdf"
+        assertTrue(isPageInsteadOfFile(handoff, "text/html; charset=utf-8", "orden.pdf"))
+        assertTrue(isPageInsteadOfFile("https://app.arta.mx/uploads/x/aviso", "text/html", "aviso"))
+        assertTrue(isPageInsteadOfFile("https://app.arta.mx/reportes/cierre.xlsx?x=1", "text/html", "cierre.xlsx"))
+        // El PDF de verdad y un .html que la persona sí pidió se bajan.
+        assertFalse(isPageInsteadOfFile(handoff, "application/pdf", "orden.pdf"))
+        assertFalse(isPageInsteadOfFile("https://app.arta.mx/uploads/x/reporte.html", "text/html", "reporte.html"))
+        // Sin tipo declarado no se adivina, y una página que no parece archivo no cuenta.
+        assertFalse(isPageInsteadOfFile(handoff, null, "orden.pdf"))
+        assertFalse(isPageInsteadOfFile("https://app.arta.mx/api/export/7", "text/html", "7"))
     }
 
     @Test

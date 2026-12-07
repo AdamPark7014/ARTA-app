@@ -229,7 +229,11 @@ class RedisenoRulesTest {
     @Test
     fun noticesTakeTheColorOfTheirModule() {
         assertEquals(moduleColor("/purchase-orders"), noticeTint("po.requested"))
-        assertEquals(moduleColor("/finanzas"), noticeTint("advance.requested"))
+        // R12 (igual que iOS, ronda 13): los anticipos llevan su propio verde bosque; finanzas y lo pagado siguen en el de Finanzas.
+        assertEquals(moduleColor("/advances"), noticeTint("advance.requested"))
+        assertNotEquals(moduleColor("/finanzas"), noticeTint("advance.requested"))
+        assertEquals(moduleColor("/finanzas"), noticeTint("finance.paid"))
+        assertEquals(Color(0xFF12541F), moduleColor("/advances"))
         assertEquals(moduleColor("/tasks"), noticeTint("task.assigned"))
         assertEquals(moduleColor("/chat"), noticeTint("chat.mention"))
         assertEquals(moduleColor("/events"), noticeTint("event.updated"))

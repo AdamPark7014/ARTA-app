@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.artaproducciones.ops.ui.theme.ArtaCard
 import androidx.compose.foundation.clickable
@@ -100,6 +101,8 @@ import com.artaproducciones.ops.data.api.WitnessDto
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.chat.RefBacklinksSection
 import com.artaproducciones.ops.ui.common.Avatar
+import com.artaproducciones.ops.ui.common.COMPACT_HEIGHT_DP
+import com.artaproducciones.ops.ui.common.CONTENT_MAX_WIDTH_DP
 import com.artaproducciones.ops.ui.common.LightStatusIconsOverCover
 import com.artaproducciones.ops.ui.theme.ArtaProgressBar
 import com.artaproducciones.ops.ui.theme.ModuleTint
@@ -275,7 +278,11 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     // El nombre sube a la barra solo cuando el encabezado (que ya lo dice en grande) se fue de vista.
     val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
 
-    Box(Modifier.fillMaxSize()) {
+    // R12 (defecto 2): la pantalla va de borde a borde (el héroe cubre toda la barra de estado, también en horizontal) y solo el cuerpo se
+    // limita a 640 dp: `side` es lo que sobra a cada lado (0 en un teléfono vertical).
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = ((maxWidth - CONTENT_MAX_WIDTH_DP.dp) / 2).coerceAtLeast(0.dp)
+        val compactHeight = maxHeight < COMPACT_HEIGHT_DP.dp
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = {
@@ -287,13 +294,13 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
             PhaseSwap(listPhase(ev != null && p != null, error)) { phase ->
                 when (phase) {
                     // R9: la barra flota sobre el contenido; el error y el esqueleto (sin héroe) empiezan debajo de ella.
-                    ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, modifier = Modifier.statusBarsPadding().padding(top = EVENT_BAR_HEIGHT), accent = ModuleTint.Eventos)
-                    ListPhase.Loading -> Box(Modifier.statusBarsPadding().padding(top = EVENT_BAR_HEIGHT)) { SkeletonList(4) }
+                    ListPhase.Error -> ErrorState(error.orEmpty(), onRetry = { tick++ }, modifier = Modifier.statusBarsPadding().padding(top = EVENT_BAR_HEIGHT).padding(horizontal = side), accent = ModuleTint.Eventos)
+                    ListPhase.Loading -> Box(Modifier.statusBarsPadding().padding(top = EVENT_BAR_HEIGHT).padding(horizontal = side)) { SkeletonList(4) }
                     ListPhase.Ready -> if (ev != null && p != null) // Sin degradado propio arriba (R6, defecto 19): la barra M3 ya cambia de tono al desplazar.
-                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 0.dp, bottom = bottomInset())) {
+                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(start = side, top = 0.dp, end = side, bottom = bottomInset())) {
                         // Siempre el mismo número de renglones antes del encabezado (el título de la barra los cuenta).
                         // R9: primero el héroe (llega hasta arriba, bajo la barra flotante) y luego el aviso de error, si lo hay.
-                        item { EventWebHeader(ev, closed) }
+                        item { EventWebHeader(ev, closed, bleed = side, compactHeight = compactHeight) }
                         item { error?.let { msg -> InlineError(msg) { tick++ } } }
                         // Barra de la web: Resumen | Producción | Dinero | Venta y, debajo, los módulos del grupo.
                         // Lo nativo se pinta aquí; lo demás abre la vista web.

@@ -113,6 +113,9 @@ private class WebHost {
     var retriedWithCookies = false
     var lastInterceptAt = 0L
 
+    /** Valor al azar que el script de `navigator.share` manda al puente (ver [ArtaWebBridge]): solo lo conoce el marco principal. */
+    val bridgeToken: String = UUID.randomUUID().toString()
+
     /** `blob:` pendientes por `nonce` (solo se toca en el hilo principal). */
     val blobRequests = mutableMapOf<String, BlobRequest>()
 }
@@ -230,7 +233,10 @@ fun ArtaWebScreen(
         WebFiles.toast(context, "No se pudo leer el archivo. Vuelve a intentarlo.")
     }
 
-    /** `navigator.share`: solo lo que pide una página de la propia web; se ignora lo que llegue de otra. */
+    /**
+     * `navigator.share`: solo lo que pide el marco principal cuando es una página de la propia web (el puente ya descartó lo que no trae el
+     * token del script de la app, o sea, lo de un `iframe` ajeno); se ignora lo que llegue de otra.
+     */
     fun handleShare(json: String) {
         val page = host.webView?.url?.toUri()
         if (page == null || !isSameOrigin(page)) return
@@ -433,6 +439,7 @@ fun ArtaWebScreen(
                         val main = Handler(Looper.getMainLooper())
                         wv.addJavascriptInterface(
                             ArtaWebBridge(
+                                token = host.bridgeToken,
                                 onShare = { json -> main.post { handleShare(json) } },
                                 onBlob = { nonce, type, data -> main.post { handleBlob(nonce, type, data) } },
                                 onBlobError = { nonce -> main.post { handleBlobError(nonce) } },
@@ -452,7 +459,7 @@ fun ArtaWebScreen(
 
                             /** `navigator.share` para la web de la app: en cuanto el documento nuevo se ve y otra vez al terminar. */
                             private fun installShim(view: WebView, url: String?) {
-                                if (url != null && isSameOrigin(url.toUri())) view.evaluateJavascript(ArtaWebBridge.SHIM, null)
+                                if (url != null && isSameOrigin(url.toUri())) view.evaluateJavascript(ArtaWebBridge.shim(host.bridgeToken), null)
                             }
 
                             override fun onPageCommitVisible(view: WebView, url: String?) {

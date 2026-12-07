@@ -136,7 +136,8 @@ object NoticeKinds {
         val minutes = ((now.toEpochMilli() - at.toEpochMilli()) / 60_000.0).roundToLong()
         if (minutes < 1) return "ahora"
         if (minutes < 60) return "hace $minutes min"
-        val hours = (minutes / 60.0).roundToLong()
+        // R12 (igual que iOS, ronda 13): las horas se truncan, como en el chat y la tarea: 14 h 31 min es «hace 14 h», no «hace 15 h».
+        val hours = minutes / 60
         if (hours < 24) return "hace $hours h"
         val date = at.atZone(zone).toLocalDate()
         // R6: el formato corto único («mar 20 oct»; con el año si es de otro).

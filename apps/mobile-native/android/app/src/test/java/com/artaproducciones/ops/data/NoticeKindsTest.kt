@@ -70,6 +70,10 @@ class NoticeKindsTest {
         assertEquals("hace 5 min", NoticeKinds.age("2026-11-01T17:55:00Z", now, puebla))
         assertEquals("hace 59 min", NoticeKinds.age("2026-11-01T17:01:00Z", now, puebla))
         assertEquals("hace 3 h", NoticeKinds.age("2026-11-01T15:00:00Z", now, puebla))
+        // R12 (igual que iOS): las horas se truncan; 14 h 31 min es «hace 14 h» y 14 h 58 min también (no 15).
+        assertEquals("hace 14 h", NoticeKinds.age("2026-11-01T03:29:00Z", now, puebla))
+        assertEquals("hace 14 h", NoticeKinds.age("2026-11-01T03:02:00Z", now, puebla))
+        assertEquals("hace 1 h", NoticeKinds.age("2026-11-01T16:01:00Z", now, puebla))
         assertEquals("mar 20 oct", NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla))
         assertFalse(NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla).contains("."))
         assertTrue(NoticeKinds.age("2025-10-20T15:00:00Z", now, puebla).endsWith("2025"))

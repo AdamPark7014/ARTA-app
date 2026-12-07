@@ -596,12 +596,15 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
         ) { entry ->
             TaskDetailScreen(taskId = entry.arguments?.getString("id").orEmpty(), nav = moduleNav)
         }
+        // R12 (defecto 2): el héroe del Evento va de borde a borde (los íconos claros de la barra de estado ocupan todo el ancho y deben
+        // quedar sobre la foto, también en horizontal); la pantalla pone ella misma el ancho máximo solo al cuerpo, como Avisos.
         screen(
             route = EVENT_ROUTE,
             arguments = listOf(
                 navArgument("id") { type = NavType.StringType },
                 navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null },
             ),
+            readableWidth = false,
         ) { entry ->
             EventDetailScreen(
                 eventId = entry.arguments?.getString("id").orEmpty(),

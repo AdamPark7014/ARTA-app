@@ -13,11 +13,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -31,6 +27,8 @@ import com.artaproducciones.ops.demo.DemoMode
 import com.artaproducciones.ops.push.ArtaPushRenderer
 import com.artaproducciones.ops.ui.ArtaApp
 import com.artaproducciones.ops.ui.DeepLink
+import com.artaproducciones.ops.ui.common.StatusBarCover
+import com.artaproducciones.ops.ui.common.lightStatusIcons
 import com.artaproducciones.ops.ui.theme.ArtaTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +60,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { Session.state.value is Session.State.Loading }
         // Solo debug: `--ez arta_demo true` enciende el modo demo; tiene que ir antes de restaurar la sesión.
-        val demoLink = demoLaunch(intent)
+        // R12: al recrear la actividad (girar) los extras del demo no se vuelven a aplicar: la entidad y el estado que la persona ya cambió se quedan.
+        val demoLink = demoLaunch(intent, fresh = savedInstanceState == null)
         lifecycleScope.launch { Session.restore() }
         // Al recrear (rotación) el sistema vuelve a entregar el mismo intent: no se reabre el aviso.
         if (savedInstanceState == null) handle(intent, demoLink)
@@ -70,15 +69,12 @@ class MainActivity : ComponentActivity() {
             // ARTA es clara y Auditorio oscura sin importar el modo del teléfono: los íconos de
             // las barras siguen a la entidad (con el estilo automático salían del color del fondo).
             val entity = ActiveEntity.current
-            // `onCreate` ya aplicó la entidad de arranque: aquí solo cuando cambia. Volver a aplicarla en la primera composición pisaba
-            // los íconos claros que ponen `LightStatusIconsOverCover` (Evento, Perfil) al recrear la actividad con la pantalla abierta.
-            var applied by remember { mutableStateOf(entity) }
-            LaunchedEffect(entity) {
-                if (entity != applied) {
-                    applied = entity
-                    applySystemBars(entity)
-                }
-            }
+            // R12 (defecto 1): las barras SIEMPRE siguen a lo que se lee aquí (entidad activa y portada oscura bajo la barra de estado),
+            // en la primera composición y en cada cambio. La guarda `applied` de R11 recordaba lo que había puesto `onCreate` con la entidad
+            // de antes de restaurar la sesión y, al recrearse la actividad, dejaba los íconos de Auditorio sobre una pantalla de Arta.
+            // La portada ya no escribe en la ventana: avisa con [StatusBarCover] y este es el único escritor.
+            val overCover = StatusBarCover.active
+            SideEffect { applySystemBars(entity, overCover) }
             ArtaTheme {
                 ArtaApp(pendingLink = pendingLink, onLinkConsumed = { pendingLink.value = null })
             }
@@ -92,22 +88,29 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Extras de las capturas de tienda: solo en debug (en la de tienda cualquier app podría mandarlos). */
-    private fun demoLaunch(intent: Intent): DeepLink? = if (BuildConfig.DEBUG) DemoLaunch.onIntent(intent) else null
+    private fun demoLaunch(intent: Intent, fresh: Boolean = true): DeepLink? =
+        if (BuildConfig.DEBUG) DemoLaunch.onIntent(intent, fresh) else null
 
-    private fun applySystemBars(entity: BizEntity) {
-        window.setBackgroundDrawable(ColorDrawable(if (entity == BizEntity.EXPLANADA) WINDOW_AUDITORIO else WINDOW_ARTA))
-        if (entity == BizEntity.EXPLANADA) {
-            enableEdgeToEdge(
-                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            )
-        } else {
-            enableEdgeToEdge(
-                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+    /**
+     * Estilo de las dos barras del sistema para [entity] (Auditorio: íconos claros; Arta: oscuros) y, en Arta, íconos claros en la de
+     * estado mientras [overCover] (el héroe del Evento o la portada del Perfil están debajo). Se puede llamar las veces que haga falta.
+     */
+    private fun applySystemBars(entity: BizEntity, overCover: Boolean = StatusBarCover.active) {
+        val dark = entity == BizEntity.EXPLANADA
+        window.setBackgroundDrawable(ColorDrawable(if (dark) WINDOW_AUDITORIO else WINDOW_ARTA))
+        enableEdgeToEdge(
+            statusBarStyle = if (lightStatusIcons(dark, overCover)) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            },
+            navigationBarStyle = if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
                 // En API 26 la barra de navegación no admite íconos oscuros: ahí va el velo por omisión.
-                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, NAV_DARK_SCRIM),
-            )
-        }
+                SystemBarStyle.light(Color.TRANSPARENT, NAV_DARK_SCRIM)
+            },
+        )
     }
 
     override fun onNewIntent(intent: Intent) {

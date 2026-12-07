@@ -42,11 +42,13 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalDensity
@@ -68,10 +70,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,6 +89,7 @@ import com.artaproducciones.ops.data.api.ProfileDto
 import com.artaproducciones.ops.data.api.TaskDto
 import com.artaproducciones.ops.data.api.userMessage
 import com.artaproducciones.ops.ui.chat.ChatPresence
+import com.artaproducciones.ops.ui.common.CONTENT_MAX_WIDTH_DP
 import com.artaproducciones.ops.ui.common.LightStatusIconsOverCover
 import com.artaproducciones.ops.ui.common.initialsOf
 import com.artaproducciones.ops.ui.common.personColor
@@ -191,7 +196,9 @@ fun ProfileScreen(
     var nameTop by remember(userId) { mutableFloatStateOf(Float.MAX_VALUE) }
     val barBottomPx = statusBarPx + with(density) { PROFILE_BAR.toPx() }
     val barShowsName by remember { derivedStateOf { nameTop < barBottomPx } }
-    LightStatusIconsOverCover(p != null && overCover)
+    // R12: en horizontal o en tableta la portada mide a lo más 640 dp y la hora y la batería caen sobre el papel: ahí los íconos siguen oscuros.
+    val coverFullWidth = LocalConfiguration.current.screenWidthDp <= CONTENT_MAX_WIDTH_DP
+    LightStatusIconsOverCover(p != null && overCover && coverFullWidth)
     Box(Modifier.fillMaxSize().background(ArtaColors.Bg)) {
         when {
             p == null && error != null -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -218,7 +225,7 @@ fun ProfileScreen(
                             // brillo radial que se leía como una mancha.
                             .background(Brush.linearGradient(listOf(tone, lerp(tone, Color.Black, 0.22f)))),
                     )
-                    BackBar(onBack, tint = Color.White, modifier = Modifier.statusBarsPadding())
+                    // La flecha ya no vive aquí: la portada sube al desplazar y se la llevaba (R11 defecto 4); es fija, más abajo.
                     // Foto grande: iniciales sobre el color de la persona, con aro del color del fondo.
                     Box(
                         Modifier
@@ -374,10 +381,30 @@ fun ProfileScreen(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text(label, fontSize = 13.sp, color = ArtaColors.Tertiary)
-                            Text(value, fontSize = 17.sp, color = if (onClick != null) LINK_BLUE else ArtaColors.Text)
+                            Text(value, fontSize = 17.sp, color = if (onClick != null) linkBlue else ArtaColors.Text)
                         }
                     }
                 }
+            }
+        }
+        // R12 (defecto 4): la flecha de atrás es fija bajo la barra de estado mientras la portada se ve (antes subía con ella, quedaba
+        // pegada a la hora y a los 175 px desaparecía: sin forma de volver hasta que salía la barra de abajo). Círculo translúcido para
+        // que se lea sobre cualquier color de portada; en el mismo sitio que la flecha de la barra de después, así el cambio no salta.
+        AnimatedVisibility(
+            visible = p != null && overCover,
+            modifier = Modifier.align(Alignment.TopStart),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Row(
+                // Primero en el orden de lectura de TalkBack aunque se dibuje encima de la lista.
+                Modifier.statusBarsPadding().height(PROFILE_BAR).padding(horizontal = 4.dp).semantics { traversalIndex = -1f },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.28f), contentColor = Color.White),
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás") }
             }
         }
         // Barra superior cuando la portada ya salió: del color de la pantalla, con la flecha de regreso y, si el nombre del cuerpo ya
@@ -390,7 +417,7 @@ fun ProfileScreen(
         ) {
             Surface(Modifier.fillMaxWidth(), color = ArtaColors.Bg, shadowElevation = 1.dp) {
                 Row(
-                    Modifier.statusBarsPadding().height(PROFILE_BAR).padding(horizontal = 4.dp),
+                    Modifier.statusBarsPadding().height(PROFILE_BAR).padding(horizontal = 4.dp).semantics { traversalIndex = -1f },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = ArtaColors.Text) }
@@ -440,7 +467,13 @@ private fun ProfileSkeleton() {
     }
 }
 
-private val LINK_BLUE = ArtaBlue
+/** Azul de los enlaces y atajos: el de Arta en claro y, en el tema oscuro de Auditorio, uno claro (6.8:1 sobre la tarjeta `#2A2A2D`; el azul del tema claro daba 2.24:1). */
+private val LINK_BLUE_DARK = Color(0xFF8AB4F8)
+
+private val linkBlue: Color
+    @Composable
+    @ReadOnlyComposable
+    get() = if (LocalArtaTokens.current.isDark) LINK_BLUE_DARK else ArtaBlue
 
 @Composable
 private fun Chip(text: String, color: Color = ArtaColors.Muted) {
@@ -458,7 +491,7 @@ private fun Chip(text: String, color: Color = ArtaColors.Muted) {
 /** Atajo de la maqueta: tarjeta blanca de 64 con ícono y nombre en azul; sin dato (sin teléfono, sin correo) queda apagado. */
 @Composable
 private fun Action(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = if (enabled) LINK_BLUE else ArtaColors.Tertiary
+    val color = if (enabled) linkBlue else ArtaColors.Tertiary
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))

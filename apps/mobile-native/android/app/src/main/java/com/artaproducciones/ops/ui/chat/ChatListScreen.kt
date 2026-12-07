@@ -293,6 +293,8 @@ fun ChatListScreen(openChat: (String) -> Unit) {
                         selected = f == filter && f != ChatFilter.SAVED,
                         color = accent,
                         onClick = { if (f == ChatFilter.SAVED) openChat(ChatRoutes.SAVED) else filterKey = f.name },
+                        // R12 (igual que iOS, ronda 13): 13 dp a los lados del texto (no 16) para que los cuatro quepan en un teléfono ancho.
+                        horizontalPadding = 13.dp,
                     )
                 }
             }

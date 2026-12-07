@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -99,6 +100,7 @@ object ModuleTint {
     val Chat: Color get() = moduleColor("/chat")
     val Ordenes: Color get() = moduleColor("/purchase-orders")
     val Finanzas: Color get() = moduleColor("/finanzas")
+    val Anticipos: Color get() = moduleColor("/advances")
     val Calendario: Color get() = moduleColor("/calendar")
     val Ubicacion: Color get() = moduleColor("/ubicacion")
     val Carpetas: Color get() = moduleColor("/folders")
@@ -261,13 +263,30 @@ fun ArtaFab(
  * (Reemplaza al segmentado estilo iOS.)
  */
 @Composable
-fun ArtaFilterChip(label: String, selected: Boolean, color: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ArtaFilterChip(
+    label: String,
+    selected: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Relleno a los lados del texto (R12, igual que iOS): el de Material 3 son 16 dp; la fila de chips de Chat usa 13 para que los cuatro quepan sin cortar el último. */
+    horizontalPadding: Dp = CHIP_LABEL_PADDING,
+) {
     val t = LocalArtaTokens.current
+    // Material 3 no deja cambiar el relleno del chip: se le quita al texto lo que sobra de los 16 dp de siempre.
+    val trim = (CHIP_LABEL_PADDING - horizontalPadding).coerceAtLeast(0.dp)
     FilterChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
-        label = { Text(label, style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1) },
+        label = {
+            Text(
+                label,
+                style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                modifier = if (trim > 0.dp) Modifier.trimHorizontally(trim) else Modifier,
+            )
+        },
         leadingIcon = if (selected) {
             { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
         } else {
@@ -289,6 +308,16 @@ fun ArtaFilterChip(label: String, selected: Boolean, color: Color, onClick: () -
             selectedBorderColor = Color.Transparent,
         ),
     )
+}
+
+/** Relleno a los lados del texto de un chip de Material 3 sin ícono (8 dp de contenedor y 8 de separador). */
+private val CHIP_LABEL_PADDING = 16.dp
+
+/** Mide [amount] menos a cada lado y deja el contenido centrado: el chip se angosta sin recortar el texto (que no cambia de tamaño). */
+private fun Modifier.trimHorizontally(amount: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val cut = amount.roundToPx()
+    layout((placeable.width - cut * 2).coerceAtLeast(0), placeable.height) { placeable.placeRelative(-cut, 0) }
 }
 
 // ─── Buscador ───────────────────────────────────────────────────────────────
@@ -379,7 +408,7 @@ enum class TagTone { Late, Warn, Neutral }
 
 /** Etiqueta de estado en palabras (maqueta: `tagD`, `tagW`, `tagG`): 12 sp semibold, esquinas de 6. */
 @Composable
-fun ArtaTag(text: String, tone: TagTone, modifier: Modifier = Modifier) {
+fun ArtaTag(text: String, tone: TagTone, modifier: Modifier = Modifier, softWrap: Boolean = true) {
     val t = LocalArtaTokens.current
     val (bg, fg) = if (t.isDark) {
         when (tone) {
@@ -398,7 +427,9 @@ fun ArtaTag(text: String, tone: TagTone, modifier: Modifier = Modifier) {
         text,
         color = fg,
         style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
-        maxLines = 2,
+        // R12 (defecto 7): con `softWrap = false` una etiqueta corta («Por autorizar») crece en ancho en vez de partirse en dos renglones dentro de su cápsula.
+        softWrap = softWrap,
+        maxLines = if (softWrap) 2 else 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.clip(RoundedCornerShape(6.dp)).background(bg).padding(horizontal = 8.dp, vertical = 2.dp),
     )

@@ -14,6 +14,7 @@ import com.artaproducciones.ops.demo.DemoMode
 import com.artaproducciones.ops.location.LocationTracker
 import com.artaproducciones.ops.push.ArtaPushRenderer
 import com.artaproducciones.ops.push.PushRegistration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,6 +59,9 @@ object Session {
         // Modo demo por extras de arranque (capturas de tienda, solo debug): dentro como la persona
         // de las fixtures, sin cookie ni login.
         if (DemoMode.isActive) {
+            // R12: recrear la actividad (girar el teléfono) vuelve a llamar aquí con la sesión de muestra ya abierta: no se repite la
+            // entrada (que además devolvía la entidad a Arta y, si la corutina se cancelaba a medias, apagaba el demo).
+            if (_state.value is State.SignedIn) return
             demoSignIn()
             return
         }
@@ -68,6 +72,9 @@ object Session {
         try {
             val user = ApiClient.api.me().user
             signedIn(user)
+        } catch (e: CancellationException) {
+            // La actividad se recreó a medias (rotación): la nueva vuelve a restaurar; esta no decide nada.
+            throw e
         } catch (e: HttpException) {
             if (e.code() == 401) expire() else cachedUser()?.let { signedIn(it) } ?: run { _state.value = State.SignedOut }
         } catch (e: Exception) {
@@ -87,12 +94,19 @@ object Session {
 
     /** Dentro como la persona de `fixtures/auth__me.json` (lo contesta el interceptor del demo). */
     private suspend fun demoSignIn() {
-        runCatching { ApiClient.api.me().user }
-            .onSuccess { signedIn(it) }
-            .onFailure {
-                DemoMode.deactivate()
-                _state.value = State.SignedOut
-            }
+        val user = try {
+            ApiClient.api.me().user
+        } catch (e: CancellationException) {
+            // R12 (defecto 5): `runCatching` también atrapaba la cancelación. Al girar el teléfono justo al abrir el demo, la actividad
+            // vieja moría con esta llamada en el aire, se leía como «falló», se apagaba el demo y las capturas horizontales del Perfil salían
+            // con la Entrada («Entra a tu cuenta»). Cancelar no es fallar: se propaga y la actividad nueva repite la entrada.
+            throw e
+        } catch (e: Exception) {
+            DemoMode.deactivate()
+            _state.value = State.SignedOut
+            return
+        }
+        signedIn(user)
     }
 
     /**

@@ -41,7 +41,11 @@ object DemoLaunch {
     @Volatile
     private var first = true
 
-    fun onIntent(intent: Intent): DeepLink? {
+    /**
+     * [fresh] = false al recrear la actividad (girar el teléfono): el demo sigue encendido, pero ni el estado forzado ni la entidad de
+     * arranque se vuelven a pedir (R12: pisaban la entidad que la persona ya había cambiado y no hay liga que seguir).
+     */
+    fun onIntent(intent: Intent, fresh: Boolean = true): DeepLink? {
         val wants = intent.getBooleanExtra(EXTRA_DEMO, false)
         if (first) {
             first = false
@@ -53,6 +57,7 @@ object DemoLaunch {
             Log.w(TAG, "arta_demo se ignora con la app ya abierta: arranca con `am start -S`")
         }
         if (!DemoMode.isActive) return null
+        if (!fresh) return null
         DemoMode.forcedState = when (intent.getStringExtra(EXTRA_STATE)?.trim()?.lowercase()) {
             "empty", "vacio", "vacío" -> DemoMode.ForcedState.EMPTY
             "loading", "carga", "cargando" -> DemoMode.ForcedState.LOADING

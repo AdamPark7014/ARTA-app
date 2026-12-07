@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +41,7 @@ import com.artaproducciones.ops.data.api.EventSummaryDto
 import com.artaproducciones.ops.data.api.OverviewDto
 import com.artaproducciones.ops.data.api.OverviewEventDto
 import com.artaproducciones.ops.data.api.TaskDto
+import com.artaproducciones.ops.ui.notifications.noticeBodyMaxLines
 import com.artaproducciones.ops.ui.theme.ArtaBlue
 import com.artaproducciones.ops.ui.theme.ArtaActionButton
 import com.artaproducciones.ops.ui.theme.ArtaDivider
@@ -145,7 +147,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val toApprove = ad.advanceStatus == "PENDING"
         add(
             TurnRow(
-                key = "advance-${ad.id}", icon = ConceptIcon.Anticipo, tint = ModuleTint.Finanzas,
+                key = "advance-${ad.id}", icon = ConceptIcon.Anticipo, tint = ModuleTint.Anticipos,
                 title = advanceTitle(ad.conceptLabel()),
                 detail = joinDetail(ad.uploadedBy?.fullName?.let(::shortWho), ad.event?.name),
                 amount = advanceAmountOrNull(ad.amount)?.removeSuffix(".00"),
@@ -291,7 +293,9 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, total: Int, onSe
                                     it,
                                     color = ArtaColors.Muted,
                                     style = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-                                    maxLines = 2,
+                                    // R12 (defecto 7): con letra muy grande (más de 1.5) «… la pidió Mateo R.» pasaba de 2 renglones y perdía el
+                                    // nombre con «…»; los mismos renglones que el detalle de un aviso.
+                                    maxLines = noticeBodyMaxLines(LocalDensity.current.fontScale),
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
