@@ -571,8 +571,20 @@ final class WebViewModel: NSObject, ObservableObject {
     /// `navigator.share`: los archivos van como archivos, y el texto y el enlace junto a ellos.
     private func share(_ payload: WebSharePayload) {
         var items: [Any] = []
+        // Ronda 13 (defecto 8): antes `try?` se tragaba el archivo que no se pudo guardar y, si no quedaba nada, tocar «Compartir» no
+        // hacía nada ni decía por qué. Si alguno falla no se comparte una selección a medias: se avisa y se detiene.
+        var failedFiles = 0
         for part in payload.files {
-            if let file = try? WebFileStore.save(part.data, name: part.name, mime: part.mime) { items.append(file) }
+            do {
+                let file = try WebFileStore.save(part.data, name: part.name, mime: part.mime)
+                items.append(file)
+            } catch {
+                failedFiles += 1
+            }
+        }
+        if failedFiles > 0 {
+            showNotice(WebFileBridge.shareFilesFailure)
+            return
         }
         if !payload.text.isEmpty {
             items.append(payload.text)
@@ -580,7 +592,11 @@ final class WebViewModel: NSObject, ObservableObject {
             items.append(payload.title)
         }
         if let link = payload.url { items.append(link) }
-        guard !items.isEmpty else { return }
+        guard !items.isEmpty else {
+            // Nada que compartir (p. ej. solo un título vacío): se dice en vez de quedarse callado.
+            showNotice(WebFileBridge.genericFailure)
+            return
+        }
         shareItem = WebShareItems(items: items)
     }
 

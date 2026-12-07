@@ -344,6 +344,9 @@ struct ArtaChip: View {
     let module: ModuleStyle
     var count: String? = nil
     var countColor: Color? = nil
+    /// Relleno a los lados del texto (16 pt de siempre). Ronda 13 (defecto 9): la fila de chips de Chat usa 13 para que sus cuatro
+    /// chips quepan en un iPhone ancho con 20 pt de margen a cada lado (antes el último terminaba a 7 pt del borde).
+    var horizontalPadding: CGFloat = 16
     let action: () -> Void
 
     var body: some View {
@@ -363,7 +366,7 @@ struct ArtaChip: View {
             .foregroundStyle(isOn ? module.onFill : ArtaColor.text)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 16)
+            .padding(.horizontal, horizontalPadding)
             .padding(.vertical, 10)
             // Ronda 7: el chip mide 44 pt de verdad (antes 36 con 4 de aire) y crece con la letra.
             .frame(minHeight: 44)
@@ -382,9 +385,14 @@ struct ModuleGlyph: View {
     var size: CGFloat = 40
 
     var body: some View {
+        // Ronda 13 (defecto 9): el volcado de accesibilidad de Avisos listaba el ícono como `Image 'Seleccionado', Selected`
+        // (`checkmark.square`), «banknote», «Documento De Texto Sin Formato»: la descripción automática del símbolo. Como en la
+        // pestaña de Tareas (ronda 11, defecto 10), se oculta el propio `Image` además del cuadro: el rótulo lo da el botón o el
+        // texto de la fila, nunca el glifo.
         Image(systemName: symbol)
             .font(.system(size: size * 0.5, weight: .semibold))
             .foregroundStyle(Color.white)
+            .accessibilityHidden(true)
             .frame(width: size, height: size)
             .background(module.color, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
             .accessibilityHidden(true)

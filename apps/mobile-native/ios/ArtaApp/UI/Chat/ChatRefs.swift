@@ -191,14 +191,14 @@ struct ChatRefCard: View {
     }
 
     /// El módulo de lo arrobado: tarea → Tareas, evento y formato → Eventos, OC → Órdenes, documento → Carpetas,
-    /// anticipo → Finanzas.
+    /// anticipo → Anticipos (ronda 13: antes Finanzas).
     private var module: ModuleStyle {
         switch ChatRefKind(rawValue: ref.kind) {
         case .task: return ModuleTint.style(for: "/tasks")
         case .event, .format: return ModuleTint.style(for: "/events")
         case .po: return ModuleTint.style(for: "/purchase-orders")
         case .doc: return ModuleTint.style(for: "/folders")
-        case .advance: return ModuleTint.style(for: "/finanzas")
+        case .advance: return ModuleTint.style(for: "/advances")
         case .none: return ModuleTint.style(for: "/chat")
         }
     }

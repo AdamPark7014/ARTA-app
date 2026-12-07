@@ -100,6 +100,11 @@ struct ProfileView: View {
         }
         .overlay(alignment: .topLeading) { backButton }
         .background(SwipeBackEnabler())
+        // Ronda 13 (defecto 3): con la portada bajo la barra de estado la hora va en blanco (8:1 sobre el índigo); al desplazar, o al
+        // salir de esta pantalla, vuelve a la oscura de siempre.
+        .onAppear { StatusBarOverride.shared.set(light: timeOverCover) }
+        .onChange(of: timeOverCover) { _, over in StatusBarOverride.shared.set(light: over) }
+        .onDisappear { StatusBarOverride.shared.set(light: false) }
         .task {
             presence.refresh()
             await load()
@@ -135,28 +140,40 @@ struct ProfileView: View {
         .padding(.leading, 20)
     }
 
-    /// Color de la persona; para quien usa la app, el morado de la marca (no el café de su tono).
+    /// Color de la persona: el MISMO en la lista, en la tarea, en Todo y en su perfil, también para quien usa la app. Ronda 13
+    /// (defecto 6): hasta la ronda 9 quien usaba la app llevaba aquí el morado de la marca (porque su tono era un café apagado);
+    /// con el tono ámbar de Daniela eso la volvía otra persona al tocar su fila (ámbar en Todo y la Tarea, morada en su perfil).
     private func personColor(_ name: String) -> Color {
-        isSelf ? Self.brandPurple : PersonTone.color(for: name)
+        PersonTone.color(for: name)
     }
 
-    private static let brandPurple = Color(hex: 0x6B3F9E)
+    /// Alto de la portada bajo la barra de estado (sin contar la barra): lo que se ve de ella hasta el disco de las iniciales.
+    private static let coverHeight: CGFloat = 140
+
+    /// Hasta dónde se desplaza la portada antes de que la hora vuelva a ir oscura (la franja de la barra de estado la cubre).
+    private static let lightTimeUntil: CGFloat = 24
+
+    /// Mientras la portada de color está bajo la barra de estado (sin desplazar), la hora va en blanco; en cuanto sube y entra el
+    /// velo de la barra, vuelve a ser oscura. Solo esta pantalla: `StatusBarOverride` lo lee la raíz (`ArtaApp`).
+    private var timeOverCover: Bool { profile != nil && scrollY < Self.lightTimeUntil }
 
     /// Portada bajo la barra de estado (ronda 9, defecto 4; maqueta aprobada): degradado del color vivo de la persona. Ronda 11
     /// (defecto 14): antes partía de `PersonTone.deep` (61 % del brillo) y lo oscurecía otro 30 %, un bloque casi negro (#402F1C en
-    /// Lucía); ahora el tono mismo con 10 % y 30 % de negro (marrón #6B4E2F a #4F3A23) y, para quien usa la app, el morado de la
-    /// marca sin el 39 % de negro de antes. El disco de las iniciales lleva el tono de la persona, algo más claro que la portada, y su
-    /// aro blanco lo separa de ella.
-    private func cover(_ name: String) -> some View {
-        let base: Color = isSelf ? Self.brandPurple : PersonTone.color(for: name)
+    /// Lucía); ahora el tono mismo con 10 % y 30 % de negro. El disco de las iniciales lleva el tono de la persona, algo más claro que
+    /// la portada, y su aro blanco lo separa de ella. Ronda 13 (defecto 6): el color es siempre el de `PersonTone`, también en el perfil
+    /// propio (antes morado de la marca).
+    ///
+    /// Ronda 13 (defecto 3): `height` ya incluye la barra de estado (`coverTop + 140`): la portada arranca en el borde de la pantalla
+    /// y el color llega por detrás de la hora (antes una franja de ≈ 54 pt de gris con la hora y la portada pegada debajo, como un
+    /// rectángulo suelto). El borde de abajo queda donde estaba, así que nada de lo de debajo se mueve.
+    private func cover(_ name: String, height: CGFloat) -> some View {
+        let base: Color = personColor(name)
         return LinearGradient(
             colors: [base.darkened(0.10), base.darkened(0.30)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        // Ronda 9 (defecto 4): 140 pt (antes 150) para que todo el perfil, hasta «Contacto», quepa sin desplazar y la captura de
-        // tienda salga con la portada completa bajo la hora.
-        .frame(height: 140)
+        .frame(height: height)
         .accessibilityHidden(true)
     }
 
@@ -166,16 +183,21 @@ struct ProfileView: View {
         GeometryReader { geo in
           ScrollView {
             VStack(spacing: 0) {
-                // La portada empieza 8 pt arriba del borde de la barra de estado: la hora (que termina ~45 pt) queda sobre el fondo
-                // y el «atrás» (a 62 pt) cae dentro de la portada. Ronda 12 (defecto 2): ese «−8» solo sirve con isla o muesca
-                // (margen de 54-62 pt). En el iPhone SE (barra de 20 pt) la portada subía a 12 pt y pisaba «Carrier» y la hora
-                // (que ocupan hasta ~15 pt): sin muesca la portada arranca justo bajo la barra de estado.
+                // Ronda 13 (defecto 3): la portada sube hasta el borde de la pantalla, por detrás de la hora (en blanco mientras la
+                // portada esté ahí: `StatusBarOverride`). Su borde de abajo cae donde caía antes (muesca: barra − 8 pt; iPhone SE,
+                // sin muesca: justo bajo la barra de 20 pt), así que el disco, el nombre y las tarjetas no se mueven. El «atrás» (a
+                // 62 pt) sigue dentro de la portada.
                 let coverTop: CGFloat = geo.safeAreaInsets.top > 24 ? geo.safeAreaInsets.top - 8 : geo.safeAreaInsets.top
-                Color.clear.frame(height: coverTop)
-                cover(p.fullName)
+                cover(p.fullName, height: coverTop + Self.coverHeight)
                 // Iniciales grandes, montadas sobre el borde de la portada.
+                // Ronda 13 (defecto 5): es un logotipo de persona dentro de un disco fijo de 92 pt, no texto de lectura: no crece con la
+                // letra (en AX3 a AX5 «DR» pisaba el aro blanco y la «D» se fundía con él). Tope en «Grande» (el tamaño por omisión, igual
+                // que antes) y, por si el nombre trae tres letras, un renglón con reducción.
                 Text(initials(of: p.fullName))
                     .font(.arta(32, .bold))
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(Color.white)
                     .frame(width: 92, height: 92)
                     .background(Circle().fill(tone))
@@ -574,4 +596,19 @@ private struct SwipeBackEnabler: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Holder { Holder() }
 
     func updateUIViewController(_ uiViewController: Holder, context: Context) {}
+}
+
+/// Hora clara de la barra de estado en UNA pantalla (ronda 13, defecto 3: la portada del perfil sube hasta el borde y la hora, oscura
+/// por ser ARTA un tema claro, no se leía sobre el índigo). SwiftUI no tiene un modificador de iOS 17 para el estilo de la barra de
+/// estado, y `preferredColorScheme` de una pantalla interior pierde contra el de la raíz; por eso lo lleva la raíz (`ArtaApp`), que
+/// lee esta bandera: con ella encendida pide el esquema oscuro (hora blanca) y sin ella el de la entidad. Todo el color de la app sale
+/// de `ArtaColor` (por entidad, no por esquema), así que la pantalla no cambia de aspecto: solo la hora.
+@MainActor
+final class StatusBarOverride: ObservableObject {
+    static let shared = StatusBarOverride()
+    @Published private(set) var light = false
+
+    func set(light value: Bool) {
+        if light != value { light = value }
+    }
 }

@@ -224,7 +224,11 @@ struct EventDetailView: View {
             .sorted { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) }
         // Ronda 8 (defecto 1): los 2 más atrasados (con «Ver los N» para el resto), no 4: con un solo formato la tarjeta de «Notas»
         // quedaba cortada por la barra de pestañas (corrida 47567685116); con 2 la tarjeta cierra sobre la barra y «Notas» queda bajo ella.
-        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(2))
+        // Ronda 13 (defecto 1): «Lo siguiente» ya no lleva su frase de detalle (la pantalla se acortó ~30 pt) y con 2 formatos el
+        // título de «Notas» (825–841 pt) asomaba a medio fundir sobre la barra (arranca en 852 pt). Con más de 2 atrasados se muestran
+        // 3: la tarjeta crece ≈ 57 pt, cierra a ≈ 3 pt sobre la barra y «Notas» queda entera bajo ella. Con 2 o menos, igual que antes.
+        let fmtLimit = behind.count > 2 ? 3 : 2
+        let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(fmtLimit))
         let createsFormats = profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false
         let next = EventNextSteps.build(
             event: event,

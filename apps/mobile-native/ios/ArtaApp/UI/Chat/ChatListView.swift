@@ -326,25 +326,31 @@ struct ChatListView: View {
     /// (antes contaba chats con algo sin leer y no coincidía).
     private var unreadChats: Int { model.channels.filter { $0.joined && $0.unread > 0 && !$0.isMuted }.reduce(0) { $0 + $1.unread } }
 
+    /// Ronda 13 (defecto 9): relleno de los chips de la fila (13 pt, no 16): con 16 los cuatro medían ≈ 413 pt y el último terminaba a
+    /// 7 pt del borde en un iPhone de 440 pt (sin margen de 20 ni corte claro de que se desliza); con 13 miden ≈ 389 y sobran ≈ 31 pt.
+    /// En pantallas más angostas o con letra grande la fila se desliza y el último chip asoma cortado por el desvanecido del borde.
+    private static let chipPadding: CGFloat = 13
+
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: ArtaSpace.s) {
-                ArtaChip(title: "Todos", isOn: !model.unreadOnly && !model.eventsOnly, module: module) {
+                ArtaChip(title: "Todos", isOn: !model.unreadOnly && !model.eventsOnly, module: module, horizontalPadding: Self.chipPadding) {
                     model.unreadOnly = false
                     model.eventsOnly = false
                 }
                 .accessibilityIdentifier("chat-chip-all")
-                ArtaChip(title: "No leídos", isOn: model.unreadOnly, module: module, count: unreadChats > 0 ? "\(unreadChats)" : nil) {
+                ArtaChip(title: "No leídos", isOn: model.unreadOnly, module: module, count: unreadChats > 0 ? "\(unreadChats)" : nil,
+                         horizontalPadding: Self.chipPadding) {
                     model.unreadOnly = true
                     model.eventsOnly = false
                 }
                 .accessibilityIdentifier("chat-chip-unread")
-                ArtaChip(title: "Eventos", isOn: model.eventsOnly, module: module) {
+                ArtaChip(title: "Eventos", isOn: model.eventsOnly, module: module, horizontalPadding: Self.chipPadding) {
                     model.unreadOnly = false
                     model.eventsOnly = true
                 }
                 .accessibilityIdentifier("chat-chip-events")
-                ArtaChip(title: "Guardados", isOn: false, module: module) {
+                ArtaChip(title: "Guardados", isOn: false, module: module, horizontalPadding: Self.chipPadding) {
                     router.chatPath.append(.saved)
                 }
                 .accessibilityIdentifier("chat-chip-saved")

@@ -741,7 +741,11 @@ enum ModuleTint {
         case "dashboard": return 0x1A73E8
         case "finanzas": return 0x1E8E3E
         case "finance": return 0x1E8E3E
-        case "advances": return 0x2E7D32
+        // Ronda 13 (defecto 7): Anticipos era #2E7D32, casi el verde de Finanzas (#1E8E3E; 9.5 de distancia CIELAB, en la misma tarjeta
+        // «Dinero»). Pasa a un verde bosque propio (#12541F: ≥ 27 de distancia a Finanzas, al olivo de Valeria y al verde azulado de
+        // Chat; blanco 9:1). Sus avisos, su fila de Inicio y sus referencias del chat usan este mismo color (`/advances`).
+        // Android (`MoreScreen.kt`) debe quedar con #12541F para «advances» (y sus avisos/filas de anticipo).
+        case "advances": return 0x12541F
         case "tasks": return 0xC2510A
         // Ronda 8 (defecto 7): Plantillas en pizarra (antes el mismo morado que Campañas).
         case "checklists": return 0x455A64

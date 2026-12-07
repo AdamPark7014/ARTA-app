@@ -37,14 +37,17 @@ enum NoticeWeb {
 
     // MARK: Revisión 05-12-2026 (maqueta aprobada): cada aviso en una tarjeta blanca con el color de su módulo
 
-    /// El módulo de un aviso: orden de compra → Órdenes, anticipos y finanzas → Finanzas, tareas → Tareas, chat → Chat,
+    /// El módulo de un aviso: orden de compra → Órdenes, anticipos → Anticipos, finanzas → Finanzas, tareas → Tareas, chat → Chat,
     /// eventos → Eventos, campañas → Campañas, formatos y archivos → Plantillas; lo demás, Inicio.
     static func module(for n: NotificationDto) -> ModuleStyle {
         let t = n.type.lowercased()
         let path: String
         if t.hasPrefix("po.") {
             path = "/purchase-orders"
-        } else if t.hasPrefix("advance.") || t.hasPrefix("finance.") || t.hasSuffix(".paid") {
+        } else if t.hasPrefix("advance.") {
+            // Ronda 13 (defecto 7): los anticipos llevan el color de su módulo (verde bosque), no el de Finanzas.
+            path = "/advances"
+        } else if t.hasPrefix("finance.") || t.hasSuffix(".paid") {
             path = "/finanzas"
         } else if t.hasPrefix("task.") {
             path = "/tasks"

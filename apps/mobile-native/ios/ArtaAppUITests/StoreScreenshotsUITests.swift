@@ -687,8 +687,10 @@ final class StoreScreenshotsUITests: XCTestCase {
             adjuntarJerarquia("dbg-sin-hoja-ubicacion")
             return
         }
-        pausa(1.0)
+        // Ronda 13 (defecto 2): la hoja se ajusta a su contenido con una animación; se espera a que termine antes de capturar y medir.
+        pausa(1.8)
         revisar("arta-25-hoja-ubicacion")
+        medirHuecoDeLaHoja()
         // «Ahora no» la cierra y la app sigue: Apple exige que no se bloquee (5.1.1).
         tocarSiExiste([porId("location-later")], timeout: 3)
         pausa(1.0)
@@ -696,6 +698,104 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("hoja de ubicación: «Ahora no» no la cerró")
             adjuntarJerarquia("dbg-hoja-ubicacion-abierta")
         }
+    }
+
+    /// Hueco máximo (pt) entre el último renglón de la hoja de ubicación y su borde de abajo (ronda 13, defecto 2).
+    private static let huecoMaximoHoja: Double = 24
+
+    /// Ronda 13 (defecto 2): mide en una captura cuántos pt en blanco quedan bajo el último renglón de la hoja de ubicación y
+    /// FALLA la prueba si pasan de 24 (en R12 eran 136). El borde de abajo de la hoja es la primera fila blanca de la columna
+    /// central contando desde abajo (bajo la hoja se ve la pantalla atenuada, gris); el último renglón es la primera fila con
+    /// algo oscuro, hacia arriba desde ese borde, entre x = 56 pt y el ancho − 56 pt (fuera de las esquinas redondeadas).
+    @discardableResult
+    private func medirHuecoDeLaHoja() -> Double? {
+        let captura = XCUIScreen.main.screenshot()
+        guard let imagen = captura.image.cgImage else {
+            omitir("hoja de ubicación: no se pudo leer la captura para medir el hueco")
+            return nil
+        }
+        let ancho = imagen.width
+        let alto = imagen.height
+        guard ancho > 0, alto > 0 else {
+            omitir("hoja de ubicación: la captura salió vacía; no se midió el hueco")
+            return nil
+        }
+        var datos = [UInt8](repeating: 0, count: ancho * alto * 4)
+        let dibujada: Bool = datos.withUnsafeMutableBytes { memoria -> Bool in
+            guard let contexto = CGContext(
+                data: memoria.baseAddress,
+                width: ancho,
+                height: alto,
+                bitsPerComponent: 8,
+                bytesPerRow: ancho * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            contexto.draw(imagen, in: CGRect(x: 0, y: 0, width: ancho, height: alto))
+            return true
+        }
+        guard dibujada else {
+            omitir("hoja de ubicación: no se pudo decodificar la captura para medir el hueco")
+            return nil
+        }
+        let pixeles = datos
+        let escala: Double = Double(ancho) / Double(max(app.frame.width, 1))
+
+        func luz(_ px: Int, _ py: Int) -> Double {
+            let x = min(max(px, 0), ancho - 1)
+            let y = min(max(py, 0), alto - 1)
+            let i = (y * ancho + x) * 4
+            return 0.299 * Double(pixeles[i]) + 0.587 * Double(pixeles[i + 1]) + 0.114 * Double(pixeles[i + 2])
+        }
+
+        // Borde de abajo de la hoja: tres columnas centrales blancas a la vez.
+        let centro: Int = ancho / 2
+        let separacion: Int = Int(40 * escala)
+        var bordeAbajo: Int?
+        var y: Int = alto - 1
+        while y > alto / 2 {
+            if luz(centro, y) >= 250, luz(centro - separacion, y) >= 250, luz(centro + separacion, y) >= 250 {
+                bordeAbajo = y
+                break
+            }
+            y -= 1
+        }
+        guard let borde = bordeAbajo else {
+            omitir("hoja de ubicación: no se encontró el borde de abajo de la hoja; no se midió el hueco")
+            return nil
+        }
+
+        // Último renglón: la primera fila con algo oscuro (texto, botón) subiendo desde el borde.
+        let desdeX: Int = Int(56 * escala)
+        let hastaX: Int = ancho - Int(56 * escala)
+        let paso: Int = max(Int(2 * escala), 1)
+        var ultimo: Int?
+        var fila: Int = borde - 1
+        while fila > borde - Int(400 * escala), fila > 0 {
+            var x: Int = desdeX
+            var hayTinta = false
+            while x < hastaX {
+                if luz(x, fila) < 232 { hayTinta = true; break }
+                x += paso
+            }
+            if hayTinta { ultimo = fila; break }
+            fila -= 1
+        }
+        guard let ultimaFila = ultimo else {
+            omitir("hoja de ubicación: no se encontró ningún renglón sobre el borde de abajo; no se midió el hueco")
+            return nil
+        }
+
+        let hueco: Double = Double(borde - ultimaFila) / escala
+        let texto = "borde de abajo de la hoja: y=\(String(format: "%.1f", Double(borde) / escala)) pt\n"
+            + "último renglón (tinta): y=\(String(format: "%.1f", Double(ultimaFila) / escala)) pt\n"
+            + "hueco: \(String(format: "%.1f", hueco)) pt (máximo \(Int(Self.huecoMaximoHoja)) pt)"
+        adjuntarTexto("medida-hoja-ubicacion", texto)
+        if hueco > Self.huecoMaximoHoja {
+            omitir("hoja de ubicación: \(String(format: "%.1f", hueco)) pt vacíos bajo el último renglón (máximo \(Int(Self.huecoMaximoHoja)))")
+            XCTFail("La hoja de ubicación deja \(String(format: "%.1f", hueco)) pt vacíos bajo el último renglón (máximo \(Int(Self.huecoMaximoHoja)) pt)")
+        }
+        return hueco
     }
 
     /// Arrastre lento desde abajo hasta que la fila de módulos del evento quede sobre la barra de pestañas.
@@ -1114,7 +1214,8 @@ final class StoreScreenshotsUITests: XCTestCase {
     /// ninguna línea de texto se parte; un encabezado cortado arriba es peor que una tarjeta que se desvanece abajo. Aquí:
     /// - nada en las filas 832…839: limpio;
     /// - algo, pero sin texto en esas filas y con un bloque alto (≥ 60 pt) que arranca a la vista: la tarjeta se desvanece (acepta);
-    /// - texto en esas filas: una línea se parte bajo la barra (NO LIMPIO: se anota para la revisión; no se mueve nada).
+    /// - texto en esas filas: una línea se parte bajo la barra (NO LIMPIO: se anota y, desde la ronda 13, la prueba FALLA; no se
+    ///   mueve nada). Solo se llama desde `capturar` con una captura de tienda.
     @discardableResult
     private func evaluarCabecera(_ etiqueta: String) -> Bool {
         var bitacora: [String] = ["desplazamiento 0: no se mueve nada"]
@@ -1143,6 +1244,9 @@ final class StoreScreenshotsUITests: XCTestCase {
         cortes.append("\(etiqueta): \(limpia ? "limpio" : "NO LIMPIO") (desplazamiento 0; \(detalle))")
         if !limpia {
             omitir("\(etiqueta): algo se corta bajo la barra de pestañas con desplazamiento 0 (ver corte-\(etiqueta))")
+            // Ronda 13 (defecto 1): esta función solo corre en capturas de TIENDA. En R12 «03-evento-detalle» salió con «Notas» a
+            // medio fundir, el guion lo anotó como NO LIMPIO y la entregó igual. Ahora el corte sucio hace fallar la prueba.
+            XCTFail("\(etiqueta): NO LIMPIO, una línea de texto o un bloque se corta bajo la barra de pestañas (ver corte-\(etiqueta))")
         }
         return limpia
     }
@@ -1242,6 +1346,8 @@ final class StoreScreenshotsUITests: XCTestCase {
         cortes.append("\(etiqueta): \(limpia ? "limpio" : "NO LIMPIO") (subido≈\(Int(subido)) pt)")
         if !limpia {
             omitir("\(etiqueta): el corte contra la barra de pestañas no quedó limpio (ver corte-\(etiqueta))")
+            // Ronda 13 (defecto 1): igual que `evaluarCabecera`, una captura de tienda con el corte sucio no se perdona.
+            XCTFail("\(etiqueta): NO LIMPIO, el corte contra la barra de pestañas no quedó limpio (ver corte-\(etiqueta))")
         }
         return limpia
     }

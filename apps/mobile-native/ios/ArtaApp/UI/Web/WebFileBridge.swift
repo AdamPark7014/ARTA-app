@@ -150,6 +150,13 @@ enum WebFileBridge {
 
     static let genericFailure = "No se pudo abrir el archivo. Intenta de nuevo."
 
+    /// Ronda 13 (defecto 8): `navigator.share` con archivos que pasan del tope de 60 MB (el mismo de `sendBlob`): un video de 300 MB
+    /// se volvía un texto base64 de ≈ 400 MB dentro de la página y podía cerrar la app.
+    static let shareTooLargeFailure = "El archivo es demasiado grande para compartirlo desde aquí."
+
+    /// Ronda 13 (defecto 8): la app no pudo guardar alguno de los archivos que la página quiso compartir.
+    static let shareFilesFailure = "No se pudo preparar el archivo para compartirlo. Intenta de nuevo."
+
     static func parse(_ body: Any) -> Message? {
         if let path = body as? String {
             return path.hasPrefix("/") ? .path(path) : nil
@@ -296,6 +303,14 @@ enum WebFileBridge {
           function share(data) {
             if (!canShare(data)) { return Promise.reject(new TypeError('No hay nada que compartir.')); }
             var list = data.files ? Array.prototype.slice.call(data.files) : [];
+            // Mismo tope que sendBlob (ronda 13): se mide ANTES de pasar nada a base64. El aviso lo da la app; a la página se le
+            // rechaza la promesa como una cancelación (AbortError) para que no muestre además su propio error.
+            var total = 0;
+            for (var i = 0; i < list.length; i++) { total += list[i].size || 0; }
+            if (total > MAX_BYTES) {
+              fail(\#(jsStringLiteral(shareTooLargeFailure)));
+              return Promise.reject(new DOMException('Archivo demasiado grande para compartirlo.', 'AbortError'));
+            }
             var link = '';
             if (data.url) {
               try { link = new URL(String(data.url), window.location.href).href; } catch (err) { link = String(data.url); }
@@ -308,6 +323,9 @@ enum WebFileBridge {
                 url: link,
                 files: files
               });
+            }, function (err) {
+              fail('No se pudo preparar el archivo. Intenta de nuevo.');
+              throw err;
             });
           }
           try {

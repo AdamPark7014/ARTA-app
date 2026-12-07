@@ -225,6 +225,12 @@ final class WebFileBridgeScriptTests: XCTestCase {
     function shareFile() {
       navigator.share({ files: [new File(['hola'], 'nota.txt', { type: 'text/plain' })] });
     }
+    function shareBigFile() {
+      // 61 MB: pasa del tope de 60 MB (ronda 13, defecto 8). La promesa se rechaza (AbortError) y la app recibe el aviso.
+      window.__shareResult = 'pendiente';
+      navigator.share({ files: [new File([new Uint8Array(61 * 1024 * 1024)], 'video.mp4', { type: 'video/mp4' })] })
+        .then(function () { window.__shareResult = 'ok'; }, function (err) { window.__shareResult = err.name; });
+    }
     </script>
     </body></html>
     """
@@ -337,6 +343,15 @@ final class WebFileBridgeScriptTests: XCTestCase {
                 files: [WebFilePart(name: "nota.txt", mime: "text/plain", data: Data("hola".utf8))]
             ))
         )
+    }
+
+    /// Ronda 13 (defecto 8): un archivo de más de 60 MB no se pasa a base64 (≈ 80 MB de texto dentro de la página): la app recibe el
+    /// aviso en palabras y la página, una cancelación en vez de un error propio.
+    func testNavigatorShareConArchivoMuyGrandeSeAvisaYNoSeManda() {
+        let harness = makeHarness()
+        guard let body = firstMessage(after: "shareBigFile()", in: harness) else { return XCTFail("No llegó nada por artaNative") }
+        XCTAssertEqual(WebFileBridge.parse(body), .failure(WebFileBridge.shareTooLargeFailure))
+        XCTAssertEqual(harness.recorder.bodies.count, 1, "No debe llegar además un `share` con el archivo")
     }
 
     func testCanShareDiceQueSi() {

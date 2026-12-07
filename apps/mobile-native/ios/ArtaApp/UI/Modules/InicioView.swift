@@ -392,11 +392,14 @@ struct InicioView: View {
             }
             // Alineados con el texto (ícono de 36 + 12).
             .padding(.leading, 48)
-            .padding(.top, 0)
-            .padding(.bottom, -6)
+            // Ronda 13 (defecto 4): los botones (44 pt) arrancaban a 2.3 pt del renglón de arriba y terminaban a 2.7 pt de la línea
+            // de abajo (había un `.bottom, -6` y 8 pt de relleno de la fila). Ahora 4 pt arriba, nada de relleno negativo y 10 pt de
+            // relleno de la fila: ≈ 6 pt de aire arriba y ≈ 10 pt abajo; cada fila con botones crece 14 pt.
+            .padding(.top, 4)
+            .padding(.bottom, 0)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
     }
 
     private func amountText(_ amount: String) -> some View {
@@ -922,7 +925,8 @@ struct InicioView: View {
     private var approvalItems: [ApprovalItem] {
         var out: [ApprovalItem] = []
         let ordersStyle = ModuleTint.style(for: "/purchase-orders")
-        let moneyStyle = ModuleTint.style(for: "/finanzas")
+        // Ronda 13 (defecto 7): el anticipo lleva el color de su módulo «Anticipos» (verde bosque), el mismo de su tarjeta de Todo.
+        let moneyStyle = ModuleTint.style(for: "/advances")
         let tasksStyle = ModuleTint.style(for: "/tasks")
         for order in approvalOrders {
             // «Orden de compra · Sonido Quetzal Pro», «Noche de Boleros · la pidió Mateo R.».

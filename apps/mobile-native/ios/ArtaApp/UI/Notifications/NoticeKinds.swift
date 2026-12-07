@@ -139,7 +139,9 @@ enum NoticeKinds {
         let mins = Int((now.timeIntervalSince(date) / 60).rounded())
         if mins < 1 { return "ahora" }
         if mins < 60 { return "hace \(mins) min" }
-        let hours = Int((Double(mins) / 60).rounded())
+        // Ronda 13 (defecto 9): las horas se truncan, como en el resto de la app: un mensaje de las 19:10 visto a las 09:41 (14.5 h)
+        // decía «Enviado hace 15 h» (se redondeaba hacia arriba) y el chat y la tarea dicen «hace 14 h».
+        let hours = mins / 60
         if hours < 24 { return "hace \(hours) h" }
         let cal = ArtaClock.calendar
         let sameYear = cal.component(.year, from: date) == cal.component(.year, from: now)
