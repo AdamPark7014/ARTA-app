@@ -27,7 +27,7 @@ const [apk, out] = process.argv.slice(2);
 const { E2E_EMAIL, E2E_PASSWORD, PO_ID, EVENT_ID, PO_VENDOR } = process.env;
 mkdirSync(out, { recursive: true });
 
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const sh = (cmd) => adb('shell', cmd);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fallas = [];
@@ -62,7 +62,7 @@ async function esperarNodo(prueba, que, ms = 90_000) {
     await sleep(1000);
   }
   const vistos = nodos().map((n) => n.text || n.desc).filter(Boolean);
-  writeFileSync(join(out, `error-${que.replace(/\W+/g, '-')}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p']));
+  writeFileSync(join(out, `error-${que.replace(/\W+/g, '-')}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
   throw new Error(`No apareció: ${que}. uiautomator: «${ultimoVolcado}». En pantalla: ${JSON.stringify(vistos.slice(0, 40))}`);
 }
 
@@ -141,7 +141,7 @@ async function vistaWeb(device, contiene) {
     }
     await sleep(1000);
   }
-  writeFileSync(join(out, `error-vista-web.png`), execFileSync('adb', ['exec-out', 'screencap', '-p']));
+  writeFileSync(join(out, `error-vista-web.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
   const vistas = device.webViews().map((w) => `${w.pkg()}:${w.pid()}`);
   const enPantalla = nodos().map((n) => n.text || n.desc).filter(Boolean).slice(0, 40);
   const sockets = sh('cat /proc/net/unix | grep -a devtools_remote || true').trim();
