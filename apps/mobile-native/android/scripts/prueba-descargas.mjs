@@ -175,8 +175,12 @@ async function main() {
   sh(`input tap ${Math.round(campos[0].x)} ${Math.round(campos[0].y)}`);
   await sleep(500);
   escribir(E2E_EMAIL);
-  sh(`input tap ${Math.round(campos[1].x)} ${Math.round(campos[1].y)}`);
-  await sleep(500);
+  // El teclado mueve la pantalla: se cierra y se vuelve a ubicar el campo de contraseña antes de tocarlo.
+  sh('input keyevent 111');
+  await sleep(800);
+  const clave = nodos().filter((n) => n.cls.includes('EditText'))[1];
+  sh(`input tap ${Math.round(clave.x)} ${Math.round(clave.y)}`);
+  await sleep(800);
   escribir(E2E_PASSWORD);
   sh('input keyevent 111'); // cierra el teclado (ESC) para que «Entrar» quede a la vista
   await sleep(800);
