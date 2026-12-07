@@ -32,6 +32,37 @@ const sh = (cmd) => adb('shell', cmd);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fallas = [];
 
+/** Toques nativos con `uiautomator dump` + `input tap` (el driver de Playwright falla con este uiautomator). */
+function nodos() {
+  sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true');
+  const xml = adb('exec-out', 'cat', '/sdcard/ui.xml');
+  return [...xml.matchAll(/<node [^>]*>/g)].map((m) => {
+    const attr = (k) => (m[0].match(new RegExp(` ${k}="([^"]*)"`)) || [])[1] || '';
+    const b = attr('bounds').match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
+    return { text: attr('text'), desc: attr('content-desc'), cls: attr('class'), x: b ? (+b[1] + +b[3]) / 2 : 0, y: b ? (+b[2] + +b[4]) / 2 : 0 };
+  });
+}
+
+async function esperarNodo(prueba, que, ms = 90_000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const n = nodos().find(prueba);
+    if (n) return n;
+    await sleep(1000);
+  }
+  throw new Error(`No apareció: ${que}`);
+}
+
+async function tocarNodo(prueba, que) {
+  const n = await esperarNodo(prueba, que);
+  sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
+  console.log('tocó:', que, n.x, n.y);
+}
+
+const conTexto = (t) => (n) => n.text === t || n.desc === t;
+const contiene = (t) => (n) => n.text.includes(t) || n.desc.includes(t);
+const escribir = (t) => sh(`input text '${t.replace(/'/g, `'\\''`).replace(/ /g, '%s')}'`);
+
 function notice(title, text) {
   console.log(`::notice title=${title}::${text.replace(/\n/g, ' ')}`);
 }
@@ -131,16 +162,22 @@ async function main() {
 
   sh(`am start -W -n ${PKG}/.MainActivity`);
   // Entrada: correo, contraseña, «Entrar».
-  await device.wait({ textContains: 'Correo' }, { timeout: 90_000 });
+  await esperarNodo(contiene('Correo'), 'la entrada');
   await shot(device, '00-entrada');
-  await device.tap({ textContains: 'Correo' });
-  await device.input.type(E2E_EMAIL);
-  await device.tap({ textContains: 'Contraseña' });
-  await device.input.type(E2E_PASSWORD);
+  // Los dos campos de texto de la entrada, en orden: correo y contraseña.
+  const campos = nodos().filter((n) => n.cls.includes('EditText'));
+  console.log('campos:', JSON.stringify(campos));
+  if (campos.length < 2) throw new Error('La entrada no trae los dos campos');
+  sh(`input tap ${Math.round(campos[0].x)} ${Math.round(campos[0].y)}`);
+  await sleep(500);
+  escribir(E2E_EMAIL);
+  sh(`input tap ${Math.round(campos[1].x)} ${Math.round(campos[1].y)}`);
+  await sleep(500);
+  escribir(E2E_PASSWORD);
   sh('input keyevent 111'); // cierra el teclado (ESC) para que «Entrar» quede a la vista
   await sleep(800);
-  await device.tap({ text: 'Entrar' });
-  await device.wait({ text: 'Inicio' }, { timeout: 90_000 });
+  await tocarNodo(conTexto('Entrar'), 'Entrar');
+  await esperarNodo(conTexto('Inicio'), 'Inicio');
   await sleep(3000);
   await shot(device, '01-inicio');
 
