@@ -118,7 +118,9 @@ struct TasksView: View {
         // Ronda 11 (defecto 6): si la carga falló no se sabe cuántas hay; «Sin pendientes» sobre «No se pudo cargar» se contradecía.
         if error != nil && tasks.isEmpty { return nil }
         let open = tasks.filter { !$0.isDone }.count
-        if open == 0 { return "Sin pendientes" }
+        // Ronda 12 (defecto 9): sin nada abierto el vacío de la lista ya dice «Sin tareas pendientes»; repetirlo en el subtítulo
+        // era decir lo mismo dos veces en una pantalla casi vacía.
+        if open == 0 { return nil }
         var parts: [String] = ["\(open) \(open == 1 ? "abierta" : "abiertas")"]
         let overdue = tasks.filter { DueBucket.of($0) == .overdue }.count
         let today = tasks.filter { DueBucket.of($0) == .today }.count

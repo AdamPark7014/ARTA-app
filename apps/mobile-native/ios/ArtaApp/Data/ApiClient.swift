@@ -255,18 +255,25 @@ final class ApiClient {
     }
 
     /// Baja un adjunto con la cookie de sesión a un archivo temporal (para Vista Rápida).
+    ///
+    /// Nombre del archivo: el que pide quien llama; si no, el que trae la respuesta (`Content-Disposition`, p. ej. el PDF de
+    /// entrega `/api/files/handoff/…`) y, a falta de los dos, el último tramo de la ruta (`inline`, `download-original`…). Si el
+    /// nombre no trae extensión se le pone la de su tipo: Vista Rápida decide qué es por la extensión (ronda 12).
     func download(_ url: URL, suggestedName: String?) async throws -> URL {
         var req = URLRequest(url: url)
         req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (tmp, response) = try await session.download(for: req)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw ApiError(status: http.statusCode, message: Self.message(from: Data(), status: http.statusCode))
+            // El cuerpo del error (Nest manda `{ message }`) quedó en el archivo temporal: se lee para dar el motivo y se borra.
+            let body = (try? Data(contentsOf: tmp)) ?? Data()
+            try? FileManager.default.removeItem(at: tmp)
+            throw ApiError(status: http.statusCode, message: Self.message(from: body, status: http.statusCode))
         }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("chat-files", isDirectory: true)
+        let asked: String? = (suggestedName?.isEmpty == false) ? suggestedName : nil
+        let named: String = asked ?? response.suggestedFilename ?? url.lastPathComponent
+        let dir = WebFileStore.directory
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name = (suggestedName?.isEmpty == false ? suggestedName! : url.lastPathComponent)
-            .replacingOccurrences(of: "/", with: "-")
-        let dest = dir.appendingPathComponent(name)
+        let dest = dir.appendingPathComponent(WebFileNaming.safeName(named, mime: response.mimeType))
         try? FileManager.default.removeItem(at: dest)
         try FileManager.default.moveItem(at: tmp, to: dest)
         return dest

@@ -167,8 +167,11 @@ struct ProfileView: View {
           ScrollView {
             VStack(spacing: 0) {
                 // La portada empieza 8 pt arriba del borde de la barra de estado: la hora (que termina ~45 pt) queda sobre el fondo
-                // y el «atrás» (a 62 pt) cae dentro de la portada.
-                Color.clear.frame(height: max(geo.safeAreaInsets.top - 8, 0))
+                // y el «atrás» (a 62 pt) cae dentro de la portada. Ronda 12 (defecto 2): ese «−8» solo sirve con isla o muesca
+                // (margen de 54-62 pt). En el iPhone SE (barra de 20 pt) la portada subía a 12 pt y pisaba «Carrier» y la hora
+                // (que ocupan hasta ~15 pt): sin muesca la portada arranca justo bajo la barra de estado.
+                let coverTop: CGFloat = geo.safeAreaInsets.top > 24 ? geo.safeAreaInsets.top - 8 : geo.safeAreaInsets.top
+                Color.clear.frame(height: coverTop)
                 cover(p.fullName)
                 // Iniciales grandes, montadas sobre el borde de la portada.
                 Text(initials(of: p.fullName))

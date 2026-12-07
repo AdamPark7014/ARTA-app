@@ -10,14 +10,25 @@ struct LocationConsentSheet: View {
     @State private var privacyPage: SafariPage?
     /// Alto del contenido (con sus márgenes), medido; la hoja se ajusta a él (ronda 11, defecto 15).
     @State private var contentHeight: CGFloat = 0
+    /// Detente en el que está la hoja. Ronda 12 (defecto 6): sin `selection`, la hoja abría en el primer detente y, aunque la
+    /// medida cambiara después (la primera sale inflada ≈ 86 pt, mientras la hoja aún entra), se quedaba en esa altura vieja:
+    /// 136 pt (25 %) en blanco al pie. Ahora cada medida nueva mueve también el detente puesto, salvo que la persona ya
+    /// la haya subido a «grande».
+    @State private var selectedDetent: PresentationDetent = .fraction(CGFloat(0.62))
+
+    /// Franja del indicador de inicio que la hoja suma debajo del contenido.
+    private static let homeIndicator: CGFloat = 34
+
+    private var fittedDetent: PresentationDetent {
+        .height(contentHeight + Self.homeIndicator)
+    }
 
     /// Ronda 11 (defecto 15): antes la hoja medía el 62 % de la pantalla y dejaba ≈ 130 pt en blanco al pie (24 %). Con el alto
     /// medido del contenido más la franja del indicador de inicio (34 pt) queda ajustada; «grande» sigue disponible para letra
     /// grande. Mientras no se mide, el 62 % de siempre.
     private var detents: Set<PresentationDetent> {
         if contentHeight > 0 {
-            let fitted: CGFloat = contentHeight + CGFloat(34)
-            return [.height(fitted), .large]
+            return [fittedDetent, .large]
         }
         return [.fraction(CGFloat(0.62)), .large]
     }
@@ -93,9 +104,12 @@ struct LocationConsentSheet: View {
         }
         .onPreferenceChange(LocationSheetHeightKey.self) { height in
             let delta: CGFloat = abs(height - contentHeight)
-            if delta > CGFloat(1) { contentHeight = height }
+            guard height > 0, delta > CGFloat(1) else { return }
+            contentHeight = height
+            // Si la hoja sigue en el detente ajustado (o en el provisional del 62 %), se ajusta a la medida nueva.
+            if selectedDetent != .large { selectedDetent = .height(height + Self.homeIndicator) }
         }
-        .presentationDetents(detents)
+        .presentationDetents(detents, selection: $selectedDetent)
         .presentationDragIndicator(.visible)
         .presentationBackground(ArtaColor.bgElev)
         .accessibilityIdentifier("location-sheet")

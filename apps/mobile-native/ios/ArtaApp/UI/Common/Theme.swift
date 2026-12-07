@@ -436,6 +436,22 @@ struct Avatar: View {
 enum PersonTone {
     private static let tones: [UInt32] = [0x6D338A, 0x4A5F6B, 0x4F46B8, 0x9A5B00, 0x7B5A36, 0x4D7C0F, 0x00738A, 0x66680A]
 
+    /// Ronda 12 (defecto 5): tonos fijos de las personas del modo de muestra (las cuatro de `demo/fixtures`), para que la captura de
+    /// tienda no dependa del azar del nombre. Lucía pasa del café (#7B5A36, café sobre el banner café de su perfil) al índigo vivo;
+    /// Daniela, que en «Todo» era morada como el mosaico de Campañas (3° de matiz), al ámbar; Mateo (pizarra) y Valeria (verde)
+    /// conservan el que ya tenían. Solo rige con el demo activo: las personas reales siguen con el reparto por nombre.
+    private static let demoTones: [String: Int] = [
+        "Lucía Méndez Arriaga": 2,
+        "Daniela Reyes Montes": 3,
+        "Mateo Ríos Calderón": 1,
+        "Valeria Ortega Luna": 5,
+    ]
+
+    /// El tono fijo de la demo para esa persona, o `nil` fuera de ella.
+    private static func demoTone(_ name: String) -> Int? {
+        DemoMode.isActive ? demoTones[name] : nil
+    }
+
     /// Avisa a quien dibuja avatares cuando se reparten de nuevo los tonos (`Avatar` lo observa).
     final class Store: ObservableObject {
         @Published fileprivate(set) var revision = 0
@@ -453,6 +469,13 @@ enum PersonTone {
     static func register(_ people: [(id: String, name: String)]) {
         lock.lock()
         var changed = false
+        // Demo: los tonos fijos van primero, así nadie más los toma ni se mueven por la llegada de otra persona.
+        if DemoMode.isActive {
+            for (name, tone) in demoTones where assigned[name] == nil {
+                assigned[name] = tone
+                changed = true
+            }
+        }
         var used = Set(assigned.values)
         var chocan: [String] = []
         for person in people.sorted(by: { $0.id < $1.id }) where !person.name.isEmpty && assigned[person.name] == nil {
@@ -512,7 +535,7 @@ enum PersonTone {
     private static func rgbOf(_ name: String) -> UInt32 {
         lock.lock()
         defer { lock.unlock() }
-        return tones[assigned[name] ?? toneFor(name)]
+        return tones[assigned[name] ?? demoTone(name) ?? toneFor(name)]
     }
 
     static func color(for name: String) -> Color {
@@ -814,11 +837,17 @@ extension View {
     /// Pantallas con la barra de pestañas visible: desvanecido abajo y aire para que el
     /// último bloque se pueda leer completo al final del desplazamiento; arriba, nada se
     /// encima a la barra de estado.
-    func artaTabBarScrim(glow: Bool = true) -> some View {
+    ///
+    /// Ronda 12 (defecto 1): `top: false` para la lista que NO empieza en el borde de la pantalla (Enviados: el `ScrollView`
+    /// arranca bajo el segmentado). El velo de la barra de estado se pinta pegado al borde SUPERIOR DE LA LISTA, así que ahí
+    /// tapaba (≈ 50 pt) la primera tarjeta y el «Hoy». Las listas que sí llegan al borde de la pantalla lo dejan en `true`.
+    func artaTabBarScrim(glow: Bool = true, top: Bool = true) -> some View {
         self
             .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
             .overlay(alignment: .bottom) { ArtaBottomScrim() }
-            .overlay(alignment: .top) { ArtaStatusBarScrim(glow: glow) }
+            .overlay(alignment: .top) {
+                if top { ArtaStatusBarScrim(glow: glow) }
+            }
     }
 
     /// Filas horizontales (chips): los bordes se desvanecen en vez de cortar una etiqueta

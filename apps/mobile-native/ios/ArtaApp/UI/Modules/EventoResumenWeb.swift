@@ -137,19 +137,12 @@ struct EventNextSteps {
             if canAddFormats { label = "Agregar formatos"; action = { openFormats("agregar") } }
         } else if !todo.isEmpty {
             let worst = todo.min { ($0.progressPct ?? 0) < ($1.progressPct ?? 0) } ?? todo[0]
-            let pct = Int((worst.progressPct ?? 0).rounded())
             headline = todo.count == 1 ? "Falta un formato: \(EventSheetText.shortTitle(worst.title))" : "Faltan \(todo.count) formatos"
-            // Ronda 7 (defecto 5): «Responsable: Mateo Ríos Calderón · vence en 2 días» (antes «Lo debe …», que suena a deuda)
-            // y sin la frase «Faltan 4 días para el evento»: el chip «En 4 días» de arriba ya lo dice.
-            let who: String = {
-                if let name = worst.owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty { return "Responsable: \(name)" }
-                return "Sin responsable"
-            }()
-            let whoDue = [who, MDate.dueText(worst.dueAt)].compactMap { $0 }.joined(separator: " · ")
-            detail = [
-                "\(todo.count == 1 ? "Es" : "El más atrasado es") \(EventSheetText.shortTitle(worst.title)) (\(pct) %)",
-                whoDue,
-            ].joined(separator: ". ")
+            // Ronda 12 (defecto 8): antes el detalle decía «El más atrasado es Seguridad (15 %). Responsable: Mateo · vence en 2 días»
+            // y la primera fila de «Formatos más atrasados», justo debajo, decía exactamente lo mismo (3 de los 10 renglones de la
+            // pantalla repetían un dato). El más atrasado ya va primero en esa lista con su avance, su responsable y su fecha, y el
+            // botón «Abrir formato» lleva a él: aquí queda solo la cuenta y la acción.
+            detail = nil
             label = "Abrir formato"
             action = { openChecklist(worst) }
         } else if !review.isEmpty {

@@ -228,7 +228,9 @@ struct MoreView: View {
         } else {
             head = WebModule.roleLabel(access.roleKey)
         }
-        return head + " · " + activeEntity.current.shortName
+        // Ronda 12 (defecto 9): espacio duro antes del punto, para que el «·» se quede con lo de antes y no abra el segundo
+        // renglón en el iPhone SE («Coordinación de producción» / «· ARTA»).
+        return head + "\u{00A0}· " + activeEntity.current.shortName
     }
 
     // MARK: Ajustes (una sola forma de fila)
@@ -815,9 +817,12 @@ struct ModuleLauncherGrid: View {
         if typeSize >= .accessibility3 { return 1 }
         if typeSize.isAccessibilitySize { return max(min(modules.count, 2), 1) }
         if typeSize >= .xLarge { return max(min(modules.count, modules.count == 4 ? 2 : 3), 1) }
-        // Ronda 9 (defecto 11): tantas columnas como módulos (hasta 4), repartidos a lo ancho: antes Dinero (3) y Sitio y
-        // seguridad (2) dejaban columnas vacías a la derecha de la tarjeta.
-        return max(min(modules.count, 4), 1)
+        // La ronda 9 (defecto 11) repartía tantas columnas como módulos (hasta 4) para no dejar huecos a la derecha de la tarjeta.
+        // Ronda 12 (defecto 7): así Dinero (3 columnas), Eventos (4) y «Sitio y seguridad» (2) tenían mallas distintas y ningún
+        // mosaico caía bajo otro (centros a 90/220/350, 73/171/269/367 y 122/317 pt). Como en la maqueta aprobada, siempre 4
+        // columnas con los mosaicos alineados a la izquierda: Finanzas, Calendario y Ubicación quedan en una misma columna, y la
+        // fila de abajo de Eventos (Plantillas, Hospedaje) en las dos primeras.
+        return 4
     }
 
     var body: some View {

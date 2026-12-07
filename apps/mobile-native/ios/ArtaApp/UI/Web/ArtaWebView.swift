@@ -41,7 +41,7 @@ enum WebSession {
     /// sistema + `ArtaApp/<versión> (…)`, que es lo que activa el modo app de la web.
     static let applicationName: String = {
         let device = UIDevice.current
-        return "Mobile/15E148 ArtaApp/\(ApiConfig.appVersion) (iOS \(device.systemVersion); \(device.model))"
+        return WebAgent.applicationName(version: ApiConfig.appVersion, systemVersion: device.systemVersion, model: device.model)
     }()
 
     private static var observing = false
@@ -270,6 +270,11 @@ struct ArtaWebView: View {
                 }
             }
             .quickLookPreview($model.previewURL)
+            // `navigator.share` de la página y los archivos que Vista Rápida no sabe mostrar (un .ics, un .zip): la hoja de «Compartir».
+            .sheet(item: $model.shareItem) { item in
+                ActivityView(items: item.items)
+                    .presentationDetents([.medium, .large])
+            }
             .alert("ARTA", isPresented: dialogPresented) {
                 if model.dialogIsConfirm {
                     Button("Cancelar", role: .cancel) { model.finishDialog(false) }
@@ -320,6 +325,12 @@ struct ArtaWebView: View {
     }
 }
 
+/// Lo que lleva la hoja de «Compartir» de la vista web (identificable para `.sheet(item:)`).
+struct WebShareItems: Identifiable {
+    let id = UUID()
+    let items: [Any]
+}
+
 private struct WebViewContainer: UIViewRepresentable {
     let webView: WKWebView
 
@@ -339,6 +350,7 @@ final class WebViewModel: NSObject, ObservableObject {
     @Published private(set) var currentURL: URL?
     @Published private(set) var failure: String?
     @Published var previewURL: URL?
+    @Published var shareItem: WebShareItems?
     @Published private(set) var dialogMessage: String?
     @Published private(set) var dialogIsConfirm = false
 
@@ -363,9 +375,18 @@ final class WebViewModel: NSObject, ObservableObject {
         config.websiteDataStore = WKWebsiteDataStore.default()
         config.applicationNameForUserAgent = WebSession.applicationName
         config.allowsInlineMediaPlayback = true
+        // Ronda 12: en iPhone WebKit bloquea `window.open` que no sale de un toque. La web abre el PDF que el servidor genera DESPUÉS
+        // de un `await` (`lib/open-tab.ts`: OC, boletera, documentos, hojas) y ese `window.open` tardío caía en silencio.
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
         let controller = WKUserContentController()
         controller.addUserScript(WKUserScript(
             source: WebSession.interceptScript,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        // Descargas `blob:`/`data:`, `<a download>`, `window.open(blob)` y `navigator.share` (ver `WebFileBridge.swift`).
+        controller.addUserScript(WKUserScript(
+            source: WebFileBridge.script(messageName: WebSession.messageName),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
@@ -503,6 +524,9 @@ final class WebViewModel: NSObject, ObservableObject {
         }
     }
 
+    /// Baja el archivo con la sesión nativa y lo abre: Vista Rápida (con «Compartir» y «Guardar en Archivos») o, si no sabe
+    /// mostrarlo, la hoja de «Compartir». Es el camino del PDF de entrega (`/api/files/handoff/…`), de los adjuntos y de los
+    /// `<a download>` normales.
     private func openFile(_ url: URL, suggestedName: String?) {
         guard !isDownloading else { return }
         isDownloading = true
@@ -510,10 +534,81 @@ final class WebViewModel: NSObject, ObservableObject {
             defer { isDownloading = false }
             await WebSession.pullCookies()
             do {
-                previewURL = try await ApiClient.shared.download(url, suggestedName: suggestedName)
+                let file = try await ApiClient.shared.download(url, suggestedName: suggestedName)
+                present(file: file)
+            } catch let error as ApiError where error.isUnauthorized {
+                handleSignedOutWeb()
             } catch {
-                _ = await UIApplication.shared.open(url)
+                if WebSession.isPanel(url) {
+                    // Antes se salía a Safari, que no tiene la sesión y pedía entrar. Ahí el PDF ya vencido (10 min) o sin permiso
+                    // dice por qué: «Este archivo ya venció. Vuelve a tocar «Descargar PDF»».
+                    showNotice(error.userMessage)
+                } else {
+                    _ = await UIApplication.shared.open(url)
+                }
             }
+        }
+    }
+
+    private func present(file: URL) {
+        if QLPreviewController.canPreview(file as NSURL) {
+            previewURL = file
+        } else {
+            shareItem = WebShareItems(items: [file])
+        }
+    }
+
+    /// Archivo que la página armó (`blob:`/`data:`) y mandó como base64.
+    private func deliver(_ part: WebFilePart) {
+        do {
+            let file = try WebFileStore.save(part.data, name: part.name, mime: part.mime)
+            present(file: file)
+        } catch {
+            showNotice(WebFileBridge.genericFailure)
+        }
+    }
+
+    /// `navigator.share`: los archivos van como archivos, y el texto y el enlace junto a ellos.
+    private func share(_ payload: WebSharePayload) {
+        var items: [Any] = []
+        for part in payload.files {
+            if let file = try? WebFileStore.save(part.data, name: part.name, mime: part.mime) { items.append(file) }
+        }
+        if !payload.text.isEmpty {
+            items.append(payload.text)
+        } else if payload.url == nil && items.isEmpty {
+            items.append(payload.title)
+        }
+        if let link = payload.url { items.append(link) }
+        guard !items.isEmpty else { return }
+        shareItem = WebShareItems(items: items)
+    }
+
+    /// Aviso corto sobre la vista (el mismo cuadro de los `alert()` de la página).
+    private func showNotice(_ message: String) {
+        finishDialog(false)
+        dialogIsConfirm = false
+        dialogMessage = message
+    }
+
+    /// Le pide a la página que lea su propio `blob:`/`data:` (la app no puede) y lo mande de vuelta.
+    private func readPageFile(_ url: URL, name: String?) {
+        webView.evaluateJavaScript(WebFileBridge.readFileScript(url: url.absoluteString, name: name), completionHandler: nil)
+    }
+
+    /// Lo que la página manda por el puente `artaNative` (enlaces del panel, archivos, compartir).
+    func handle(_ message: WebFileBridge.Message) {
+        switch message {
+        case .path(let path):
+            openNative(path: path)
+        case .file(let part):
+            deliver(part)
+        case .share(let payload):
+            share(payload)
+        case .download(let url, let name):
+            openFile(url, suggestedName: name)
+        case .failure(let text):
+            showNotice(text)
         }
     }
 
@@ -542,8 +637,19 @@ extension WebViewModel: WKNavigationDelegate {
         switch scheme {
         case "http", "https":
             break
-        case "about", "blob", "data", "javascript":
+        case "about", "javascript":
             decisionHandler(.allow)
+            return
+        case "blob", "data":
+            // Ronda 12: WKWebView no puede bajar un `blob:`/`data:` (no hay a dónde mandarlo) y antes la navegación moría en
+            // silencio. Se cancela y se le pide a la página que lea el archivo y lo mande a la app (`WebFileBridge`). Los
+            // subcuadros (vistas previas dentro de la página) y el contenido propio de la página (`data:` de HTML) pasan.
+            if let frame = navigationAction.targetFrame, frame.isMainFrame, WebFileRouting.isPageLocalFile(url) {
+                decisionHandler(.cancel)
+                readPageFile(url, name: nil)
+            } else {
+                decisionHandler(.allow)
+            }
             return
         case "arta":
             decisionHandler(.cancel)
@@ -604,9 +710,21 @@ extension WebViewModel: WKNavigationDelegate {
             handleSignedOutWeb()
             return
         }
-        let mime = navigationResponse.response.mimeType?.lowercased() ?? ""
-        let disposition = http?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
-        let isFile = !navigationResponse.canShowMIMEType || disposition.hasPrefix("attachment") || mime == "application/pdf"
+        // El PDF de entrega ya venció (10 min) o no es de esta persona: el API contesta 404 con un JSON. Sin esto la vista web
+        // navegaba a ese JSON pelón; ahora la página se queda donde estaba y se dice qué pasó.
+        if let http, let handoffURL = http.url, WebFileRouting.isHandoffPath(handoffURL.path), !(200..<300).contains(http.statusCode) {
+            decisionHandler(.cancel)
+            showNotice(http.statusCode == 404
+                ? "Este archivo ya venció. Vuelve a tocar «Descargar PDF»."
+                : WebFileBridge.genericFailure)
+            return
+        }
+        // El PDF de entrega de la web (`/api/files/handoff/<token>/<nombre>.pdf`, `Content-Disposition: attachment`) cae aquí.
+        let isFile = WebFileRouting.shouldOpenAsFile(
+            mimeType: navigationResponse.response.mimeType,
+            contentDisposition: http?.value(forHTTPHeaderField: "Content-Disposition"),
+            canShowMIMEType: navigationResponse.canShowMIMEType
+        )
         if isFile, let url = navigationResponse.response.url {
             decisionHandler(.cancel)
             openFile(url, suggestedName: navigationResponse.response.suggestedFilename)
@@ -642,6 +760,11 @@ extension WebViewModel: WKUIDelegate {
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
         guard let url = navigationAction.request.url else { return nil }
+        // `window.open(blob:)` / `target=_blank` a un archivo de la propia página: se abre como archivo, no como ventana nueva.
+        if WebFileRouting.isPageLocalFile(url) {
+            readPageFile(url, name: nil)
+            return nil
+        }
         if WebSession.isPanel(url) {
             if let target = PanelLink.nativeTarget(path: PanelLink.pathAndQuery(of: url)) {
                 AppRouter.shared.follow(target)
@@ -708,8 +831,8 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let path = message.body as? String, path.hasPrefix("/") else { return }
+        guard let parsed = WebFileBridge.parse(message.body) else { return }
         let target = self.target
-        Task { @MainActor in target?.openNative(path: path) }
+        Task { @MainActor in target?.handle(parsed) }
     }
 }

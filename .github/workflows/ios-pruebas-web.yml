@@ -1,0 +1,100 @@
+name: iOS · pruebas de descargas y compartir (vista web)
+
+# Ronda 12 (07-12-2026). Corre `ArtaAppWebTests` en un simulador: lógica pura (qué navegación se abre como archivo, nombres de
+# archivo, mensajes de la página) y el script que `ArtaWebView` inyecta en la vista web, probado dentro de un WKWebView real: un
+# `<a download href=blob:>`, `window.open(blob)`, `<a download>` normal, `navigator.share` y el agente de usuario con «ArtaApp/».
+# Sin firma ni secretos. El esquema `ArtaAppWebTests` NO es el de las capturas de tienda: no toca ese flujo.
+#
+# Lo que NO cubre (se revisa a mano en un iPhone o en el simulador con una cuenta real): el PDF de entrega de punta a punta
+# (`POST /api/files/handoff` → `GET /api/files/handoff/<token>/<nombre>.pdf` → Vista Rápida con «Compartir»), porque exige el API
+# desplegado con el PR #7 y una sesión.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/mobile-native/ios/**'
+      - '.github/workflows/ios-pruebas-web.yml'
+
+concurrency:
+  group: ios-pruebas-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Pruebas de la vista web (simulador)
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile-native/ios
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión de Xcode del runner
+        run: xcodebuild -version && swift --version
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Caché de paquetes Swift
+        uses: actions/cache@v4
+        with:
+          path: apps/mobile-native/ios/.spm-cache
+          key: spm-${{ runner.os }}-${{ hashFiles('apps/mobile-native/ios/project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Generar ArtaApp.xcodeproj
+        run: xcodegen generate
+
+      - name: Elegir un iPhone del simulador (el runtime de iOS más nuevo)
+        id: sim
+        run: |
+          set -euo pipefail
+          UDID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          def version(key):
+              tail = key.split(".")[-1]
+              parts = tail.replace("iOS-", "").split("-")
+              return tuple(int(p) for p in parts if p.isdigit())
+          best = None
+          for runtime in sorted((k for k in data if "iOS" in k), key=version, reverse=True):
+              phones = [d for d in data[runtime] if d.get("isAvailable") and "iPhone" in d["name"]]
+              if phones:
+                  best = phones[0]["udid"]
+                  break
+          print(best or "")
+          ')"
+          if [ -z "$UDID" ]; then
+            echo "::error::El runner no trae ningún simulador de iPhone"
+            exit 1
+          fi
+          echo "Simulador: $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Correr ArtaAppWebTests
+        run: |
+          set +e
+          xcodebuild test \
+            -project ArtaApp.xcodeproj \
+            -scheme ArtaAppWebTests \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -clonedSourcePackagesDirPath .spm-cache \
+            -parallel-testing-enabled NO \
+            -enableCodeCoverage NO \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee pruebas.log | grep -E "error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)|BUILD (SUCCEEDED|FAILED)"
+          exit ${PIPESTATUS[0]}
+
+      - name: Guardar el log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-pruebas-web-log
+          path: apps/mobile-native/ios/pruebas.log
+          retention-days: 7

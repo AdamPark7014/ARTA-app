@@ -129,7 +129,10 @@ struct SentNoticesView: View {
             }
         }
         .refreshable { await model.load() }
-        .artaTabBarScrim(glow: false)
+        // Ronda 12 (defecto 1): sin el velo de la barra de estado. Esta lista empieza bajo el segmentado (≈ 218 pt) y el velo,
+        // que se pinta pegado a su borde superior, tapaba la primera tarjeta y el «Hoy». Aquí la lista nunca pasa bajo la barra de
+        // estado (el segmentado queda entre las dos), así que el velo no hace falta.
+        .artaTabBarScrim(glow: false, top: false)
     }
 
     private var help: some View {

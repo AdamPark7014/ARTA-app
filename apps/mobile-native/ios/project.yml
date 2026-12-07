@@ -114,6 +114,27 @@ targets:
         DEVELOPMENT_TEAM: ""
         CODE_SIGNING_ALLOWED: NO
 
+  # Pruebas de las descargas y del «Compartir» de la vista web (ronda 12; `.github/workflows/ios-pruebas-web.yml`). Compila
+  # `WebFileBridge.swift` (sin dependencias de la app) junto a sus pruebas y carga páginas en un `WKWebView` con el MISMO script que
+  # `ArtaWebView`. Es un paquete de pruebas de interfaz solo para que corra dentro de una app de pruebas (WebKit lo necesita); no abre la
+  # app. NO está en el esquema `ArtaApp`: ni las capturas de tienda ni el archivado de TestFlight lo construyen. Esquema propio abajo.
+  ArtaAppWebTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ArtaAppWebTests
+      - path: ArtaApp/UI/Web/WebFileBridge.swift
+    dependencies:
+      - target: ArtaApp
+    settings:
+      base:
+        TEST_TARGET_NAME: ArtaApp
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.artaproducciones.ops.WebTests
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGNING_ALLOWED: NO
+
   # Pone la cara de quien escribe en los avisos de chat (notificaciones de
   # comunicación, como WhatsApp). Ver NotificationService/NotificationService.swift.
   NotificationService:
@@ -155,3 +176,14 @@ schemes:
       config: Debug
     archive:
       config: Release
+  # Solo para `ios-pruebas-web.yml`: las pruebas de las descargas y del «Compartir» de la vista web.
+  ArtaAppWebTests:
+    build:
+      targets:
+        ArtaApp: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ArtaAppWebTests

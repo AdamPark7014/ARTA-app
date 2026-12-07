@@ -291,7 +291,7 @@ struct ChatListView: View {
             Menu {
                 Section("No molestar") {
                     if model.dndActive {
-                        Button { model.setDnd(nil) } label: { Label("Desactivar", systemImage: "bell") }
+                        Button { model.setDnd(nil) } label: { Label("Desactivar", systemImage: "moon") }
                     }
                     Button("1 hora") { model.setDnd(artaNow().addingTimeInterval(3_600)) }
                     Button("8 horas") { model.setDnd(artaNow().addingTimeInterval(8 * 3_600)) }
@@ -308,8 +308,10 @@ struct ChatListView: View {
                         .contentShape(Capsule())
                 } else {
                     // Ronda 11 (defecto 11): campana normal; la tachada se leía como «avisos apagados», lo contrario de lo que pasa con
-                    // «No molestar» apagado. Al activarlo cambia a la luna con su rótulo (rama de arriba).
-                    ArtaRoundLabel(systemImage: "bell")
+                    // «No molestar» apagado. Ronda 12 (defecto 3): la campana es la de Avisos en Inicio (y abre otra cosa), así que aquí
+                    // va la luna, en contorno con «No molestar» apagado y rellena con su rótulo al activarlo (rama de arriba).
+                    ArtaRoundLabel(systemImage: "moon")
+                        .accessibilityLabel("No molestar")
                 }
             }
             .accessibilityLabel(model.dndActive ? "No molestar activado" : "No molestar, apagado")
