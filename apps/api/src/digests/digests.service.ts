@@ -19,6 +19,13 @@ export class DigestsService {
   private static readonly DIGEST_CONCURRENCY = 10;
 
   @Cron(CronExpression.EVERY_DAY_AT_8AM)
+  async dailyDigestCron() {
+    // Minuta 09-12-2026: «Resúmenes (diario) también se quita» y a dirección solo le llegan OC por autorizar
+    // y mensajes directos. Se apaga sin borrar nada; `DIGEST_DAILY=1` en el servidor lo vuelve a prender.
+    if (process.env.DIGEST_DAILY !== '1') return;
+    await this.dailyDigest();
+  }
+
   async dailyDigest() {
     const orgs = await this.prisma.organization.findMany({
       where: { active: true },

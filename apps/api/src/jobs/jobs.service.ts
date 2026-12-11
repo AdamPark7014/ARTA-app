@@ -90,7 +90,7 @@ export class JobsService {
 
       try {
         if (job.kind === 'digest.daily') {
-          await this.digests.dailyDigest();
+          await this.digests.dailyDigestCron();
         } else if (job.kind === 'ticketing.sync') {
           await this.ticketingSync.syncAll();
         }

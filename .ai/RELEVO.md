@@ -129,6 +129,13 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Pasada 11 de la minuta — 11-12-2026 14:09 México (claude-code nube)
+
+- Precisión a la pasada 10: antes el aviso de riesgo iba a dirección y gerencias (no a todo el equipo); ahora va a quien creó el evento, a los responsables de formatos pendientes y a sus jefes.
+- Resumen diario por correo (8 AM) a dirección y gerencias: apagado (minuta 3.6 quita «Resúmenes» y 3.5 deja a dirección solo OC y mensajes). No se borró nada; `DIGEST_DAILY=1` en el servidor lo vuelve a prender. Los reintentos de trabajos `digest.daily` fallidos respetan lo mismo.
+- Revisado contra la minuta y ya cumplía: «No autorizada» en OC, Usuarios solo para dir_general/super_admin, Conexiones y Resúmenes retirados del menú, Notificaciones y Sesiones con su nombre, Auditoría se queda, notas del calendario a todo el equipo (pedido de Adam del 27-09).
+- Pruebas: API jest completo 1259 OK. Sin desplegar.
+
 ## Pasada 10 de la minuta — 11-12-2026 14:08 México (claude-code nube)
 
 - Aviso «evento en riesgo» (formatos atrasados): ya no le llega a todo el equipo de la entidad. Ahora llega a quien creó el evento, a los responsables de los formatos pendientes y a sus jefes (`bossesOf`). Dirección general sigue sin recibirlo (filtro de la minuta 3.5). Minuta: «si al equipo le llegan cientos de avisos de formatos pendientes dejará de abrirlos».
