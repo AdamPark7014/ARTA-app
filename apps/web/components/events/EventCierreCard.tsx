@@ -15,7 +15,7 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
   const [data, setData] = useState<EventCierre | null>(null);
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState<'save' | 'ai' | null>(null);
-  const [form, setForm] = useState({ ticketSales: '', attendance: '', postponed: false, notes: '' });
+  const [form, setForm] = useState({ ticketSales: '', attendance: '', capacity: '', partners: '', postponed: false, notes: '' });
 
   const load = useCallback(async () => {
     try {
@@ -29,6 +29,8 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
       setForm({
         ticketSales: d.closing?.ticketSales != null ? String(d.closing.ticketSales) : '',
         attendance: d.closing?.attendance != null ? String(d.closing.attendance) : '',
+        capacity: d.closing?.capacity != null ? String(d.closing.capacity) : '',
+        partners: d.closing?.partners ?? '',
         postponed: !!d.closing?.postponed,
         notes: d.closing?.notes ?? '',
       });
@@ -49,11 +51,14 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
     try {
       const sales = form.ticketSales.replace(/[$,\s]/g, '');
       const people = form.attendance.replace(/[,\s]/g, '');
+      const seats = form.capacity.replace(/[,\s]/g, '');
       const d = await api<EventCierre>(`/cierre/event/${eventId}`, {
         method: 'PUT',
         body: JSON.stringify({
           ticketSales: sales === '' ? null : Number(sales),
           attendance: people === '' ? null : Math.round(Number(people)),
+          capacity: seats === '' ? null : Math.round(Number(seats)),
+          partners: form.partners,
           postponed: form.postponed,
           notes: form.notes,
         }),
@@ -107,7 +112,12 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
           sub={row.nivel ? `Nivel ${row.nivel.toLowerCase()}` : row.estatus}
           noDataSub="Falta la venta"
         />
-        <Tile label="Asistentes" value={row.asistentes == null ? null : row.asistentes.toLocaleString('es-MX')} noDataSub="Sin capturar" />
+        <Tile
+          label="Asistentes"
+          value={row.asistentes == null ? null : row.asistentes.toLocaleString('es-MX')}
+          sub={occupancy(row.asistentes, closing?.capacity)}
+          noDataSub="Sin capturar"
+        />
       </div>
 
       {edit ? (
@@ -126,6 +136,14 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
             Asistentes
             <input inputMode="numeric" value={form.attendance} onChange={(e) => setForm({ ...form, attendance: e.target.value })} />
           </label>
+          <label>
+            Aforo
+            <input inputMode="numeric" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
+          </label>
+          <label className="cierre__notes">
+            Socios y porcentajes
+            <input placeholder="Ej.: ARTA 60 %, socio local 40 %" value={form.partners} onChange={(e) => setForm({ ...form, partners: e.target.value })} />
+          </label>
           <label className="cierre__check">
             <input type="checkbox" checked={form.postponed} onChange={(e) => setForm({ ...form, postponed: e.target.checked })} />
             Se pospuso
@@ -143,6 +161,10 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
             </button>
           </div>
         </form>
+      ) : closing?.partners ? (
+        <p className="cierre__partners">
+          <strong>Socios:</strong> {closing.partners}
+        </p>
       ) : null}
 
       <div className="cierre__ai">
@@ -166,4 +188,11 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
       </div>
     </section>
   );
+}
+
+/** «85 % del aforo de 1,200» cuando hay aforo capturado. */
+function occupancy(people: number | null, capacity: number | null | undefined): string | undefined {
+  if (!capacity) return undefined;
+  if (people == null) return `Aforo de ${capacity.toLocaleString('es-MX')}`;
+  return `${Math.round((people / capacity) * 100)} % del aforo de ${capacity.toLocaleString('es-MX')}`;
 }

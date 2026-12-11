@@ -29,7 +29,7 @@ export function QuickCreate({
   const has = (href: string) => items.some((i) => i.href === href);
   const options = [
     has('/tasks') ? { href: '/tasks?nueva=1', label: 'Nueva tarea', hint: 'Para ti o para alguien del equipo', keys: 'n' } : null,
-    canCreateEvent || has('/events/new') ? { href: '/events/new', label: 'Nuevo evento', hint: 'Nombre, fecha y lugar; lo demás después', keys: '' } : null,
+    canCreateEvent || has('/events/new') ? { href: '/events/new', label: 'Crear evento', hint: 'Abre el checklist de creación', keys: '' } : null,
     has('/purchase-orders') && canCreatePo
       ? { href: '/purchase-orders?nueva=1', label: 'Nueva orden de compra', hint: 'Proveedor, concepto y monto', keys: '' }
       : null,

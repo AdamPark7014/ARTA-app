@@ -48,12 +48,24 @@ async function ask(prompt: string): Promise<{ text: string; model: string }> {
   return { text, model: response.model };
 }
 
-export function eventPrompt(row: CierreRow, extra: { notes?: string | null; artist?: string | null }): string {
-  return `Redacta el cierre del evento en 4 partes cortas: «Resumen», «Números», «Qué salió bien / qué cuidar» y «Pendientes».
+type ClosingExtra = { notes?: string | null; artist?: string | null; capacity?: number | null; partners?: string | null };
+
+export function eventPrompt(row: CierreRow, extra: ClosingExtra): string {
+  return `Redacta el cierre del evento en 4 partes cortas: «Resumen», «Números» (incluye ocupación = asistentes / aforo y el reparto entre socios si viene), «Qué salió bien / qué cuidar» y «Pendientes».
 Máximo 220 palabras.
 
 Datos del evento:
-${JSON.stringify({ ...row, artista: extra.artist ?? null, notasDeQuienCierra: extra.notes ?? null }, null, 2)}
+${JSON.stringify(
+  {
+    ...row,
+    artista: extra.artist ?? null,
+    aforo: extra.capacity ?? null,
+    sociosYPorcentajes: extra.partners ?? null,
+    notasDeQuienCierra: extra.notes ?? null,
+  },
+  null,
+  2,
+)}
 
 Reglas de la empresa: inversión = órdenes de compra autorizadas o pagadas; adendums = lo que paga la boletera a terceros;
 resultado = venta − inversión; nivel alta/media/baja = ganancia ≥ 10 %, en medio, pérdida ≥ 10 % sobre la inversión.`;
@@ -68,6 +80,6 @@ Datos:
 ${JSON.stringify(c, null, 2)}`;
 }
 
-export const writeEventClosing = (row: CierreRow, extra: { notes?: string | null; artist?: string | null }) =>
+export const writeEventClosing = (row: CierreRow, extra: ClosingExtra) =>
   ask(eventPrompt(row, extra));
 export const writeYearReport = (c: Concentrado, entity: string) => ask(yearPrompt(c, entity));

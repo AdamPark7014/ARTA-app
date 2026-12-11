@@ -210,7 +210,7 @@ test.describe('App shell', () => {
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Crear', exact: true }).click();
     const menu = page.getByRole('menu', { name: 'Crear' });
-    await expect(menu.getByRole('menuitem', { name: /Nuevo evento/ })).toHaveAttribute('href', '/events/new');
+    await expect(menu.getByRole('menuitem', { name: /Crear evento/ })).toHaveAttribute('href', '/events/new');
     await expect(menu.getByRole('menuitem', { name: /Nueva tarea/ })).toHaveAttribute('href', '/tasks?nueva=1');
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);

@@ -41,6 +41,8 @@ type AuthUser = {
 class SaveClosingDto {
   @IsOptional() @IsNumber() @Min(0) ticketSales?: number | null;
   @IsOptional() @IsInt() @Min(0) @Max(1_000_000) attendance?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000) capacity?: number | null;
+  @IsOptional() @IsString() @MaxLength(1000) partners?: string | null;
   @IsOptional() @IsBoolean() postponed?: boolean;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
 }
@@ -91,6 +93,8 @@ export class CierreController {
         ? {
             ticketSales: event.closing.ticketSales == null ? null : Number(event.closing.ticketSales),
             attendance: event.closing.attendance,
+            capacity: event.closing.capacity,
+            partners: event.closing.partners,
             postponed: event.closing.postponed,
             notes: event.closing.notes,
             aiSummary: event.closing.aiSummary,
@@ -116,6 +120,8 @@ export class CierreController {
     const data = {
       ticketSales: dto.ticketSales === undefined ? undefined : dto.ticketSales,
       attendance: dto.attendance === undefined ? undefined : dto.attendance,
+      capacity: dto.capacity === undefined ? undefined : dto.capacity,
+      partners: dto.partners === undefined ? undefined : dto.partners?.trim() || null,
       postponed: dto.postponed,
       notes: dto.notes === undefined ? undefined : dto.notes?.trim() || null,
       updatedById: req.user.id,
@@ -131,7 +137,12 @@ export class CierreController {
   async writeWithAi(@Req() req: { user: AuthUser }, @Param('id') id: string) {
     const event = await this.loadEvent(req.user, id);
     if (!canEditClosing(req.user)) throw new ForbiddenException('Sin permiso para redactar el cierre');
-    const { text, model } = await writeEventClosing(cierreRow(event), { notes: event.closing?.notes, artist: event.artist });
+    const { text, model } = await writeEventClosing(cierreRow(event), {
+      notes: event.closing?.notes,
+      artist: event.artist,
+      capacity: event.closing?.capacity,
+      partners: event.closing?.partners,
+    });
     if (!text) throw new BadRequestException('La IA no devolvió texto. Inténtalo otra vez.');
     const data = { aiSummary: text, aiModel: model, aiAt: new Date(), updatedById: req.user.id };
     await this.prisma.eventClosing.upsert({ where: { eventId: id }, create: { eventId: id, ...data }, update: data });

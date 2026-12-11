@@ -1524,6 +1524,10 @@ model EventClosing {
   ticketSales Decimal?  @db.Decimal(14, 2)
   /// Asistentes reales.
   attendance  Int?
+  /// Aforo (lugares disponibles).
+  capacity    Int?
+  /// Socios y porcentajes, en texto libre.
+  partners    String?
   postponed   Boolean   @default(false)
   notes       String?
   /// Texto del cierre redactado por la IA (se puede volver a pedir).

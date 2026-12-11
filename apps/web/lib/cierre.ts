@@ -28,6 +28,8 @@ export type EventCierre = {
   closing: {
     ticketSales: number | null;
     attendance: number | null;
+    capacity?: number | null;
+    partners?: string | null;
     postponed: boolean;
     notes: string | null;
     aiSummary: string | null;

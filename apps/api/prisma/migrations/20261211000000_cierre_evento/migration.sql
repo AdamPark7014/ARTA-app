@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS "EventClosing" (
   "eventId" TEXT NOT NULL,
   "ticketSales" DECIMAL(14,2),
   "attendance" INTEGER,
+  "capacity" INTEGER,
+  "partners" TEXT,
   "postponed" BOOLEAN NOT NULL DEFAULT false,
   "notes" TEXT,
   "aiSummary" TEXT,
