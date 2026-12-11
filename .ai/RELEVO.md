@@ -46,7 +46,13 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
 - **22:36 México — Pedido de Adam en este proyecto:** «anota TODO lo que hagas en .ai/RELEVO.md en main de AdamPark7014/ARTA-app, en el momento en que pase
   y no al final. […] Al empezar cada turno lee RELEVO primero. La meta: que Adam pueda pasar de esta sesión a la de la PC, o al revés, sin que se pierda nada.»
   Decisión: esta sesión lee RELEVO al empezar cada turno, hace `git pull --rebase` antes de cada commit y sube cada entrada a main.
-- **Pendientes vigentes:** verificar despliegue y consolas (lo hace la PC); limpiar disco del servidor; para el 9.5: barra negra sobre la foto del evento
+- **22:55 México — Verificación desde la sesión del hilo en la PC (claude-code).** Leí los dos traspasos; no relancé nada.
+  - Web: Hetzner en `1ec713e`, `arta-web` y `arta-api` sanos; `/login` y `/api/ready` 200, portada 308 (redirige como siempre). Log del despliegue
+    `/root/arta-deploy-20261211.log` termina en «Done.» (disco 96 % durante el build). Disco ahora **90 %, 7.7 GB libres**: hay que limpiar.
+  - iOS: `ios-testflight` 48713834667 success → **1.0.7 (20) VALID, ligado y enviado: WAITING_FOR_REVIEW** (se publica sola al aprobarse).
+  - Android: `android-play` 48713842291 success → **versionCode 11 (1.0.8) en production, completed** (Play lo revisa y publica). Siguiente versionCode: 12.
+  - No probé la descarga de un PDF de OC con sesión real (necesita una cuenta); queda para la PC o para Adam.
+- **Pendientes vigentes:** limpiar disco del servidor; para el 9.5: barra negra sobre la foto del evento
   (Android), textos cortados con letra grande, Avisos > Enviados en iOS, borde a borde que pide Google, guion de la captura de Chat en Android (15b cortada,
   barra de estado de 30-oscuro-evento), portada ámbar y Plantillas `#2F6B7C` en Android; preguntas a Adam: TabView/Picker nativos en iOS, barra inferior en
   el Perfil de Android, coma en «mar, 2 mar 2027»; preguntas de edad de Apple antes del 15-01-2027. Regla vigente: «no hagas capturas nuevas». No vigilar
