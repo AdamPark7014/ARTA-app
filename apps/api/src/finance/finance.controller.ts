@@ -118,7 +118,7 @@ export class FinanceController {
         linkUrl: `/events/${event.id}?tab=finance`,
         entity: event.entity as EntityKey,
       };
-      if (team) await this.notifications.notifyEventTeam(event.id, input, editors);
+      if (team) await this.notifications.notifyEventOwner(event.id, input, editors);
       else await this.notifications.notifyMany(editors.map((userId) => ({ ...input, userId })));
     } catch {
       /* un aviso que falla no tumba la operación */
@@ -540,6 +540,7 @@ export class FinanceController {
       event: advance.event,
       requester,
     };
+    void this.notifications.resolve?.('advance', id, 'APPROVED');
     await this.notifyAdvance(req.user, advance.event, id, [
       { userIds: [advance.uploadedById || ''], type: 'advance.approved', ...advanceNotice('approved', facts) },
       { userIds: payers, type: 'advance.to_pay', ...advanceNotice('to_pay', facts) },
@@ -576,6 +577,7 @@ export class FinanceController {
       reason,
     });
 
+    void this.notifications.resolve?.('advance', id, 'REJECTED');
     await this.notifyAdvance(req.user, advance.event, id, [
       {
         userIds: [advance.uploadedById || ''],
@@ -615,6 +617,7 @@ export class FinanceController {
       hasProof: !!proofUrl,
     });
 
+    void this.notifications.resolve?.('advance', id, 'PAID');
     await this.notifyAdvance(req.user, advance.event, id, [
       {
         userIds: [advance.uploadedById || ''],

@@ -206,6 +206,7 @@ fun taskStatusColor(status: String): Color = when (status) {
 val TASK_ACTION_LABEL = mapOf(
     "created" to "Tarea creada",
     "assigned" to "Asignada",
+    "self_assigned" to "Se la autoasignó",
     "reassigned" to "Reasignada",
     "status_changed" to "Estado cambiado",
     "submitted" to "Entregada para revisión",

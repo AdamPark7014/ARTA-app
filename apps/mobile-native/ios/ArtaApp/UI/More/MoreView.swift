@@ -687,7 +687,7 @@ struct WebModule: Identifiable, Hashable {
         return sorted.map { WebModuleSection(group: $0, modules: groups[$0] ?? []) }
     }
 
-    /// Minuta del 09-12-2026 (Christian): fuera del menú, como en la web (`retired` de `NAV_ITEMS`). Las pantallas y sus
+    /// Minuta del 09-12-2026 (Arturo): fuera del menú, como en la web (`retired` de `NAV_ITEMS`). Las pantallas y sus
     /// datos siguen; cada evento lleva sus órdenes, su campaña y sus adendums.
     static let retired: Set<String> = [
         "/finanzas", "/purchase-orders", "/campaigns", "/ticketing", "/webhooks", "/digests", "/finance", "/advances", "/vendor",

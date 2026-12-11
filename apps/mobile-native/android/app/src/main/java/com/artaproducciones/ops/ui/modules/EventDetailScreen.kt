@@ -145,7 +145,7 @@ private data class EventModuleTab(val label: String, val tab: NativeTab? = null,
 }
 
 /**
- * `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026 (Christian): cinco secciones al mismo nivel y sin pantallas
+ * `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026 (Arturo): cinco secciones al mismo nivel y sin pantallas
  * anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums. Cada grupo lleva un solo módulo.
  */
 private val TAB_GROUPS = listOf(

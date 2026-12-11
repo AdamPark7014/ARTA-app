@@ -58,7 +58,7 @@ export type NavItem = {
    */
   hidden?: boolean;
   /**
-   * Minuta 09-12-2026 (Christian): fuera del menú y del buscador. La pantalla y sus datos siguen
+   * Minuta 09-12-2026 (Arturo): fuera del menú y del buscador. La pantalla y sus datos siguen
    * (nada se borra) y las ligas viejas abren, pero ya no se ofrece: cada evento lleva lo suyo.
    */
   retired?: boolean;

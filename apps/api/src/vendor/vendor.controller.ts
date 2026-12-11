@@ -284,7 +284,7 @@ export class VendorController {
         createdById: req.user.id,
       },
     });
-    void this.notifications?.notifyEventTeam(event.id, {
+    void this.notifications?.notifyEventOwner(event.id, {
       organizationId: event.organizationId,
       actorId: req.user.id,
       type: 'vendor.pin_created',

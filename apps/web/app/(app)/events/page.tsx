@@ -12,6 +12,7 @@ import { eventWhen } from '@/lib/format';
 import { canAccessEventOps, userHasPermission } from '@/lib/access-matrix';
 import { canEditEventInfo } from '@arta/rbac';
 import { useUser } from '@/lib/user-context';
+import { canViewClosing } from '@/lib/cierre';
 
 type EventRow = {
   id: string;
@@ -67,7 +68,7 @@ export default function EventsPage() {
 }
 
 /**
- * Eventos como boletera (minuta del 09-12-2026, Christian): el arte de cada evento con su fecha; si aún no
+ * Eventos como boletera (minuta del 09-12-2026, Arturo): el arte de cada evento con su fecha; si aún no
  * hay arte, el nombre con un signo de interrogación. El arte sale solo en cuanto se sube en el checklist.
  * Cuando pasa la fecha, el evento se va solo a Eventos pasados (lo decide el API por hora de Puebla).
  * La rejilla se ajusta al ancho: nunca hay scroll lateral.
@@ -184,6 +185,12 @@ function EventsPageInner() {
     <AppShell title={title}>
       <div className="sx-stack page-workspace">
         <PageHeader title={title}>
+          {/* Minuta 09-12-2026 (borrador): el concentrado del año vive junto a los eventos pasados. */}
+          {scope === 'past' && canViewClosing(user) ? (
+            <Link className="btn ghost btn-sm" href="/events/concentrado">
+              Concentrado del año
+            </Link>
+          ) : null}
           {list.length > 6 || q ? (
             <FieldSearch value={q} onChange={setQ} placeholder="Buscar evento…" label="Buscar evento" maxWidth={280} />
           ) : null}

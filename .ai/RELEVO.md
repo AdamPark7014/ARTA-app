@@ -58,7 +58,7 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   el Perfil de Android, coma en «mar, 2 mar 2027»; preguntas de edad de Apple antes del 15-01-2027. Regla vigente: «no hagas capturas nuevas». No vigilar
   corridas con `gh run watch` en bucle (límite de la API de GitHub); revisar cada 2–3 min.
 
-- **00:05 México (11-12) — Minuta de la reunión con Christian (09-12, 12:01, 53 min).** Adam la compartió: «Te voy a pasar una reunión que tuve con la persona
+- **00:05 México (11-12) — Minuta de la reunión con Arturo (09-12, 12:01, 53 min).** Adam la compartió: «Te voy a pasar una reunión que tuve con la persona
   que pues lleva esta parte de esta empresa […] para que entiendas más o menos cuál es la problemática […] qué es lo que quiere hacer y qué es lo que no le
   gusta y que entiendas de qué módulos está hablando […] dame el reto de lo que entendiste». PDF en `.ai/minutas/minuta-2026-12-09-revision-plataforma-arta.pdf`
   (no se pudo copiar directo a `C:\dev\datos\proyectos-claude\arta-producciones\`: la PC lo tiene al hacer pull). **Todavía no se cambia código.**
@@ -66,22 +66,22 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
     crear evento abre el checklist de creación y al guardar pasa a actuales; el arte subido en el checklist aparece solo en el ícono; listas sin scroll lateral.
     (2) Por evento: Resumen (igual), Checklist (antes Producción, reúne todos), Campaña publicitaria (propia, con archivo), Órdenes de compra (antes Dinero),
     Adendums (antes Venta); sin pantallas anidadas. (3) Se quitan documentos atrasados, notas, acceso a proveedores, Conexiones y Resúmenes; finanzas,
-    campañas, boletera y OC generales del menú no se usan. (4) OC: se llena y envía → llega a Christian a autorizar; **nueva opción «No autorizado»**;
+    campañas, boletera y OC generales del menú no se usan. (4) OC: se llena y envía → llega a Arturo a autorizar; **nueva opción «No autorizado»**;
     autorizado ≠ pagado: JP paga y marca pagado; anticipos y evidencia desde la OC. (5) A la dirección no le llegan recordatorios de checklists: solo OC por
     autorizar y mensajes directos.
-  - **También:** se quedan calendario, chat, tareas, Usuarios (solo Christian), Sesiones, Auditoría y Notificaciones; algunas secciones solo para Christian.
+  - **También:** se quedan calendario, chat, tareas, Usuarios (solo Arturo), Sesiones, Auditoría y Notificaciones; algunas secciones solo para Arturo.
     Chat como ventana flotante abajo, nombres visibles como WhatsApp, grupos creables, sin avisos automáticos, con «visto». Tareas sin asignado → «Sin asignar».
     La app replica la web; se corrigen juntas.
   - **Acuerdos:** (1) Adam implementa todo en web y app para el **lunes 14-12-2026** (revisión ese día; la app sale días después por tiendas). (2) Adam da
-    acceso a JP a las OC. (3) Christian manda el formato digital de cierre de evento.
+    acceso a JP a las OC. (3) Arturo manda el formato digital de cierre de evento.
   - **Pendientes / abiertos:** diseñar el formato de adendum (suma lo que se pide a la boletera pagar a terceros, para el cierre); qué hace distinto la app;
     IA vía API de Claude en la plataforma para el cierre de evento y el concentrado anual (ciudad, auditorio, fecha, estatus, asistencia alta/media/baja por
     resultado económico, venta, inversión, resultado) o cuentas Enterprise: sin decidir ni plazo. Dato: 69 eventos en el año (42 realizados, 17 cancelados,
     4 pospuestos, 6 por realizar).
 
 - **00:10 México (11-12) — Pedido de Adam: implementar la minuta.** Cita: «Sí, pero quiero que lo implementes todo de una vez.» (web, iOS y Android
-  juntos, para revisar con Christian el lunes 14-12). Sesión de nube, hilo «Simplificar ARTA según la minuta». Reglas: solo main, sin coautor IA, no
-  desplegar ni mandar a tiendas sin OK de Adam, ocultar sin borrar datos. Supuestos: «Christian» = dirección general (`dir_general`) en la plataforma;
+  juntos, para revisar con Arturo el lunes 14-12). Sesión de nube, hilo «Simplificar ARTA según la minuta». Reglas: solo main, sin coautor IA, no
+  desplegar ni mandar a tiendas sin OK de Adam, ocultar sin borrar datos. Supuestos: «Arturo» = dirección general (`dir_general`) en la plataforma;
   JP = Juan Pablo (`compras`). La IA con la API de Claude queda sin construir: se le pregunta a Adam.
 - **00:15 México — API (commit de este bloque).** Arte del evento (`posterUrl` en `GET /events` y `GET /events/:id`, `events/event-poster.ts`): la imagen
   subida como «Arte del evento» (`module = 'poster'`) o, si no hay, la más reciente de los formatos Evento General / Info Artes Shows; sin migración.
@@ -95,13 +95,29 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   Conexiones, Resúmenes ni Eventos (ocultos con `retired`, rutas y datos intactos); «Seguridad» → «Sesiones», «Configuración» → «Notificaciones»;
   Chat como ventana flotante abajo a la derecha (`FloatingChat.tsx`); tareas sin responsable dicen «Sin asignar»; «No autorizar» en las OC.
   Adendums: **PROPUESTA de formato para revisión de Adam** (tabla por persona «Para el cierre: cuánto se pidió pagar y a quién»); el formato de
-  cierre de Christian aún no llega. iPhone y Android: lo mismo (Inicio con tres accesos, evento con cinco secciones, menú sin lo retirado,
-  «No autorizada», JP puede marcar pagada, «?» sin arte). Supuestos: Christian = `dir_general`, JP = `compras`. Web: tsc y build bien,
+  cierre de Arturo aún no llega. iPhone y Android: lo mismo (Inicio con tres accesos, evento con cinco secciones, menú sin lo retirado,
+  «No autorizada», JP puede marcar pagada, «?» sin arte). Supuestos: Arturo = `dir_general`, JP = `compras`. Web: tsc y build bien,
   Playwright 337/337. **Falta:** compilar iPhone (ios-build en GitHub) y Android (en la PC, sin SDK en la nube). Pendiente de Adam: parte de IA
   (cierre y concentrado anual con Claude) — no se construyó. Sin desplegar, sin tiendas, sin capturas nuevas.
 - **00:55 México — Compilado.** d3a0ac8: CI de main verde (run 48729254771), iOS compila en GitHub (ios-build run 48729261512) y Android
   en la PC (`gradlew testDebugUnitTest assembleDebug`, 288 pruebas, todas bien; APK debug en `app/build/outputs/apk/debug`). Sin revisión
   visual en teléfono ni capataz aún. Espera de Adam: OK del formato de Adendums y decisión sobre la parte de IA del cierre.
+- **01:05 México — Segunda vuelta (Adam: «no es Christian, es Arturo»; «haz un borrador»; de lo que contó de Nexara, solo lo de
+  avisos, aplicado a ARTA; Nexara no se toca).** (1) «Christian» → «Arturo» en código y RELEVO (Arturo = `dir_general`).
+  (2) **Cierre del evento y concentrado anual — BORRADOR para revisar con Adam y Arturo:** modelo `EventClosing` (migración aditiva
+  `20261211000000_cierre_evento`: venta, asistentes, pospuesto, notas, texto de IA); API `/cierre/event/:id` (GET/PUT, POST `/ia`) y
+  `/cierre/concentrado` (GET, POST `/ia`); reglas en `apps/api/src/cierre/cierre-math.ts` (inversión = OC autorizadas o pagadas,
+  adendums = forma ADENDUM, resultado = venta − inversión, nivel alta/media/baja = ±10 %). IA con `@anthropic-ai/sdk`, modelo
+  `claude-opus-5-5`, respaldo del servidor si declina; **falta poner `ANTHROPIC_API_KEY` en el servidor** (sin ella, el botón dice que la
+  IA no está activa). Web: tarjeta «Cierre del evento» en el Resumen (eventos ya empezados o cerrados; dirección y finanzas) y
+  `/events/concentrado` (botón «Concentrado del año» en Eventos pasados). Apps: lo abren por la web (Eventos pasados ya es web).
+  (3) **Avisos:** los informativos del evento (archivos, boletera, patrocinadores, formatos creados, PIN, documentos, corrida) van
+  solo a quien lleva el evento (`notifyEventOwner`), ya no a todo el equipo; los de «te toca» se quitan solos al resolverse
+  (`notifications/notification-resolve.ts`: OC autorizada/pagada/no autorizada/borrada, tarea entregada/aprobada/rechazada/borrada,
+  anticipo autorizado/pagado/rechazado); bitácora de tareas «se la autoasignó» vs «la asignó a …». ARTA no tiene jefes por persona en
+  la base: «y a su jefe» queda pendiente de que Adam diga quién reporta a quién. (4) **Chat:** sin mensajes automáticos al crear canal
+  o abrir el del evento; ventana flotante más compacta (360×520). **Purga** de avisos y mensajes automáticos ya guardados en producción:
+  NO hecha, espera OK de Adam. Pruebas: API 1254 bien; web tsc, build y Playwright (337) bien. Sin desplegar.
 
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 

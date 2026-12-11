@@ -9,7 +9,7 @@ import { canAccessEventOps, userHasPermission, visibleNavItems, navHref } from '
 import { useUser } from '@/lib/user-context';
 
 /**
- * Inicio (minuta del 09-12-2026, Christian): «la entrada debe ser muy concreta, con pocos accesos, porque
+ * Inicio (minuta del 09-12-2026, Arturo): «la entrada debe ser muy concreta, con pocos accesos, porque
  * los usuarios abandonan los sistemas que exigen muchos clics». Solo tres accesos con el logo de ARTA:
  * Crear evento, Eventos actuales y Eventos pasados. Lo demás vive dentro de cada evento o en el menú.
  *

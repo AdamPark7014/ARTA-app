@@ -178,7 +178,7 @@ export class DocumentsController {
     docTitle: string,
     docId?: string,
   ) {
-    void this.notifications?.notifyEventTeam(event.id, {
+    void this.notifications?.notifyEventOwner(event.id, {
       organizationId: event.organizationId,
       actorId: user.id,
       type,

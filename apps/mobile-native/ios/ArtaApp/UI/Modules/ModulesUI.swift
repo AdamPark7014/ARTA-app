@@ -691,6 +691,7 @@ enum TaskInfo {
         switch action {
         case "created": return "Tarea creada"
         case "assigned": return "Asignada"
+        case "self_assigned": return "Se la autoasignó"
         case "reassigned": return "Reasignada"
         case "status_changed": return "Estado cambiado"
         case "submitted": return "Entregada para revisión"

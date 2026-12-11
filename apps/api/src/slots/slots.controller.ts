@@ -67,7 +67,7 @@ export class SlotsController {
     type: 'slot.replaced' | 'slot.restored',
     detail: string,
   ) {
-    void this.notifications?.notifyEventTeam(event.id, {
+    void this.notifications?.notifyEventOwner(event.id, {
       organizationId: event.organizationId,
       actorId: user.id,
       type,

@@ -101,7 +101,7 @@ export class UploadsController {
       });
       if (!event) return;
       const actor = who(user.fullName);
-      await this.notifications.notifyEventTeam(event.id, {
+      await this.notifications.notifyEventOwner(event.id, {
         organizationId: event.organizationId,
         actorId: user.id,
         type,

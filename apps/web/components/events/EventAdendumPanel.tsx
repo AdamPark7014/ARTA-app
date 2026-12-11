@@ -32,10 +32,10 @@ function IconCopy() {
 }
 
 /**
- * Minuta del 09-12-2026 (Christian): el adendum es la solicitud a la boletera para que pague a un artista u
+ * Minuta del 09-12-2026 (Arturo): el adendum es la solicitud a la boletera para que pague a un artista u
  * otro tercero con lo recaudado, en lugar de que salga de ARTA. Para el cierre hay que saber cuánto se pidió
  * pagar y a quién: por eso arriba va la suma por persona. PROPUESTA de formato (falta el visto bueno de Adam
- * y Christian): persona o empresa, cuenta/CLABE, monto, concepto y la carta firmada (imagen o PDF).
+ * y Arturo): persona o empresa, cuenta/CLABE, monto, concepto y la carta firmada (imagen o PDF).
  *
  * Los adendums del evento en un solo lugar: a quién, a qué cuenta, cuánto y su archivo. Un adendum es
  * una orden de compra con esa forma de pago, así que se crea y se autoriza como cualquier OC.
@@ -171,7 +171,7 @@ export function EventAdendumPanel({
               <h3 className="surface__title" id="ad-by-title">
                 Para el cierre: cuánto se pidió pagar y a quién
               </h3>
-              <span className="mi-draft" title="Formato en propuesta: falta el visto bueno de Adam y Christian">
+              <span className="mi-draft" title="Formato en propuesta: falta el visto bueno de Adam y Arturo">
                 Propuesta
               </span>
             </div>

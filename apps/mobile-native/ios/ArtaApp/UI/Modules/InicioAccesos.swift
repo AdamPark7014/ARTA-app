@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Inicio con tres accesos (minuta del 09-12-2026, Christian): «la entrada debe ser muy concreta, con pocos accesos».
+/// Inicio con tres accesos (minuta del 09-12-2026, Arturo): «la entrada debe ser muy concreta, con pocos accesos».
 /// Crear evento, Eventos actuales y Eventos pasados, con el logo de ARTA. Igual que el Inicio de la web.
 struct InicioAccesos: View {
     /// Puede crear eventos en la entidad activa (`event.create` y editar la información del evento).

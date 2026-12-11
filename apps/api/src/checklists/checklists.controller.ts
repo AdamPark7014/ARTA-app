@@ -1202,7 +1202,7 @@ export class ChecklistsController {
       },
     });
 
-    void this.notifications?.notifyEventTeam(event.id, {
+    void this.notifications?.notifyEventOwner(event.id, {
       organizationId: event.organizationId,
       actorId: req.user.id,
       type: 'checklist.created',

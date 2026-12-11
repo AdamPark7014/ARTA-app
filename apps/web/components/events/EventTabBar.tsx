@@ -33,7 +33,7 @@ type Props = {
  * va en el número: lo dice el segmento «Por autorizar» del módulo y el Resumen.
  */
 export const TAB_GROUPS: ReadonlyArray<{ key: string; label: string; tabs: readonly Tab[] }> = [
-  // Minuta del 09-12-2026 (Christian): cinco secciones al mismo nivel y sin pantallas anidadas: Resumen,
+  // Minuta del 09-12-2026 (Arturo): cinco secciones al mismo nivel y sin pantallas anidadas: Resumen,
   // Checklist (antes Producción: junta todos los formatos), Campaña publicitaria, Órdenes de compra (antes
   // Dinero) y Adendums (antes Venta). Cada grupo lleva un solo módulo, así que no hay segunda tira.
   { key: 'checklist', label: 'Checklist', tabs: ['checklists'] },

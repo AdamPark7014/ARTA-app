@@ -161,7 +161,7 @@ struct InicioView: View {
                     Task { await load() }
                 }
             }
-            // Minuta del 09-12-2026 (Christian): solo tres accesos, como la web. Lo que espera a dirección (OC por autorizar)
+            // Minuta del 09-12-2026 (Arturo): solo tres accesos, como la web. Lo que espera a dirección (OC por autorizar)
             // le llega por la campana y por push; el tablero anterior queda en el historial de Git.
             InicioAccesos(canCreate: canCreateEvents, isArta: isLight)
         }

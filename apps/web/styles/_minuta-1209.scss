@@ -1,4 +1,4 @@
-// Minuta del 09-12-2026 (Christian): plataforma simple. Inicio con tres accesos, eventos como boletera,
+// Minuta del 09-12-2026 (Arturo): plataforma simple. Inicio con tres accesos, eventos como boletera,
 // cinco secciones por evento sin pantallas anidadas y chat en ventana flotante. Va al final: manda sobre lo anterior.
 
 /* ═══ 1 · Chat flotante ═══════════════════════════════════════════════════════════════════════════════ */
@@ -48,8 +48,9 @@
   text-align: center;
 }
 .fchat__win {
-  width: min(400px, calc(100vw - 24px));
-  height: min(600px, calc(100dvh - 110px));
+  // Compacta, como la ventanita de chat de una red social (Adam, 11-12-2026).
+  width: min(360px, calc(100vw - 24px));
+  height: min(520px, calc(100dvh - 110px));
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line, #ddd);
@@ -380,4 +381,68 @@ html[data-flotante] {
   font-size: 18px;
   font-weight: 800;
   line-height: 1;
+}
+
+// Cierre del evento y concentrado anual (borrador minuta 09-12-2026).
+.cierre {
+  display: grid;
+  gap: 14px;
+}
+.cierre__form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  label {
+    display: grid;
+    gap: 4px;
+    font-size: 14px;
+  }
+}
+.cierre__check {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+.cierre__notes,
+.cierre__actions {
+  grid-column: 1 / -1;
+}
+.cierre__actions {
+  display: flex;
+  gap: 8px;
+}
+.cierre__ai {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.cierre__text {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  max-width: 72ch;
+}
+.conc__wrap {
+  overflow-x: auto;
+}
+.conc__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  th,
+  td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+    white-space: nowrap;
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.conc__neg {
+  color: var(--danger, #b42318);
+}
+.conc__counts {
+  margin: 0;
 }

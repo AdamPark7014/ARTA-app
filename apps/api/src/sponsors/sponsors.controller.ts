@@ -85,7 +85,7 @@ export class SponsorsController {
     verb: string,
     detail: string,
   ) {
-    void this.notifications?.notifyEventTeam(event.id, {
+    void this.notifications?.notifyEventOwner(event.id, {
       organizationId: event.organizationId,
       actorId: user.id,
       type,

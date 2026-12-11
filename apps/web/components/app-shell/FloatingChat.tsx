@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { isArtaApp } from '@/lib/platform';
 
 /**
- * Chat flotante (minuta del 09-12-2026, Christian): «el chat debe ubicarse abajo, como ventana flotante,
+ * Chat flotante (minuta del 09-12-2026, Arturo): «el chat debe ubicarse abajo, como ventana flotante,
  * en lugar de ocupar el menú». Es para conversar y pedir pendientes, no para avisos automáticos.
  *
  * Un botón abajo a la derecha abre una ventana con el mismo chat de siempre (`/chat?flotante=1`): nombres a

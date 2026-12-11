@@ -1,5 +1,5 @@
 /**
- * Minuta del 09-12-2026 (Christian): «a la dirección solo le deben llegar las órdenes de compra por
+ * Minuta del 09-12-2026 (Arturo): «a la dirección solo le deben llegar las órdenes de compra por
  * autorizar y los mensajes directos», sin recordatorios de checklists incompletos ni avisos de rutina.
  *
  * Aplica a dirección general (`dir_general`), quien autoriza las OC. Dirección adjunta (Leida y Sol)

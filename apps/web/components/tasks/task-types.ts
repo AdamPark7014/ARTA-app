@@ -85,7 +85,8 @@ export const TASK_STATUS_PLURAL: Record<string, string> = {
 /** Bitácora: «Ana Robles aprobó la entrega». Verbo en minúscula, va después del nombre. */
 export const TASK_ACTION_LABEL: Record<string, string> = {
   created: 'creó la tarea',
-  assigned: 'la asignó',
+  assigned: 'la asignó a',
+  self_assigned: 'se la autoasignó',
   reassigned: 'cambió a quién le toca',
   status_changed: 'cambió el estado',
   submitted: 'la entregó para revisión',

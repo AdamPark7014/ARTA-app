@@ -216,6 +216,8 @@ export class PurchaseOrdersController {
     },
     status: PoStatus,
   ) {
+    // Lo que ya se resolvió se quita solo de la campana de todos (autorizada, pagada, no autorizada…).
+    void this.notifications.resolve?.('po', order.id, status);
     const organizationId = event.organizationId ?? null;
     // Esa OC abierta dentro de su evento: quien la pidió puede no ver la torre de OC.
     const linkUrl = `/events/${event.id}?tab=ocs&po=${order.id}`;
@@ -1034,6 +1036,7 @@ export class PurchaseOrdersController {
       linkUrl: `/events/${event.id}?tab=ocs`,
       entity: event.entity as EntityKey,
     });
+    void this.notifications.resolve?.('po', order.id, 'DELETED');
     if (order.status === 'PENDING_AUTH') {
       await this.notifyAuthorizers(req.user, event, order, 'po.deleted').catch(() => undefined);
     }

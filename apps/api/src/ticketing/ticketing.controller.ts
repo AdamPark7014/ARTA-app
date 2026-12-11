@@ -136,7 +136,7 @@ export class TicketingController {
     type: 'ticketing.created' | 'ticketing.deleted',
     boletera: string,
   ) {
-    void this.notifications?.notifyEventTeam(event.id, {
+    void this.notifications?.notifyEventOwner(event.id, {
       organizationId: event.organizationId,
       actorId: user.id,
       type,

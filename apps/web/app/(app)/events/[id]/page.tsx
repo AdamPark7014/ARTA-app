@@ -9,6 +9,8 @@ import { EventDetailSkeleton } from '@/components/events/EventDetailSkeleton';
 import { EventTabBar } from '@/components/events/EventTabBar';
 import { useEventTab } from '@/components/events/useEventTab';
 import { EventPosterCard } from '@/components/events/EventPosterCard';
+import { EventCierreCard } from '@/components/events/EventCierreCard';
+import { canViewClosing } from '@/lib/cierre';
 import { EventHero, type HeroMenuItem } from '@/components/ui/EventHero';
 import { ErrorState } from '@/components/ui/LoadState';
 import { FlashMessage } from '@/components/ui/PageChrome';
@@ -819,6 +821,12 @@ function EventDetailInner() {
             visibleTabs={visibleTabs}
           />
         )}
+        {/* Cierre (minuta 09-12-2026, borrador): en el Resumen, cuando el evento ya empezó o se cerró. */}
+        {tab === 'overview' &&
+        canViewClosing(user) &&
+        (closed || (event.startsAt && new Date(event.startsAt).getTime() < Date.now())) ? (
+          <EventCierreCard eventId={event.id} flash={flash} />
+        ) : null}
 
         {conflict && tab === 'checklists' ? (
           <ConflictNotice

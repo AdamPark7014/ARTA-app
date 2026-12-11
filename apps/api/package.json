@@ -18,6 +18,7 @@
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@arta/rbac": "*",
     "@nestjs/common": "^10.4.22",
     "@nestjs/config": "^4.0.4",

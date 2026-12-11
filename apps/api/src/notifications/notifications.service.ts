@@ -15,6 +15,7 @@ import {
   type PushTargetKind,
 } from './notification-push-meta';
 import { seenReceiptNotice, senderTitle } from './notification-text';
+import { resolvedTypes, type ResolveKind } from './notification-resolve';
 import { directionReceives, isQuietDirectionRole } from './direction-filter';
 import {
   canAccessEventOps,
@@ -275,6 +276,25 @@ export class NotificationsService {
   }
 
   /**
+   * Avisos informativos del evento (subió un archivo, dio de alta la boletera, un patrocinador…): solo a quien
+   * lleva el evento (quien lo creó) y a quien se nombre aparte, ya no a todo el equipo (Adam, 11-12-2026:
+   * «que solo le llegue a quien le toca, sin avisos de más»). Nunca lanza.
+   */
+  async notifyEventOwner(eventId: string, input: Omit<NotifyInput, 'userId'>, extraUserIds: string[] = []) {
+    try {
+      const event = await this.prisma.event.findUnique({ where: { id: eventId }, select: { createdById: true } });
+      const audience = new Set<string>();
+      if (event?.createdById) audience.add(event.createdById);
+      for (const id of extraUserIds) if (id) audience.add(id);
+      if (input.actorId) audience.delete(input.actorId);
+      return await this.notifyMany([...audience].map((userId) => ({ ...input, userId })));
+    } catch (err) {
+      this.logger.warn(`No se pudo avisar a quien lleva el evento ${eventId}: ${String(err)}`);
+      return [];
+    }
+  }
+
+  /**
    * Solo teléfono, sin fila en la campana: mensajes de chat (el mensaje ya vive
    * en su conversación, igual que WhatsApp no lo duplica en otra bandeja).
    */
@@ -409,6 +429,31 @@ export class NotificationsService {
     return [...groups.values()]
       .slice(0, Math.min(Math.max(opts.take ?? 60, 1), 100))
       .map((g) => ({ ...g, title: senderTitle(g.title, g.recipients) }));
+  }
+
+  /**
+   * El pendiente se resolvió (OC autorizada o pagada, tarea entregada o aprobada, anticipo autorizado…):
+   * sus avisos de «te toca» se quitan solos de la campana de todos los que los tienen. Nunca lanza.
+   */
+  async resolve(kind: ResolveKind, id: string | null | undefined, state: string) {
+    const types = resolvedTypes(kind, state);
+    if (!id || !types.length) return 0;
+    try {
+      const rows = await this.prisma.notification.findMany({
+        where: { targetKind: kind, targetId: id, type: { in: types }, readAt: null },
+        select: { id: true, userId: true },
+      });
+      if (!rows.length) return 0;
+      await this.prisma.notification.updateMany({
+        where: { id: { in: rows.map((r) => r.id) } },
+        data: { readAt: new Date() },
+      });
+      for (const r of rows) void this.syncRead(r.userId, r.id).catch(() => undefined);
+      return rows.length;
+    } catch (err) {
+      this.logger.warn(`No se pudieron quitar los avisos de ${kind} ${id}: ${String(err)}`);
+      return 0;
+    }
   }
 
   async unreadCount(userId: string) {

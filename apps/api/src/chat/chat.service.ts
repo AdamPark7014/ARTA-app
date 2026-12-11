@@ -558,7 +558,7 @@ export class ChatService {
       },
       select: { id: true },
     });
-    await this.systemMessage(channel.id, user, `${user.fullName ?? 'Alguien'} creó el canal #${name}`);
+    // Sin mensajes automáticos en el chat (Adam, 11-12-2026): el chat es solo de lo que la gente escribe.
     this.realtime.emitToUsers(extra, 'chat:members-changed', { channelId: channel.id });
     await this.notifyAdded(user, { id: channel.id, name, isGroupDm: false, organizationId: orgId }, extra);
     return this.getChannel(user, channel.id);
@@ -725,7 +725,6 @@ export class ChatService {
       },
       select: { id: true },
     });
-    await this.systemMessage(channel.id, user, `${user.fullName ?? 'Alguien'} abrió el canal del evento`);
     return this.getChannel(user, channel.id);
   }
 
@@ -1157,18 +1156,6 @@ export class ChatService {
 
     // A quien le importa lo que se arrobó; quien ya recibió la mención no recibe otro aviso.
     await this.refs?.sendPlan(user, channel, message, refPlan, new Set(memberIds));
-  }
-
-  private async systemMessage(channelId: string, user: ChatUser, body: string) {
-    const message = await this.prisma.chatMessage.create({
-      data: { channelId, organizationId: tenantIdOf(user), senderId: user.id, kind: ChatMessageKind.SYSTEM, body },
-      include: messageInclude,
-    });
-    await this.prisma.chatChannel.update({
-      where: { id: channelId },
-      data: { lastMessageAt: message.createdAt, lastMessagePreview: chatPreview(body) },
-    });
-    this.realtime.emitToChannel(channelId, 'chat:message', serializeMessage(message));
   }
 
   async editMessage(

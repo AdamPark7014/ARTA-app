@@ -424,7 +424,14 @@ export class TasksController {
 
     if (people.length) {
       await this.notifyAssigned(req.user, people, task, event, 'task.assigned');
-      await logTaskActivity(this.prisma, task.id, req.user.id, 'assigned', people.map((p) => p.fullName).join(', '));
+      // «se la autoasignó» cuando se la pone a sí mismo; «la asignó a …» cuando es para otros (11-12-2026).
+      const others = people.filter((p) => p.id !== req.user.id);
+      if (!others.length) await logTaskActivity(this.prisma, task.id, req.user.id, 'self_assigned');
+      else {
+        const names = others.map((p) => p.fullName).join(', ');
+        const detail = others.length < people.length ? `${names} y a sí mismo` : names;
+        await logTaskActivity(this.prisma, task.id, req.user.id, 'assigned', detail);
+      }
     }
 
     return task;
@@ -628,6 +635,7 @@ export class TasksController {
     }
 
     void this.refs?.touched('task', id);
+    void this.notifications.resolve?.('task', id, 'SUBMITTED');
     return updated;
   }
 
@@ -669,6 +677,7 @@ export class TasksController {
     }
 
     void this.refs?.touched('task', id);
+    void this.notifications.resolve?.('task', id, 'APPROVED');
     return updated;
   }
 
@@ -720,6 +729,7 @@ export class TasksController {
     }
 
     void this.refs?.touched('task', id);
+    void this.notifications.resolve?.('task', id, 'REJECTED');
     return updated;
   }
 
@@ -919,6 +929,7 @@ export class TasksController {
       entity: task.event?.entity ?? task.entity ?? undefined,
     });
     void this.refs?.touched('task', id);
+    void this.notifications.resolve?.('task', id, 'DELETED');
     return { ok: true };
   }
 }

@@ -309,6 +309,7 @@ model Event {
   docRevisions    DocRevision[]
   publicityProofs PublicityProof[]
   slots           EventDocumentSlot[]
+  closing         EventClosing?
 
   @@index([organizationId, entity])
   @@index([organizationId, status, startsAt])
@@ -1510,4 +1511,26 @@ model CleaningInventory {
   updatedAt      DateTime     @updatedAt
 
   @@unique([organizationId, entity, weekStart])
+}
+
+// ─── Cierre del evento (minuta 09-12-2026, BORRADOR para revisión de Adam y Arturo) ───
+/// Lo que no sale solo de la plataforma: la venta real, la asistencia y si se pospuso. La inversión
+/// sale de las órdenes de compra; el texto del cierre lo puede redactar la IA (Claude).
+model EventClosing {
+  id          String    @id @default(cuid())
+  eventId     String    @unique
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// Venta total de boletos (MXN).
+  ticketSales Decimal?  @db.Decimal(14, 2)
+  /// Asistentes reales.
+  attendance  Int?
+  postponed   Boolean   @default(false)
+  notes       String?
+  /// Texto del cierre redactado por la IA (se puede volver a pedir).
+  aiSummary   String?
+  aiModel     String?
+  aiAt        DateTime?
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }

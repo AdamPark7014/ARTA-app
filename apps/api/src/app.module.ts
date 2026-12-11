@@ -9,6 +9,7 @@ import { CsrfMiddleware } from './common/csrf.middleware';
 import { RequestIdMiddleware } from './common/logging/request-id.middleware';
 import { AuthModule } from './auth/auth.module';
 import { EventsModule } from './events/events.module';
+import { CierreModule } from './cierre/cierre.module';
 import { ChecklistsModule } from './checklists/checklists.module';
 import { StudioModule } from './studio/studio.module';
 import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module';
@@ -60,6 +61,7 @@ import { DirectionService } from './common/rbac/direction.service';
     HealthModule,
     AuthModule,
     EventsModule,
+    CierreModule,
     ChecklistsModule,
     StudioModule,
     PurchaseOrdersModule,
