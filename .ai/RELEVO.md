@@ -129,6 +129,11 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Pasada 10 de la minuta — 11-12-2026 14:08 México (claude-code nube)
+
+- Aviso «evento en riesgo» (formatos atrasados): ya no le llega a todo el equipo de la entidad. Ahora llega a quien creó el evento, a los responsables de los formatos pendientes y a sus jefes (`bossesOf`). Dirección general sigue sin recibirlo (filtro de la minuta 3.5). Minuta: «si al equipo le llegan cientos de avisos de formatos pendientes dejará de abrirlos».
+- Pruebas: API jest completo 1259 OK. Sin desplegar.
+
 ## Pasada 9 de la minuta — 11-12-2026 14:06 México (claude-code nube)
 
 - Adam preguntó «COMO VAS»; se retomó desde la pasada 9.

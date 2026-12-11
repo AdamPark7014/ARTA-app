@@ -38,6 +38,8 @@ type RiskyEvent = {
   level: 'critical' | 'watch';
   pending: number;
   total: number;
+  /** A quién le toca: quien creó el evento y los responsables de los formatos pendientes. */
+  people: string[];
 };
 
 @Injectable()
@@ -145,7 +147,11 @@ export class AutomationsService implements OnModuleInit {
     const n = this.notifications;
     if (!n) return;
     for (const e of risky.slice(0, 20)) {
-      const people = await n.whoCan({ organizationId, entity: e.entity as 'ARTA' | 'EXPLANADA' });
+      // Minuta 09-12-2026 y Adam: el aviso llega a quien le toca y a su jefe, no a todo el equipo
+      // («si le llegan cientos de avisos dejará de abrirlos»).
+      const entity = e.entity as 'ARTA' | 'EXPLANADA';
+      const people = new Set(e.people);
+      for (const id of e.people) for (const boss of await n.bossesOf(id, entity, organizationId)) people.add(boss);
       for (const userId of people) {
         await n.notifyOnceWithin(
           {
@@ -311,7 +317,8 @@ export class AutomationsService implements OnModuleInit {
           status: true,
           startsAt: true,
           endsAt: true,
-          checklists: { where: VISIBLE_CHECKLIST_WHERE, select: { progressPct: true } },
+          createdById: true,
+          checklists: { where: VISIBLE_CHECKLIST_WHERE, select: { progressPct: true, ownerId: true } },
         },
       }),
       this.prisma.checklistInstance.count({
@@ -345,6 +352,13 @@ export class AutomationsService implements OnModuleInit {
         level,
         pending: e.checklists.filter((c) => c.progressPct < 100).length,
         total,
+        people: [
+          ...new Set(
+            [e.createdById, ...e.checklists.filter((c) => c.progressPct < 100).map((c) => c.ownerId)].filter(
+              (id): id is string => !!id,
+            ),
+          ),
+        ],
       });
     }
     const agingPos = agingRows.length;
