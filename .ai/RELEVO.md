@@ -99,6 +99,9 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   «No autorizada», JP puede marcar pagada, «?» sin arte). Supuestos: Christian = `dir_general`, JP = `compras`. Web: tsc y build bien,
   Playwright 337/337. **Falta:** compilar iPhone (ios-build en GitHub) y Android (en la PC, sin SDK en la nube). Pendiente de Adam: parte de IA
   (cierre y concentrado anual con Claude) — no se construyó. Sin desplegar, sin tiendas, sin capturas nuevas.
+- **00:55 México — Compilado.** d3a0ac8: CI de main verde (run 48729254771), iOS compila en GitHub (ios-build run 48729261512) y Android
+  en la PC (`gradlew testDebugUnitTest assembleDebug`, 288 pruebas, todas bien; APK debug en `app/build/outputs/apk/debug`). Sin revisión
+  visual en teléfono ni capataz aún. Espera de Adam: OK del formato de Adendums y decisión sobre la parte de IA del cierre.
 
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 
