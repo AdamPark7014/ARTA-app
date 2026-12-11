@@ -794,7 +794,7 @@ private fun PoSheet(
                                 enabled = !busy,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ArtaColors.Danger),
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Rechazar") }
+                            ) { Text("No autorizar") }
                             Button(onClick = { setStatus("AUTHORIZED") }, enabled = !busy, modifier = Modifier.weight(1f)) { BusyLabel(busy, "Autorizar") }
                         }
                         d.status == "AUTHORIZED" && perms.canMarkPaid -> when {
@@ -826,9 +826,9 @@ private fun PoSheet(
 
     when (confirm) {
         "REJECTED" -> ConfirmDialog(
-            title = "¿Rechazar la orden?",
-            text = "La orden de ${row.vendorName ?: "este proveedor"} por ${moneyShort(row.amount)} queda rechazada y quien la pidió recibe el aviso. Si sigue haciendo falta, tendrá que crear otra.",
-            confirmLabel = "Rechazar",
+            title = "¿Marcar la orden como no autorizada?",
+            text = "La orden de ${row.vendorName ?: "este proveedor"} por ${moneyShort(row.amount)} queda registrada como no autorizada y quien la pidió recibe el aviso. Si sigue haciendo falta, tendrá que crear otra.",
+            confirmLabel = "No autorizar",
             danger = true,
             onConfirm = { setStatus("REJECTED") },
             onDismiss = { confirm = null },

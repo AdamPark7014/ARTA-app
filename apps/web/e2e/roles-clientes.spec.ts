@@ -99,23 +99,14 @@ const tabNames = async (page: Page) => {
 };
 
 test.describe('Pestañas del evento', () => {
-  test('en Arta van agrupadas: Resumen, Producción, Dinero y Venta', async ({ page, baseURL }) => {
+  test('minuta 09-12-2026: cinco secciones al mismo nivel, sin segunda tira', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, CHACHO);
-    const groups = (await page.locator('.event-tabs__desktop .tab-bar__btn').allInnerTexts()).map((t) => t.trim());
-    expect(groups).toEqual(['Resumen', 'Producción', 'Dinero', 'Venta']);
-    expect(await tabNames(page)).toEqual([
-      'Resumen',
-      'Formatos',
-      'Tareas',
-      'Documentos',
-      'Testigos',
-      'Corrida',
-      'Órdenes de compra',
-      'Convenios',
-      'Adenda',
-      'Campaña',
-      'Boletera',
-    ]);
+    const groups = (await page.locator('.event-tabs__desktop .tab-bar__btn').allInnerTexts()).map((t) =>
+      t.replace(/\s*\d+\s*$/, '').trim(),
+    );
+    expect(groups).toEqual(['Resumen', 'Checklist', 'Campaña publicitaria', 'Órdenes de compra', 'Adendums']);
+    await page.locator('.event-tabs__desktop .tab-bar__btn', { hasText: 'Checklist' }).click();
+    await expect(page.locator('.event-subtabs')).toHaveCount(0);
   });
 
   test('el Auditorio no lleva corrida, campaña ni convenios', async ({ page, baseURL }) => {
@@ -129,14 +120,16 @@ test.describe('Pestañas del evento', () => {
     expect(names).not.toContain('Convenios');
   });
 
+  // Minuta 09-12-2026: Corrida, Convenios, Boletera, Tareas, Documentos y Testigos ya no salen en la barra de nadie.
+  const GONE = ['Corrida', 'Convenios', 'Boletera', 'Tareas', 'Documentos', 'Testigos'];
   const CASES: Array<[string, ReturnType<typeof person>, string[], string[]]> = [
-    ['Juan Pablo ve todo menos la corrida', JP, ['Campaña', 'Formatos', 'Órdenes de compra', 'Adenda'], ['Corrida']],
-    ['Paula ve todo menos la corrida', PAULA, ['Órdenes de compra', 'Adenda', 'Boletera'], ['Corrida']],
-    ['Leida ve la corrida', LEIDA, ['Corrida', 'Órdenes de compra'], []],
-    ['Williams no ve corrida ni OC', WILLIAMS, ['Campaña', 'Formatos'], ['Corrida', 'Órdenes de compra', 'Adenda']],
-    ['Monse ve formatos y campaña, nada de dinero', MONSE, ['Campaña', 'Formatos'], ['Corrida', 'Órdenes de compra', 'Adenda', 'Tareas', 'Documentos', 'Boletera']],
-    ['Iliana solo ve formatos', ILIANA, ['Formatos'], ['Corrida', 'Campaña', 'Órdenes de compra', 'Adenda', 'Tareas', 'Documentos', 'Testigos']],
-    ['Rodrigo en Arta solo llega a formatos', RODRIGO, ['Formatos'], ['Corrida', 'Campaña', 'Órdenes de compra', 'Boletera', 'Testigos']],
+    ['Juan Pablo ve todo menos la corrida', JP, ['Campaña publicitaria', 'Checklist', 'Órdenes de compra', 'Adendums'], GONE],
+    ['Paula ve todo menos la corrida', PAULA, ['Órdenes de compra', 'Adendums'], GONE],
+    ['Leida ve las órdenes', LEIDA, ['Órdenes de compra'], GONE],
+    ['Williams no ve OC', WILLIAMS, ['Campaña publicitaria', 'Checklist'], ['Órdenes de compra', 'Adendums', ...GONE]],
+    ['Monse ve formatos y campaña, nada de dinero', MONSE, ['Campaña publicitaria', 'Checklist'], ['Órdenes de compra', 'Adendums', ...GONE]],
+    ['Iliana solo ve formatos', ILIANA, ['Checklist'], ['Campaña publicitaria', 'Órdenes de compra', 'Adendums', ...GONE]],
+    ['Rodrigo en Arta solo llega a formatos', RODRIGO, ['Checklist'], ['Campaña publicitaria', 'Órdenes de compra', ...GONE]],
   ];
   for (const [name, user, visible, hidden] of CASES) {
     test(name, async ({ page, baseURL }) => {
@@ -150,8 +143,7 @@ test.describe('Pestañas del evento', () => {
   test('Rodrigo en el Auditorio ve todo menos OC', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, RODRIGO, { entity: 'EXPLANADA' });
     const names = await tabNames(page);
-    expect(names).toContain('Boletera');
-    expect(names).toContain('Tareas');
+    expect(names).toContain('Checklist');
     expect(names).not.toContain('Órdenes de compra');
   });
 });
@@ -271,7 +263,7 @@ test.describe('Órdenes de compra', () => {
     });
   });
 
-  test('la pestaña Adenda junta los de ese evento', async ({ page, baseURL }) => {
+  test('la pestaña Adendums junta los de ese evento y suma a quién se pidió pagar', async ({ page, baseURL }) => {
     const po = {
       id: 'po-a',
       rubro: 'audio',
@@ -289,9 +281,14 @@ test.describe('Órdenes de compra', () => {
     };
     await openEvent(page, baseURL!, PAULA, { purchaseOrders: [po] }, '?tab=adendum');
     // La celda de la cuenta también nombra a la persona (en su botón «Copiar»): se ancla al inicio.
-    await expect(page.getByRole('cell', { name: /^Sofía Méndez/ })).toBeVisible();
+    const table = page.locator('.ad-table');
+    await expect(table.getByRole('cell', { name: /^Sofía Méndez/ })).toBeVisible();
+    // Para el cierre: cuánto se pidió pagar y a quién (propuesta).
+    const byPerson = page.locator('.ad-by');
+    await expect(byPerson.getByRole('row', { name: /Sofía Méndez/ })).toContainText('$15,000');
+    await expect(byPerson.getByRole('row', { name: /Total del evento/ })).toContainText('$15,000');
     // La CLABE se lee en grupos de cuatro y se copia completa.
-    await expect(page.getByRole('cell', { name: /^0121 8000 1234 5678 90/ })).toBeVisible();
+    await expect(table.getByRole('cell', { name: /^0121 8000 1234 5678 90/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copiar la cuenta de Sofía Méndez' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'adendum.pdf' })).toBeVisible();
     // Paula paga; no los crea.

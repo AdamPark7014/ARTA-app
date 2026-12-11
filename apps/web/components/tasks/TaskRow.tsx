@@ -13,7 +13,7 @@ export function taskStateLabel(t: TaskRecord): { label: string; tone: 'review' |
   if (t.status === 'PENDING_APPROVAL') return { label: 'Por aprobar', tone: 'review' };
   if (t.status === 'BLOCKED') return { label: 'Bloqueada', tone: 'warn' };
   if (t.rejectionNote && t.status === 'OPEN') return { label: 'Pidieron cambios', tone: 'warn' };
-  if (!taskAssigneeIds(t).length) return { label: 'Sin responsable', tone: 'quiet' };
+  if (!taskAssigneeIds(t).length) return { label: 'Sin asignar', tone: 'quiet' };
   if (t.status === 'IN_PROGRESS') return { label: 'En curso', tone: 'plain' };
   if (!t.seenAt) return { label: 'Sin abrir', tone: 'plain' };
   return { label: 'Vista, sin avance', tone: 'plain' };
@@ -138,9 +138,9 @@ export const TaskRow = memo(function TaskRow({
           ) : null}
         </span>
       </button>
-      <span className="tk-row__people" title={names.join(', ') || 'Sin responsable'}>
+      <span className="tk-row__people" title={names.join(', ') || 'Sin asignar'}>
         {names.length ? <AvatarStack names={names} max={3} /> : <span className="tk-row__nobody" aria-hidden>—</span>}
-        <span className="sr-only">{names.length ? `Responsables: ${names.join(', ')}` : 'Sin responsable'}</span>
+        <span className="sr-only">{names.length ? `Responsables: ${names.join(', ')}` : 'Sin asignar'}</span>
       </span>
       <span className={`tk-row__due ${due?.late ? 'is-late' : ''}`}>{due ? due.text : 'Sin fecha'}</span>
       <span className="tk-row__act">

@@ -662,6 +662,12 @@ struct EventPoster: View {
                         .minimumScaleFactor(0.8)
                         .multilineTextAlignment(.leading)
                         .padding(width * 0.12)
+                    // Minuta del 09-12-2026: sin arte todavía, el nombre con un signo de interrogación.
+                    Text("?")
+                        .font(.system(size: max(14, width * 0.42), weight: .heavy))
+                        .foregroundStyle(Color(hex: palette.text).opacity(0.75))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, height * 0.08)
                 }
                 .frame(width: width, height: height)
             }

@@ -8,6 +8,7 @@ import { AppShell } from '@/components/app-shell/AppShell';
 import { EventDetailSkeleton } from '@/components/events/EventDetailSkeleton';
 import { EventTabBar } from '@/components/events/EventTabBar';
 import { useEventTab } from '@/components/events/useEventTab';
+import { EventPosterCard } from '@/components/events/EventPosterCard';
 import { EventHero, type HeroMenuItem } from '@/components/ui/EventHero';
 import { ErrorState } from '@/components/ui/LoadState';
 import { FlashMessage } from '@/components/ui/PageChrome';
@@ -284,34 +285,27 @@ function EventDetailInner() {
     const convenios = event.campaign?.dataJson?.convenios?.length || 0;
     // Orden del cliente (01-11-2026): Resumen, Corrida, Campaña, Formatos, OC; lo demás como estaba.
     // El número de cada módulo sigue la regla escrita en TAB_GROUPS (EventTabBar): el total, como «Todas».
-    const all: Array<{ key: Tab; label: string; count: number; show: boolean }> = [
-      {
-        key: 'finance',
-        label: 'Corrida',
-        count: event.files.filter((f) => f.module === FINANCE_FILE_MODULE).length,
-        show: canSeeFinance,
-      },
-      { key: 'campaign', label: 'Campaña', count: concepts, show: canSeeCampaign },
-      { key: 'checklists', label: 'Formatos', count: event.checklists.length, show: true },
-      {
-        key: 'ocs',
-        label: 'Órdenes de compra',
-        count: event.purchaseOrders.length,
-        show: canPo,
-      },
-      { key: 'sponsors', label: 'Convenios', count: convenios + (event.sponsors?.length || 0), show: canSeeSponsors },
-      { key: 'ticketing', label: 'Boletera', count: event.ticketingSetups?.length || 0, show: canSeeTicketing },
-      { key: 'tasks', label: 'Tareas', count: (event.tasks || []).filter((t) => t.status !== 'DONE').length, show: see('tasks') },
-      { key: 'files', label: 'Documentos', count: event.files.length, show: see('documents') },
+    // Minuta del 09-12-2026: en la barra solo Checklist, Campaña publicitaria, Órdenes de compra y Adendums (más
+    // Resumen). Corrida, Convenios, Boletera, Tareas, Documentos y Testigos salen de la barra (`bar: false`), pero una
+    // liga vieja o un aviso que los nombre todavía abre su panel: nada se borra.
+    const all: Array<{ key: Tab; label: string; count: number; show: boolean; bar?: boolean }> = [
+      { key: 'checklists', label: 'Checklist', count: event.checklists.length, show: true },
+      { key: 'campaign', label: 'Campaña publicitaria', count: concepts, show: canSeeCampaign },
+      { key: 'ocs', label: 'Órdenes de compra', count: event.purchaseOrders.length, show: canPo },
       {
         key: 'adendum',
-        label: 'Adenda',
+        label: 'Adendums',
         count: event.purchaseOrders.filter((p) => p.paymentMethod === 'ADENDUM').length,
         show: see('adendum'),
       },
-      { key: 'testigos', label: 'Testigos', count: 0, show: see('testigos') },
+      { key: 'finance', label: 'Corrida', count: 0, show: canSeeFinance, bar: false },
+      { key: 'sponsors', label: 'Convenios', count: convenios, show: canSeeSponsors, bar: false },
+      { key: 'ticketing', label: 'Boletera', count: 0, show: canSeeTicketing, bar: false },
+      { key: 'tasks', label: 'Tareas', count: 0, show: see('tasks'), bar: false },
+      { key: 'files', label: 'Documentos', count: 0, show: see('documents'), bar: false },
+      { key: 'testigos', label: 'Testigos', count: 0, show: see('testigos'), bar: false },
     ];
-    return all.filter((m) => m.show).map(({ key, label, count }) => ({ key, label, count }));
+    return all.filter((m) => m.show).map(({ key, label, count, bar }) => ({ key, label, count, bar: bar !== false }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event, user, canPo, canSeeFinance, canSeeCampaign, canSeeSponsors, canSeeTicketing]);
 
@@ -781,7 +775,7 @@ function EventDetailInner() {
           menu={menu}
         />
 
-        <EventTabBar tab={tab} modules={modules} onSelect={selectModule} />
+        <EventTabBar tab={tab} modules={modules.filter((m) => m.bar)} onSelect={selectModule} />
 
         {msg ? (
           <FlashMessage variant={msgVariant} onDismiss={() => setMsg('')}>
@@ -838,6 +832,7 @@ function EventDetailInner() {
 
         {keep('checklists') && (
           <div className="ev-panel" hidden={tab !== 'checklists'}>
+            {!activeChecklist ? <EventPosterCard {...panel} canEdit={canEditEvent} /> : null}
             <EventChecklistsPanel
               event={event}
               activeChecklist={activeChecklist}

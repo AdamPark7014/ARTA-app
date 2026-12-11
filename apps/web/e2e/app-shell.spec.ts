@@ -34,18 +34,24 @@ test.describe('App shell', () => {
 
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
     await expect(nav).toBeVisible();
+    // Minuta 09-12-2026: el menú queda en Inicio, Tareas, Calendario y la administración.
     await expect(nav.getByRole('link', { name: 'Inicio' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Nuevo evento' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Eventos pasados' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Tareas' })).toBeVisible();
-    // Finanzas va arriba, junto a Inicio.
-    await expect(nav.getByRole('link', { name: 'Finanzas' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Calendario' })).toBeVisible();
+    for (const gone of ['Finanzas', 'Nuevo evento', 'Eventos pasados', 'Órdenes de compra', 'Campañas', 'Boletera', 'Conexiones', 'Resúmenes', 'Chat']) {
+      await expect(nav.getByRole('link', { name: gone, exact: true })).toHaveCount(0);
+    }
     // Las herramientas transversales quedan fuera del menú por defecto.
-    await expect(nav.getByRole('link', { name: 'Corridas' })).toHaveCount(0);
     await expect(nav.getByRole('link', { name: 'Plantillas' })).toHaveCount(0);
 
-    await expect(page.getByRole('heading', { name: /^Buen(os|as) (días|tardes|noches), Ana$/ })).toBeVisible();
+    // Inicio: solo tres accesos.
+    const accesos = page.getByRole('navigation', { name: 'Accesos' });
+    await expect(accesos.getByRole('link', { name: /Crear evento/ })).toHaveAttribute('href', '/events/new');
+    await expect(accesos.getByRole('link', { name: /Eventos actuales/ })).toHaveAttribute('href', '/events?scope=active');
+    await expect(accesos.getByRole('link', { name: /Eventos pasados/ })).toHaveAttribute('href', '/events?scope=past');
+    await expect(page.getByText('Hola, Ana. ¿Qué quieres hacer?')).toBeVisible();
+    // El chat vive en una ventana flotante abajo.
+    await expect(page.getByRole('button', { name: /^Chat/ })).toBeVisible();
     await expect(page.getByText('Ana Robles').first()).toBeVisible();
   });
 
@@ -63,33 +69,26 @@ test.describe('App shell', () => {
     // (Safari lo respeta), así que ahí se busca con el cajón cerrado.
     if (!isMobile) {
       await openMenu(page);
-      await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
+      await expect(nav.getByRole('link', { name: 'Tareas', exact: true })).toBeVisible();
     }
 
-    await page.getByLabel('Buscar en ARTA').fill('corrida');
+    await page.getByLabel('Buscar en ARTA').fill('plantillas');
 
     const results = page.getByRole('listbox', { name: 'Resultados' });
-    await expect(results.getByRole('option', { name: /Corridas/ })).toBeVisible();
+    await expect(results.getByRole('option', { name: /Plantillas/ })).toBeVisible();
     // El menú no se mueve mientras se busca.
-    if (!isMobile) await expect(nav.getByRole('link', { name: 'Eventos', exact: true })).toBeVisible();
+    if (!isMobile) await expect(nav.getByRole('link', { name: 'Tareas', exact: true })).toBeVisible();
 
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/finance/);
+    await expect(page).toHaveURL(/checklists/);
   });
 
-  test('desde el sidebar se llega al portafolio de eventos', async ({ page, baseURL, isMobile }) => {
-    // En teléfono el menú es un cajón: lo prueba mobile-shell.spec.ts.
-    test.skip(isMobile, 'barra lateral de escritorio');
+  test('desde Inicio se llega a los eventos actuales, como boletera', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
     await mockAuthenticatedApi(page);
 
     await page.goto('/dashboard');
-    await openMenu(page);
-
-    await page
-      .getByRole('navigation', { name: 'Módulos del panel' })
-      .getByRole('link', { name: 'Eventos', exact: true })
-      .click();
+    await page.getByRole('navigation', { name: 'Accesos' }).getByRole('link', { name: /Eventos actuales/ }).click();
 
     await page.waitForURL('**/events?scope=active');
     await expect(page.getByText('Noche de Bandas').first()).toBeVisible();
@@ -131,12 +130,14 @@ test.describe('App shell', () => {
     await openMenu(page);
 
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
-    await expect(nav.getByRole('link', { name: 'Corridas' })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Hospedaje' })).toHaveCount(0);
 
     await nav.getByRole('button', { name: /Más herramientas/ }).click();
 
-    await expect(nav.getByRole('link', { name: 'Corridas' })).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Hospedaje' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'Plantillas' })).toBeVisible();
+    // Lo que la minuta del 09-12-2026 quitó tampoco sale aquí.
+    await expect(nav.getByRole('link', { name: 'Corridas' })).toHaveCount(0);
   });
 
   test('el menú lateral está siempre a la vista, marca dónde se está y se contrae a iconos', async ({
@@ -158,9 +159,9 @@ test.describe('App shell', () => {
     // Ya no hay barra en píldora ni «Más» arriba.
     await expect(page.getByRole('navigation', { name: 'Navegación rápida' })).toHaveCount(0);
 
-    await menu.getByRole('link', { name: 'Eventos', exact: true }).click();
-    await page.waitForURL('**/events?scope=active');
-    await expect(menu.getByRole('link', { name: 'Eventos', exact: true })).toHaveAttribute('aria-current', 'page');
+    await menu.getByRole('link', { name: 'Tareas', exact: true }).click();
+    await page.waitForURL('**/tasks');
+    await expect(menu.getByRole('link', { name: 'Tareas', exact: true })).toHaveAttribute('aria-current', 'page');
 
     // Contraer: riel de iconos que se recuerda al volver.
     await page.getByRole('button', { name: 'Contraer el menú' }).click();
@@ -186,13 +187,13 @@ test.describe('App shell', () => {
     await page.goto('/dashboard');
 
     const menu = page.getByRole('navigation', { name: 'Módulos del panel' });
-    const control = menu.getByRole('button', { name: 'Dinero' });
+    const control = menu.getByRole('button', { name: 'Admin' });
     await control.click();
     await expect(control).toHaveAttribute('aria-expanded', 'false');
-    await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
+    await expect(menu.getByRole('link', { name: 'Auditoría' })).toBeHidden();
     // Se recuerda al recargar.
     await page.reload();
-    await expect(menu.getByRole('link', { name: 'Órdenes de compra' })).toBeHidden();
+    await expect(menu.getByRole('link', { name: 'Auditoría' })).toBeHidden();
 
     // La sección de la pantalla abierta no se esconde.
     await menu.getByRole('button', { name: 'Hoy' }).click();

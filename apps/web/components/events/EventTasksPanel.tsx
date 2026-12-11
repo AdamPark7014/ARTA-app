@@ -392,9 +392,9 @@ export function EventTasksPanel({
                     <span className="tk-row__meta">
                       {due ? <span className={`tk-row__due-inline ${late ? 'is-late' : ''}`}>{due.text}</span> : null}
                       <span className="tk-row__event" title={t.module || names.join(', ') || undefined}>
-                        <span>{t.module || (names.length ? (names.length === 1 ? names[0] : plural(names.length, 'persona', 'personas')) : 'Sin responsable')}</span>
+                        <span>{t.module || (names.length ? (names.length === 1 ? names[0] : plural(names.length, 'persona', 'personas')) : 'Sin asignar')}</span>
                       </span>
-                      {state && state.label !== 'Sin responsable' ? (
+                      {state && state.label !== 'Sin asignar' ? (
                         state.tone === 'plain' ? (
                           <span className="tk-row__state">{state.label}</span>
                         ) : (
@@ -403,9 +403,9 @@ export function EventTasksPanel({
                       ) : null}
                     </span>
                   </button>
-                  <span className="tk-row__people" title={names.join(', ') || 'Sin responsable'}>
+                  <span className="tk-row__people" title={names.join(', ') || 'Sin asignar'}>
                     {names.length ? <AvatarStack names={names} max={3} /> : <span className="tk-row__nobody" aria-hidden>—</span>}
-                    <span className="sr-only">{names.length ? `Responsables: ${names.join(', ')}` : 'Sin responsable'}</span>
+                    <span className="sr-only">{names.length ? `Responsables: ${names.join(', ')}` : 'Sin asignar'}</span>
                   </span>
                   <span className={`tk-row__due ${late ? 'is-late' : ''}`}>{due ? due.text : 'Sin fecha'}</span>
                   <span className="tk-row__act">

@@ -54,7 +54,8 @@ test.describe('Login del panel', () => {
     await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
 
     await page.waitForURL('**/dashboard');
-    await expect(page.getByRole('heading', { name: /^Buen(os|as) (días|tardes|noches), Ana$/ })).toBeVisible();
+    // Minuta 09-12-2026: el Inicio son tres accesos y un saludo corto.
+    await expect(page.getByText('Hola, Ana. ¿Qué quieres hacer?')).toBeVisible();
     expect(verifyCalls).toBe(1);
   });
 

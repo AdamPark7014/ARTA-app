@@ -313,35 +313,13 @@ test.describe('Órdenes de compra · crear', () => {
 });
 
 test.describe('Órdenes de compra · inicio', () => {
-  test('«Esperan tu visto bueno» trae una fila por lo que falta y lleva a la torre filtrada', async ({
-    page,
-    baseURL,
-  }) => {
+  // Minuta 09-12-2026: el Inicio ya no lleva el tablero «Esperan tu visto bueno» (solo tres accesos). Lo que espera a
+  // dirección le llega por la campana; la torre de órdenes sigue en /purchase-orders y se prueba arriba.
+  test('el Inicio ya no lleva tablero de órdenes: solo los tres accesos', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
-    await mockAuthenticatedApi(page, {
-      '/analytics/overview': {
-        ...TEST_OVERVIEW,
-        poStates: [
-          { key: 'unauthorized', count: 2, amount: 54000, over7: 1, oldestDays: 9 },
-          { key: 'no_proof', count: 1, amount: 18000, over7: 0, oldestDays: 2 },
-          { key: 'complete', count: 3, amount: 64000, over7: 0, oldestDays: 20 },
-        ],
-      },
-    });
+    await mockAuthenticatedApi(page);
     await page.goto('/dashboard');
-
-    const panel = page.locator('section[aria-labelledby="home-approvals"]');
-    await expect(panel.getByRole('link', { name: /OC por autorizar/ })).toHaveAttribute(
-      'href',
-      '/purchase-orders?estado=unauthorized',
-    );
-    await expect(panel.getByRole('link', { name: /OC por pagar sin comprobante/ })).toBeVisible();
-    await expect(panel.getByRole('link', { name: /OC por autorizar/ })).toContainText('1 con más de 7 días');
-    // Lo pagado y completo no espera a nadie.
-    await expect(panel.getByText(/completa/i)).toHaveCount(0);
-    // El mosaico «Por pagar» desglosa el monto por lo que le falta a cada grupo.
-    const bars = page.locator('.mz-bars');
-    await expect(bars.getByRole('link', { name: /Por autorizar/ })).toContainText('2 órdenes');
-    await expect(bars.getByRole('link', { name: /sin comprobante/ })).toContainText('1 orden');
+    await expect(page.locator('section[aria-labelledby="home-approvals"]')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Accesos' }).getByRole('link')).toHaveCount(3);
   });
 });

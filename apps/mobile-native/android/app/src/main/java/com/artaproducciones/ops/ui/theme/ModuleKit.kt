@@ -543,7 +543,7 @@ object EventPosters {
         else ApiClient.resolveUrl(path)
 }
 
-/** Póster vertical del evento: la imagen si existe y, si no, un bloque morado con un calendario (el nombre ya va al lado). */
+/** Póster vertical del evento: la imagen si existe y, si no, un bloque morado con «?» (el nombre ya va al lado). */
 @Composable
 fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, height: Dp = 76.dp, posterUrl: String? = null) {
     val url = EventPosters.modelFor(name, posterUrl)
@@ -566,7 +566,8 @@ fun EventPoster(name: String, modifier: Modifier = Modifier, width: Dp = 58.dp, 
             .background(Brush.linearGradient(listOf(ModuleTint.EventosDeep, ModuleTint.Eventos))),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(ArtaIcons.CalendarLine, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(width * 0.46f))
+        // Minuta 09-12-2026: sin arte, un «?» (el arte que se suba en el checklist aparece solo).
+        Text("?", color = Color.White.copy(alpha = 0.92f), style = TextStyle(fontSize = (height.value * 0.4f).sp, fontWeight = FontWeight.Bold))
     }
 }
 

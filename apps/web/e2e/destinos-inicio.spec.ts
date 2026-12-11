@@ -117,10 +117,10 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
     await page.goto('/events?scope=active&ver=revision');
 
     await expect(page.getByRole('heading', { name: 'Formatos por autorizar' }).first()).toBeVisible();
-    const grid = page.locator('.ev-list');
+    // Minuta 09-12-2026: la lista es una cartelera (arte y fecha).
+    const grid = page.locator('.cartel');
     await expect(grid.getByRole('link')).toHaveCount(2);
     const card = grid.getByRole('link', { name: /Noche de Bandas/ });
-    await expect(card).toContainText('2 por autorizar');
     await expect(card).toHaveAttribute('href', '/events/evt-a?tab=checklists&ver=revision');
     await expect(grid.getByText('Festival Explanada')).toHaveCount(0);
   });
@@ -132,6 +132,6 @@ test.describe('Cada cifra del inicio abre lo suyo', () => {
 
     await expect(page.getByText('Nada espera autorización')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver eventos actuales' })).toHaveAttribute('href', '/events?scope=active');
-    await expect(page.locator('.ev-list')).toHaveCount(0);
+    await expect(page.locator('.cartel')).toHaveCount(0);
   });
 });

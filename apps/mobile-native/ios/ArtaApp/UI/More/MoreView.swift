@@ -504,11 +504,11 @@ struct WebModule: Identifiable, Hashable {
 
         WebModule(path: "/users", label: "Usuarios", icon: "person.2", group: "Admin",
                   permissions: ["users.manage", "users.create"], roles: admins),
-        WebModule(path: "/settings", label: "Configuración", icon: "gearshape", group: "Admin",
+        WebModule(path: "/settings", label: "Notificaciones", icon: "gearshape", group: "Admin",
                   permissions: adminPerms, roles: direction),
         WebModule(path: "/organizations", label: "Organización", icon: "building.2", group: "Admin",
                   permissions: adminPerms, roles: admins),
-        WebModule(path: "/security", label: "Seguridad", icon: "lock.shield", group: "Admin"),
+        WebModule(path: "/security", label: "Sesiones", icon: "lock.shield", group: "Admin"),
         WebModule(path: "/audit", label: "Auditoría", icon: "list.bullet.clipboard", group: "Admin",
                   permissions: adminPerms, roles: direction),
         WebModule(path: "/webhooks", label: "Conexiones", icon: "arrow.triangle.branch", group: "Admin",
@@ -687,7 +687,14 @@ struct WebModule: Identifiable, Hashable {
         return sorted.map { WebModuleSection(group: $0, modules: groups[$0] ?? []) }
     }
 
+    /// Minuta del 09-12-2026 (Christian): fuera del menú, como en la web (`retired` de `NAV_ITEMS`). Las pantallas y sus
+    /// datos siguen; cada evento lleva sus órdenes, su campaña y sus adendums.
+    static let retired: Set<String> = [
+        "/finanzas", "/purchase-orders", "/campaigns", "/ticketing", "/webhooks", "/digests", "/finance", "/advances", "/vendor",
+    ]
+
     private static func canSee(_ module: WebModule, access: WebAccess, entity: String) -> Bool {
+        if retired.contains(module.path) { return false }
         let role = access.roleKey
         let isTop = role == "super_admin" || role == "dir_general"
         if !module.entities.isEmpty && !module.entities.contains(entity) { return false }

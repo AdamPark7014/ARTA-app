@@ -481,6 +481,8 @@ export type EventDetail = {
   endsAt?: string | null;
   /** Liga de la boletera externa; en Resumen se enseña embebida si la página lo permite. */
   boleteraUrl?: string | null;
+  /** Arte del evento para la cartelera (minuta 09-12-2026); lo calcula el API. */
+  posterUrl?: string | null;
   notes?: string | null;
   /** Junta 11-09-2026: descripción, horario y funciones del show. */
   description?: string | null;

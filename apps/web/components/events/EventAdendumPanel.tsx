@@ -32,6 +32,11 @@ function IconCopy() {
 }
 
 /**
+ * Minuta del 09-12-2026 (Christian): el adendum es la solicitud a la boletera para que pague a un artista u
+ * otro tercero con lo recaudado, en lugar de que salga de ARTA. Para el cierre hay que saber cuánto se pidió
+ * pagar y a quién: por eso arriba va la suma por persona. PROPUESTA de formato (falta el visto bueno de Adam
+ * y Christian): persona o empresa, cuenta/CLABE, monto, concepto y la carta firmada (imagen o PDF).
+ *
  * Los adendums del evento en un solo lugar: a quién, a qué cuenta, cuánto y su archivo. Un adendum es
  * una orden de compra con esa forma de pago, así que se crea y se autoriza como cualquier OC.
  *
@@ -54,6 +59,15 @@ export function EventAdendumPanel({
   );
   const live = rows.filter((p) => p.status !== 'REJECTED' && p.status !== 'CANCELLED');
   const sum = (list: typeof rows) => list.reduce((s, p) => s + Number(p.amount || 0), 0);
+  // Lo no autorizado y lo cancelado no cuenta para el cierre.
+  const byPerson = [
+    ...live
+      .reduce((m, p) => {
+        const who = (p.adendumPerson || p.vendorName || 'Sin nombre').trim();
+        return m.set(who, (m.get(who) ?? 0) + Number(p.amount || 0));
+      }, new Map<string, number>())
+      .entries(),
+  ].sort((a, b) => b[1] - a[1]);
   const toPay = live.filter((p) => p.status === 'AUTHORIZED');
   const toAuth = live.filter((p) => poIsPending(p.status));
   const paid = live.filter((p) => p.status === 'PAID');
@@ -78,7 +92,7 @@ export function EventAdendumPanel({
   /** El dato que manda: lo que falta pagar; si ya no falta nada, lo pagado. */
   const ink = toPay.length
     ? {
-        label: 'Por pagar en adendas',
+        label: 'Por pagar en adendums',
         value: moneyKpi(sum(toPay)),
         sub: [
           `${toPay.length} ${toPay.length === 1 ? 'adendum autorizado' : 'adendums autorizados'}`,
@@ -93,7 +107,7 @@ export function EventAdendumPanel({
           value: moneyKpi(sum(toAuth)),
           sub: `${toAuth.length} ${toAuth.length === 1 ? 'adendum espera' : 'adendums esperan'} autorización`,
         }
-      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todas las adendas están pagadas' : 'Sin adendas vigentes' };
+      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todos los adendums están pagados' : 'Sin adendums vigentes' };
 
   const rest = [
     toPay.length && toAuth.length ? `${moneyKpi(sum(toAuth))} por autorizar` : null,
@@ -102,7 +116,10 @@ export function EventAdendumPanel({
 
   return (
     <div className="sx-stack ad-panel">
-      <SectionHead title="Adenda" sub={rows.length ? 'Se crean y autorizan como orden de compra.' : undefined}>
+      <SectionHead
+        title="Adendums"
+        sub="Lo que se le pide a la boletera que pague a un tercero con lo recaudado. Se autoriza como orden de compra."
+      >
         {canAdd && rows.length ? (
           <button className="btn btn-sm" type="button" onClick={start}>
             Nuevo adendum
@@ -114,10 +131,10 @@ export function EventAdendumPanel({
         <div className="surface">
           <EmptyLite
             icon="$"
-            title="Sin adendas"
+            title="Sin adendums"
             text={
               canAdd
-                ? 'Una adenda lleva persona, cuenta, monto y su imagen o PDF; se autoriza como orden de compra.'
+                ? 'Un adendum lleva a quién se le paga, su cuenta, el monto y la carta para la boletera (imagen o PDF).'
                 : 'Cuando se haga uno, aparecerá aquí.'
             }
           >
@@ -148,6 +165,39 @@ export function EventAdendumPanel({
               </Link>
             ) : null}
           </div>
+
+          <section className="surface" aria-labelledby="ad-by-title">
+            <div className="surface__head">
+              <h3 className="surface__title" id="ad-by-title">
+                Para el cierre: cuánto se pidió pagar y a quién
+              </h3>
+              <span className="mi-draft" title="Formato en propuesta: falta el visto bueno de Adam y Christian">
+                Propuesta
+              </span>
+            </div>
+            <div className="surface__body">
+              <table className="ad-by">
+                <thead>
+                  <tr>
+                    <th>A quién</th>
+                    <th>Pedido a la boletera</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {byPerson.map(([who, amount]) => (
+                    <tr key={who}>
+                      <td>{who}</td>
+                      <td>{mxn(amount)}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th>Total del evento</th>
+                    <th>{mxn(sum(live))}</th>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
 
           <div className="surface ad-list">
             <div className="dtable-wrap">

@@ -926,7 +926,7 @@ export function EventPurchaseOrdersPanel({
           { key: 'auth', label: 'Por autorizar', list: visible.filter((po) => poSectionOf(po.status) === 'auth') },
           { key: 'pay', label: 'Por pagar', list: visible.filter((po) => poSectionOf(po.status) === 'pay') },
           { key: 'paid', label: 'Pagadas', list: visible.filter((po) => poSectionOf(po.status) === 'paid') },
-          { key: 'closed', label: 'Rechazadas', list: visible.filter((po) => poSectionOf(po.status) === null) },
+          { key: 'closed', label: 'No autorizadas', list: visible.filter((po) => poSectionOf(po.status) === null) },
         ].filter((g) => g.list.length)
       : [{ key: section, label: '', list: visible }];
   const editingPo = editingId ? orders.find((o) => o.id === editingId && poIsPending(o.status)) ?? null : null;
@@ -1018,7 +1018,7 @@ export function EventPurchaseOrdersPanel({
     const ok = {
       AUTHORIZED: `Autorizaste la orden de ${who}. Ya está en «Por pagar»${payDays ? `; se paga ${payDays}` : ''}.`,
       PAID: `Registraste el pago de ${who} por ${mxn(Number(po.amount || 0))}. Ya está en «Pagadas».`,
-      REJECTED: `Orden rechazada. Dile a ${asker} qué cambiar.`,
+      REJECTED: `Orden no autorizada: queda registrada así. Dile a ${asker} qué cambiar.`,
     }[status];
     const next =
       status === 'REJECTED' && po.createdById
@@ -1044,7 +1044,7 @@ export function EventPurchaseOrdersPanel({
   }
 
   async function rejectPo(po: Po) {
-    if (!(await askConfirm({ title: `¿Rechazar la orden de ${po.vendorName || 'este proveedor'}?`, confirmLabel: 'Rechazar', danger: true }))) return;
+    if (!(await askConfirm({ title: `¿Marcar como no autorizada la orden de ${po.vendorName || 'este proveedor'}?`, confirmLabel: 'No autorizar', danger: true }))) return;
     await setStatus(po, 'REJECTED');
   }
 
@@ -1197,7 +1197,7 @@ export function EventPurchaseOrdersPanel({
                       disabled={rowBusy}
                       onClick={() => rejectPo(po)}
                     >
-                      Rechazar
+                      No autorizar
                     </button>
                     <button type="button" className="btn" disabled={rowBusy} onClick={() => setStatus(po, 'AUTHORIZED')}>
                       Autorizar {mxn(Number(po.amount))}

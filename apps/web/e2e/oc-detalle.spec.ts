@@ -83,7 +83,7 @@ test.describe('Órdenes de compra · cada orden en su página', () => {
     await expect(page.getByText('2 de 3')).toBeVisible();
     await page.getByRole('region', { name: 'Otras órdenes del evento' }).getByText('Audio Puebla').click();
     await expect(page).toHaveURL(/\/purchase-orders\/po-1$/);
-    await expect(page.getByRole('button', { name: 'Autorizar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Autorizar', exact: true })).toBeVisible();
     await expect(page.getByText('1 de 3')).toBeVisible();
     await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\/purchase-orders\/po-2$/);

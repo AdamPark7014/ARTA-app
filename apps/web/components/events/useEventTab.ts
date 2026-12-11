@@ -7,14 +7,14 @@ import type { Tab } from './event-detail.types';
 export const TAB_LABELS: Record<Tab, string> = {
   overview: 'Resumen',
   finance: 'Corrida',
-  campaign: 'Campaña',
-  checklists: 'Formatos',
+  campaign: 'Campaña publicitaria',
+  checklists: 'Checklist',
   ocs: 'Órdenes de compra',
   sponsors: 'Convenios',
   ticketing: 'Boletera',
   tasks: 'Tareas',
   files: 'Documentos',
-  adendum: 'Adenda',
+  adendum: 'Adendums',
   testigos: 'Testigos',
 };
 

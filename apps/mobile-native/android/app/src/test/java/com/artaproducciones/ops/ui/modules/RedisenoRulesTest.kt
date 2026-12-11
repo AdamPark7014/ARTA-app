@@ -190,7 +190,8 @@ class RedisenoRulesTest {
         assertFalse("/tasks" in paths)
         assertFalse("/events" in paths)
         assertFalse("/dashboard" in paths)
-        assertTrue("/purchase-orders" in paths)
+        // Minuta 09-12-2026: las OC viven dentro de cada evento, ya no en el menú.
+        assertFalse("/purchase-orders" in paths)
     }
 
     @Test

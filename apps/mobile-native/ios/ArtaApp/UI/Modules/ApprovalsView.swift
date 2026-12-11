@@ -794,8 +794,8 @@ struct PurchaseOrderSheet: View {
             } message: {
                 Text("Pasa a «Por pagar» y le llega el aviso a quien la pidió.")
             }
-            .confirmationDialog("¿Rechazar esta orden de compra?", isPresented: $confirmReject, titleVisibility: .visible) {
-                Button("Rechazar", role: .destructive) {
+            .confirmationDialog("¿Marcar esta orden como no autorizada?", isPresented: $confirmReject, titleVisibility: .visible) {
+                Button("No autorizar", role: .destructive) {
                     Task { await decide("REJECTED") }
                 }
                 Button("Cancelar", role: .cancel) {}
@@ -976,7 +976,7 @@ struct PurchaseOrderSheet: View {
                                 Haptics.tap()
                                 confirmReject = true
                             } label: {
-                                decisionLabel("Rechazar", status: "REJECTED")
+                                decisionLabel("No autorizar", status: "REJECTED")
                             }
                             .buttonStyle(ArtaDestructiveButtonStyle())
                             Button {

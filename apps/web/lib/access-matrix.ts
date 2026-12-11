@@ -57,6 +57,11 @@ export type NavItem = {
    * cada check). Sigue siendo alcanzable desde el buscador del sidebar.
    */
   hidden?: boolean;
+  /**
+   * Minuta 09-12-2026 (Christian): fuera del menú y del buscador. La pantalla y sus datos siguen
+   * (nada se borra) y las ligas viejas abren, pero ya no se ofrece: cada evento lleva lo suyo.
+   */
+  retired?: boolean;
   /** Sinónimos extra para el buscador del sidebar */
   keywords?: string;
 };
@@ -88,6 +93,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/finanzas',
     label: 'Finanzas',
+    retired: true,
     permissions: ['finanzas.view', 'everything'],
     group: 'Hoy',
     keywords: 'contabilidad pagos transferencias comprobantes adendum adenda',
@@ -123,6 +129,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/chat',
     label: 'Chat',
+    retired: true,
     group: 'Hoy',
     keywords: 'mensajes equipo conversacion personal',
   },
@@ -131,6 +138,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/events',
     label: 'Eventos',
+    retired: true,
     group: 'Eventos',
     requiresEventOps: true,
     query: 'scope=active',
@@ -140,6 +148,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/events',
     label: 'Eventos pasados',
+    retired: true,
     group: 'Eventos',
     requiresEventOps: true,
     query: 'scope=past',
@@ -148,6 +157,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/events/new',
     label: 'Nuevo evento',
+    retired: true,
     permissions: ['event.create', 'everything'],
     group: 'Eventos',
     requiresEventOps: true,
@@ -160,6 +170,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/purchase-orders',
     label: 'Órdenes de compra',
+    retired: true,
     permissions: ['po.view', 'po.edit', 'po.authorize', 'po.mark_paid', 'everything'],
     group: 'Dinero',
     requiresEventOps: true,
@@ -218,11 +229,12 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/settings',
-    label: 'Configuración',
+    // Minuta 09-12-2026: «las notificaciones se mantienen como configuración».
+    label: 'Notificaciones',
     permissions: ['users.manage', 'everything'],
     roles: ['dir_general', 'dir_adjunta', 'super_admin'],
     group: 'Admin',
-    keywords: 'ventana ordenes de compra horario dias oc',
+    keywords: 'configuracion ajustes avisos ventana ordenes de compra horario dias oc',
   },
   {
     href: '/organizations',
@@ -233,8 +245,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/security',
-    label: 'Seguridad',
+    // Minuta 09-12-2026: «las sesiones muestran los dispositivos conectados».
+    label: 'Sesiones',
     group: 'Admin',
+    keywords: 'seguridad dispositivos contraseña',
   },
   {
     href: '/audit',
@@ -247,6 +261,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/webhooks',
     label: 'Conexiones',
+    retired: true,
     permissions: ['users.manage', 'everything'],
     roles: ['dir_general', 'dir_adjunta', 'super_admin'],
     group: 'Admin',
@@ -255,6 +270,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/digests',
     label: 'Resúmenes',
+    retired: true,
     permissions: ['users.manage', 'everything'],
     roles: ['dir_general', 'dir_adjunta', 'super_admin'],
     group: 'Admin',
@@ -283,6 +299,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/finance',
     label: 'Corridas',
+    retired: true,
     permissions: ['corrida.view', 'everything'],
     // El Auditorio no lleva corrida (01-11-2026).
     entities: ['ARTA'],
@@ -294,6 +311,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/campaigns',
     label: 'Campañas',
+    retired: true,
     permissions: ['campaign.view', 'campaign.edit', 'everything'],
     // El Auditorio no lleva campaña (01-11-2026).
     entities: ['ARTA'],
@@ -305,6 +323,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/ticketing',
     label: 'Boletera',
+    retired: true,
     permissions: ['ticketing.view', 'ticketing.edit', 'everything'],
     // Junta 11-09-2026: «crear una sección para Boletera».
     group: 'Eventos',
@@ -314,6 +333,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/advances',
     label: 'Anticipos',
+    retired: true,
     permissions: ['checklist.edit', 'finance.view', 'finance.edit', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
@@ -398,6 +418,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: '/vendor',
     label: 'PIN proveedores',
+    retired: true,
     permissions: ['vendor.pin', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
@@ -475,7 +496,7 @@ export function visibleNavItems(
   entity: EntityKey,
 ): NavItem[] {
   const surfaced = ROLE_SURFACED[user.roleKey as RoleKey] ?? [];
-  const items = NAV_ITEMS.filter((item) => canSeeNavItem(user, item, entity)).map((item) =>
+  const items = NAV_ITEMS.filter((item) => !item.retired && canSeeNavItem(user, item, entity)).map((item) =>
     surfaced.includes(item.href)
       ? {
           ...item,

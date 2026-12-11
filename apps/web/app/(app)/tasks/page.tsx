@@ -392,7 +392,7 @@ function TasksPageInner() {
         const names = taskAssigneeNames(t);
         const owners = ids.length
           ? ids.map((id, i) => ({ key: id, label: names[i] || 'Sin nombre' }))
-          : [{ key: 'none', label: 'Sin responsable' }];
+          : [{ key: 'none', label: 'Sin asignar' }];
         for (const { key, label } of owners) {
           const bucket = map.get(key) || { key, label, tasks: [] };
           bucket.tasks.push(t);
@@ -526,7 +526,7 @@ function TasksPageInner() {
       setToast({
         text: people.length
           ? `Tarea asignada a ${people.map((p) => p.fullName).join(', ')}. Ya le llegó el aviso.`
-          : 'La tarea quedó sin responsable.',
+          : 'La tarea quedó sin asignar.',
       });
     } catch (e) {
       if (prev) {
@@ -729,7 +729,7 @@ function TasksPageInner() {
         {view === 'team' ? (
           <select className="field field--select" aria-label="Filtrar por responsable" value={who} onChange={(e) => setWho(e.target.value)}>
             <option value="all">Todo el equipo</option>
-            <option value="none">Sin responsable</option>
+            <option value="none">Sin asignar</option>
             {directory.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.fullName}
@@ -973,7 +973,7 @@ function TasksPageInner() {
                         aria-pressed={who === 'none'}
                         onClick={() => setWho(who === 'none' ? 'all' : 'none')}
                       >
-                        Sin responsable <span className="tk-pill__n">{counts.unassigned}</span>
+                        Sin asignar <span className="tk-pill__n">{counts.unassigned}</span>
                       </button>
                     ) : null}
                   </div>

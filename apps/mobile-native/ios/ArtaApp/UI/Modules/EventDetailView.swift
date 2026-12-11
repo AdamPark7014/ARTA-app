@@ -50,24 +50,23 @@ struct EventDetailView: View {
 
     private static func groupOf(_ pane: Pane) -> String {
         switch pane {
-        case .summary: return "resumen"
-        case .tasks, .testigos: return "produccion"
-        case .adendum: return "dinero"
+        case .summary, .tasks, .testigos: return "resumen"
+        case .adendum: return "adendums"
         }
     }
 
-    /// `TAB_GROUPS` de la web (EventTabBar).
+    /// `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026: cinco secciones al mismo nivel y sin pantallas
+    /// anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums.
     private static let tabGroups: [(key: String, label: String, tabs: [String])] = [
-        ("produccion", "Producción", ["checklists", "tasks", "files", "testigos"]),
-        ("dinero", "Dinero", ["finance", "ocs", "sponsors", "adendum"]),
-        ("venta", "Venta", ["campaign", "ticketing"]),
+        ("checklist", "Checklist", ["checklists"]),
+        ("campana", "Campaña publicitaria", ["campaign"]),
+        ("ordenes", "Órdenes de compra", ["ocs"]),
+        ("adendums", "Adendums", ["adendum"]),
     ]
 
     private static func initialPane(for tab: String?) -> Pane {
         switch tab ?? "" {
-        case "tasks": return .tasks
         case "adendum": return .adendum
-        case "testigos": return .testigos
         default: return .summary
         }
     }
@@ -249,7 +248,7 @@ struct EventDetailView: View {
                 router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(c.id)", title: c.title ?? "Formato"))
             },
             openOrders: { openWeb(event, tab: "ocs", label: "Órdenes de compra") },
-            openTasksPane: { withAnimation(.snappy(duration: 0.25)) { pane = .tasks; group = "produccion" } }
+            openTasksPane: { router.select(.tareas) }
         )
         let showPo = sees(.po, event)
         let anyFigure = !checklists.isEmpty || (showPo && !orders.isEmpty)
@@ -271,7 +270,7 @@ struct EventDetailView: View {
                     if !checklists.isEmpty {
                         EventWebTile(label: "Formatos", value: "\(ready) de \(checklists.count)",
                                      sub: todo > 0 ? "\(todo) por terminar" : review > 0 ? "\(review) por autorizar" : "Todos terminados") {
-                            openWeb(event, tab: "checklists", label: "Formatos")
+                            openWeb(event, tab: "checklists", label: "Checklist")
                         }
                     }
                     if showPo {
@@ -281,75 +280,7 @@ struct EventDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !checklists.isEmpty {
-                EventWebSurface(title: behind.isEmpty ? "Formatos" : "Formatos más atrasados") {
-                    if sees(.formats, event) {
-                        // Ronda 8 (defecto 17): con el color del módulo y un chevron, como enlace (antes negro y sin forma de enlace).
-                        Button {
-                            openWeb(event, tab: "checklists", label: "Formatos")
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text("Ver los \(checklists.count)")
-                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
-                            }
-                            .font(.arta(15, .semibold))
-                            .foregroundStyle(ModuleTint.style(for: "/events").ink)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        // Ronda 14 (defecto 2): el botón sigue midiendo 44 pt (toque y accesibilidad), pero el renglón del título solo
-                        // le presta 24: el relleno negativo (−10 arriba y abajo) quita de la maqueta el alto que le sumaba (el
-                        // renglón pasa de 44 a ≈ 26 pt y todo lo de abajo sube ≈ 18 pt). Los 10 pt que el botón sobresale caen en el
-                        // relleno de la tarjeta (arriba) y en los 12 pt de aire bajo el título (abajo), sin tocar la primera fila.
-                        .padding(.vertical, -10)
-                    }
-                } content: {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(fmtList.enumerated()), id: \.element.id) { i, checklist in
-                            if i > 0 { Rectangle().fill(ArtaColor.line).frame(height: 0.5) }
-                            Button {
-                                router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(checklist.id)",
-                                                         title: checklist.title ?? "Formato"))
-                            } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack(alignment: .firstTextBaseline) {
-                                        Text(EventSheetText.shortTitle(checklist.title, max: 64))
-                                            .font(.arta(16, .semibold))
-                                            .foregroundStyle(ArtaColor.text)
-                                            .lineLimit(2)
-                                            .multilineTextAlignment(.leading)
-                                        Spacer(minLength: 8)
-                                        Text("\(Int(checklist.progressPct ?? 0)) %")
-                                            .font(.arta(13, .semibold))
-                                            .monospacedDigit()
-                                            .foregroundStyle(ArtaColor.muted)
-                                    }
-                                    Text(checklist.assignmentLine())
-                                        .font(.arta(13, .regular))
-                                        .foregroundStyle(ArtaColor.muted)
-                                        .lineLimit(2)
-                                        .multilineTextAlignment(.leading)
-                                    ProgressBar(value: (checklist.progressPct ?? 0) / 100, tint: ModuleTint.style(for: "/events").color)
-                                }
-                                // Ronda 9 (defecto 3): 8 pt de aire (antes 10) para que la tarjeta cierre sobre la barra sin desplazar.
-                                .padding(.vertical, 8)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(ArtaPressStyle(scale: 0.99))
-                        }
-                    }
-                }
-            }
-
-            EventWebSurface(title: "Notas") {
-                if let notes = event.notes?.moduleTrimmed, !notes.isEmpty {
-                    Text(notes).font(.arta(17, .regular)).foregroundStyle(ArtaColor.text).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text("Sin notas del equipo.").font(.arta(15, .regular)).foregroundStyle(ArtaColor.muted)
-                }
-            }
+            // Minuta 09-12-2026: sin «formatos atrasados» ni «Notas» en el Resumen (igual que la web).
 
             EventWebSurface(title: "Datos del evento") {
                 EventFactsList(facts: facts)
@@ -491,7 +422,7 @@ struct EventDetailView: View {
                 ModuleEmptyView(icon: "banknote", title: "Sin adendas", message: "Cuando se haga una, aparecerá aquí.")
                     .frame(minHeight: 240)
             } else {
-                CardSection(title: "Adenda", count: rows.count, items: rows) { po in
+                CardSection(title: "Adendums", count: rows.count, items: rows) { po in
                     adendumRow(po)
                 }
                 FactRow(label: "Monto total", value: Money.mxn(total))
@@ -707,19 +638,12 @@ struct EventDetailView: View {
         let orders = event.purchaseOrders ?? []
         let pendingOrders = orders.filter { $0.status == "PENDING_AUTH" || $0.status == "AUTHORIZED" }.count
         var tabs = [EventModuleTab(key: "overview", label: "Resumen", count: 0, pane: .summary)]
-        if sees(.corrida, event) { tabs.append(EventModuleTab(key: "finance", label: "Corrida", count: 0)) }
-        if sees(.campaign, event) { tabs.append(EventModuleTab(key: "campaign", label: "Campaña", count: 0)) }
-        if sees(.formats, event) { tabs.append(EventModuleTab(key: "checklists", label: "Formatos", count: (event.checklists ?? []).count)) }
+        // Minuta del 09-12-2026: Corrida, Convenios, Boletera, Tareas, Documentos y Testigos ya no son pestañas.
+        if sees(.formats, event) { tabs.append(EventModuleTab(key: "checklists", label: "Checklist", count: (event.checklists ?? []).count)) }
+        if sees(.campaign, event) { tabs.append(EventModuleTab(key: "campaign", label: "Campaña publicitaria", count: 0)) }
         if sees(.po, event) { tabs.append(EventModuleTab(key: "ocs", label: "Órdenes de compra", count: pendingOrders)) }
-        if sees(.convenios, event) { tabs.append(EventModuleTab(key: "sponsors", label: "Convenios", count: 0)) }
-        if sees(.ticketing, event) { tabs.append(EventModuleTab(key: "ticketing", label: "Boletera", count: 0)) }
-        if sees(.tasks, event) { tabs.append(EventModuleTab(key: "tasks", label: "Tareas", count: openTasks.count, pane: .tasks)) }
-        if sees(.documents, event) { tabs.append(EventModuleTab(key: "files", label: "Documentos", count: (event.files ?? []).count)) }
         if sees(.adendum, event) {
-            tabs.append(EventModuleTab(key: "adendum", label: "Adenda", count: orders.filter(\.isAdendum).count, pane: .adendum))
-        }
-        if sees(.testigos, event) {
-            tabs.append(EventModuleTab(key: "testigos", label: "Testigos de publicidad", count: 0, pane: .testigos))
+            tabs.append(EventModuleTab(key: "adendum", label: "Adendums", count: orders.filter(\.isAdendum).count, pane: .adendum))
         }
         return tabs
     }
@@ -748,7 +672,8 @@ struct EventDetailView: View {
                     openWeb(event, tab: first.key, label: first.label)
                 }
             }
-            if !mods.isEmpty {
+            // Cada sección lleva un solo módulo: sin segunda tira (minuta 09-12-2026).
+            if mods.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
                         ForEach(mods) { tab in

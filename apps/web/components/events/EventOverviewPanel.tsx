@@ -202,56 +202,7 @@ export function EventOverviewPanel({
 
       <div className="ev-ov__cols">
         <div className="ev-ov__col ev-ov__col--main">
-          {checklists.length ? (
-            <section className="surface ev-ov__fmts" aria-labelledby="ev-ov-fmts">
-              <div className="surface__head">
-                <h2 className="surface__title" id="ev-ov-fmts">
-                  {behindList.length ? 'Formatos más atrasados' : 'Formatos'}
-                </h2>
-                {visibleTabs.has('checklists') ? (
-                  <button className="btn-quiet" type="button" onClick={() => onGoModule('checklists')}>
-                    Ver los {checklists.length}
-                  </button>
-                ) : null}
-              </div>
-              <ul className="ev-fmts">
-                {fmtList.map((c) => {
-                  const pct = Math.max(0, Math.min(100, Math.round(c.progressPct || 0)));
-                  const state = checklistState(c);
-                  const due = checklistBucket(c, eventDone) === 'todo' ? dueLabel(c) : null;
-                  const meta = [
-                    state.label,
-                    checklistBucket(c, eventDone) === 'todo' ? (c.owner ? c.owner.fullName : 'Sin responsable') : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ');
-                  return (
-                    <li key={c.id}>
-                      <button type="button" className="ev-fmt" onClick={() => void onOpenChecklist(c)} title={c.title}>
-                        <span className="ev-fmt__copy">
-                          <span className="ev-fmt__name">{shortTitle(c.title, 64)}</span>
-                          <span
-                            className={`ev-fmt__meta ${state.tone === 'review' ? 'is-review' : ''}`}
-                            title={due ? `${meta} · ${due.text}` : meta}
-                          >
-                            {meta}
-                            {due ? <span className={due.late ? 'is-late' : ''}>{` · ${due.text}`}</span> : null}
-                          </span>
-                        </span>
-                        <span className="ev-fmt__progress">
-                          <Meter label={`Avance de ${shortTitle(c.title)}`} value={pct} tone={due?.late ? 'danger' : undefined} />
-                          <span className="ev-fmt__pct" aria-hidden>
-                            {pct} %
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
-
+          {/* Minuta 09-12-2026: sin «formatos atrasados» en el Resumen; el avance vive en Checklist. */}
           <section className="surface ev-ov__facts" aria-labelledby="ev-ov-facts">
             <div className="surface__head">
               <h2 className="surface__title" id="ev-ov-facts">
@@ -279,39 +230,7 @@ export function EventOverviewPanel({
         </div>
 
         <div className="ev-ov__col">
-          <section className="surface ev-ov__notes" aria-labelledby="ev-ov-notes">
-            <div className="surface__head">
-              <h2 className="surface__title" id="ev-ov-notes">
-                <label htmlFor="ev-notes">Notas</label>
-              </h2>
-              <span className="ev-notes__state" role="status" aria-live="polite">
-                {notesState === 'saving' ? 'Guardando…' : notesState === 'saved' && notes === savedNotes.current ? 'Guardado' : ''}
-              </span>
-            </div>
-            <div className="surface__body">
-              {closed || !canEdit ? (
-                notes ? (
-                  <p className="ev-notes__read">{notes}</p>
-                ) : (
-                  <p className="ev-notes__empty">Sin notas del equipo.</p>
-                )
-              ) : (
-                <textarea
-                  id="ev-notes"
-                  className="ev-notes"
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => {
-                    setNotes(e.target.value);
-                    if (notesState !== 'idle') setNotesState('idle');
-                  }}
-                  onBlur={() => void saveNotes()}
-                  placeholder="Acuerdos y pendientes del equipo. Se guarda solo al salir."
-                />
-              )}
-            </div>
-          </section>
-
+          {/* Minuta 09-12-2026: se quitan las notas (nadie las usaba). El campo sigue en la base. */}
           {/* La venta en línea ya no se incrusta de entrada (critica-1-15, telefono-44): un renglón con
               «Abrir aparte» y, si se pide, la boletera aquí mismo en un marco de alto fijo. */}
           {event.boleteraUrl && !showSale ? (
@@ -339,30 +258,7 @@ export function EventOverviewPanel({
             </div>
           )}
 
-          {canVendorPin ? (
-            <section className="surface ev-pins ev-ov__pins">
-              <div className="surface__head">
-                <div className="ev-pins__copy">
-                  <h2 className="surface__title">Acceso de proveedores</h2>
-                  <p className="ev-pins__sub">Enlace con PIN para que un proveedor vea solo lo suyo.</p>
-                </div>
-                <button
-                  className="btn ghost btn-sm"
-                  type="button"
-                  aria-expanded={pinsOpen}
-                  onClick={() => setPinsOpen((v) => !v)}
-                >
-                  {pinsOpen ? 'Cerrar' : 'Administrar'}
-                </button>
-              </div>
-              {pinsOpen ? (
-                <div className="surface__body">
-                  <EventVendorPins eventId={event.id} closed={closed} flash={flash} />
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-
+          {/* Minuta 09-12-2026: se quita el acceso de proveedores (puede volver en el futuro). */}
           <div className="ev-ov__chat">
             <RefBacklinks kind="event" id={event.id} />
           </div>

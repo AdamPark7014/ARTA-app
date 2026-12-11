@@ -1,0 +1,383 @@
+// Minuta del 09-12-2026 (Christian): plataforma simple. Inicio con tres accesos, eventos como boletera,
+// cinco secciones por evento sin pantallas anidadas y chat en ventana flotante. Va al final: manda sobre lo anterior.
+
+/* ═══ 1 · Chat flotante ═══════════════════════════════════════════════════════════════════════════════ */
+.fchat {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.fchat > * {
+  pointer-events: auto;
+}
+.fchat__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink, #111);
+  color: var(--bg, #fff);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+  position: relative;
+}
+.fchat__btn:focus-visible {
+  outline: 3px solid var(--focus, #2563eb);
+  outline-offset: 3px;
+}
+.fchat__badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+}
+.fchat__win {
+  width: min(400px, calc(100vw - 24px));
+  height: min(600px, calc(100dvh - 110px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 16px;
+  background: var(--bg-elev, #fff);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.28);
+  overflow: hidden;
+}
+.fchat__win[hidden] {
+  display: none;
+}
+.fchat__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--line, #ddd);
+}
+.fchat__head strong {
+  flex: 1;
+  font-size: 16px;
+}
+.fchat__full {
+  font-size: 13px;
+}
+.fchat__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.fchat__frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+// Teléfono: el botón sube sobre la barra inferior y la ventana ocupa casi toda la pantalla.
+@media (max-width: 760px) {
+  .fchat {
+    right: 12px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .fchat__label {
+    display: none;
+  }
+  .fchat__btn {
+    width: 52px;
+    padding: 0;
+    justify-content: center;
+  }
+  .fchat__badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+  }
+  .fchat__win {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 160px);
+  }
+}
+// Dentro de la ventanita: solo el chat, sin menú, barra ni migas.
+html[data-flotante] {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar,
+  .topbar,
+  .bnav,
+  .app-crumb,
+  .skip-link,
+  .fchat {
+    display: none !important;
+  }
+  .content {
+    padding: 0 !important;
+  }
+}
+
+/* ═══ 2 · Inicio: tres accesos ═════════════════════════════════════════════════════════════════════ */
+.home3 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 24px 0 48px;
+}
+.home3__logo {
+  height: 64px;
+  width: auto;
+}
+.home3__hello {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-2, #555);
+  text-align: center;
+}
+.home3__grid {
+  width: 100%;
+  max-width: 920px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
+}
+.home3__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 200px;
+  padding: 24px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 20px;
+  background: var(--bg-elev, #fff);
+  color: inherit;
+  text-decoration: none;
+  text-align: center;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.home3__card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.1);
+}
+.home3__card:focus-visible {
+  outline: 3px solid var(--focus, #2563eb);
+  outline-offset: 3px;
+}
+.home3__icon {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  background: var(--ink, #111);
+  color: var(--bg, #fff);
+  font-size: 30px;
+  font-weight: 700;
+}
+.home3__icon img {
+  width: 56px;
+  height: auto;
+  filter: invert(1);
+}
+.home3__card--new .home3__icon {
+  background: #c2410c;
+}
+.home3__card--now .home3__icon {
+  background: #1d4ed8;
+}
+.home3__card--past .home3__icon {
+  background: #4b5563;
+}
+.home3__title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.home3__sub {
+  font-size: 14px;
+  color: var(--ink-2, #555);
+}
+
+/* ═══ 3 · Eventos como boletera (arte + fecha; sin arte, el nombre con «?») ══════════════════════════ */
+.cartel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 18px;
+  max-width: 100%;
+}
+.cartel__item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line, #ddd);
+  background: var(--bg-elev, #fff);
+  color: inherit;
+  text-decoration: none;
+}
+.cartel__item:focus-visible {
+  outline: 3px solid var(--focus, #2563eb);
+  outline-offset: 3px;
+}
+.cartel__art {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: #1f2937;
+  overflow: hidden;
+}
+.cartel__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cartel__noart {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  color: #fff;
+  text-align: center;
+}
+.cartel__noart b {
+  font-size: 18px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.cartel__q {
+  font-size: 44px;
+  font-weight: 800;
+  opacity: 0.7;
+}
+.cartel__body {
+  padding: 10px 12px 12px;
+  min-width: 0;
+}
+.cartel__name {
+  display: block;
+  font-weight: 700;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.cartel__date {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-2, #555);
+  margin-top: 2px;
+}
+.cartel__new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  border-style: dashed;
+  font-weight: 700;
+}
+
+/* ═══ 4 · Evento: cinco secciones planas, sin segunda tira ni scroll lateral ════════════════════════ */
+.event-tabs .tab-bar.event-tabs__desktop {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.ev-poster {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 14px;
+  background: var(--bg-elev, #fff);
+}
+.ev-poster__thumb {
+  flex: none;
+  width: 72px;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #1f2937;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 800;
+}
+.ev-poster__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ev-poster__text {
+  flex: 1;
+  min-width: 0;
+}
+.ev-poster__text p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink-2, #555);
+}
+.ad-by {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ad-by th,
+.ad-by td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line, #ddd);
+}
+.ad-by td:last-child,
+.ad-by th:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.mi-draft {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 12px;
+  font-weight: 600;
+}
+.home3__icon {
+  position: relative;
+}
+.home3__sign {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg-elev, #fff);
+  color: var(--ink, #111);
+  border: 2px solid currentColor;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}

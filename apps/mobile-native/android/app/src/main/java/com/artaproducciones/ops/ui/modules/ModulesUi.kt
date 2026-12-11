@@ -411,7 +411,7 @@ fun poStatusLabel(status: String): String = when (status) {
     "PENDING_AUTH", "DRAFT" -> "Por autorizar"
     "AUTHORIZED" -> "Por pagar"
     "PAID" -> "Pagada"
-    "REJECTED" -> "Rechazada"
+    "REJECTED" -> "No autorizada"
     "CANCELLED" -> "Cancelada"
     else -> status
 }

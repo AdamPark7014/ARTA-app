@@ -59,7 +59,7 @@ const STATUS_WORD: Record<string, string> = {
   PENDING_AUTH: 'por autorizar',
   AUTHORIZED: 'autorizada',
   PAID: 'pagada',
-  REJECTED: 'rechazada',
+  REJECTED: 'no autorizada',
   CANCELLED: 'cancelada',
 };
 
@@ -199,9 +199,9 @@ export default function PurchaseOrderPage() {
     if (!po) return;
     if (status === 'REJECTED') {
       const ok = await askConfirm({
-        title: `¿Rechazar la orden de ${vendor}?`,
+        title: `¿Marcar como no autorizada la orden de ${vendor}?`,
         body: 'Quien la pidió recibe el aviso para corregirla.',
-        confirmLabel: 'Rechazar',
+        confirmLabel: 'No autorizar',
         danger: true,
       });
       if (!ok) return;
@@ -218,13 +218,13 @@ export default function PurchaseOrderPage() {
             ? `Registraste el pago de ${vendor} por ${mxn(amount)}.`
             : status === 'AUTHORIZED'
               ? `Autorizaste la orden de ${vendor}${payDays ? `; se paga ${payDays}` : ''}.`
-              : `Rechazaste la orden de ${vendor}.`,
+              : `Marcaste como no autorizada la orden de ${vendor}.`,
       });
       await load(true);
     } catch (e) {
       setNotice({
         tone: 'error',
-        text: userMessage(e, status === 'PAID' ? 'registrar el pago' : status === 'AUTHORIZED' ? 'autorizar la orden' : 'rechazar la orden'),
+        text: userMessage(e, status === 'PAID' ? 'registrar el pago' : status === 'AUTHORIZED' ? 'autorizar la orden' : 'marcar la orden como no autorizada'),
       });
     } finally {
       setBusy(null);
@@ -364,7 +364,7 @@ export default function PurchaseOrderPage() {
             {act}
             {poIsPending(po.status) && canAuthorize && !closed ? (
               <button type="button" className="btn ghost btn-sm" disabled={!!busy} onClick={() => setStatus('REJECTED')}>
-                {busy === 'REJECTED' ? 'Rechazando…' : 'Rechazar'}
+                {busy === 'REJECTED' ? 'Guardando…' : 'No autorizar'}
               </button>
             ) : null}
             <button type="button" className="btn ghost btn-sm" disabled={busy === 'pdf'} onClick={downloadPdf}>

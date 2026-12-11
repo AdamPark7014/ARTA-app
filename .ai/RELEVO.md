@@ -88,6 +88,17 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   A `dir_general` solo le llegan OC/anticipos por autorizar, chat, tareas asignadas/menciones y «visto» (`notifications/direction-filter.ts`).
   JP (`compras`) gana `po.mark_paid` y recibe el aviso de pagar lo autorizado junto con contabilidad. Avisos de OC ligan a la OC dentro de su
   evento (`/events/<id>?tab=ocs&po=<id>`). «Rechazada» → «No autorizada». API: 1246 pruebas, todas verdes.
+- **00:35 México — Web, iPhone y Android (commit de este bloque).** Web: Inicio con solo tres accesos y el logo (Crear evento, Eventos
+  actuales, Eventos pasados); Eventos como boletera (arte + fecha; sin arte, «?» y el nombre; se sube desde «Arte del evento» o sale solo del
+  checklist); el evento queda en Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums (las demás pestañas siguen por URL, sin
+  borrar datos); Resumen sin «Formatos más atrasados», Notas ni Acceso de proveedores; menú sin Finanzas, Campañas, Boletera, OC generales,
+  Conexiones, Resúmenes ni Eventos (ocultos con `retired`, rutas y datos intactos); «Seguridad» → «Sesiones», «Configuración» → «Notificaciones»;
+  Chat como ventana flotante abajo a la derecha (`FloatingChat.tsx`); tareas sin responsable dicen «Sin asignar»; «No autorizar» en las OC.
+  Adendums: **PROPUESTA de formato para revisión de Adam** (tabla por persona «Para el cierre: cuánto se pidió pagar y a quién»); el formato de
+  cierre de Christian aún no llega. iPhone y Android: lo mismo (Inicio con tres accesos, evento con cinco secciones, menú sin lo retirado,
+  «No autorizada», JP puede marcar pagada, «?» sin arte). Supuestos: Christian = `dir_general`, JP = `compras`. Web: tsc y build bien,
+  Playwright 337/337. **Falta:** compilar iPhone (ios-build en GitHub) y Android (en la PC, sin SDK en la nube). Pendiente de Adam: parte de IA
+  (cierre y concentrado anual con Claude) — no se construyó. Sin desplegar, sin tiendas, sin capturas nuevas.
 
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 

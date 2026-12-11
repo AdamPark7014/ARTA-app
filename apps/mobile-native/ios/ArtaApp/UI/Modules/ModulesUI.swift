@@ -671,7 +671,7 @@ enum TaskInfo {
         if task.isPendingApproval { return (delivered, .warn, false) }
         if task.status == "BLOCKED" { return ("Bloqueada", .warn, false) }
         if let note = task.rejectionNote, !note.isEmpty, task.status == "OPEN" { return ("Pidieron cambios", .warn, false) }
-        if task.allAssigneeIds.isEmpty { return ("Sin responsable", .neutral, false) }
+        if task.allAssigneeIds.isEmpty { return ("Sin asignar", .neutral, false) }
         if task.status == "IN_PROGRESS" { return ("En curso", .neutral, true) }
         if task.seenAt == nil { return ("Sin abrir", .neutral, true) }
         return ("Sin avance", .neutral, true)
@@ -755,7 +755,7 @@ enum POInfo {
         case "DRAFT": return "Borrador"
         case "AUTHORIZED": return "Por pagar"
         case "PAID": return "Pagada"
-        case "REJECTED": return "Rechazada"
+        case "REJECTED": return "No autorizada"
         case "CANCELLED": return "Cancelada"
         default: return status ?? "Sin estado"
         }

@@ -51,7 +51,7 @@ object Rbac {
             "event.create", "folders.edit", "testigos.edit", "advance.request",
         ),
         "compras" to setOf(
-            "po.view", "po.edit", "finance.view", "campaign.view", "convenios.view", "ticketing.view",
+            "po.view", "po.edit", "po.mark_paid", "finance.view", "campaign.view", "convenios.view", "ticketing.view",
             "checklist.edit", "advance.request",
         ),
         "contenido" to setOf("campaign.view"),

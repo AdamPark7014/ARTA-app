@@ -235,38 +235,40 @@ object WebModules {
         val requiresEventOps: Boolean = false,
         val requiresCalendar: Boolean = false,
         val hidden: Boolean = false,
+        /** Minuta 09-12-2026: sale del menú (ni en «Más herramientas»); sus datos y rutas siguen. */
+        val retired: Boolean = false,
     ) {
         val path: String get() = if (query != null) "$href?$query" else href
     }
 
     private val RULES = listOf(
         Rule("/dashboard", "Inicio", "Hoy", Icons.Outlined.Home),
-        Rule("/finanzas", "Finanzas", "Hoy", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything")),
-        Rule("/chat", "Chat", "Hoy", Icons.Outlined.ChatBubbleOutline),
+        Rule("/finanzas", "Finanzas", "Hoy", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything"), retired = true),
+        Rule("/chat", "Chat", "Hoy", Icons.Outlined.ChatBubbleOutline, retired = true),
         Rule("/ubicacion", "Ubicación", "Equipo", Icons.Outlined.LocationOn, roles = ADMINS),
-        Rule("/events/new", "Nuevo evento", "Eventos", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true),
-        Rule("/events", "Eventos", "Eventos", Icons.Outlined.StarOutline, query = "scope=active", requiresEventOps = true),
-        Rule("/events", "Eventos pasados", "Eventos", Icons.Outlined.History, query = "scope=past", requiresEventOps = true),
+        Rule("/events/new", "Nuevo evento", "Eventos", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true, retired = true),
+        Rule("/events", "Eventos", "Eventos", Icons.Outlined.StarOutline, query = "scope=active", requiresEventOps = true, retired = true),
+        Rule("/events", "Eventos pasados", "Eventos", Icons.Outlined.History, query = "scope=past", requiresEventOps = true, retired = true),
         Rule("/calendar", "Calendario", "Hoy", ConceptIcon.Evento, requiresCalendar = true),
         Rule("/tasks", "Tareas", "Hoy", ConceptIcon.Tarea, roles = EVERYONE_BUT_FOLDERS),
-        Rule("/purchase-orders", "Órdenes de compra", "Dinero", ConceptIcon.Orden, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true),
+        Rule("/purchase-orders", "Órdenes de compra", "Dinero", ConceptIcon.Orden, permissions = listOf("po.view", "po.edit", "po.authorize", "po.mark_paid", "everything"), requiresEventOps = true, retired = true),
         Rule("/studio", "Studio web", "Sitio web", Icons.Outlined.Brush, permissions = listOf("studio.edit", "everything"), entities = listOf(ARTA)),
         Rule("/testigos", "Testigos de publicidad", "Sitio web", Icons.Outlined.PhotoLibrary, permissions = listOf("testigos.edit", "everything"), hidden = true),
         Rule("/studio/practicantes", "Perfiles de practicante", "Sitio web", Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
         Rule("/site", "Ver sitio Arta", "Sitio web", Icons.Outlined.Public, entities = listOf(ARTA)),
         Rule("/users", "Usuarios", "Admin", Icons.Outlined.Group, permissions = listOf("users.manage", "users.create"), roles = ADMINS),
-        Rule("/settings", "Configuración", "Admin", Icons.Outlined.Settings, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
+        Rule("/settings", "Notificaciones", "Admin", Icons.Outlined.Settings, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
         Rule("/organizations", "Organización", "Admin", Icons.Outlined.Business, permissions = listOf("users.manage", "everything"), roles = ADMINS),
-        Rule("/security", "Seguridad", "Admin", Icons.Outlined.Security),
+        Rule("/security", "Sesiones", "Admin", Icons.Outlined.Security),
         Rule("/audit", "Auditoría", "Admin", Icons.AutoMirrored.Outlined.FactCheck, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
-        Rule("/webhooks", "Conexiones", "Admin", Icons.Outlined.Webhook, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
-        Rule("/digests", "Resúmenes", "Admin", Icons.Outlined.Summarize, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
+        Rule("/webhooks", "Conexiones", "Admin", Icons.Outlined.Webhook, permissions = listOf("users.manage", "everything"), roles = DIRECTION, retired = true),
+        Rule("/digests", "Resúmenes", "Admin", Icons.Outlined.Summarize, permissions = listOf("users.manage", "everything"), roles = DIRECTION, retired = true),
         Rule("/checklists", "Plantillas", HIDDEN_GROUP, Icons.Outlined.Checklist, permissions = listOf("checklist.edit", "everything"), requiresEventOps = true, hidden = true),
         Rule("/folders", "Carpetas generales", HIDDEN_GROUP, Icons.Outlined.Folder, permissions = listOf("folders.edit", "checklist.edit", "everything"), hidden = true),
-        Rule("/finance", "Corridas", HIDDEN_GROUP, Icons.Outlined.TableChart, permissions = listOf("corrida.view", "everything"), entities = listOf(ARTA), requiresEventOps = true, hidden = true),
-        Rule("/campaigns", "Campañas", "Eventos", Icons.Outlined.Campaign, permissions = listOf("campaign.view", "campaign.edit", "everything"), entities = listOf(ARTA), requiresEventOps = true),
-        Rule("/ticketing", "Boletera", "Eventos", Icons.Outlined.ConfirmationNumber, permissions = listOf("ticketing.view", "ticketing.edit", "everything"), requiresEventOps = true),
-        Rule("/advances", "Anticipos", HIDDEN_GROUP, ConceptIcon.Anticipo, permissions = listOf("checklist.edit", "finance.view", "finance.edit", "everything"), requiresEventOps = true, hidden = true),
+        Rule("/finance", "Corridas", HIDDEN_GROUP, Icons.Outlined.TableChart, permissions = listOf("corrida.view", "everything"), entities = listOf(ARTA), requiresEventOps = true, hidden = true, retired = true),
+        Rule("/campaigns", "Campañas", "Eventos", Icons.Outlined.Campaign, permissions = listOf("campaign.view", "campaign.edit", "everything"), entities = listOf(ARTA), requiresEventOps = true, retired = true),
+        Rule("/ticketing", "Boletera", "Eventos", Icons.Outlined.ConfirmationNumber, permissions = listOf("ticketing.view", "ticketing.edit", "everything"), requiresEventOps = true, retired = true),
+        Rule("/advances", "Anticipos", HIDDEN_GROUP, ConceptIcon.Anticipo, permissions = listOf("checklist.edit", "finance.view", "finance.edit", "everything"), requiresEventOps = true, hidden = true, retired = true),
         Rule("/hospitality", "Hospedaje", HIDDEN_GROUP, Icons.Outlined.Hotel, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/transport", "Transportación", HIDDEN_GROUP, Icons.Outlined.DirectionsBus, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/catering", "Catering", HIDDEN_GROUP, Icons.Outlined.Restaurant, permissions = OPS, requiresEventOps = true, hidden = true),
@@ -275,7 +277,7 @@ object WebModules {
         Rule("/pendones", "Pendones", HIDDEN_GROUP, Icons.Outlined.Flag, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/risk", "Riesgo", HIDDEN_GROUP, Icons.Outlined.ReportProblem, permissions = OPS, requiresEventOps = true, hidden = true),
         Rule("/maintenance", "Mantenimiento", HIDDEN_GROUP, Icons.Outlined.Build, permissions = OPS, entities = listOf(EXPLANADA), requiresEventOps = true, hidden = true),
-        Rule("/vendor", "PIN proveedores", HIDDEN_GROUP, Icons.Outlined.Key, permissions = listOf("vendor.pin", "everything"), requiresEventOps = true, hidden = true),
+        Rule("/vendor", "PIN proveedores", HIDDEN_GROUP, Icons.Outlined.Key, permissions = listOf("vendor.pin", "everything"), requiresEventOps = true, hidden = true, retired = true),
     )
 
     /** Orden de los grupos del menú de la web. */
@@ -338,7 +340,7 @@ object WebModules {
         // El practicante no trabaja con carpetas generales: su menú es Studio, testigos y calendario.
         val needsFolders = role != "practicante" && (!canAccessEventOps(role, entity) || role in FOLDER_CENTRIC_ROLES)
         return RULES
-            .filter { (includeNative || it.href !in NATIVE_TABS) && canSee(role, user.permissions, it, entity) }
+            .filter { !it.retired && (includeNative || it.href !in NATIVE_TABS) && canSee(role, user.permissions, it, entity) }
             .map { rule ->
                 when {
                     needsFolders && rule.href == "/folders" -> WebModule(rule.path, rule.label, "Equipo", rule.icon, hidden = false)

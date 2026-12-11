@@ -201,7 +201,7 @@ export function poStatusPill(status: string): { label: string; tone: string } {
     case 'PAID':
       return { label: 'Pagada', tone: 'paid' };
     case 'REJECTED':
-      return { label: 'Rechazada', tone: 'danger' };
+      return { label: 'No autorizada', tone: 'danger' };
     case 'CANCELLED':
       return { label: 'Cancelada', tone: 'danger' };
     default:
@@ -246,7 +246,7 @@ export function poNextStep(po: {
     return { label: 'Pagada', hint: 'Cerrada. No queda nada por hacer.', tone: 'done' };
   }
   if (po.status === 'REJECTED') {
-    return { label: 'Rechazada', hint: 'No se autorizó. Crea otra si sigue haciendo falta.', tone: 'stop' };
+    return { label: 'No autorizada', hint: 'Queda registrada como no autorizada. Si sigue haciendo falta, crea otra.', tone: 'stop' };
   }
   if (po.status === 'CANCELLED') {
     return { label: 'Cancelada', hint: 'Se dio de baja.', tone: 'stop' };
@@ -327,7 +327,7 @@ export const PO_STATE_LABELS: Record<PoStateKey, string> = {
   off_pay_day: 'Fuera de día de cobro',
   paid_no_proof: 'Por comprobar',
   complete: 'Pagada',
-  rejected: 'Rechazada',
+  rejected: 'No autorizada',
   cancelled: 'Cancelada',
 };
 

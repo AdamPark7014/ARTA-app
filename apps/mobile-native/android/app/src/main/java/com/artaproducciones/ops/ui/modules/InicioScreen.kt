@@ -178,13 +178,8 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
 
     val p = perms
     val d = data
-    val hasContent = d != null && (d.myTasks != null || d.events != null || d.approvals != null)
     val now = nowInArta()
-    // Lo que espera tu decisión, en filas por elemento (más los renglones agregados del resumen web que no cubren).
-    val turnRows = if (p != null && d != null) turnRowsOf(d.approvals, p, d.myTasks, today, nav) else emptyList()
-    val extraTurns = if (p != null && d != null) extraTurnsOf(d.overview, p, hasMyOverdue = turnRows.any { it.key.startsWith("task-") && it.tag?.second == com.artaproducciones.ops.ui.theme.TagTone.Late }, nav = nav) else emptyList()
-    // Una sola cifra: la de Avisos › Por atender; si no hay avisos a la mano, las filas de la tarjeta.
-    val waiting = d?.noticeWaiting ?: (turnRows.size + extraTurns.size)
+    val hasContent = d != null && (d.myTasks != null || d.events != null || d.approvals != null)
 
     Column(Modifier.fillMaxSize()) {
         ArtaTopBar(
@@ -214,7 +209,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                     Greeting(
                         title = "${greeting(now)}, ${firstName(user.fullName)}",
                         // Con los datos a la vista, también cuántas cosas esperan; mientras carga, solo el día.
-                        subtitle = dateLong(now.toLocalDate()) + if (hasContent && p != null) "\n${waitingText(waiting)}" else "",
+                        subtitle = "¿Qué quieres hacer?",
                     )
                 }
                 item(key = "location") { LocationNotice() }
@@ -223,81 +218,11 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                     !hasContent || p == null || d == null -> item(key = "skeleton") { Box(Modifier.animateItem()) { InicioSkeleton() } }
                     else -> {
                         d.firstError?.let { msg -> item(key = "inline-error") { InlineError(msg) { tick++ } } }
-                        val o = d.overview
-                        val nextShow = o?.let { ov ->
-                            (ov.upcoming + ov.eventHealth).filter { it.startsAt != null }
-                                .firstOrNull { ev -> parseIso(ev.startsAt)?.let { !it.isBefore(now.toInstant().minusSeconds(4 * 3600)) } == true }
-                                // `upcoming` puede venir sin los formatos: se toman de `eventHealth` (mismo evento) para «Formatos 3 de 8».
-                                ?.let { ev ->
-                                    if (ev.checklistCount > 0) ev
-                                    else ov.eventHealth.firstOrNull { it.id == ev.id && it.checklistCount > 0 }
-                                        ?.let { h -> ev.copy(checklistCount = h.checklistCount, checklistsDone = h.checklistsDone, todoChecklists = h.todoChecklists, reviewChecklists = h.reviewChecklists) }
-                                        ?: ev
-                                }
-                        }
-                        // 1) Te toca a ti: cada pendiente con sus botones.
-                        item(key = "turns") {
-                            Box(Modifier.animateItem().padding(bottom = 12.dp)) {
-                                TurnsCard(
-                                    rows = turnRows,
-                                    extras = extraTurns,
-                                    total = waiting,
-                                    // «Ver todo (N)»: Avisos › Por atender junta todo lo que espera tu decisión.
-                                    onSeeAll = openNotices,
-                                    onSeeTasks = { nav.openTasks("abiertas") },
-                                )
+                        // Minuta 09-12-2026: solo tres accesos (Crear evento, Eventos actuales, Eventos pasados).
+                        item(key = "accesos") {
+                            Box(Modifier.animateItem()) {
+                                InicioAccesos(canCreate = p.opsEntity != null && p.has("event.create"), nav = nav)
                             }
-                        }
-                        // 2) El evento que sigue, con su póster (o la frase y su acción si no hay).
-                        if (p.opsEntity != null) {
-                            item(key = "next") {
-                                Box(Modifier.animateItem().padding(bottom = 12.dp)) {
-                                    if (nextShow != null) {
-                                        NextEventCard(nextShow, d.events?.firstOrNull { it.id == nextShow.id }, now, onOpen = { nav.openEvent(nextShow.id) })
-                                    } else {
-                                        val none = o != null && o.upcoming.isEmpty() && o.eventHealth.isEmpty()
-                                        NoNextEventCard(
-                                            title = if (none) "Aún no hay eventos" else "Sin eventos cerca",
-                                            text = if (none) "Crea el primer evento: aquí verás cuál sigue y cómo van sus formatos." else "No hay eventos en los próximos 14 días.",
-                                            actionLabel = "Ver eventos",
-                                            onAction = { nav.openWeb("/events", "Eventos") },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        // 3) Solo los módulos que no están en la barra inferior (sin Chat, Eventos ni Tareas).
-                        item(key = "launcher") {
-                            val launch = remember(user, entity) { inicioLauncherFor(user, entity.key) }
-                            if (launch.isNotEmpty()) {
-                                val poBadge = d.approvals?.ordersBadge(p) ?: 0
-                                Box(Modifier.animateItem().padding(bottom = 12.dp)) {
-                                    FlatCard(Modifier.padding(horizontal = 16.dp)) {
-                                        Box(Modifier.padding(vertical = 14.dp)) {
-                                            LauncherGrid(launch, badges = mapOf("/purchase-orders" to poBadge)) { m -> nav.openWeb(m.path, m.label) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (o != null && p.canPo) {
-                            item(key = "committed") {
-                                Box(Modifier.animateItem().padding(bottom = 12.dp)) { CommittedCard(o) { nav.openApprovals() } }
-                            }
-                        }
-                        val ops = p.opsEntity != null
-                        val todayEvents = if (ops) eventsOn(d.events, today) else emptyList()
-                        if (todayEvents.isNotEmpty()) {
-                            // Como iOS: en la línea de tiempo entran también mis tareas que vencen hoy a una hora.
-                            val timedTasks = d.myTasks.orEmpty().filter { it.status in ACTIONABLE && it.bucket(today) == DueBucket.TODAY && dueHasTime(it.dueAt) }
-                            item(key = "today") {
-                                Box(Modifier.animateItem()) {
-                                    TodayPanel(todayEvents, timedTasks, today, onOpenEvent = { nav.openEvent(it) }, onOpenTask = { nav.openTask(it) })
-                                }
-                            }
-                        }
-                        if (entity == BizEntity.ARTA) {
-                            item(key = "cartelera") { CarteleraStrip(onOpen = { nav.openCartelera() }, onOpenShow = { nav.openCartelera(it) }) }
                         }
                     }
                 }

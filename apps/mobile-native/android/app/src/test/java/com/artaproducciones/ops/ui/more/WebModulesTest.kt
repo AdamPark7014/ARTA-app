@@ -16,39 +16,28 @@ class WebModulesTest {
     private fun paths(role: String, entity: String = "ARTA", extra: List<String> = emptyList()) =
         menu(role, entity, extra).map { it.path }.toSet()
 
-    /** El usuario del demo (`auth__me.json`): rol de enlace con los permisos extra que abren Finanzas, Campañas y Boletera en Todo. */
+    /** Minuta 09-12-2026: Finanzas, OC generales, Campañas, Boletera, Corridas, Conexiones y Resúmenes salen del menú aunque haya permiso. */
     @Test
-    fun theDemoRoleWithExtraPermissionsSeesFinanceCampaignsAndTicketing() {
+    fun theMinutaRetiresModulesEvenWithPermission() {
         val demo = WebModules.visibleFor(
             UserDto(id = "d", roleKey = "enlace_gobierno", entities = both, permissions = listOf("po.authorize", "finanzas.view", "campaign.view", "ticketing.view")),
             "ARTA",
             includeNative = true,
-        ).filter { !it.hidden }.map { it.path }.toSet()
-        for (path in listOf("/finanzas", "/purchase-orders", "/calendar", "/campaigns", "/ticketing", "/folders", "/site", "/security")) {
-            assertTrue("$path debe verse en Todo", path in demo)
+        ).map { it.path }.toSet()
+        for (path in listOf("/calendar", "/folders", "/site", "/security")) assertTrue("$path debe verse en Todo", path in demo)
+        for (path in listOf("/finanzas", "/purchase-orders", "/campaigns", "/ticketing")) assertFalse("$path ya no va en el menú", path in demo)
+        for (role in listOf("dir_general", "super_admin", "contabilidad", "compras")) {
+            val all = paths(role)
+            for (path in listOf("/finanzas", "/purchase-orders", "/campaigns", "/ticketing", "/finance", "/webhooks", "/digests", "/advances", "/vendor")) {
+                assertFalse("$path no debe verlo $role", path in all)
+            }
         }
-        // Sin los permisos extra, Finanzas, Campañas y Boletera no salen.
-        val bare = WebModules.visibleFor(UserDto(id = "d", roleKey = "enlace_gobierno", entities = both, permissions = listOf("po.authorize")), "ARTA", includeNative = true)
-            .filter { !it.hidden }.map { it.path }.toSet()
-        assertFalse("/finanzas" in bare)
-        assertFalse("/campaigns" in bare)
-        assertFalse("/ticketing" in bare)
     }
 
     @Test
-    fun campaignsAndCorridasOnlyInArta() {
-        assertTrue("/campaigns" in paths("dir_general", "ARTA"))
-        assertTrue("/finance" in paths("dir_general", "ARTA"))
-        assertFalse("/campaigns" in paths("dir_general", "EXPLANADA"))
-        assertFalse("/finance" in paths("dir_general", "EXPLANADA"))
-        assertEquals("Corridas", menu("dir_general").first { it.path == "/finance" }.label)
-    }
-
-    @Test
-    fun corridasNeedCorridaView() {
-        assertTrue("/finance" in paths("dir_adjunta"))
-        assertFalse("/finance" in paths("compras"))
-        assertFalse("/finance" in paths("contabilidad"))
+    fun sessionsAndNotificationsKeepTheMinutaNames() {
+        assertEquals("Sesiones", menu("dir_general").first { it.path == "/security" }.label)
+        assertEquals("Notificaciones", menu("dir_general").first { it.path == "/settings" }.label)
     }
 
     @Test
@@ -61,38 +50,12 @@ class WebModulesTest {
     }
 
     @Test
-    fun purchaseOrdersWithAnyOfTheirPermissions() {
-        assertTrue("/purchase-orders" in paths("compras"))
-        assertTrue("/purchase-orders" in paths("contabilidad"))
-        assertTrue("/purchase-orders" in paths("dir_adjunta"))
-        assertTrue("/purchase-orders" in paths("dir_general"))
-        assertFalse("/purchase-orders" in paths("produccion"))
-        assertFalse("/purchase-orders" in paths("catering"))
-    }
-
-    @Test
-    fun ticketingWithViewOrEdit() {
-        assertTrue("/ticketing" in paths("compras"))
-        assertTrue("/ticketing" in paths("produccion"))
-        assertFalse("/ticketing" in paths("catering"))
-    }
-
-    @Test
     fun foldersNeitherForContentCateringNorInterns() {
         assertFalse("/folders" in paths("contenido"))
         // Catering sí trae `checklist.edit`: lo que lo deja fuera es la regla de carpetas.
         assertFalse("/folders" in paths("catering"))
         assertFalse("/folders" in paths("practicante"))
         assertTrue("/folders" in paths("compras"))
-    }
-
-    @Test
-    fun finanzasOnlyWithItsPermission() {
-        assertTrue("/finanzas" in paths("contabilidad"))
-        assertTrue("/finanzas" in paths("dir_general"))
-        assertFalse("/finanzas" in paths("dir_adjunta"))
-        assertFalse("/finanzas" in paths("compras"))
-        assertFalse(menu("contabilidad").first { it.path == "/finanzas" }.hidden)
     }
 
     @Test
@@ -121,12 +84,5 @@ class WebModulesTest {
         assertFalse("/ubicacion" in paths("compras"))
         // Ni con permisos extra: es dato sensible.
         assertFalse("/ubicacion" in paths("dir_adjunta", extra = listOf("everything")))
-    }
-
-    @Test
-    fun accountingSeesAdvancesInTheMenu() {
-        val advances = menu("contabilidad").first { it.path == "/advances" }
-        assertFalse(advances.hidden)
-        assertEquals("Eventos", advances.group)
     }
 }

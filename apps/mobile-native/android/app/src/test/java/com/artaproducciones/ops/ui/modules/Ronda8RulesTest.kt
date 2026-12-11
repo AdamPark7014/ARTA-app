@@ -87,11 +87,10 @@ class Ronda8RulesTest {
     fun todoOrdersEachSectionLikeTheMockup() {
         val tiles = WebModules.visibleFor(demo, "ARTA", includeNative = true).filter { !it.hidden && !isInTabBar(it) }
         val bySection = todoOrdered(tiles).groupBy(::todoGroupOf)
-        assertEquals(listOf("/finanzas", "/purchase-orders"), bySection.getValue("Dinero").map { it.path })
-        // Antes: Calendario, Carpetas, Campañas, Boletera.
-        assertEquals(listOf("/calendar", "/campaigns", "/ticketing", "/folders"), bySection.getValue("Eventos").map { it.path })
+        // Minuta 09-12-2026: Finanzas, OC generales, Campañas y Boletera salen del menú.
+        assertEquals(listOf("/calendar", "/folders"), bySection.getValue("Eventos").map { it.path })
         assertEquals(listOf("/site", "/security"), bySection.getValue("Equipo y sitio").map { it.path })
-        assertEquals(listOf("Dinero", "Eventos", "Equipo y sitio"), todoOrdered(tiles).map(::todoGroupOf).distinct())
+        assertEquals(listOf("Eventos", "Equipo y sitio"), todoOrdered(tiles).map(::todoGroupOf).distinct())
     }
 
     @Test
@@ -100,7 +99,7 @@ class Ronda8RulesTest {
         assertEquals(4, inicio.size)
         val todo = todoOrdered(WebModules.visibleFor(demo, "ARTA", includeNative = true).filter { !it.hidden && !isInTabBar(it) })
         assertEquals(todo.take(4).map { it.path }, inicio.map { it.path })
-        assertEquals(listOf("Finanzas", "Órdenes", "Calendario", "Campañas"), inicio.map(::tileLabel))
+        assertEquals(listOf("Calendario", "Carpetas", "Sitio web", "Sesiones"), inicio.map(::tileLabel))
     }
 
     @Test

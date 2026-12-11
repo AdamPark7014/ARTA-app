@@ -144,36 +144,32 @@ private data class EventModuleTab(val label: String, val tab: NativeTab? = null,
     }
 }
 
-/** `TAB_GROUPS` de la web (EventTabBar); «Equipo» solo existe en la app y va con Producción. */
+/**
+ * `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026 (Christian): cinco secciones al mismo nivel y sin pantallas
+ * anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums. Cada grupo lleva un solo módulo.
+ */
 private val TAB_GROUPS = listOf(
-    Triple("produccion", "Producción", listOf("checklists", "tasks", "files", "testigos", "team")),
-    Triple("dinero", "Dinero", listOf("finance", "ocs", "sponsors", "adendum")),
-    Triple("venta", "Venta", listOf("campaign", "ticketing")),
+    Triple("checklist", "Checklist", listOf("checklists")),
+    Triple("campana", "Campaña publicitaria", listOf("campaign")),
+    Triple("ordenes", "Órdenes de compra", listOf("ocs")),
+    Triple("adendums", "Adendums", listOf("adendum")),
 )
 
 private fun groupOf(tab: NativeTab): String = when (tab) {
-    NativeTab.SUMMARY -> "resumen"
-    NativeTab.TASKS, NativeTab.TESTIGOS, NativeTab.TEAM -> "produccion"
-    NativeTab.ADENDUM -> "dinero"
+    NativeTab.SUMMARY, NativeTab.TASKS, NativeTab.TESTIGOS, NativeTab.TEAM -> "resumen"
+    NativeTab.ADENDUM -> "adendums"
 }
 
 /**
- * Mismo orden y mismas condiciones que `modules` en la página del evento de la web (01-11-2026), más
- * «Equipo», que solo existe en la app.
+ * Mismo orden y mismas condiciones que `modules` en la página del evento de la web. Minuta del 09-12-2026: Corrida,
+ * Convenios, Boletera, Tareas, Documentos, Testigos y Equipo ya no son pestañas (sus datos siguen).
  */
 private fun eventModules(p: ModulesPerms, entity: String): List<EventModuleTab> = buildList {
     add(EventModuleTab("Resumen", tab = NativeTab.SUMMARY))
-    if (p.canSeeModule(entity, EventModule.CORRIDA)) add(EventModuleTab("Corrida", webKey = "finance"))
-    if (p.canSeeModule(entity, EventModule.CAMPAIGN)) add(EventModuleTab("Campaña", webKey = "campaign"))
-    if (p.canSeeModule(entity, EventModule.FORMATS)) add(EventModuleTab("Formatos", webKey = "checklists"))
+    if (p.canSeeModule(entity, EventModule.FORMATS)) add(EventModuleTab("Checklist", webKey = "checklists"))
+    if (p.canSeeModule(entity, EventModule.CAMPAIGN)) add(EventModuleTab("Campaña publicitaria", webKey = "campaign"))
     if (p.canSeeModule(entity, EventModule.PO)) add(EventModuleTab("Órdenes de compra", webKey = "ocs"))
-    if (p.canSeeModule(entity, EventModule.CONVENIOS)) add(EventModuleTab("Convenios", webKey = "sponsors"))
-    if (p.canSeeModule(entity, EventModule.TICKETING)) add(EventModuleTab("Boletera", webKey = "ticketing"))
-    if (p.canSeeModule(entity, EventModule.TASKS)) add(EventModuleTab("Tareas", tab = NativeTab.TASKS))
-    if (p.canSeeModule(entity, EventModule.DOCUMENTS)) add(EventModuleTab("Documentos", webKey = "files"))
-    if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Adenda", tab = NativeTab.ADENDUM))
-    if (p.canSeeModule(entity, EventModule.TESTIGOS)) add(EventModuleTab("Testigos de publicidad", tab = NativeTab.TESTIGOS))
-    add(EventModuleTab("Equipo", tab = NativeTab.TEAM))
+    if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Adendums", tab = NativeTab.ADENDUM))
 }
 
 /** [initialTab]: el `?tab=` de la liga con la que se llegó (`tasks`, `adendum`, `testigos`, `team`); null = Resumen. */
@@ -328,7 +324,8 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                     }
                                 }
                                 val mods = groups.firstOrNull { it.first == shown }?.third.orEmpty()
-                                if (mods.isNotEmpty()) {
+                                // Cada sección lleva un solo módulo: sin segunda tira (minuta 09-12-2026).
+                                if (mods.size > 1) {
                                     EventSubTabs(mods.map { Triple(it.label, 0, it.tab != null && it.tab == current) }) { i ->
                                         val m = mods[i]
                                         m.tab?.let { tab = it }
@@ -346,7 +343,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                     entity = entity,
                                     openWeb = { key, label -> nav.openWeb("/events/$eventId?tab=$key", label) },
                                     openPath = { path, label -> nav.openWeb(path, label) },
-                                    openTasks = { group = "produccion"; tab = NativeTab.TASKS },
+                                    openTasks = { nav.openTasks() },
                                     openUrl = { openInBrowser(context, it) },
                                 )
                                 item(key = "mencionado") { RefBacklinksSection("event", eventId, onOpen = { nav.openWeb(it) }) }
@@ -386,7 +383,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 // Solo lectura: un adendum se crea y se autoriza como cualquier OC, en la web.
                                 val rows = ev.purchaseOrders.filter { it.paymentMethod == "ADENDUM" }.sortedByDescending { it.createdAt.orEmpty() }
                                 item {
-                                    SectionTitle("Adenda", count = rows.size.takeIf { it > 0 }) {
+                                    SectionTitle("Adendums", count = rows.size.takeIf { it > 0 }) {
                                         if (rows.isNotEmpty()) {
                                             Text(moneyShort(rows.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
                                         }
@@ -756,36 +753,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
             }
         }
     }
-    if (fmtList.isNotEmpty()) {
-        item(key = "fmts") {
-            EventWebSurface(
-                fmtTitle,
-                trailing = if (seesFormats) ({ EventQuietButton("Ver los ${checklists.size}", outlined = false) { openWeb("checklists", "Formatos") } }) else null,
-            ) {
-                fmtList.forEachIndexed { i, c ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(ArtaColors.Line))
-                    val pct = (c.progressPct ?: 0.0).coerceIn(0.0, 100.0)
-                    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { openChecklist(c) }.padding(vertical = 10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(shortTitleWeb(c.title ?: c.template?.name, 64), fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${pct.toInt()} %", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
-                        }
-                        Text(c.assignmentLine(), fontSize = 13.sp, color = ArtaColors.Muted, modifier = Modifier.padding(top = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(8.dp))
-                        // R7 (defecto 3): el avance de los formatos va en el morado del módulo, como en Inicio y Eventos.
-                        ArtaProgressBar((pct / 100.0).toFloat(), ModuleTint.Eventos, height = 4.dp)
-                    }
-                }
-            }
-        }
-    }
-    item(key = "notes") {
-        EventWebSurface("Notas") {
-            val notes = ev.notes?.trim().orEmpty()
-            if (notes.isNotEmpty()) Text(notes, fontSize = 17.sp, lineHeight = 22.sp, color = ArtaColors.Text)
-            else Text("Sin notas del equipo.", fontSize = 15.sp, color = ArtaColors.Muted)
-        }
-    }
+    // Minuta 09-12-2026: sin «formatos atrasados» ni «Notas» en el Resumen (igual que la web).
     item(key = "facts") {
         val facts = buildList {
             ev.artist?.takeIf { it.isNotBlank() && it != ev.name }?.let { add("Artista" to it) }

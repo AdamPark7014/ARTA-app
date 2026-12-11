@@ -7,11 +7,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useUser } from '@/lib/user-context';
 import { EntityKey } from '@/lib/api';
-import { userHasPermission, visibleNavItems } from '@/lib/access-matrix';
+import { canAccessEventOps, userHasPermission, visibleNavItems } from '@/lib/access-matrix';
 import { createSecureHandoffUrl } from '@/lib/cross-entity-handoff';
 import { AccountMenu } from './AccountMenu';
 import { NotificationBell } from './NotificationBell';
 import { RouteProgress } from './RouteProgress';
+import { FloatingChat, useFloatingFrame } from './FloatingChat';
 import { BottomNav } from './BottomNav';
 import { SidebarNav } from './SidebarNav';
 import { QuickCreate } from './QuickCreate';
@@ -164,9 +165,15 @@ export function AppShell({
 
   const nav = useMemo(() => (user ? visibleNavItems(user, entity) : []), [user, entity]);
   const canCreatePo = !!user && userHasPermission(user.roleKey, user.permissions, ['po.edit', 'everything']);
+  const canCreateEvent =
+    !!user &&
+    canAccessEventOps(user.roleKey, entity) &&
+    userHasPermission(user.roleKey, user.permissions, ['event.create', 'everything']);
 
   // Una sola consulta de mensajes sin leer para la barra, el menú y la barra inferior.
-  const chatUnread = useChatUnread(nav.some((item) => item.href === '/chat') && pathname !== '/chat');
+  // Minuta 09-12-2026: el chat sale del menú y vive en una ventana flotante abajo, para todos.
+  const chatUnread = useChatUnread(!!user && pathname !== '/chat');
+  useFloatingFrame();
 
   async function switchEntity(next: EntityKey) {
     if (!user || next === entity) return;
@@ -342,7 +349,7 @@ export function AppShell({
           </div>
           <TopbarSearch items={nav} />
           <div className="topbar-actions">
-            <QuickCreate items={nav} canCreatePo={canCreatePo} />
+            <QuickCreate items={nav} canCreatePo={canCreatePo} canCreateEvent={canCreateEvent} />
             <NotificationBell />
             <AccountMenu name={user.fullName} title={user.title} onLogout={logout} />
           </div>
@@ -366,6 +373,7 @@ export function AppShell({
         <RouteProgress />
       </Suspense>
       <Shortcuts items={nav} />
+      <FloatingChat unread={chatUnread} hidden={pathname === '/chat'} />
     </div>
   );
 }

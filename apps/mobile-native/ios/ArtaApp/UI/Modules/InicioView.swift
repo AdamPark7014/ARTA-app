@@ -43,6 +43,15 @@ struct InicioView: View {
 
     private var isLight: Bool { activeEntity.current == .arta }
 
+    /// Crear evento: `event.create` y poder editar la información del evento en la entidad activa (igual que la web).
+    private var canCreateEvents: Bool {
+        guard let profile else { return false }
+        let entity = activeEntity.current.rawValue
+        return Rbac.hasPermission(profile.role, profile.permissions, "event.create")
+            && Rbac.canEditEventInfo(profile.access, entity)
+            && Rbac.canAccessEventOps(profile.entities ?? [], profile.role, entity)
+    }
+
     private var firstName: String {
         let full = (profile?.fullName ?? user.fullName ?? "").moduleTrimmed
         return full.split(separator: " ").first.map(String.init) ?? ""
@@ -152,10 +161,9 @@ struct InicioView: View {
                     Task { await load() }
                 }
             }
-            turnsCard
-            if let show = nextShow { nextEventCard(show) }
-            // Solo lo que no está en la barra: Chat, Eventos y Tareas ya no se repiten aquí.
-            HomeLauncher(user: user, chatUnread: chatUnread, badges: ["/purchase-orders": poApprovals])
+            // Minuta del 09-12-2026 (Christian): solo tres accesos, como la web. Lo que espera a dirección (OC por autorizar)
+            // le llega por la campana y por push; el tablero anterior queda en el historial de Git.
+            InicioAccesos(canCreate: canCreateEvents, isArta: isLight)
         }
     }
 

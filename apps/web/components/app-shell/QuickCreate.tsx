@@ -11,7 +11,16 @@ import { useAnchoredMenu } from './useAnchoredMenu';
  * cualquier pantalla. Solo ofrece lo que esta persona puede crear. La pista dice lo
  * que pide cada alta, no lo que viene después (flujos-10).
  */
-export function QuickCreate({ items, canCreatePo = false }: { items: NavItem[]; canCreatePo?: boolean }) {
+export function QuickCreate({
+  items,
+  canCreatePo = false,
+  canCreateEvent = false,
+}: {
+  items: NavItem[];
+  canCreatePo?: boolean;
+  /** «Nuevo evento» ya no está en el menú (minuta 09-12-2026): lo decide el permiso. */
+  canCreateEvent?: boolean;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -20,7 +29,7 @@ export function QuickCreate({ items, canCreatePo = false }: { items: NavItem[]; 
   const has = (href: string) => items.some((i) => i.href === href);
   const options = [
     has('/tasks') ? { href: '/tasks?nueva=1', label: 'Nueva tarea', hint: 'Para ti o para alguien del equipo', keys: 'n' } : null,
-    has('/events/new') ? { href: '/events/new', label: 'Nuevo evento', hint: 'Nombre, fecha y lugar; lo demás después', keys: '' } : null,
+    canCreateEvent || has('/events/new') ? { href: '/events/new', label: 'Nuevo evento', hint: 'Nombre, fecha y lugar; lo demás después', keys: '' } : null,
     has('/purchase-orders') && canCreatePo
       ? { href: '/purchase-orders?nueva=1', label: 'Nueva orden de compra', hint: 'Proveedor, concepto y monto', keys: '' }
       : null,

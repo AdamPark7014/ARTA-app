@@ -100,7 +100,7 @@ internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean, now: Ins
         t.status == "PENDING_APPROVAL" -> (if (canReview) "Por aprobar" else "Entregada · espera visto bueno") to TagTone.Warn
         t.status == "BLOCKED" -> "Bloqueada" to TagTone.Warn
         !t.rejectionNote.isNullOrBlank() && t.status == "OPEN" -> "Pidieron cambios" to TagTone.Warn
-        t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> "Sin responsable" to TagTone.Warn
+        t.assigneePeople().isEmpty() && t.assigneeIds.isEmpty() -> "Sin asignar" to TagTone.Warn
         else -> null
     }
     return when {

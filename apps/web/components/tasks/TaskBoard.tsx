@@ -103,7 +103,7 @@ export function TaskBoard({
                           <span className="sr-only">{names.join(', ')}</span>
                         </span>
                       ) : (
-                        <span className="board-card__nobody">Sin responsable</span>
+                        <span className="board-card__nobody">Sin asignar</span>
                       )}
                       {due ? <span className={`board-card__due ${due.late ? 'is-late' : ''}`}>{due.text}</span> : null}
                       <select
