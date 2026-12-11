@@ -26,7 +26,7 @@ import {
   type RoleKey,
 } from '../common/rbac/roles';
 import { assertSameTenant, tenantIdOf } from '../common/tenant';
-import { cierreRow, concentrado, yearRange } from './cierre-math';
+import { adendumLines, cierreRow, concentrado, yearRange } from './cierre-math';
 import { aiConfigured, writeEventClosing, writeYearReport } from './cierre-ai';
 
 type AuthUser = {
@@ -47,7 +47,7 @@ class SaveClosingDto {
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
 }
 
-const PO_SELECT = { amount: true, status: true, paymentMethod: true } as const;
+const PO_SELECT = { amount: true, status: true, paymentMethod: true, adendumPerson: true, vendorName: true } as const;
 
 /** Quién ve el cierre: dirección o quien ve las finanzas. Quién lo captura: dirección o quien edita finanzas. */
 export function canViewClosing(u: { roleKey: string; permissions?: string[] }): boolean {
@@ -89,6 +89,7 @@ export class CierreController {
   private present(event: Awaited<ReturnType<CierreController['loadEvent']>>, user: AuthUser) {
     return {
       row: cierreRow(event),
+      adendums: adendumLines(event.purchaseOrders),
       closing: event.closing
         ? {
             ticketSales: event.closing.ticketSales == null ? null : Number(event.closing.ticketSales),
@@ -142,6 +143,7 @@ export class CierreController {
       artist: event.artist,
       capacity: event.closing?.capacity,
       partners: event.closing?.partners,
+      adendums: adendumLines(event.purchaseOrders),
     });
     if (!text) throw new BadRequestException('La IA no devolvió texto. Inténtalo otra vez.');
     const data = { aiSummary: text, aiModel: model, aiAt: new Date(), updatedById: req.user.id };

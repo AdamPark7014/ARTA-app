@@ -12,7 +12,16 @@
 
 export const COUNTED_PO = ['AUTHORIZED', 'PAID'] as const;
 
-export type CierrePo = { amount: unknown; status: string; paymentMethod?: string | null };
+export type CierrePo = {
+  amount: unknown;
+  status: string;
+  paymentMethod?: string | null;
+  adendumPerson?: string | null;
+  vendorName?: string | null;
+};
+
+/** Una línea de «a quién se le pidió pagar a la boletera»: suma por persona (minuta: «un millón a uno y quinientos mil a otros»). */
+export type AdendumLine = { to: string; amount: number; orders: number };
 export type CierreEvent = {
   id: string;
   name: string;
@@ -122,4 +131,19 @@ export function concentrado(year: number, events: CierreEvent[], now = new Date(
 /** Rango de un año en hora de México (UTC−6, sin horario de verano desde 2022). */
 export function yearRange(year: number): { gte: Date; lt: Date } {
   return { gte: new Date(Date.UTC(year, 0, 1, 6)), lt: new Date(Date.UTC(year + 1, 0, 1, 6)) };
+}
+
+/** Lo pedido a la boletera por adendum, sumado por a quién se paga, de mayor a menor. Solo OC autorizadas o pagadas. */
+export function adendumLines(pos: CierrePo[] = []): AdendumLine[] {
+  const by = new Map<string, AdendumLine>();
+  for (const p of pos) {
+    if (p.paymentMethod !== 'ADENDUM' || !(COUNTED_PO as readonly string[]).includes(p.status)) continue;
+    const to = p.adendumPerson?.trim() || p.vendorName?.trim() || 'Sin nombre';
+    const key = to.toLocaleLowerCase('es-MX');
+    const line = by.get(key) ?? { to, amount: 0, orders: 0 };
+    line.amount = money(line.amount + money(p.amount));
+    line.orders += 1;
+    by.set(key, line);
+  }
+  return [...by.values()].sort((a, b) => b.amount - a.amount);
 }

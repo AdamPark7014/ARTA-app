@@ -1,4 +1,4 @@
-import { cierreRow, concentrado, estatusOf, nivelOf, yearRange } from './cierre-math';
+import { adendumLines, cierreRow, concentrado, estatusOf, nivelOf, yearRange } from './cierre-math';
 
 const now = new Date('2026-12-11T12:00:00Z');
 const base = { id: 'e1', name: 'Show', status: 'ACTIVE' };
@@ -70,5 +70,23 @@ describe('cierre del evento (borrador minuta 09-12)', () => {
 
   it('el año va en hora de México', () => {
     expect(yearRange(2026).gte.toISOString()).toBe('2026-01-01T06:00:00.000Z');
+  });
+});
+
+describe('adendumLines (minuta: cuánto se pidió pagar a la boletera y a quién)', () => {
+  it('suma por persona, solo autorizadas o pagadas, de mayor a menor', () => {
+    const lines = adendumLines([
+      { amount: '1000000', status: 'AUTHORIZED', paymentMethod: 'ADENDUM', adendumPerson: 'Artista' },
+      { amount: 250000, status: 'PAID', paymentMethod: 'ADENDUM', adendumPerson: 'Sonido MX' },
+      { amount: 250000, status: 'PAID', paymentMethod: 'ADENDUM', adendumPerson: 'sonido mx ' },
+      { amount: 900, status: 'PENDING_AUTH', paymentMethod: 'ADENDUM', adendumPerson: 'Artista' },
+      { amount: 500, status: 'PAID', paymentMethod: 'TRANSFERENCIA', vendorName: 'Otro' },
+      { amount: 100, status: 'PAID', paymentMethod: 'ADENDUM', vendorName: 'Hotel' },
+    ]);
+    expect(lines).toEqual([
+      { to: 'Artista', amount: 1000000, orders: 1 },
+      { to: 'Sonido MX', amount: 500000, orders: 2 },
+      { to: 'Hotel', amount: 100, orders: 1 },
+    ]);
   });
 });

@@ -48,10 +48,16 @@ async function ask(prompt: string): Promise<{ text: string; model: string }> {
   return { text, model: response.model };
 }
 
-type ClosingExtra = { notes?: string | null; artist?: string | null; capacity?: number | null; partners?: string | null };
+type ClosingExtra = {
+  notes?: string | null;
+  artist?: string | null;
+  capacity?: number | null;
+  partners?: string | null;
+  adendums?: { to: string; amount: number }[];
+};
 
 export function eventPrompt(row: CierreRow, extra: ClosingExtra): string {
-  return `Redacta el cierre del evento en 4 partes cortas: «Resumen», «Números» (incluye ocupación = asistentes / aforo y el reparto entre socios si viene), «Qué salió bien / qué cuidar» y «Pendientes».
+  return `Redacta el cierre del evento en 4 partes cortas: «Resumen», «Números» (incluye ocupación = asistentes / aforo, el reparto entre socios si viene y cuánto se pidió pagar a la boletera y a quién), «Qué salió bien / qué cuidar» y «Pendientes».
 Máximo 220 palabras.
 
 Datos del evento:
@@ -61,6 +67,7 @@ ${JSON.stringify(
     artista: extra.artist ?? null,
     aforo: extra.capacity ?? null,
     sociosYPorcentajes: extra.partners ?? null,
+    pedidoALaBoleteraPorPersona: extra.adendums ?? [],
     notasDeQuienCierra: extra.notes ?? null,
   },
   null,

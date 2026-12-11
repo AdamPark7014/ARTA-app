@@ -129,6 +129,13 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Pasada 9 de la minuta — 11-12-2026 14:06 México (claude-code nube)
+
+- Adam preguntó «COMO VAS»; se retomó desde la pasada 9.
+- Cierre del evento: lista «Pedido a la boletera (adendums)», con cuánto se pidió pagar y a quién, sumado por persona (minuta 3.4: «un millón a uno y quinientos mil a otros»). Solo cuentan OC autorizadas o pagadas. La API lo devuelve en `adendums` (`adendumLines` en `cierre-math.ts`, con prueba) y la IA lo usa en el texto.
+- Revisado: el filtro de avisos de dirección general ya deja pasar solo OC por autorizar y mensajes directos (minuta 3.5).
+- Pruebas: API tsc y jest de cierre OK; web build OK y Playwright 337/337. Sin desplegar.
+
 ## Pasada 8 de la minuta — 11-12-2026 01:59 México (claude-code nube)
 
 - iOS y Android: en el Resumen de un evento que ya pasó o se cerró, dirección y quien ve finanzas tienen la tarjeta «Cierre del evento» con «Abrir» (lleva a la vista web del evento, donde está el cierre con aforo y socios).

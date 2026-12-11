@@ -120,6 +120,20 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
         />
       </div>
 
+      {Array.isArray(data.adendums) && data.adendums.length > 0 ? (
+        <div className="cierre__adendums">
+          <strong>Pedido a la boletera (adendums)</strong>
+          <ul>
+            {data.adendums.map((a) => (
+              <li key={a.to}>
+                <span>{a.to}</span>
+                <span className="cierre__adendum-amt">{moneyKpi(a.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {edit ? (
         <form
           className="cierre__form"

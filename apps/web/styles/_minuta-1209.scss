@@ -626,3 +626,25 @@ html[data-flotante] {
   margin: 0.5rem 0 0;
   font-size: 0.9rem;
 }
+
+// Cierre: lo pedido a la boletera, por persona.
+.cierre__adendums {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  ul {
+    list-style: none;
+    margin: 0.35rem 0 0;
+    padding: 0;
+  }
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.3rem 0;
+    border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  }
+  .cierre__adendum-amt {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}

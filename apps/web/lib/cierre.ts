@@ -23,8 +23,12 @@ export type CierreRow = {
   asistentes: number | null;
 };
 
+export type AdendumLine = { to: string; amount: number; orders: number };
+
 export type EventCierre = {
   row: CierreRow;
+  /** Lo pedido a la boletera por adendum, por persona. */
+  adendums?: AdendumLine[];
   closing: {
     ticketSales: number | null;
     attendance: number | null;
