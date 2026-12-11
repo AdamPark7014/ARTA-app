@@ -725,7 +725,7 @@ private fun PoSheet(
                         InfoLine("Monto", moneyShort(d.amount?.toDoubleOrNull() ?: row.amount))
                         d.adendumFileUrl?.takeIf { it.isNotBlank() }?.let { file ->
                             Row(
-                                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Abrir el archivo de la adenda") {
+                                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Abrir el archivo del adendum") {
                                     openRemoteFile(context, scope, file, d.adendumFileName)
                                 }.heightIn(min = 48.dp).padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,

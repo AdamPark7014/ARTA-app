@@ -123,6 +123,11 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   demás les reportan. Tarea vencida: además del responsable, aviso diario a su jefe (`task.team_overdue`, se quita al entregar). Tarea
   que alguien se pone a sí mismo: «X se autoasignó: …» a su jefe (`task.self_assigned`). A dirección general le siguen llegando solo OC
   por autorizar y mensajes (filtro de la minuta). La purga en producción sigue sin OK. API 1258 bien.
+- **02:00 México — Pasadas 3 a 5 (Adam: «continúa haciendo pasadas»).** Revisión en pantalla (solo para mí, sin capturas de tienda):
+  Inicio en teléfono con los tres accesos en filas (caben sin desplazar); Eventos sin viñetas y con año en fechas de otro año; concentrado
+  en tarjetas en teléfono (sin scroll lateral, como pide la minuta); cifras del cierre sin partirse; secciones del evento en rejilla de
+  dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
+  avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 

@@ -98,14 +98,14 @@ export default function ConcentradoPage() {
                       <td>
                         <Link href={`/events/${r.id}`}>{r.name}</Link>
                       </td>
-                      <td>{r.startsAt ? eventDate(r.startsAt) : '—'}</td>
-                      <td>{r.city ?? '—'}</td>
-                      <td>{r.venue ?? '—'}</td>
-                      <td>{r.estatus}</td>
-                      <td>{r.nivel ?? '—'}</td>
-                      <td className="num">{r.venta == null ? '—' : moneyKpi(r.venta)}</td>
-                      <td className="num">{moneyKpi(r.inversion)}</td>
-                      <td className={`num${r.resultado != null && r.resultado < 0 ? ' conc__neg' : ''}`}>
+                      <td data-label="Fecha">{r.startsAt ? eventDate(r.startsAt) : '—'}</td>
+                      <td data-label="Ciudad">{r.city ?? '—'}</td>
+                      <td data-label="Auditorio">{r.venue ?? '—'}</td>
+                      <td data-label="Estatus">{r.estatus}</td>
+                      <td data-label="Nivel">{r.nivel ?? '—'}</td>
+                      <td className="num" data-label="Venta">{r.venta == null ? '—' : moneyKpi(r.venta)}</td>
+                      <td className="num" data-label="Inversión">{moneyKpi(r.inversion)}</td>
+                      <td data-label="Resultado" className={`num${r.resultado != null && r.resultado < 0 ? ' conc__neg' : ''}`}>
                         {r.resultado == null ? '—' : moneyKpi(r.resultado)}
                       </td>
                     </tr>
@@ -114,9 +114,9 @@ export default function ConcentradoPage() {
                 <tfoot>
                   <tr>
                     <th colSpan={6}>Total del año</th>
-                    <th className="num">{moneyKpi(c.totals.venta)}</th>
-                    <th className="num">{moneyKpi(c.totals.inversion)}</th>
-                    <th className="num">{moneyKpi(c.totals.resultado)}</th>
+                    <th className="num" data-label="Venta">{moneyKpi(c.totals.venta)}</th>
+                    <th className="num" data-label="Inversión">{moneyKpi(c.totals.inversion)}</th>
+                    <th className="num" data-label="Resultado">{moneyKpi(c.totals.resultado)}</th>
                   </tr>
                 </tfoot>
               </table>

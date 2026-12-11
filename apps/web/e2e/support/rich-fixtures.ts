@@ -3133,7 +3133,7 @@ const ADENDUM_ROW = {
   vendorName: 'Sofía Méndez Arriaga',
   amount: 48000,
   paymentMethod: 'ADENDUM',
-  paymentLabel: 'Adenda',
+  paymentLabel: 'Adendum',
   adendum: { person: 'Sofía Méndez Arriaga', account: '012180001234567890', fileUrl: '/uploads/a.pdf', fileName: 'Adendum Sofía Méndez.pdf' },
 };
 

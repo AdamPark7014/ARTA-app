@@ -788,7 +788,7 @@ enum POInfo {
         case "CHEQUE": return "Cheque"
         case "TARJETA": return "Tarjeta"
         case "OTRO": return "Otro"
-        case "ADENDUM": return "Adenda"
+        case "ADENDUM": return "Adendum"
         default: return "Transferencia"
         }
     }

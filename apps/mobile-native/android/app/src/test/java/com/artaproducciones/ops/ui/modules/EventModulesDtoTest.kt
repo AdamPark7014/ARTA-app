@@ -82,7 +82,7 @@ class EventModulesDtoTest {
 
     @Test
     fun adendumIsAPaymentMethodThatNeedsProof() {
-        assertEquals("Adenda", poPaymentLabel("ADENDUM"))
+        assertEquals("Adendum", poPaymentLabel("ADENDUM"))
         assertEquals("Transferencia", poPaymentLabel(null))
         assertTrue(poNeedsProof("ADENDUM"))
     }

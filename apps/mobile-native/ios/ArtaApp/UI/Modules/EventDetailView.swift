@@ -419,7 +419,7 @@ struct EventDetailView: View {
         let total = rows.reduce(0.0) { $0 + ($1.amount?.value ?? 0) }
         return VStack(alignment: .leading, spacing: 12) {
             if rows.isEmpty {
-                ModuleEmptyView(icon: "banknote", title: "Sin adendas", message: "Cuando se haga una, aparecerá aquí.")
+                ModuleEmptyView(icon: "banknote", title: "Sin adendums", message: "Cuando se haga uno, aparecerá aquí.")
                     .frame(minHeight: 240)
             } else {
                 CardSection(title: "Adendums", count: rows.count, items: rows) { po in

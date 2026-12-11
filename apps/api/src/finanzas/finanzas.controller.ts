@@ -18,7 +18,7 @@ const PAYMENT_LABEL: Record<string, string> = {
   EFECTIVO: 'Efectivo',
   TRANSFERENCIA: 'Transferencia',
   CHEQUE: 'Cheque',
-  ADENDUM: 'Adenda',
+  ADENDUM: 'Adendum',
 };
 
 function parseDay(raw: string | undefined, fallback: Date) {

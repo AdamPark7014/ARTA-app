@@ -219,6 +219,9 @@ html[data-flotante] {
 
 /* ═══ 3 · Eventos como boletera (arte + fecha; sin arte, el nombre con «?») ══════════════════════════ */
 .cartel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
   gap: 18px;
@@ -387,6 +390,12 @@ html[data-flotante] {
 .cierre {
   display: grid;
   gap: 14px;
+  padding: 20px 24px 24px;
+}
+@media (max-width: 700px) {
+  .cierre {
+    padding: 16px;
+  }
 }
 .cierre__form {
   display: grid;
@@ -445,4 +454,169 @@ html[data-flotante] {
 }
 .conc__counts {
   margin: 0;
+}
+
+// Teléfono: el concentrado pasa de tabla a tarjetas, sin scroll lateral (minuta: «listados sin scroll lateral»).
+@media (max-width: 700px) {
+  .conc__wrap {
+    overflow: visible;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+  }
+  .conc__table,
+  .conc__table tbody,
+  .conc__table tfoot,
+  .conc__table tr,
+  .conc__table td,
+  .conc__table th {
+    display: block;
+    width: 100%;
+  }
+  .conc__table thead {
+    display: none;
+  }
+  .conc__table tr {
+    background: var(--bg-elev, #fff);
+    border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+    border-radius: 14px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+  .conc__table td,
+  .conc__table th {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border: 0;
+    padding: 4px 0;
+    white-space: normal;
+    text-align: right;
+  }
+  .conc__table td::before,
+  .conc__table tfoot th::before {
+    content: attr(data-label);
+    color: var(--muted, #6b7280);
+    text-align: left;
+    flex-shrink: 0;
+  }
+  .conc__table td:first-child {
+    font-weight: 700;
+    font-size: 16px;
+    text-align: left;
+  }
+  .conc__table td:first-child::before {
+    content: none;
+  }
+  .conc__table tfoot th[colspan] {
+    font-size: 16px;
+  }
+}
+
+// Las cifras del cierre no se parten a media cantidad en teléfono.
+@media (max-width: 700px) {
+  .cierre__tiles .tile__value {
+    font-size: clamp(20px, 6vw, 26px);
+    white-space: nowrap;
+  }
+}
+
+// Teléfono: los tres accesos caben sin desplazar (ícono a la izquierda, texto a la derecha).
+@media (max-width: 700px) {
+  .home3 {
+    gap: 18px;
+    padding: 8px 0 24px;
+  }
+  .home3__logo {
+    height: 48px;
+  }
+  .home3__grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .home3__card {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 16px;
+    row-gap: 2px;
+    align-items: center;
+    justify-items: start;
+    min-height: 0;
+    padding: 16px 18px;
+    text-align: left;
+  }
+  .home3__icon {
+    grid-row: 1 / span 2;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+  }
+  .home3__icon img {
+    width: 46px;
+  }
+  .home3__title {
+    font-size: 18px;
+    align-self: end;
+  }
+  .home3__sub {
+    align-self: start;
+  }
+  .home3__card:not(:has(.home3__icon)) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Teléfono: las cinco secciones del evento en una rejilla pareja de dos columnas, sin scroll lateral.
+// (Misma especificidad que `_capataz.scss` + un nivel, para ganarle al segmentado de una sola fila.)
+@media (max-width: 700px) {
+  html[data-entity] .shell .ev-detail .event-tabs .tab-bar.event-tabs__desktop.event-tabs__desktop {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    width: 100%;
+    overflow: visible;
+  }
+  html[data-entity] .shell .ev-detail .event-tabs .tab-bar.event-tabs__desktop .tab-bar__btn {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  html[data-entity] .shell .ev-detail .event-tabs .tab-bar.event-tabs__desktop .tab-bar__btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+// Teléfono, sin scroll lateral: el botón «Subir comprobante» baja debajo de la cifra, y los filtros
+// de las órdenes de compra se reparten en el ancho (sin cortarse).
+@media (max-width: 700px) {
+  html[data-entity] .ad-panel .ad-tiles.has-act {
+    display: flex;
+    flex-direction: column;
+  }
+  html[data-entity] .ad-panel .ad-tiles.has-act .tile {
+    padding-bottom: calc(var(--tap, 44px) + 28px);
+  }
+  html[data-entity] .ad-panel .ad-ink__act {
+    top: auto;
+    bottom: 16px;
+    left: var(--tile-pad, 20px);
+    right: var(--tile-pad, 20px);
+    justify-content: center;
+    transform: none;
+  }
+  .oc-panel .seg {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+    width: 100%;
+  }
+  .oc-panel .seg__btn {
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+  }
 }

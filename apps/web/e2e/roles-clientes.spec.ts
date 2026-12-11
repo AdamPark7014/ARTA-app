@@ -231,7 +231,7 @@ test.describe('Órdenes de compra', () => {
   test('adenda: persona y cuenta son obligatorias y viajan en la orden', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, JP, {}, '?tab=ocs');
     await page.getByRole('button', { name: /Nueva orden|Crear orden/ }).first().click();
-    await page.getByRole('radio', { name: 'Adenda' }).click();
+    await page.getByRole('radio', { name: 'Adendum' }).click();
 
     const posted: Array<Record<string, unknown>> = [];
     await page.route('**/api/purchase-orders', async (route: Route) => {
@@ -242,11 +242,11 @@ test.describe('Órdenes de compra', () => {
 
     await page.getByRole('combobox', { name: 'Descripción, partida 1' }).fill('Adendum de producción');
     await page.getByRole('spinbutton', { name: 'Precio, partida 1' }).fill('15000');
-    await expect(page.getByText('Falta la persona o la cuenta de la adenda')).toBeVisible();
+    await expect(page.getByText('Falta la persona o la cuenta del adendum')).toBeVisible();
     // El botón no se apaga para validar: al enviar sin persona ni cuenta se marca el error y no se manda nada.
     const submit = page.getByRole('button', { name: /^Crear orden/ });
     await submit.click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Falta la persona o la cuenta de la adenda' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Falta la persona o la cuenta del adendum' })).toBeVisible();
     await expect(page.getByPlaceholder('Nombre de quien recibe')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByPlaceholder('Nombre de quien recibe')).toBeFocused();
     expect(posted).toHaveLength(0);

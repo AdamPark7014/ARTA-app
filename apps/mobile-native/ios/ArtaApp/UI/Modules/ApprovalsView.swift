@@ -1066,7 +1066,7 @@ struct PurchaseOrderSheet: View {
 
     /// Forma de pago ADENDUM: a quién, a qué cuenta, cuánto y su archivo. Solo lectura.
     private func adendumCard(_ po: PurchaseOrderDetail) -> some View {
-        ModuleCard(title: "Adenda") {
+        ModuleCard(title: "Adendum") {
             VStack(alignment: .leading, spacing: ArtaSpace.s) {
                 if let person = po.adendumPerson?.moduleTrimmed, !person.isEmpty {
                     FactRow(label: "Persona", value: person)

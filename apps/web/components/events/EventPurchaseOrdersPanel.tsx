@@ -313,7 +313,7 @@ function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit 
           d.paymentMethod !== 'ADENDUM' && d.vendorName.trim().length < 3
           ? 'Escribe el nombre del proveedor'
           : d.paymentMethod === 'ADENDUM' && (!d.adendumPerson.trim() || !d.adendumAccount.trim())
-          ? 'Falta la persona o la cuenta de la adenda'
+          ? 'Falta la persona o la cuenta del adendum'
           : '';
   // El campo que hay que corregir según el aviso: se marca con aria-invalid y recibe el foco al enviar.
   const firstLine = filled[0] ?? d.lines[0];
@@ -641,7 +641,7 @@ function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit 
               </div>
               {adendumError ? <p className="fx-problem" role="alert">{adendumError}</p> : null}
             </div>
-            <p className="fx-hint">El monto de la adenda es el total de esta orden.</p>
+            <p className="fx-hint">El monto del adendum es el total de esta orden.</p>
           </div>
         ) : null}
         <button
@@ -1293,7 +1293,7 @@ export function EventPurchaseOrdersPanel({
                 // Rótulo exacto: autorizadas sin pagar, con las adendas (son OC); igual que en Finanzas.
                 sub: stats.pay.count
                   ? `${stats.pay.count} ${stats.pay.count === 1 ? 'autorizada' : 'autorizadas'} sin pagar${
-                      payAdendum ? `, ${payAdendum === 1 ? 'incluye 1 adenda' : `incluye ${payAdendum} adendas`}` : ''
+                      payAdendum ? `, ${payAdendum === 1 ? 'incluye 1 adendum' : `incluye ${payAdendum} adendums`}` : ''
                     }${payNoProof ? ` · ${payNoProof} sin comprobante` : ''}`
                   : 'Nada autorizado pendiente',
               },

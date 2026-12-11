@@ -91,7 +91,7 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
         }
       >
         {data.canEdit && !edit ? (
-          <button className="btn btn-sm" type="button" onClick={() => setEdit(true)}>
+          <button className="btn ghost btn-sm" type="button" onClick={() => setEdit(true)}>
             Capturar venta
           </button>
         ) : null}
@@ -107,7 +107,7 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
           sub={row.nivel ? `Nivel ${row.nivel.toLowerCase()}` : row.estatus}
           noDataSub="Falta la venta"
         />
-        <Tile label="Asistentes" value={row.asistentes ?? null} noDataSub="Sin capturar" />
+        <Tile label="Asistentes" value={row.asistentes == null ? null : row.asistentes.toLocaleString('es-MX')} noDataSub="Sin capturar" />
       </div>
 
       {edit ? (

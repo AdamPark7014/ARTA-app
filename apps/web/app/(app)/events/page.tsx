@@ -43,6 +43,12 @@ function isPastEvent(e: EventRow, today: number) {
   return new Date(e.endsAt || e.startsAt).getTime() < today;
 }
 
+/** En otro año, la fecha lleva el año («Dom 20 sep 2025»): en Eventos pasados se mezclan años. */
+function withYear(label: string, iso: string) {
+  const y = new Date(iso).getFullYear();
+  return y === new Date().getFullYear() || /\b\d{4}\b/.test(label) ? label : `${label} ${y}`;
+}
+
 function startOfToday() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -171,7 +177,7 @@ function EventsPageInner() {
                 <span className="cartel__name">{e.name}</span>
                 <span className="cartel__date">
                   {e.status === 'CANCELLED' ? 'Cancelado · ' : ''}
-                  {e.startsAt ? cap(eventWhen(e.startsAt, e.endsAt).split(' · ')[0]) : 'Sin fecha'}
+                  {e.startsAt ? withYear(cap(eventWhen(e.startsAt, e.endsAt).split(' · ')[0]), e.startsAt) : 'Sin fecha'}
                 </span>
               </span>
             </Link>

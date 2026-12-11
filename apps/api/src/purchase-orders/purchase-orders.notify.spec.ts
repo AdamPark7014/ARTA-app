@@ -212,13 +212,13 @@ describe('PurchaseOrdersController · avisos', () => {
     expect(toTransfer.body).toContain('Haz el pago y sube el comprobante');
   });
 
-  it('el aviso de la adenda dice adenda; el de cheque, que falta pagarla', async () => {
+  it('el aviso del adendum dice adendum; el de cheque, que falta pagarla', async () => {
     order.paymentMethod = 'ADENDUM';
     await controller.setStatus({ user: arturo() } as never, 'po-1', {
       status: 'AUTHORIZED' as never,
     });
     const adendum = notifyMany.mock.calls[0][0].find((i: any) => i.type === 'po.to_transfer');
-    expect(adendum.title).toBe('Arturo T. autorizó la OC PO-1: falta la adenda');
+    expect(adendum.title).toBe('Arturo T. autorizó la OC PO-1: falta el adendum');
 
     order.paymentMethod = 'CHEQUE';
     notifyMany.mockClear();
