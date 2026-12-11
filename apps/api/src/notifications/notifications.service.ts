@@ -18,6 +18,7 @@ import { seenReceiptNotice, senderTitle } from './notification-text';
 import { resolvedTypes, type ResolveKind } from './notification-resolve';
 import { directionReceives, isQuietDirectionRole } from './direction-filter';
 import {
+  bossRolesFor,
   canAccessEventOps,
   hasPermission,
   isDirectionRole,
@@ -222,6 +223,29 @@ export class NotificationsService {
         .map((p) => p.id);
     } catch (err) {
       this.logger.warn(`No se pudo resolver a quién avisar: ${String(err)}`);
+      return [];
+    }
+  }
+
+  /**
+   * Jefes de una persona en una entidad (jerarquía por rol, `bossRolesFor`): activos, de la misma organización
+   * y con acceso a esa entidad. Sin la persona misma. Nunca lanza.
+   */
+  async bossesOf(userId: string | null | undefined, entity: RbacEntity | null | undefined, organizationId?: string | null) {
+    if (!userId) return [] as string[];
+    try {
+      const person = await this.prisma.user.findUnique({ where: { id: userId }, select: { roleKey: true } });
+      const roles = bossRolesFor(person?.roleKey, entity ?? null);
+      if (!roles.length) return [];
+      const bosses = await this.prisma.user.findMany({
+        where: { active: true, roleKey: { in: roles }, ...(organizationId ? { organizationId } : {}) },
+        select: { id: true, roleKey: true, entities: true },
+      });
+      return bosses
+        .filter((b) => b.id !== userId && (!entity || canAccessEventOps(b.entities as RbacEntity[], b.roleKey as RoleKey, entity)))
+        .map((b) => b.id);
+    } catch (err) {
+      this.logger.warn(`No se pudo saber quién es jefe de ${userId}: ${String(err)}`);
       return [];
     }
   }

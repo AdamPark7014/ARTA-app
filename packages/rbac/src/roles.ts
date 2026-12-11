@@ -613,3 +613,18 @@ export function canCreateFormats(user: AccessUser, entity: EntityKey | string): 
   const role = user.roleKey;
   return role !== ROLES.CONTENIDO && role !== ROLES.CONTABILIDAD && role !== ROLES.CATERING && can(user, PERMISSIONS.CHECKLIST_EDIT);
 }
+
+// ─── Jerarquía (Adam, 11-12-2026: «viene en los roles») ───────────────────────
+
+/**
+ * A quién reporta cada rol en una entidad: Chacho y Arturo (`dir_general`) arriba de todos; debajo, en Arta la
+ * dirección adjunta y la gerencia (Leida, Sol), y en el Auditorio su dirección (Rodrigo); los demás les reportan.
+ * Sirve para que lo que alguien deja vencido le llegue también a su jefe, y a nadie más.
+ */
+export function bossRolesFor(roleKey: string | null | undefined, entity: EntityKey | null | undefined): RoleKey[] {
+  if (!roleKey || roleKey === ROLES.SUPER_ADMIN || roleKey === ROLES.DIR_GENERAL) return [];
+  if (roleKey === ROLES.DIR_ADJUNTA || roleKey === ROLES.GERENTE_ARTA || roleKey === ROLES.DIR_AUDITORIO) {
+    return [ROLES.DIR_GENERAL];
+  }
+  return entity === 'EXPLANADA' ? [ROLES.DIR_AUDITORIO] : [ROLES.DIR_ADJUNTA, ROLES.GERENTE_ARTA];
+}

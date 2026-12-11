@@ -16,6 +16,7 @@ const TASK_TODO = [
   'task.reopened',
   'task.due_changed',
   'task.blocked',
+  'task.team_overdue',
 ];
 const ADV_ASK = ['advance.requested'];
 const ADV_PAY = ['advance.to_pay'];

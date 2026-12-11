@@ -797,3 +797,18 @@ export function senderTitle(title: string, recipients: Array<{ fullName: string 
           : `${names[0]}, ${names[1]} y ${names.length - 2} más`;
   return `${SENDER_VERBS[m[1]]} ${who}${m[2]}`;
 }
+
+/**
+ * Al jefe (jerarquía de `bossRolesFor`): «Williams tiene vencida: Montar escenario» o
+ * «Williams se autoasignó: Traslado a oficina». Solo lo que necesita saber, sin copiar todo el flujo.
+ */
+export function bossTaskNotice(
+  kind: 'overdue' | 'self_assigned',
+  input: { person: string | null | undefined; task: { title: string; dueAt?: Date | null }; event?: { name: string } | null; now?: Date },
+): Notice {
+  const person = who(input.person);
+  const task = clip(input.task.title, 48);
+  const event = input.event?.name || '';
+  if (kind === 'self_assigned') return notice(`${person} se autoasignó: ${task}`, event);
+  return notice(`${person} tiene vencida: ${task}`, event, 'Ya pasó su fecha y no se ha entregado.');
+}

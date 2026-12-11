@@ -118,6 +118,11 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   la base: «y a su jefe» queda pendiente de que Adam diga quién reporta a quién. (4) **Chat:** sin mensajes automáticos al crear canal
   o abrir el del evento; ventana flotante más compacta (360×520). **Purga** de avisos y mensajes automáticos ya guardados en producción:
   NO hecha, espera OK de Adam. Pruebas: API 1254 bien; web tsc, build y Playwright (337) bien. Sin desplegar.
+- **01:30 México — Jerarquía por rol (Adam: «ya viene en los roles y usuarios»; base: ROLE_HINTS y la minuta).** `bossRolesFor` en
+  `packages/rbac` (y su copia en la API): Chacho y Arturo arriba; Arta → dirección adjunta y gerencia; Auditorio → su dirección; los
+  demás les reportan. Tarea vencida: además del responsable, aviso diario a su jefe (`task.team_overdue`, se quita al entregar). Tarea
+  que alguien se pone a sí mismo: «X se autoasignó: …» a su jefe (`task.self_assigned`). A dirección general le siguen llegando solo OC
+  por autorizar y mensajes (filtro de la minuta). La purga en producción sigue sin OK. API 1258 bien.
 
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 

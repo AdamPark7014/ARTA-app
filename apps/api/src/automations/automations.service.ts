@@ -5,7 +5,7 @@ import { WebhooksService } from '../webhooks/webhooks.service';
 import { VISIBLE_CHECKLIST_WHERE } from '../checklists/checklist-visibility';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PERMISSIONS } from '../common/rbac/roles';
-import { eventRiskNotice, poAgingNotice, taskNotice } from '../notifications/notification-text';
+import { eventRiskNotice, poAgingNotice, taskNotice, bossTaskNotice } from '../notifications/notification-text';
 import { isEventDone } from '../common/checklist-progress';
 import { eventRisk as riskLevelOf, riskRulesOf } from '../common/event-risk';
 import { completeDoneEvents } from '../checklists/event-progress';
@@ -84,6 +84,7 @@ export class AutomationsService implements OnModuleInit {
       take: 2000,
     });
     let sent = 0;
+    const names = new Map<string, string | null>();
     for (const t of tasks) {
       const overdue = !!t.dueAt && t.dueAt.getTime() < now.getTime();
       const text = taskNotice(overdue ? 'overdue' : 'due_soon', { task: t, event: t.event, now });
@@ -101,8 +102,34 @@ export class AutomationsService implements OnModuleInit {
         });
         if (row) sent += 1;
       }
+      // Lo vencido le llega también al jefe de quien lo debe, una vez al día, y a nadie más (11-12-2026).
+      if (overdue) {
+        for (const userId of ids) {
+          const person = names.get(userId) ?? (await this.personName(userId));
+          names.set(userId, person);
+          const boss = bossTaskNotice('overdue', { person, task: t, event: t.event, now });
+          for (const bossId of await this.notifications.bossesOf(userId, t.event?.entity ?? null, t.organizationId)) {
+            if (ids.has(bossId)) continue;
+            const row = await this.notifications.notifyOncePerDay({
+              userId: bossId,
+              organizationId: t.organizationId,
+              type: 'task.team_overdue',
+              title: boss.title,
+              body: boss.body,
+              linkUrl,
+              entity: t.event?.entity ?? null,
+            });
+            if (row) sent += 1;
+          }
+        }
+      }
     }
     return sent;
+  }
+
+  private async personName(userId: string): Promise<string | null> {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { fullName: true } }).catch(() => null);
+    return u?.fullName ?? null;
   }
 
   /**

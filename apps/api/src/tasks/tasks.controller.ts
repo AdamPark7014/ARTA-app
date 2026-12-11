@@ -22,7 +22,7 @@ import { IsArray, IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
 import { PrismaService } from '../common/prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { NotificationsService, type NotifyInput } from '../notifications/notifications.service';
-import { taskNotice, type TaskNoticeInput, type TaskNoticeKind } from '../notifications/notification-text';
+import { bossTaskNotice, taskNotice, type TaskNoticeInput, type TaskNoticeKind } from '../notifications/notification-text';
 import { assertSameTenant, tenantIdOf } from '../common/tenant';
 import { assertEventNotClosed } from '../common/event-guards';
 import { canSeeEntity, entityForNew, entityScope, userEntities } from '../common/entity-scope';
@@ -426,7 +426,24 @@ export class TasksController {
       await this.notifyAssigned(req.user, people, task, event, 'task.assigned');
       // «se la autoasignó» cuando se la pone a sí mismo; «la asignó a …» cuando es para otros (11-12-2026).
       const others = people.filter((p) => p.id !== req.user.id);
-      if (!others.length) await logTaskActivity(this.prisma, task.id, req.user.id, 'self_assigned');
+      if (!others.length) {
+        await logTaskActivity(this.prisma, task.id, req.user.id, 'self_assigned');
+        // «Williams se autoasignó: …» a su jefe, y a nadie más (11-12-2026).
+        const text = bossTaskNotice('self_assigned', { person: req.user.fullName, task, event });
+        const bosses = await this.notifications.bossesOf?.(req.user.id, (event?.entity ?? task.entity ?? null) as EntityKey | null, task.organizationId);
+        for (const bossId of bosses ?? []) {
+          await this.notifications.notify({
+            userId: bossId,
+            organizationId: task.organizationId,
+            actorId: req.user.id,
+            type: 'task.self_assigned',
+            title: text.title,
+            body: text.body,
+            linkUrl: taskLink(event?.id, task.id),
+            entity: event?.entity ?? task.entity ?? undefined,
+          });
+        }
+      }
       else {
         const names = others.map((p) => p.fullName).join(', ');
         const detail = others.length < people.length ? `${names} y a sí mismo` : names;
