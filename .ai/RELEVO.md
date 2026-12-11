@@ -58,6 +58,27 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   el Perfil de Android, coma en «mar, 2 mar 2027»; preguntas de edad de Apple antes del 15-01-2027. Regla vigente: «no hagas capturas nuevas». No vigilar
   corridas con `gh run watch` en bucle (límite de la API de GitHub); revisar cada 2–3 min.
 
+- **00:05 México (11-12) — Minuta de la reunión con Christian (09-12, 12:01, 53 min).** Adam la compartió: «Te voy a pasar una reunión que tuve con la persona
+  que pues lleva esta parte de esta empresa […] para que entiendas más o menos cuál es la problemática […] qué es lo que quiere hacer y qué es lo que no le
+  gusta y que entiendas de qué módulos está hablando […] dame el reto de lo que entendiste». PDF en `.ai/minutas/minuta-2026-12-09-revision-plataforma-arta.pdf`
+  (no se pudo copiar directo a `C:\dev\datos\proyectos-claude\arta-producciones\`: la PC lo tiene al hacer pull). **Todavía no se cambia código.**
+  - **Decisiones:** (1) inicio solo con 3 accesos: Crear evento, Eventos actuales (tipo boletera, con el arte del evento o nombre + «?») y Eventos pasados;
+    crear evento abre el checklist de creación y al guardar pasa a actuales; el arte subido en el checklist aparece solo en el ícono; listas sin scroll lateral.
+    (2) Por evento: Resumen (igual), Checklist (antes Producción, reúne todos), Campaña publicitaria (propia, con archivo), Órdenes de compra (antes Dinero),
+    Adendums (antes Venta); sin pantallas anidadas. (3) Se quitan documentos atrasados, notas, acceso a proveedores, Conexiones y Resúmenes; finanzas,
+    campañas, boletera y OC generales del menú no se usan. (4) OC: se llena y envía → llega a Christian a autorizar; **nueva opción «No autorizado»**;
+    autorizado ≠ pagado: JP paga y marca pagado; anticipos y evidencia desde la OC. (5) A la dirección no le llegan recordatorios de checklists: solo OC por
+    autorizar y mensajes directos.
+  - **También:** se quedan calendario, chat, tareas, Usuarios (solo Christian), Sesiones, Auditoría y Notificaciones; algunas secciones solo para Christian.
+    Chat como ventana flotante abajo, nombres visibles como WhatsApp, grupos creables, sin avisos automáticos, con «visto». Tareas sin asignado → «Sin asignar».
+    La app replica la web; se corrigen juntas.
+  - **Acuerdos:** (1) Adam implementa todo en web y app para el **lunes 14-12-2026** (revisión ese día; la app sale días después por tiendas). (2) Adam da
+    acceso a JP a las OC. (3) Christian manda el formato digital de cierre de evento.
+  - **Pendientes / abiertos:** diseñar el formato de adendum (suma lo que se pide a la boletera pagar a terceros, para el cierre); qué hace distinto la app;
+    IA vía API de Claude en la plataforma para el cierre de evento y el concentrado anual (ciudad, auditorio, fecha, estatus, asistencia alta/media/baja por
+    resultado económico, venta, inversión, resultado) o cuentas Enterprise: sin decidir ni plazo. Dato: 69 eventos en el año (42 realizados, 17 cancelados,
+    4 pospuestos, 6 por realizar).
+
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 
 - **Pedido de Adam (07-12):** «checa que todo eso ya quede perfecto en las aplicaciones»; luego, 10:56: **«no hagas capturas nuevas»**. Desde ahí no
