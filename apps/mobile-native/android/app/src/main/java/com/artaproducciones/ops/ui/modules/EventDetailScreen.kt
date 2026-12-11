@@ -753,6 +753,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
             }
         }
     }
+    // Minuta 09-12-2026: el cierre (venta, inversión, resultado, aforo, socios) se llena en la web; aquí, la entrada.
+    val started = runCatching { java.time.Instant.parse(ev.startsAt) < java.time.Instant.now() }.getOrDefault(false)
+    if ((closed || started) && (p.isDirection || p.hasAny("finance.view", "finanzas.view"))) {
+        item(key = "cierre") {
+            EventWebSurface("Cierre del evento", trailing = { EventQuietButton("Abrir", outlined = true) { openPath("/events/${ev.id}", "Cierre del evento") } }) {
+                Text("Venta, inversión, resultado, aforo y socios.", fontSize = 15.sp, color = ArtaColors.Muted)
+            }
+        }
+    }
     // Minuta 09-12-2026: sin «formatos atrasados» ni «Notas» en el Resumen (igual que la web).
     item(key = "facts") {
         val facts = buildList {

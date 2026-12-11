@@ -129,6 +129,11 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Pasada 8 de la minuta — 11-12-2026 01:59 México (claude-code nube)
+
+- iOS y Android: en el Resumen de un evento que ya pasó o se cerró, dirección y quien ve finanzas tienen la tarjeta «Cierre del evento» con «Abrir» (lleva a la vista web del evento, donde está el cierre con aforo y socios).
+- Falta compilar: iOS por GitHub Actions y Android en la PC.
+
 ## Pasadas 6 y 7 de la minuta — 11-12-2026 01:58 México (claude-code nube)
 
 - Cierre del evento: se agregan **aforo** y **socios y porcentajes** (la minuta los pide). En la tarjeta, «Asistentes» muestra el % del aforo; los socios se ven bajo las cifras. La IA los usa en el texto. Campos nuevos `capacity` y `partners` en `EventClosing`, dentro de la misma migración `20261211000000_cierre_evento` (aún no desplegada).

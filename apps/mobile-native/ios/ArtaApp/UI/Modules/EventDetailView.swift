@@ -280,6 +280,26 @@ struct EventDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
 
+            // Minuta 09-12-2026: el cierre (venta, inversión, resultado, aforo, socios) se llena en la web; aquí, la entrada.
+            if showsClosing(event) {
+                EventWebSurface(title: "Cierre del evento") {
+                    Button("Abrir") {
+                        Haptics.tap()
+                        router.open(AppRoute.web(path: "/events/\(event.id)", title: "Cierre del evento"))
+                    }
+                    .font(.arta(15, .semibold))
+                    .foregroundStyle(ArtaColor.text)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(ArtaColor.surface2))
+                    .accessibilityIdentifier("event-open-cierre")
+                } content: {
+                    Text("Venta, inversión, resultado, aforo y socios.")
+                        .font(.arta(15, .regular))
+                        .foregroundStyle(ArtaColor.muted)
+                }
+            }
+
             // Minuta 09-12-2026: sin «formatos atrasados» ni «Notas» en el Resumen (igual que la web).
 
             EventWebSurface(title: "Datos del evento") {
@@ -694,6 +714,17 @@ struct EventDetailView: View {
                 .padding(.horizontal, -ArtaLayout.gutter)
             }
         }
+    }
+
+    /// El cierre lo ven dirección y quien ve finanzas, cuando el evento ya pasó o se cerró (igual que la web).
+    private func showsClosing(_ event: ArtaEventDetail) -> Bool {
+        guard let me = profile, me.isDirection || me.can("finance.view") || me.can("finanzas.view") else { return false }
+        if event.isClosed { return true }
+        guard let raw = event.startsAt else { return false }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let start = f.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
+        return start.map { $0 < Date() } ?? false
     }
 
     private func openWeb(_ event: ArtaEventDetail, tab: String, label: String) {
