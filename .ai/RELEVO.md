@@ -23,6 +23,35 @@
   `enviar 1.0.6`. Android `android-play.yml` con `borrador=true` si se quiere revisar antes (con `false` manda a revisión).
 - **Capataz web:** 407/407 en 100 (`C:\dev\datos\capataz\arta-2026-12-04-r3` y `-r4`).
 
+## Bitácora — sesión de nube (proyecto Arta-producciones, cuenta 2) — 10-12-2026 desde 22:31 México
+
+Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el momento. La sesión de la PC escribe sus propias entradas; no se pisan.
+
+- **22:31 México — Traspaso 1 (Adam, desde el otro proyecto).** Resumen que pasó Adam: web en producción `e168cbb` desde el 06-12;
+  iOS 1.0.6 (19) aprobada por Apple y Android 1.0.7 (10) publicada en producción; iOS R14 / Android R12 y PR #7 (`fe23848`) en main sin desplegar;
+  disco del servidor 83–86 %. Instrucción textual: «desde ahora anota TODO lo que hagas en .ai/RELEVO.md en main de AdamPark7014/ARTA-app. Cada entrada
+  con fecha y hora de México: qué pidió Adam (cita textual), decisiones, cambios con su commit, despliegues y envíos con versión y estado de cada consola,
+  y pendientes. Escríbela en el momento en que pase, no al final del turno, y súbela a main con cada entrada».
+- **22:35 México — Traspaso 2 (desde la sesión de la PC).** Adam eligió en una tarjeta **«Sí, sube todo ahora»** (10-12, 22:28). La PC reporta que lanzó:
+  1. main `1ec713e`: Anticipos de Android en `#157548` como iOS (gradle verde, 293 pruebas). Tono de persona 1 `#1D65A5` NO se igualó en Android
+     (choca con la regla de no parecer azul de enlace, `Ronda8bRulesTest`). Plantillas en Android se queda café `#5D4037`.
+  2. Web: despliegue de `1ec713e` en Hetzner con `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` (log `/root/arta-deploy-20261211.log`). Antes borró
+     `arta-web:prev` y `arta-api:prev` viejas (disco 90 %, 7.2 GB libres); el despliegue re-etiqueta las imágenes que corrían como `:prev`, así que
+     `rollback.sh` sigue sirviendo.
+  3. iOS **1.0.7 build 20**: `ios-testflight` run 48713834667 con `revision=true`; novedades «Ahora puedes descargar el PDF de las órdenes de compra y
+     compartirlo desde la app. Mejoras de diseño, colores y lectura en letra grande.» Sin capturas nuevas (hereda las de 1.0.6).
+  4. Android **1.0.8 código 11**: `android-play` run 48713842291 a production, mismas novedades, sin capturas nuevas.
+  - **Estado:** en curso según la PC; **sin verificar desde la nube**. La PC verificará `/login`, `/api/ready`, portada y descarga de un PDF de OC, y anotará
+    aquí commit desplegado, versiones y estado de cada consola. La nube no relanza ni vigila estas corridas en bucle.
+- **22:36 México — Pedido de Adam en este proyecto:** «anota TODO lo que hagas en .ai/RELEVO.md en main de AdamPark7014/ARTA-app, en el momento en que pase
+  y no al final. […] Al empezar cada turno lee RELEVO primero. La meta: que Adam pueda pasar de esta sesión a la de la PC, o al revés, sin que se pierda nada.»
+  Decisión: esta sesión lee RELEVO al empezar cada turno, hace `git pull --rebase` antes de cada commit y sube cada entrada a main.
+- **Pendientes vigentes:** verificar despliegue y consolas (lo hace la PC); limpiar disco del servidor; para el 9.5: barra negra sobre la foto del evento
+  (Android), textos cortados con letra grande, Avisos > Enviados en iOS, borde a borde que pide Google, guion de la captura de Chat en Android (15b cortada,
+  barra de estado de 30-oscuro-evento), portada ámbar y Plantillas `#2F6B7C` en Android; preguntas a Adam: TabView/Picker nativos en iOS, barra inferior en
+  el Perfil de Android, coma en «mar, 2 mar 2027»; preguntas de edad de Apple antes del 15-01-2027. Regla vigente: «no hagas capturas nuevas». No vigilar
+  corridas con `gh run watch` en bucle (límite de la API de GitHub); revisar cada 2–3 min.
+
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 
 - **Pedido de Adam (07-12):** «checa que todo eso ya quede perfecto en las aplicaciones»; luego, 10:56: **«no hagas capturas nuevas»**. Desde ahí no
