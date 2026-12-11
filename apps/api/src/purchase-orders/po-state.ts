@@ -59,7 +59,7 @@ export const PO_STATE_LABELS: Record<PoStateKey, string> = {
   off_pay_day: 'Fuera de día de cobro',
   paid_no_proof: 'Pagada · sin comprobante',
   complete: 'Pagada · completa',
-  rejected: 'Rechazada',
+  rejected: 'No autorizada',
   cancelled: 'Cancelada',
 };
 

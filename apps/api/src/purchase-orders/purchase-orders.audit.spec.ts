@@ -502,7 +502,8 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
       expect(updated).toMatchObject({ status: 'AUTHORIZED' });
     });
 
-    it.each(['dir_adjunta', 'gerente_arta', 'compras', 'produccion', 'logistica', 'convenios'])(
+    // Minuta 09-12-2026: JP (compras) sí paga y marca pagada lo autorizado.
+    it.each(['dir_adjunta', 'gerente_arta', 'produccion', 'logistica', 'convenios'])(
       'marcar pagada no es de %s',
       async (role) => {
         order = makeOrder({ proofs: [{ id: 'pf-0' }] });

@@ -309,7 +309,7 @@ export function poNotice(kind: PoNoticeKind, input: PoNoticeInput): Notice {
     case 'paid':
       return notice(`${actor} pagó tu ${ref}`, facts(vendor, total, event.name, cap(method)), 'Queda completa.');
     case 'rejected':
-      return notice(`${actor} rechazó tu ${ref}`, base, 'No se pagará; si sigue haciendo falta, crea otra.');
+      return notice(`${actor} no autorizó tu ${ref}`, base, 'Queda registrada como no autorizada. Si sigue haciendo falta, crea otra.');
     case 'cancelled':
       return notice(`${actor} canceló tu ${ref}`, base, 'No se pagará.');
     case 'reverted':

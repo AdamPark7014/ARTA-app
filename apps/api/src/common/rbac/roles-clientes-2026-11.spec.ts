@@ -389,8 +389,8 @@ describe('lo que el cliente pidió sobre todo', () => {
       }
     });
 
-    it('marcar pagada: contabilidad, enlace de gobierno y dirección general', () => {
-      expect(rolesWithPermission(PERMISSIONS.PO_MARK_PAID)).toEqual(['contabilidad', 'dir_general', 'enlace_gobierno', 'super_admin']);
+    it('marcar pagada: JP (minuta 09-12-2026), contabilidad, enlace de gobierno y dirección general', () => {
+      expect(rolesWithPermission(PERMISSIONS.PO_MARK_PAID)).toEqual(['compras', 'contabilidad', 'dir_general', 'enlace_gobierno', 'super_admin']);
     });
 
     it('verlas: quien las hace, las autoriza o las paga, y Leida y Sol en Arta', () => {

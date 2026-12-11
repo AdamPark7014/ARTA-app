@@ -38,6 +38,7 @@ import { uploadRoot } from '../uploads/upload-storage';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { createHash, randomUUID } from 'crypto';
 import { NotificationsService } from '../notifications/notifications.service';
+import { posterUrls } from './event-poster';
 import { payWindowFor, withPoState } from '../purchase-orders/po-state';
 import { eventNotice, type Notice } from '../notifications/notification-text';
 import { withAssignees } from '../tasks/task-workflow';
@@ -211,7 +212,12 @@ export class EventsController {
       _count: { _all: true },
     });
     const pendingByEvent = new Map(pending.map((p) => [p.eventId, p._count._all]));
-    return events.map((e) => ({ ...e, pendingAuthorizedChecklists: pendingByEvent.get(e.id) ?? 0 }));
+    const posters = await posterUrls(this.prisma, events.map((e) => e.id)).catch(() => new Map<string, string>());
+    return events.map((e) => ({
+      ...e,
+      pendingAuthorizedChecklists: pendingByEvent.get(e.id) ?? 0,
+      posterUrl: posters.get(e.id) ?? null,
+    }));
   }
 
   @Get(':id')
@@ -334,8 +340,10 @@ export class EventsController {
     // en orden de sucesión: se devuelven ascendentes, como el resto del API.
     // Cada OC trae `state`: qué le falta (comprobante, día de cobro…), el mismo texto que la torre.
     const payWindow = await payWindowFor(this.prisma, event.organizationId);
+    const posters = await posterUrls(this.prisma, [event.id]).catch(() => new Map<string, string>());
     return redactEventFor(req.user, {
       ...event,
+      posterUrl: posters.get(event.id) ?? null,
       purchaseOrders: event.purchaseOrders.map((o) => withPoState(o, payWindow, event.status)),
       tasks: event.tasks.map((t) => withAssignees({ ...t, activities: [...t.activities].reverse() })),
     });

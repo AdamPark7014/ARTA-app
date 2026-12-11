@@ -94,7 +94,7 @@ describe('PurchaseOrdersController · avisos', () => {
       expect.objectContaining({ type: 'po.authorized', linkUrl: '/events/ev-1?tab=ocs&po=po-1', actorId: 'u-dir' }),
     );
     expect(items.find((i: any) => i.userId === 'u-paula')).toEqual(
-      expect.objectContaining({ type: 'po.to_transfer', linkUrl: '/purchase-orders?po=po-1', actorId: 'u-dir' }),
+      expect.objectContaining({ type: 'po.to_transfer', linkUrl: '/events/ev-1?tab=ocs&po=po-1', actorId: 'u-dir' }),
     );
     expect(items.some((i: any) => i.userId === 'u-dir')).toBe(false);
     // Y a nadie más.
@@ -158,7 +158,7 @@ describe('PurchaseOrdersController · avisos', () => {
     expect(sentTo(items, 'po.paid')).toEqual(['u-dir', 'u-dir2', 'u-extra', 'u-pide']);
     // Abre esa OC dentro de su evento, no la pestaña en general.
     expect(items.find((i: any) => i.userId === 'u-pide').linkUrl).toBe('/events/ev-1?tab=ocs&po=po-1');
-    expect(items.find((i: any) => i.userId === 'u-dir').linkUrl).toBe('/purchase-orders?po=po-1');
+    expect(items.find((i: any) => i.userId === 'u-dir').linkUrl).toBe('/events/ev-1?tab=ocs&po=po-1');
     expect(items.some((i: any) => i.userId === 'u-paula')).toBe(false);
     expect(items.every((i: any) => i.type === 'po.paid')).toBe(true);
   });
@@ -169,7 +169,7 @@ describe('PurchaseOrdersController · avisos', () => {
     });
     const items = notifyMany.mock.calls[0][0];
     expect(items.map((i: any) => i.userId).sort()).toEqual(['u-dir', 'u-dir2', 'u-extra']);
-    expect(items[0]).toEqual(expect.objectContaining({ type: 'po.updated', linkUrl: '/purchase-orders?po=po-1' }));
+    expect(items[0]).toEqual(expect.objectContaining({ type: 'po.updated', linkUrl: '/events/ev-1?tab=ocs&po=po-1' }));
   });
 
   it('una OC del Auditorio no le llega a la gerencia de Arta, ni con el permiso extra', async () => {

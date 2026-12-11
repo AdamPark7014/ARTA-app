@@ -15,6 +15,7 @@ import {
   type PushTargetKind,
 } from './notification-push-meta';
 import { seenReceiptNotice, senderTitle } from './notification-text';
+import { directionReceives, isQuietDirectionRole } from './direction-filter';
 import {
   canAccessEventOps,
   hasPermission,
@@ -75,6 +76,12 @@ export class NotificationsService {
     // No te avisas a ti mismo de lo que tú acabas de hacer.
     if (input.actorId && input.actorId === input.userId) return null;
     try {
+      if (!directionReceives(input.type)) {
+        const who = await this.prisma.user
+          ?.findUnique?.({ where: { id: input.userId }, select: { roleKey: true } })
+          ?.catch?.(() => null);
+        if (isQuietDirectionRole(who?.roleKey)) return null;
+      }
       if (input.bundle) {
         const merged = await this.mergeIntoBundle(input);
         if (merged) return merged;

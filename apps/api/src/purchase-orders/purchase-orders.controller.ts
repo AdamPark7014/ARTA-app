@@ -174,7 +174,7 @@ export class PurchaseOrdersController {
         title: text.title,
         body: text.body,
         // Con acción pendiente, la app abre Aprobaciones nativas.
-        linkUrl: kind === 'po.deleted' ? `/events/${event.id}?tab=ocs` : `/purchase-orders?po=${order.id}`,
+        linkUrl: kind === 'po.deleted' ? `/events/${event.id}?tab=ocs` : `/events/${event.id}?tab=ocs&po=${order.id}`,
         entity: event.entity as EntityKey,
       })),
     );
@@ -269,7 +269,8 @@ export class PurchaseOrdersController {
         if (p.id === actor.id || p.id === order.createdById) continue;
         if (!hasPermission(role, p.permissions, PERMISSIONS.PO_MARK_PAID)) continue;
         if (!canAccessEventOps(p.entities as EntityKey[], role, entity)) continue;
-        if (wired && accounting.length && role !== 'contabilidad') continue;
+        // Minuta 09-12-2026: lo autorizado también le llega a JP (compras), que paga y marca pagada.
+        if (wired && accounting.length && role !== 'contabilidad' && role !== 'compras') continue;
         items.push({
           userId: p.id,
           organizationId,
@@ -277,7 +278,7 @@ export class PurchaseOrdersController {
           type: wired ? 'po.to_transfer' : 'po.to_pay',
           title: toPay.title,
           body: toPay.body,
-          linkUrl: `/purchase-orders?po=${order.id}`,
+          linkUrl,
           entity,
         });
       }
@@ -294,7 +295,7 @@ export class PurchaseOrdersController {
           type: 'po.paid',
           title: paid.title,
           body: paid.body,
-          linkUrl: `/purchase-orders?po=${order.id}`,
+          linkUrl,
           entity,
         });
       }

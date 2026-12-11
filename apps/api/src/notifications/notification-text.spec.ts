@@ -103,7 +103,7 @@ describe('notification-text · órdenes de compra', () => {
 
   it('pagada, rechazada, cancelada y eliminada dicen quién y qué OC', () => {
     expect(poNotice('paid', { actor: null, order, event }).title).toBe('Finanzas pagó tu OC XYZ123');
-    expect(poNotice('rejected', { actor: 'Ana Ruiz', order, event }).body).toContain('No se pagará');
+    expect(poNotice('rejected', { actor: 'Ana Ruiz', order, event }).body).toContain('no autorizada');
     expect(poNotice('cancelled', { actor: 'Ana Ruiz', order, event }).title).toBe('Ana R. canceló tu OC XYZ123');
     expect(poNotice('deleted_mine', { actor: 'Ana Ruiz', order, event }).title).toBe('Ana R. eliminó tu OC XYZ123');
     expect(poNotice('reverted_draft', { actor: 'Ana Ruiz', order, event }).title).toBe('Ana R. regresó tu OC XYZ123 a borrador');

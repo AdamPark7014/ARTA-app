@@ -79,6 +79,16 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
     resultado económico, venta, inversión, resultado) o cuentas Enterprise: sin decidir ni plazo. Dato: 69 eventos en el año (42 realizados, 17 cancelados,
     4 pospuestos, 6 por realizar).
 
+- **00:10 México (11-12) — Pedido de Adam: implementar la minuta.** Cita: «Sí, pero quiero que lo implementes todo de una vez.» (web, iOS y Android
+  juntos, para revisar con Christian el lunes 14-12). Sesión de nube, hilo «Simplificar ARTA según la minuta». Reglas: solo main, sin coautor IA, no
+  desplegar ni mandar a tiendas sin OK de Adam, ocultar sin borrar datos. Supuestos: «Christian» = dirección general (`dir_general`) en la plataforma;
+  JP = Juan Pablo (`compras`). La IA con la API de Claude queda sin construir: se le pregunta a Adam.
+- **00:15 México — API (commit de este bloque).** Arte del evento (`posterUrl` en `GET /events` y `GET /events/:id`, `events/event-poster.ts`): la imagen
+  subida como «Arte del evento» (`module = 'poster'`) o, si no hay, la más reciente de los formatos Evento General / Info Artes Shows; sin migración.
+  A `dir_general` solo le llegan OC/anticipos por autorizar, chat, tareas asignadas/menciones y «visto» (`notifications/direction-filter.ts`).
+  JP (`compras`) gana `po.mark_paid` y recibe el aviso de pagar lo autorizado junto con contabilidad. Avisos de OC ligan a la OC dentro de su
+  evento (`/events/<id>?tab=ocs&po=<id>`). «Rechazada» → «No autorizada». API: 1246 pruebas, todas verdes.
+
 ## Turno claude-code — 07-12-2026 (05:00–11:00 México): iOS ronda 14 y Android ronda 12, sin capturas nuevas
 
 - **Pedido de Adam (07-12):** «checa que todo eso ya quede perfecto en las aplicaciones»; luego, 10:56: **«no hagas capturas nuevas»**. Desde ahí no

@@ -73,7 +73,7 @@ export const ROLE_HINTS: Record<RoleKey, string> = {
   contabilidad:
     'Paula: ve Arta y Auditorio sin la corrida, entra a Finanzas, paga OC y anticipos y sube comprobantes. Le llega cada transferencia.',
   practicante: 'Por temporada: edita el sitio en Studio y sube testigos de publicidad. Nada más.',
-  compras: 'Juan Pablo: ve todo sin la corrida y sin editar; es el único que hace OC y lleva barra y merch.',
+  compras: 'Juan Pablo: ve todo sin la corrida y sin editar; es el único que hace OC, paga lo autorizado y lleva barra y merch.',
   produccion: 'Williams: en Auditorio ve y edita todo; en Arta ve todo y edita campaña, producción, transporte y hospedaje.',
   contenido: 'Monse y Kika: suben imágenes a los formatos generales y ven la campaña, sin editar.',
   catering: 'Iliana: ve la información general y edita solo catering.',
@@ -262,6 +262,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Permission[]> = {
   compras: [
     PERMISSIONS.PO_VIEW,
     PERMISSIONS.PO_EDIT,
+    // Minuta 09-12-2026: JP paga lo autorizado y lo marca como pagado.
+    PERMISSIONS.PO_MARK_PAID,
     PERMISSIONS.FINANCE_VIEW,
     PERMISSIONS.CAMPAIGN_VIEW,
     PERMISSIONS.CONVENIOS_VIEW,

@@ -62,7 +62,7 @@ describe('poStateOf · qué le falta a la orden', () => {
   });
 
   it('rechazada y cancelada no están en ninguna sección', () => {
-    expect(poStateOf({ status: 'REJECTED' })).toEqual(expect.objectContaining({ label: 'Rechazada', section: null }));
+    expect(poStateOf({ status: 'REJECTED' })).toEqual(expect.objectContaining({ label: 'No autorizada', section: null }));
     expect(poStateOf({ status: 'CANCELLED' })).toEqual(expect.objectContaining({ label: 'Cancelada', section: null }));
   });
 
