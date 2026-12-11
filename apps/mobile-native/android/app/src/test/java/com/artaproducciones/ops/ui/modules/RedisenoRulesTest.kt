@@ -233,7 +233,7 @@ class RedisenoRulesTest {
         assertEquals(moduleColor("/advances"), noticeTint("advance.requested"))
         assertNotEquals(moduleColor("/finanzas"), noticeTint("advance.requested"))
         assertEquals(moduleColor("/finanzas"), noticeTint("finance.paid"))
-        assertEquals(Color(0xFF12541F), moduleColor("/advances"))
+        assertEquals(Color(0xFF157548), moduleColor("/advances"))
         assertEquals(moduleColor("/tasks"), noticeTint("task.assigned"))
         assertEquals(moduleColor("/chat"), noticeTint("chat.mention"))
         assertEquals(moduleColor("/events"), noticeTint("event.updated"))

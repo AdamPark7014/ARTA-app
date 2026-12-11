@@ -123,7 +123,7 @@ class Ronda8bRulesTest {
     fun noPersonColorLooksLikeTheLinkBlueOrTheMoneyGreenOrTheOrdersMagenta() {
         val finanzas = Color(0xFF1E8E3E)
         val ordenes = Color(0xFFC2185B)
-        val anticipos = Color(0xFF12541F) // R12 (igual que iOS): el verde bosque de Anticipos
+        val anticipos = Color(0xFF157548) // R12 (igual que iOS): el verde bosque de Anticipos
         val tones = (0 until 400).map { personColor("Persona $it Apellido") }.toSet()
         assertEquals(8, tones.size)
         tones.forEach { c ->

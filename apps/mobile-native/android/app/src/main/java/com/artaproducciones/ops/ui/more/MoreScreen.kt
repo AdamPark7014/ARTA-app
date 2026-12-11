@@ -880,8 +880,8 @@ internal fun moduleColor(path: String): Color {
         "finanzas" -> Color(0xFF1E8E3E)
         "finance" -> Color(0xFF1E8E3E)
         // R12 (igual que iOS, ronda 13): Anticipos pasa de #2E7D32 (a 9.5 de Finanzas #1E8E3E, en la misma tarjeta «Dinero») a un verde bosque
-        // propio, #12541F (blanco 9:1). Sus avisos, su fila de Inicio y sus referencias del chat usan este mismo color.
-        "advances" -> Color(0xFF12541F)
+        // propio, #157548 (blanco 5.7:1; R12b igual que iOS R14). Sus avisos, su fila de Inicio y sus referencias del chat usan este mismo color.
+        "advances" -> Color(0xFF157548)
         "tasks" -> Color(0xFFC2510A)
         "checklists" -> Color(0xFF5D4037)
         "digests" -> Color(0xFF5D4037)
