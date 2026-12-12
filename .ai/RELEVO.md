@@ -1,5 +1,14 @@
 # RELEVO
 
+- **2026-12-12 16:10 México (claude-code, PC) — Producción: `2adf694` (adendums nuevos, fechas con año, letra de tarjetas).** Adam: «si subelo»
+  (22:01 UTC). Trae `a95a52a`, `184ee61`, `2adf694` (web) y los cambios de iOS `cd4f469`/`41adab5` (no afectan al servidor). En `/var/www/arta-app`:
+  `git pull --ff-only origin main` + `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` → exit 0 (log `/root/arta-deploy-20261212e.log`). Verificado:
+  contenedores healthy; `/login`, `/api/ready`, `/p/arta` → 200; 0 errores en logs; el bundle servido trae «Nuevo adendum». La ventana con sesión
+  no la probé (es la cuenta de Adam). Disco 89 % → `docker builder prune` (4.4 GB) → 90 % (7.5 GB libres). Rollback: `bash deploy/rollback.sh`
+  (vuelve a `881e65b`).
+  - Apps (sin tiendas): iOS con `TabView`/`Picker` del sistema, fechas siempre con año y «Nuevo adendum» nativo (ios-build 49030133893 y
+    49030719380 en verde); capturas en `ios-screenshots` 49031163361. Android en curso en la PC (mismo alcance).
+
 ## 12-dic-2026 ~16:10 (México) — Adendums rápidos (nube)
 - Web: «Nuevo adendum» abre su propia ventana en la pestaña Adendums (components/events/AdendumForm.tsx): a quién se le paga, monto, por qué, cuenta/CLABE y carta opcional. Se guarda como OC ADENDUM y Dirección recibe el aviso.
 - La tabla de texto del cierre se cambió por barras «A quién le paga la boletera».
