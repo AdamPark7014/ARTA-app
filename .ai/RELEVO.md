@@ -129,6 +129,14 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## IA del cierre por la puerta IA — 12-12-2026 00:47 México (claude-code nube)
+
+- Adam: «nuestro servidor tiene una API de Cloud como universal… asegúrate de conectarla a este proyecto».
+- Encontrado en la PC: la llave real vive solo en la puerta IA (`/opt/puerta-ia/.env` del Hetzner, https://ia.zynoratek.com, interno `http://puerta-ia:8080`); cada proyecto usa su pase con tope mensual. Regla de la casa: Haiku 5.5 esfuerzo bajo por omisión, Opus no permitido. ARTA no tenía pase y arta-api no recibía variables ANTHROPIC.
+- Código: `cierre-ai.ts` pasa de Opus 5.5 a Haiku 5.5 (`CIERRE_AI_MODEL` lo cambia), esfuerzo bajo, tope 3,000 tokens, sin la función beta. `docker-compose.arta.yml` ya pasa `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `CIERRE_AI_MODEL` y `DIGEST_DAILY` a arta-api; `.env.arta.example` documentado.
+- Falta en el servidor: alta de «arta» en la puerta (tope 5 USD/mes) y las dos variables en `/var/www/arta-app/deploy/.env.arta`. Surte efecto con el siguiente despliegue (pide «despliega»).
+- Aviso de la PC: la llave actual es «sk-ant-usr» y podría vencer hacia el 28-12; conviene una «sk-ant-api» sin vencimiento cargada con `subir-llave-ia.ps1` (eso es de Adam).
+
 ## Pasada 12 de la minuta — 12-12-2026 00:43 México (claude-code nube)
 
 - Adam: «Revisa qué falta, cómo está… para que todo ya quede funcionando a la perfección» y «nuestro servidor tiene una API de Cloud como universal… conéctala a este proyecto… aproxímame costos… mensualidad».

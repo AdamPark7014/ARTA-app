@@ -3,11 +3,13 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import type { CierreRow, Concentrado } from './cierre-math';
 
 /**
- * La IA del cierre (minuta 09-12-2026, BORRADOR). Usa la API de Claude con la clave `ANTHROPIC_API_KEY` del
- * servidor; sin clave, la plataforma dice que la IA no está configurada y todo lo demás sigue funcionando.
- * Si Claude declina una petición, el servidor la reintenta con el modelo de respaldo (`fallbacks: "default"`).
+ * La IA del cierre (minuta 09-12-2026, BORRADOR). Pasa por la «puerta IA» de Zynora (regla de la casa: la llave
+ * real de Anthropic nunca va en un proyecto). En el servidor: `ANTHROPIC_BASE_URL` = la puerta y
+ * `ANTHROPIC_API_KEY` = el pase de ARTA (con tope de gasto mensual). El SDK lee las dos solas.
+ * Sin pase, la plataforma dice que la IA no está configurada y todo lo demás sigue funcionando.
+ * Modelo: Haiku 5.5 con esfuerzo bajo (el de omisión de la puerta; Opus no está permitido allí).
  */
-export const CIERRE_MODEL = 'claude-opus-5-5';
+export const CIERRE_MODEL = process.env.CIERRE_AI_MODEL?.trim() || 'claude-haiku-5-5';
 
 const SYSTEM = `Eres el analista de ARTA Producciones, una empresa que produce conciertos y eventos en México.
 Escribes en español sencillo, para la dirección, sin tecnicismos. Usa solo los datos que se te dan; si falta un dato,
@@ -29,12 +31,11 @@ function anthropic(): Anthropic {
 }
 
 async function ask(prompt: string): Promise<{ text: string; model: string }> {
-  const response = await anthropic().beta.messages.create({
+  const response = await anthropic().messages.create({
     model: CIERRE_MODEL,
-    max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'medium' },
+    // Pensamiento + unas 350 palabras; tope bajo para que cada llamada cueste centavos.
+    max_tokens: 3000,
+    output_config: { effort: 'low' },
     system: SYSTEM,
     messages: [{ role: 'user', content: prompt }],
   });
