@@ -1,5 +1,17 @@
 # RELEVO
 
+- **2026-12-12 11:25 México (claude-code, PC) — Menú nuevo en producción.** Adam, en la tarjeta «¿Despliego ya el menú nuevo (sin Más
+  herramientas ni Notificaciones)?»: «Sí, despliega».
+  - **Producción: `72fff65`** (trae `3cdfb3d`, menú según la minuta). En `/var/www/arta-app`: `git pull --ff-only`, y
+    `ARTA_DEPLOY_MAX_DISK=94 bash deploy/update.sh` → «Done.» (log `/root/arta-deploy-20261212b.log`; ese nombre pisó el log
+    del despliegue de `108deef`). Antes: disco 94 %, caché de build ya vacía; se borraron las viejas `arta-web:prev` y
+    `arta-api:prev` (las reemplazaba el despliegue) → 93 %, aún tope; se usó 94 en vez de 93. Las imágenes `:prev`/`rollback` de otros
+    proyectos (pumpkin, nexara, acrobat, mailing, acceso-escuelas…) NO se tocaron.
+  - Tras el build el disco llegó a 99 %; `docker builder prune` + `image prune` → 94 % (4.6 GB libres). **Disco del Hetzner muy justo:**
+    el próximo despliegue no cabe sin liberar espacio (las imágenes de respaldo de otros proyectos suman ~6.7 GB; decidir con Adam).
+  - Verificado: `arta-web`, `arta-api`, `arta-db` sanos; `https://artaproducciones.com/login` y `/api/ready` → 200; 0 errores en logs de
+    `arta-api` y `arta-web` en los primeros 5 min. Rollback: `bash deploy/rollback.sh` (vuelve a `108deef`).
+
 - **2026-12-12 01:35 México (claude-code, PC) — Arte oficial en los eventos actuales (producción, sin despliegue).** Adam: «ve los eventos
   actuales que tiene la plataforma y métele su imagen y todo, búscala en internet… si no está en el formato… renderízalo de forma que quede
   impecablemente bien».
