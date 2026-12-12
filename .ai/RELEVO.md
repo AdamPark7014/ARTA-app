@@ -1,5 +1,11 @@
 # RELEVO
 
+- **2026-12-12 14:12 México (claude-code, PC) — Producción: `881e65b` («Ver sitio Arta» al dominio principal).** Adam: «si subelo».
+  `git pull --ff-only origin main` + `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` → exit 0 (log `/root/arta-deploy-20261212d.log`).
+  Verificado: contenedores healthy; `/login`, `/api/ready`, `/p/arta` → 200; `arta.artaproducciones.com/site` → 307 a
+  `https://artaproducciones.com/p/arta`; `/site?embed=1` sin sesión → login (la vista previa de Studio sigue pidiendo sesión); 0 errores en logs.
+  Disco 92 % tras el build → `docker builder prune` (4.4 GB) → 87 % (9.9 GB libres). Rollback: `bash deploy/rollback.sh` (vuelve a `3cba6a7`).
+
 - **2026-12-12 12:55 México (claude-code, PC) — Cartel vertical de MIJARES SINFONICO TAMPICO (producción, dato).** Adam: «No veo el arte de
   mijares Sinfónico» y «busca el cartel de mijares sinfónico vertical o ve cómo hacerlo vertical». No existe vertical oficial: se recompuso el
   horizontal oficial en 1080×1350 con piezas del mismo arte, sin texto nuevo y sin la fecha vieja «24 OCTUBRE». "EventFile"
