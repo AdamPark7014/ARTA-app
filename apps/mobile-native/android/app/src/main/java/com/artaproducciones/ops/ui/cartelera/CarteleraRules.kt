@@ -84,7 +84,7 @@ object CarteleraRules {
     fun distinct(shows: List<PublicShowDto>): List<PublicShowDto> =
         shows.distinctBy { it.title.trim().lowercase() to date(it)?.year }
 
-    /** «mié 4 nov», con el año solo si no es este: el formato corto único de la app (R6, defecto 16). */
+    /** «mié 4 nov 2026», siempre con año (Adam, 12-12-2026): el formato corto único de la app (R6, defecto 16). */
     fun dayMonth(show: PublicShowDto, today: LocalDate = today()): String? = date(show)?.let { dateShort(it, today) }
 
     /** «miércoles 4 de noviembre de 2026»: el formato largo único. */

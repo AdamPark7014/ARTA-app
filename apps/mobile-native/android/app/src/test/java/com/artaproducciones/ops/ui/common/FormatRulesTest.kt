@@ -20,18 +20,20 @@ class FormatRulesTest {
         assertEquals(ZoneId.of("America/Mexico_City"), ArtaZone)
         // 02:30Z del 10-oct son las 20:30 del día anterior en México (UTC-6): lo que dice la maqueta y no «jue 10 · 09:30».
         val z = java.time.Instant.parse("2026-12-10T02:30:00Z").atZone(ArtaZone)
-        assertEquals("mié 9 dic · 20:30", dateTimeShort(z))
+        assertEquals("mié 9 dic 2026 · 20:30", dateTimeShort(z))
         assertEquals(wed, z.toLocalDate())
     }
 
     @Test
     fun longAndShortDatesAreTheOnlyTwoFormats() {
         assertEquals("miércoles 9 de diciembre de 2026", dateLong(wed))
-        assertEquals("mié 9 dic", dateShort(wed))
-        assertEquals("mié 9 dic", dateShort(wed, LocalDate.of(2026, 12, 5)))
-        // El año solo sale si no es el de hoy, al final y sin coma.
+        // Adam, 12-12-2026: «que siempre le pongan año de ahora en adelante». El año sale siempre, al final y sin coma, también el del
+        // año en curso y sin importar el «hoy» que se mande.
+        assertEquals("mié 9 dic 2026", dateShort(wed))
+        assertEquals("mié 9 dic 2026", dateShort(wed, LocalDate.of(2026, 12, 5)))
         assertEquals("vie 19 feb 2027", dateShort(LocalDate.of(2027, 2, 19), LocalDate.of(2026, 12, 5)))
-        assertEquals("sáb 5 dic", dateShort(LocalDate.of(2026, 12, 5)))
+        assertEquals("sáb 5 dic 2026", dateShort(LocalDate.of(2026, 12, 5)))
+        assertEquals("sáb 5 dic 2026", dateShort(LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 5)))
         assertEquals("domingo 1 de noviembre de 2026", dateLong(LocalDate.of(2026, 11, 1)))
     }
 
@@ -41,7 +43,7 @@ class FormatRulesTest {
         assertEquals("20:30", timeShort(ZonedDateTime.of(2026, 12, 9, 20, 30, 0, 0, tz)))
         assertEquals("09:05", timeShort(ZonedDateTime.of(2026, 12, 9, 9, 5, 0, 0, tz)))
         assertEquals("00:00", timeShort(ZonedDateTime.of(2026, 12, 9, 0, 0, 0, 0, tz)))
-        assertEquals("mié 9 dic · 08:00", dateTimeShort(ZonedDateTime.of(2026, 12, 9, 8, 0, 0, 0, tz)))
+        assertEquals("mié 9 dic 2026 · 08:00", dateTimeShort(ZonedDateTime.of(2026, 12, 9, 8, 0, 0, 0, tz)))
     }
 
     @Test
@@ -106,11 +108,11 @@ class FormatRulesTest {
         // R7, defecto 12: «mar 2 mar» (martes 2 de marzo) se leía con dos «mar» pegados. R8b, defecto 15: una coma tras el día corto
         // («mar, 2 mar 2027»), no el día completo («martes 2 mar 2027») que mezclaba una palabra entera con abreviaturas.
         val tuesday = LocalDate.of(2027, 3, 2)
-        assertEquals("mar, 2 mar", dateShort(tuesday))
+        assertEquals("mar, 2 mar 2027", dateShort(tuesday))
         assertEquals("mar, 2 mar 2027", dateShort(tuesday, LocalDate.of(2026, 12, 5)))
-        // Los demás días de marzo y los martes de otros meses siguen en el formato corto de siempre.
-        assertEquals("mié 3 mar", dateShort(LocalDate.of(2027, 3, 3)))
-        assertEquals("mar 1 dic", dateShort(LocalDate.of(2026, 12, 1)))
+        // Los demás días de marzo y los martes de otros meses siguen en el formato corto de siempre (con año, 12-12-2026).
+        assertEquals("mié 3 mar 2027", dateShort(LocalDate.of(2027, 3, 3)))
+        assertEquals("mar 1 dic 2026", dateShort(LocalDate.of(2026, 12, 1)))
     }
 
     @Test

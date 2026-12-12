@@ -74,7 +74,8 @@ class NoticeKindsTest {
         assertEquals("hace 14 h", NoticeKinds.age("2026-11-01T03:29:00Z", now, puebla))
         assertEquals("hace 14 h", NoticeKinds.age("2026-11-01T03:02:00Z", now, puebla))
         assertEquals("hace 1 h", NoticeKinds.age("2026-11-01T16:01:00Z", now, puebla))
-        assertEquals("mar 20 oct", NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla))
+        // Adam, 12-12-2026: la fecha lleva siempre el año.
+        assertEquals("mar 20 oct 2026", NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla))
         assertFalse(NoticeKinds.age("2026-10-20T15:00:00Z", now, puebla).contains("."))
         assertTrue(NoticeKinds.age("2025-10-20T15:00:00Z", now, puebla).endsWith("2025"))
         assertEquals("", NoticeKinds.age(null, now, puebla))
@@ -258,7 +259,7 @@ class NoticeKindsTest {
         assertEquals("Visto hace 5 min", status(readAt = "2026-11-01T17:55:00Z"))
         assertEquals("Visto hace 5 min", status(seenAt = "2026-11-01T17:55:00Z", readAt = "2026-11-01T17:58:00Z"))
         assertEquals("Visto ahora", status(seenAt = "2026-11-01T17:59:50Z"))
-        assertEquals("Visto el mar 20 oct", status(seenAt = "2026-10-20T15:00:00Z"))
+        assertEquals("Visto el mar 20 oct 2026", status(seenAt = "2026-10-20T15:00:00Z"))
         assertEquals("Visto", status(seenAt = "no es fecha"))
         assertEquals("Mandado hace 3 h", NoticeKinds.sentAge("2026-11-01T15:00:00Z", now, puebla))
         assertEquals("Mandado", NoticeKinds.sentAge(null, now, puebla))

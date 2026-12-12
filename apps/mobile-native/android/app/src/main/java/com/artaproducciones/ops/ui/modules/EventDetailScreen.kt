@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -61,6 +62,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -188,6 +191,9 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     var tab by rememberSaveable { mutableStateOf(NativeTab.fromKey(initialTab)) }
     var group by rememberSaveable { mutableStateOf(groupOf(NativeTab.fromKey(initialTab))) }
     var creatingTask by remember { mutableStateOf(false) }
+    // «Nuevo adendum» (12-12-2026): el cuadro de captura sobrevive a girar la pantalla; el aviso de enviado sale en un Snackbar de Material.
+    var addingAdendum by rememberSaveable { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
     var openingChat by remember { mutableStateOf(false) }
     // Persona del equipo a la que se le está abriendo un directo (una a la vez).
     var openingDmWith by remember { mutableStateOf<String?>(null) }
@@ -380,17 +386,34 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 }
                             }
                             NativeTab.ADENDUM -> {
-                                // Solo lectura: un adendum se crea y se autoriza como cualquier OC, en la web.
+                                // 12-12-2026 (Adam): se pide aquí mismo («Nuevo adendum», quien tiene `po.edit` y con el evento abierto); autorizarlo
+                                // y pagarlo sigue en la orden de compra (web).
+                                val canAdd = !closed && p.canMakePo
                                 val rows = ev.purchaseOrders.filter { it.paymentMethod == "ADENDUM" }.sortedByDescending { it.createdAt.orEmpty() }
+                                val summary = Adendums.summarize(rows)
                                 item {
                                     SectionTitle("Adendums", count = rows.size.takeIf { it > 0 }) {
-                                        if (rows.isNotEmpty()) {
-                                            Text(moneyShort(rows.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }), style = MaterialTheme.typography.labelMedium, color = ArtaColors.Muted)
+                                        if (canAdd) {
+                                            TextButton(onClick = { addingAdendum = true }) {
+                                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Nuevo adendum")
+                                            }
                                         }
                                     }
                                 }
                                 if (rows.isEmpty()) {
-                                    item { EmptyState("Sin adendums", "Cuando se haga uno, aparecerá aquí.", icon = Icons.Outlined.RequestQuote) }
+                                    item {
+                                        EmptyState(
+                                            "Sin adendums",
+                                            if (canAdd) "Pídele a la boletera que le pague a un tercero; se descuenta de la venta en el corte." else "Cuando se haga uno, aparecerá aquí.",
+                                            actionLabel = if (canAdd) "Nuevo adendum" else null,
+                                            onAction = if (canAdd) ({ addingAdendum = true }) else null,
+                                            icon = Icons.Outlined.RequestQuote,
+                                        )
+                                    }
+                                } else if (summary.people.isNotEmpty()) {
+                                    item(key = "adendum-resumen") { AdendumSummaryCard(summary, Modifier.animateItem()) }
                                 }
                                 items(rows, key = { "a-${it.id}" }) { po ->
                                     AdendumRow(
@@ -482,6 +505,20 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
             overHero = ev != null && p != null && !headerGone,
             onBack = { nav.back() },
             onOpenWeb = { nav.openWeb("/events/$eventId", ev?.name) },
+        )
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp))
+    }
+
+    if (addingAdendum && ev != null) {
+        NuevoAdendumSheet(
+            eventId = ev.id,
+            onDismiss = { addingAdendum = false },
+            onSent = {
+                addingAdendum = false
+                ModulesStore.approvals = null
+                tick++
+                scope.launch { snackbar.showSnackbar("Adendum enviado a autorizar") }
+            },
         )
     }
 
@@ -586,7 +623,7 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
                     overflow = TextOverflow.Ellipsis,
                 )
                 po.adendumAccount?.takeIf { it.isNotBlank() }?.let {
-                    Text("Cuenta $it", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
+                    Text("Cuenta ${Adendums.groupAccount(it)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
                 }
                 localDateOf(po.createdAt)?.let {
                     Text(shortDate(it), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Tertiary)
@@ -601,7 +638,7 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
         if (openFile != null) {
             AttachmentLine(po.adendumFileName?.takeIf { it.isNotBlank() } ?: "Ver archivo", Icons.Default.AttachFile, openFile)
         }
-        // Además del archivo, la orden misma: aquí es de solo lectura y en la web se autoriza y se paga.
+        // Además del archivo, la orden misma: autorizarla y pagarla se hace en su pantalla de la web.
         AttachmentLine("Ver la orden de compra", Icons.AutoMirrored.Filled.OpenInNew, onOpenOrder)
     }
 }

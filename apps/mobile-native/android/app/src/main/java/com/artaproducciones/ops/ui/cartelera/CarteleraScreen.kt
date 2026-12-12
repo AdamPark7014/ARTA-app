@@ -532,7 +532,9 @@ private fun ShowTile(show: PublicShowDto, modifier: Modifier, aspect: Float, onO
             CarteleraRules.dayMonth(show).orEmpty(),
             color = ArtaColors.Muted,
             style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
+            // Adam, 12-12-2026: la fecha lleva el año («mié 4 nov 2026»); en un mosaico de 112 dp con letra grande pasa a dos renglones
+            // en vez de cortarse.
+            maxLines = 2,
         )
     }
 }

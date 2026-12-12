@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.common
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -51,6 +52,35 @@ class PersonTonesRegistryTest {
         PersonTones.load(team)
         val colors = team.map { (_, name) -> personColor(name) }
         assertEquals(colors.size, colors.toSet().size)
+    }
+
+    @Test
+    fun theDemoTeamKeepsItsFixedTonesLikeIos() {
+        // Adam, 12-12-2026 (igual que iOS R12): Daniela ámbar, Lucía índigo, Mateo pizarra y Valeria verde lima, lleguen como lleguen.
+        val expected = mapOf(
+            "Daniela Reyes Montes" to Color(0xFF9A5B00),
+            "Lucía Méndez Arriaga" to Color(0xFF4F46B8),
+            "Mateo Ríos Calderón" to Color(0xFF4A5F6B),
+            "Valeria Ortega Luna" to Color(0xFF4D7C0F),
+        )
+        for (order in listOf(team, team.reversed(), team.take(1), team.takeLast(2))) {
+            val tones = assignPersonTones(order, demo = true)
+            order.forEach { (id, name) -> assertEquals(name, expected.getValue(name), tones.getValue(id)) }
+        }
+        assertEquals(4, assignPersonTones(team, demo = true).values.toSet().size)
+    }
+
+    @Test
+    fun theFixedTonesOnlyApplyInTheDemoAndNobodyElseTakesThem() {
+        assertEquals(null, demoToneOf("Daniela Reyes Montes", demo = false))
+        assertEquals(3, demoToneOf("Daniela Reyes Montes", demo = true))
+        assertEquals(null, demoToneOf("Adam Pozo", demo = true))
+        // Con la demo activa una persona ajena nunca cae en un tono ya fijado (aunque el suyo del nombre sea ese).
+        val others = listOf("a1" to "Adam Pozo", "a2" to "Arturo Taja", "a3" to "Leida Ruiz", "a4" to "María José Ñúñez")
+        val mixed = assignPersonTones(team + others, demo = true)
+        assertEquals(8, mixed.values.toSet().size)
+        assertEquals(Color(0xFF9A5B00), mixed.getValue("cff66a001f339cdbbe0796ce0"))
+        assertEquals(Color(0xFF4F46B8), mixed.getValue("c56ea4d06e6e4b57237532cd4"))
     }
 
     @Test

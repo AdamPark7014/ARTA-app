@@ -148,6 +148,9 @@ class ModulesPerms(val me: ModulesMe) {
     val canAuthorizePo: Boolean get() = has("po.authorize")
     val canMarkPaid: Boolean get() = has("po.mark_paid")
 
+    /** Pedir una OC o un adendum (`canMakePo` de la web): compras, Chacho y dirección general (Arturo). */
+    val canMakePo: Boolean get() = has("po.edit")
+
     /** La gerencia de Arta solo autoriza OC de Arta y Rodrigo solo las del Auditorio. */
     fun canAuthorizePoFor(entity: String?): Boolean {
         if (!canAuthorizePo) return false
@@ -297,12 +300,12 @@ private val MONTH_YEAR = DateTimeFormatter.ofPattern("LLLL yyyy", ES_MX)
 
 private fun clean(s: String) = s.replace(".", "")
 
-/** «mié 9 dic» (con año si es de otro): el formato corto único de la app (R6, defecto 16). */
+/** «mié 9 dic 2026» (siempre con año, Adam 12-12-2026): el formato corto único de la app (R6, defecto 16). */
 fun shortDate(d: LocalDate, today: LocalDate = todayInArta()): String = dateShort(d, today)
 
 fun monthYearLabel(d: LocalDate): String = MONTH_YEAR.format(d).replaceFirstChar { it.titlecase(ES_MX) }
 
-/** «Vence hoy», «Vence mañana», «Vence en 3 días», «Venció hace 2 días», «Vence el 12 oct». */
+/** «Vence hoy», «Vence mañana», «Vence en 3 días», «Venció hace 2 días», «Vence el sáb 12 dic 2026». */
 fun dueLabel(iso: String?, today: LocalDate = todayInArta(), now: Instant = artaNow()): String {
     val d = dueDate(iso) ?: return "Sin fecha"
     val diff = daysUntil(d, today)
@@ -321,7 +324,7 @@ fun parseIso(iso: String?): Instant? = iso?.let { runCatching { Instant.parse(it
 /** Día de un instante de evento, en la zona de los eventos (no la del teléfono). */
 fun localDateOf(iso: String?): LocalDate? = parseIso(iso)?.atZone(ArtaZone)?.toLocalDate()
 
-/** «hoy 16:00», «ayer 09:12», «mié 9 dic 18:30». Marca de cuándo pasó algo: sigue la zona del aparato, como los mensajes. */
+/** «hoy 16:00», «ayer 09:12», «mié 9 dic 2026 18:30». Marca de cuándo pasó algo: sigue la zona del aparato, como los mensajes. */
 fun stampLabel(iso: String?): String {
     val instant = parseIso(iso) ?: return ""
     val zdt = instant.atZone(deviceZone())
@@ -340,7 +343,7 @@ fun daysUntilLabel(iso: String?, today: LocalDate = todayInArta()): String {
     return inDaysLabel(daysUntil(d, today))
 }
 
-/** Fecha de un show: «Hoy 20:00», «Mañana 21:00», «sáb 12 oct · 20:00», «12 – 14 oct». Zona de los eventos. */
+/** Fecha de un show: «Hoy 20:00», «Mañana 21:00», «sáb 12 oct 2026 · 20:00», «12 – lun 14 dic 2026». Zona de los eventos. */
 fun eventWhenLabel(startIso: String?, endIso: String?): String {
     val start = parseIso(startIso)?.atZone(ArtaZone) ?: return "Sin fecha"
     val end = parseIso(endIso)?.atZone(ArtaZone)

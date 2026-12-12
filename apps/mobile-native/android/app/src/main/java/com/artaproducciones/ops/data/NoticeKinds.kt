@@ -140,7 +140,7 @@ object NoticeKinds {
         val hours = minutes / 60
         if (hours < 24) return "hace $hours h"
         val date = at.atZone(zone).toLocalDate()
-        // R6: el formato corto único («mar 20 oct»; con el año si es de otro).
+        // R6: el formato corto único («mar 20 oct 2026»; el año va siempre, Adam 12-12-2026).
         return dateShort(date, now.atZone(zone).toLocalDate())
     }
 
@@ -205,11 +205,11 @@ object NoticeKinds {
         }
     }
 
-    /** «Visto hace 5 min», «Visto el 20 oct» o «Sin ver». */
+    /** «Visto hace 5 min», «Visto el mar 20 oct 2026» o «Sin ver». */
     fun recipientStatus(r: SentRecipientDto, now: Instant = artaNow(), zone: ZoneId = deviceZone()): String =
         if (wasSeen(r)) stamped("Visto", r.seenAt ?: r.readAt, now, zone) else "Sin ver"
 
-    /** «Mandado hace 3 h» o «Mandado el 20 oct». */
+    /** «Mandado hace 3 h» o «Mandado el mar 20 oct 2026». */
     fun sentAge(iso: String?, now: Instant = artaNow(), zone: ZoneId = deviceZone()): String =
         stamped("Mandado", iso, now, zone)
 

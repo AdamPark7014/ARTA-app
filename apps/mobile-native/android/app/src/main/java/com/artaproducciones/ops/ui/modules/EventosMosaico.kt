@@ -52,7 +52,10 @@ import kotlin.math.roundToInt
 
 private val MONTHS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
-/** «mié 9 dic · 20:30»; de varios días, «13 – 14 dic · 20:30»; con otro año, el año al final de la fecha. */
+/**
+ * «mié 9 dic 2026 · 20:30»; de varios días, «13 – 14 dic 2026 · 20:30». Adam, 12-12-2026: la fecha lleva siempre el año, también el
+ * del año en curso; si el evento cruza de un año a otro, cada extremo trae el suyo («30 dic 2026 – 2 ene 2027»).
+ */
 internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = todayInArta()): String {
     // R6: la hora y el día de un evento son los de su lugar (ArtaZone), no los del teléfono.
     val s = parseIso(startsAt)?.atZone(ArtaZone) ?: return "Sin fecha"
@@ -60,13 +63,16 @@ internal fun eventStamp(startsAt: String?, endsAt: String?, today: LocalDate = t
     val sd = s.toLocalDate()
     val ed = e?.toLocalDate()
     val multi = ed != null && ed.isAfter(sd)
-    val year = sd.year != today.year || (multi && ed!!.year != today.year)
     val date = if (multi) {
         val sameMonth = sd.month == ed!!.month && sd.year == ed.year
-        val from = if (sameMonth) "${sd.dayOfMonth}" else "${sd.dayOfMonth} ${MONTHS[sd.monthValue - 1]}"
-        "$from – ${ed.dayOfMonth} ${MONTHS[ed.monthValue - 1]}" + if (year) " ${ed.year}" else ""
+        val from = when {
+            sameMonth -> "${sd.dayOfMonth}"
+            sd.year == ed.year -> "${sd.dayOfMonth} ${MONTHS[sd.monthValue - 1]}"
+            else -> "${sd.dayOfMonth} ${MONTHS[sd.monthValue - 1]} ${sd.year}"
+        }
+        "$from – ${ed.dayOfMonth} ${MONTHS[ed.monthValue - 1]} ${ed.year}"
     } else {
-        dateShort(sd, if (year) today else null)
+        dateShort(sd, today)
     }
     val time = timeShort(s)
     return if (time == "00:00") date else "$date · $time"

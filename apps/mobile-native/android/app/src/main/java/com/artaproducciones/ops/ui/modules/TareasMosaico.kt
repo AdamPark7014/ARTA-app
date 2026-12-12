@@ -64,7 +64,7 @@ internal fun taskBucketLabel(b: DueBucket): String = when (b) {
     else -> b.label
 }
 
-/** «lun 7 dic» (con año si es de otro): el formato corto único. */
+/** «lun 7 dic 2026» (siempre con año, Adam 12-12-2026): el formato corto único. */
 private fun taskDayLabel(d: LocalDate, today: LocalDate): String = dateShort(d, today)
 
 /** La hora del vencimiento si trae una («23:00», en la zona de los eventos); null si es solo el día. */
@@ -77,7 +77,7 @@ internal class TaskLine(val tags: List<Pair<String, TagTone>>, val plain: String
 /**
  * Estado en palabras de una tarea (ronda 5). Una etiqueta de estado (ámbar: «Entregada», «Por aprobar», «Bloqueada»…) manda
  * sobre la del vencimiento; el vencimiento va en rojo si es hoy o ya pasó y, si no, en un solo formato de fecha
- * («sáb 5 dic», con la hora si la trae: «sáb 5 dic 10:00») para todas las filas. [canReview]: quien ve la tarea es quien da el
+ * («sáb 5 dic 2026», con la hora si la trae: «sáb 5 dic 2026 · 10:00») para todas las filas. [canReview]: quien ve la tarea es quien da el
  * visto bueno (entonces «Por aprobar»; para los demás, «Entregada»).
  */
 internal fun taskLine(t: TaskDto, today: LocalDate, canReview: Boolean, now: Instant = artaNow()): TaskLine {

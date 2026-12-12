@@ -134,6 +134,11 @@ fun ProfileScreen(
     openNotices: () -> Unit = openNotificationPrefs,
     /** Mi perfil › «Seguridad»: la pantalla de seguridad del panel. */
     openSecurity: () -> Unit = {},
+    /**
+     * Adam, 12-12-2026: el perfil lleva la barra de pestañas de la app. El cuerpo ya viene por encima de ella (el Scaffold le dejó su
+     * alto y el borde de gestos), así que abajo basta un respiro; sin barra se suma la zona de gestos como en el resto de las pantallas.
+     */
+    hasTabBar: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -210,7 +215,7 @@ fun ProfileScreen(
                 BackBar(onBack, tint = Color.White, modifier = Modifier.statusBarsPadding())
             }
             else -> Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = bottomInset()),
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = if (hasTabBar) 16.dp else bottomInset()),
             ) {
                 // Portada con el color de la persona (degradado en diagonal) y la foto montada encima: sube hasta la barra
                 // de estado, y la foto se asoma 46 dp por debajo de ella.

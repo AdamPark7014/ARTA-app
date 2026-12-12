@@ -85,10 +85,10 @@ class RedisenoRulesTest {
     fun tomorrowAndLaterShareOneDateFormat() {
         val tomorrow = TaskDto(id = "t", title = "Cotizar", dueAt = due, assignees = someone)
         val line = taskLine(tomorrow, dueDay.minusDays(1), canReview = false)
-        // «vie 4 dic 18:00»: día abreviado + fecha + hora, igual que «sáb 5 dic»; ya no «Vence mañana».
+        // «vie 4 dic 2026 · 18:00»: día abreviado + fecha con año (Adam, 12-12-2026) + hora, igual que «sáb 5 dic 2026»; ya no «Vence mañana».
         val (text, tone) = line.tags.first()
         assertEquals(TagTone.Neutral, tone)
-        assertTrue(text, Regex("[a-zé]{3} [0-9]{1,2} [a-z]{3} · [0-9]{2}:[0-9]{2}").matches(text))
+        assertTrue(text, Regex("[a-zé]{3} [0-9]{1,2} [a-z]{3} [0-9]{4} · [0-9]{2}:[0-9]{2}").matches(text))
         assertFalse(text.contains("mañana"))
     }
 
@@ -96,7 +96,7 @@ class RedisenoRulesTest {
     fun anOpenFutureTaskHasAGreyDateTagAndItsEvent() {
         val t = TaskDto(id = "t", title = "Cotizar", dueAt = "2026-12-08", assignees = someone, event = com.artaproducciones.ops.data.api.TaskEventRef(id = "e", name = "Festival Sabores del Valle"))
         val line = taskLine(t, LocalDate.of(2026, 12, 4), canReview = false)
-        assertEquals("mar 8 dic" to TagTone.Neutral, line.tags.first())
+        assertEquals("mar 8 dic 2026" to TagTone.Neutral, line.tags.first())
         assertEquals("Festival Sabores del Valle", line.plain)
     }
 
@@ -150,7 +150,11 @@ class RedisenoRulesTest {
     fun theEventStampIsOneLine() {
         // Mediodía UTC: el mismo día en cualquier zona; la hora depende de la zona y no se compara.
         val stamp = eventStamp("2026-12-09T12:00:00.000Z", null, LocalDate.of(2026, 12, 4))
-        assertTrue(stamp, stamp.startsWith("mié 9 dic"))
+        assertEquals("mié 9 dic 2026", stamp.substringBefore(" · "))
+        // El año va siempre (Adam, 12-12-2026) y el de otro año no cambia nada; de varios días, cada extremo trae el suyo si cruza de año.
+        assertEquals("13 – 14 dic 2026", eventStamp("2026-12-13T12:00:00.000Z", "2026-12-14T12:00:00.000Z", LocalDate.of(2026, 12, 4)).substringBefore(" · "))
+        assertEquals("30 nov – 2 dic 2026", eventStamp("2026-11-30T12:00:00.000Z", "2026-12-02T12:00:00.000Z", LocalDate.of(2026, 12, 4)).substringBefore(" · "))
+        assertEquals("30 dic 2026 – 2 ene 2027", eventStamp("2026-12-30T12:00:00.000Z", "2027-01-02T12:00:00.000Z", LocalDate.of(2026, 12, 4)).substringBefore(" · "))
         assertEquals("Sin fecha", eventStamp(null, null))
     }
 
@@ -241,6 +245,14 @@ class RedisenoRulesTest {
         assertNotEquals(moduleColor("/tasks"), noticeTint("po.requested"))
     }
 
+    @Test
+    fun templatesTakeTheIosPetroleumAndKeepTheWhiteIconReadable() {
+        // Adam, 12-12-2026 (igual que iOS R14): Plantillas es un petróleo #2F6B7C, ya no el café de Resúmenes.
+        assertEquals(Color(0xFF2F6B7C), moduleColor("/checklists"))
+        assertNotEquals(moduleColor("/checklists"), moduleColor("/digests"))
+        assertTrue(contrast(Color.White, moduleColor("/checklists")) >= 4.5)
+    }
+
     // ─── Contraste (texto ≥ 4.5:1) ──────────────────────────────────────────
 
     private val moduleRoutes = listOf("/dashboard", "/events", "/tasks", "/chat", "/purchase-orders", "/finanzas", "/calendar", "/ubicacion", "/folders", "/campaigns", "/ticketing")
@@ -306,10 +318,11 @@ class RedisenoRulesTest {
     }
 
     @Test
-    fun chatDaysAreShortWeekdays() {
-        val shortDays = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
+    fun chatOlderDaysAreDatesWithYear() {
+        // Adam, 12-12-2026: ya no «mié» solo para los últimos 7 días; toda fecha de la lista de chats trae día, mes y año.
         val threeDaysAgo = java.time.Instant.now().minus(3, java.time.temporal.ChronoUnit.DAYS).toString()
-        assertTrue(com.artaproducciones.ops.ui.common.relativeTime(threeDaysAgo), com.artaproducciones.ops.ui.common.relativeTime(threeDaysAgo) in shortDays)
+        val label = com.artaproducciones.ops.ui.common.relativeTime(threeDaysAgo)
+        assertTrue(label, Regex("[a-zé]{3},? [0-9]{1,2} [a-z]{3} [0-9]{4}").matches(label))
     }
 
     @Test

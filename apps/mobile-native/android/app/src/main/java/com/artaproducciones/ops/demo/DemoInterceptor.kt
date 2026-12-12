@@ -235,6 +235,9 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             }
             s.size == 3 && s[0] == "tasks" -> taskAction(s[1], s[2], body, request)
             // Órdenes de compra y anticipos
+            // «Nuevo adendum» (12-12-2026): la carta sube a `/uploads` y la orden nace «Por autorizar» dentro del evento.
+            path == "uploads" && method == "POST" -> uploadedEventFile(request)
+            path == "purchase-orders" && method == "POST" -> createPurchaseOrder(body)
             s.size == 3 && s[0] == "purchase-orders" && s[2] == "status" -> {
                 setPoStatus(s[1], body.str("status").orEmpty())
                 OK
@@ -494,7 +497,9 @@ internal class DemoInterceptor(context: Context) : Interceptor {
 
     /** El archivo se queda en memoria y se sirve desde su URL: la foto enviada se ve en la conversación. */
     private fun upload(request: Request): JSONObject? {
-        val part = (request.body as? MultipartBody)?.parts?.firstOrNull() ?: return null
+        val parts = (request.body as? MultipartBody)?.parts ?: return null
+        // Con campos de texto antes del archivo (`POST /uploads`: eventId, module) el archivo es la parte que trae `filename`.
+        val part = parts.firstOrNull { it.headers?.get("Content-Disposition").orEmpty().contains("filename=") } ?: parts.firstOrNull() ?: return null
         val disposition = part.headers?.get("Content-Disposition").orEmpty()
         val name = Regex("filename=\"([^\"]*)\"").find(disposition)?.groupValues?.get(1)?.ifBlank { null } ?: "archivo"
         val mime = part.body.contentType()?.let { "${it.type}/${it.subtype}" } ?: "application/octet-stream"
@@ -685,6 +690,59 @@ internal class DemoInterceptor(context: Context) : Interceptor {
     }
 
     // ─── Órdenes de compra y anticipos ─────────────────────────────────────
+
+    /** `POST /uploads` de un evento: lo que contesta el API (el `EventFile`) con el archivo guardado en memoria. */
+    private fun uploadedEventFile(request: Request): String? = upload(request)?.let { file ->
+        JSONObject()
+            .put("id", newId())
+            .put("url", file.getString("url"))
+            .put("fileName", file.optString("name"))
+            .put("mimeType", file.optString("mime"))
+            .put("kind", file.optString("kind"))
+            .put("sizeBytes", file.optInt("size"))
+            .toString()
+    }
+
+    /** `POST /purchase-orders`: la orden queda «Por autorizar» al frente de las del evento, con el total de sus partidas. */
+    private fun createPurchaseOrder(body: JSONObject): String {
+        val id = newId()
+        val at = now()
+        val eventId = body.str("eventId").orEmpty()
+        val lines = body.optJSONArray("lines").objects()
+        val total = lines.fold(java.math.BigDecimal.ZERO) { sum, l ->
+            sum + (l.optString("unitPrice", "0").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) * (l.optString("qty", "1").toBigDecimalOrNull() ?: java.math.BigDecimal.ONE)
+        }
+        val event = store.obj("events/$eventId")
+        val po = JSONObject()
+            .put("id", id)
+            .put("eventId", eventId)
+            .put("rubro", body.opt("rubro") ?: JSONObject.NULL)
+            .put("vendorName", body.opt("vendorName") ?: JSONObject.NULL)
+            .put("description", body.opt("description") ?: JSONObject.NULL)
+            .put("amount", total.stripTrailingZeros().toPlainString())
+            .put("currency", "MXN")
+            .put("status", "PENDING_AUTH")
+            .put("paymentMethod", body.opt("paymentMethod") ?: JSONObject.NULL)
+            .put("payeeType", body.opt("payeeType") ?: JSONObject.NULL)
+            .put("withIva", body.optBoolean("withIva"))
+            .put("adendumPerson", body.opt("adendumPerson") ?: JSONObject.NULL)
+            .put("adendumAccount", body.opt("adendumAccount") ?: JSONObject.NULL)
+            .put("adendumFileUrl", body.opt("adendumFileUrl") ?: JSONObject.NULL)
+            .put("adendumFileName", body.opt("adendumFileName") ?: JSONObject.NULL)
+            .put("createdById", meId())
+            .put("createdAt", at)
+            .put("updatedAt", at)
+            .put("createdBy", JSONObject().put("fullName", me().optString("fullName")))
+            .put("lines", JSONArray(lines))
+            .put("proofs", JSONArray())
+        event?.let { e ->
+            po.put("event", JSONObject().put("id", eventId).put("name", e.optString("name")).put("entity", e.opt("entity")).put("status", e.opt("status")))
+            e.put("purchaseOrders", JSONArray(listOf(po) + e.optJSONArray("purchaseOrders").objects()))
+            store.put("events/$eventId", e)
+        }
+        store.put("purchase-orders/$id", po)
+        return po.toString()
+    }
 
     private fun setPoStatus(id: String, status: String) {
         if (status.isEmpty()) return

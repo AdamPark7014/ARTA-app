@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -49,6 +50,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -438,6 +440,9 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
     var showSentNotices by remember { mutableStateOf(false) }
     // El globo de la campana: lo cuenta Inicio y lo baja la bandeja al leer.
     val noticeUnreadState = remember { mutableIntStateOf(0) }
+    // Adam, 12-12-2026: el perfil también lleva la barra de pestañas; el globo de Chat vive aquí, no en Inicio, para que no se quede viejo al salir de ella.
+    val chatUnreadState = remember { mutableIntStateOf(0) }
+    UnreadBadgesSync(chatUnreadState, noticeUnreadState)
     val link by pendingLink.collectAsState()
 
     // Solo capturas (extra `arta_demo_entity` de la demo, variante debug): la sesión arranca en esa entidad (tema oscuro de Auditorio).
@@ -576,6 +581,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 onTab = { tab = it },
                 openChat = { id -> nav.navigate("chat/$id") },
                 moduleNav = moduleNav,
+                chatUnreadState = chatUnreadState,
                 noticeUnreadState = noticeUnreadState,
                 openNotices = { go(DeepLink.Notices) },
             )
@@ -634,21 +640,41 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             CarteleraScreen(onBack = { nav.popBackStack() }, initialShowId = entry.arguments?.getString("show"))
         }
         screen(NOTIFICATION_PREFS_ROUTE) { NotificationPrefsScreen(onBack = { nav.popBackStack() }) }
+        // Adam, 12-12-2026: el perfil (el propio y el de cualquiera) lleva la barra de pestañas de siempre, con la pestaña de donde se
+        // llegó marcada; tocar otra regresa al cascarón y la abre. Sin ancho máximo en la pantalla: la portada va de borde a borde y el
+        // cuerpo se centra aquí a 640 dp, como en el Evento. Sin el doble toque de Inicio (el cambio de entidad es del cascarón).
         screen(
             route = "perfil/{id}",
             arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            readableWidth = false,
         ) { entry ->
-            ProfileScreen(
-                userId = entry.arguments?.getString("id").orEmpty(),
-                meId = user.id,
-                onBack = { nav.popBackStack() },
-                openTask = moduleNav::openTask,
-                openTasks = { moduleNav.openTasks() },
-                openChat = { id -> nav.navigate("chat/$id") },
-                openNotificationPrefs = moduleNav::openNotificationPrefs,
-                openNotices = { go(DeepLink.Notices) },
-                openSecurity = { moduleNav.openWeb("/security", "Seguridad") },
-            )
+            TabsScaffold(
+                tab = tab,
+                onTab = { picked ->
+                    nav.popBackStack("home", inclusive = false)
+                    tab = picked
+                },
+                chatUnread = chatUnreadState.intValue,
+                // La portada llega hasta arriba (bajo la barra de estado): el Scaffold no reserva ese borde, solo el de la barra.
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { padding ->
+                Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) {
+                        ProfileScreen(
+                            userId = entry.arguments?.getString("id").orEmpty(),
+                            meId = user.id,
+                            onBack = { nav.popBackStack() },
+                            openTask = moduleNav::openTask,
+                            openTasks = { moduleNav.openTasks() },
+                            openChat = { id -> nav.navigate("chat/$id") },
+                            openNotificationPrefs = moduleNav::openNotificationPrefs,
+                            openNotices = { go(DeepLink.Notices) },
+                            openSecurity = { moduleNav.openWeb("/security", "Seguridad") },
+                            hasTabBar = true,
+                        )
+                    }
+                }
+            }
         }
         screen(
             route = "web?path={path}&title={title}",
@@ -759,25 +785,16 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
     }
 }
 
+/**
+ * Los globos de la barra (Chat) y de la campana (Avisos) cuentan solo la entidad activa: se piden de nuevo al cambiarla y se mueven
+ * con lo que llega en vivo. Antes vivían en Inicio y se detenían al abrir cualquier pantalla de la pila; ahora corren todo el tiempo
+ * que hay sesión, así la barra del perfil muestra el número bueno.
+ */
 @Composable
-private fun HomeScreen(
-    user: UserDto,
-    tab: Tab,
-    onTab: (Tab) -> Unit,
-    openChat: (String) -> Unit,
-    moduleNav: ModuleNav,
-    noticeUnreadState: MutableIntState,
-    openNotices: () -> Unit,
-) {
-    var chatUnread by remember { mutableIntStateOf(0) }
+private fun UnreadBadgesSync(chatUnreadState: MutableIntState, noticeUnreadState: MutableIntState) {
+    var chatUnread by chatUnreadState
     var noticeUnread by noticeUnreadState
-    // Hora (del evento, no del clic) en que se soltaron los dos últimos toques sobre Inicio: el
-    // clic puede procesarse tarde si la pantalla está ocupada recomponiendo, el evento no.
-    val homeUps = remember { LongArray(2) }
     val entity = LocalActiveEntity.current
-    val hybrid = ActiveEntity.isHybrid
-    val haptics = rememberHaptics()
-    val snackbar = remember { SnackbarHostState() }
 
     // Los globos cuentan solo la entidad activa: se piden de nuevo al cambiarla.
     LaunchedEffect(entity) {
@@ -811,6 +828,29 @@ private fun HomeScreen(
             runCatching { noticeUnread = ApiClient.api.notificationsUnread(ActiveEntity.param).count }
         }
     }
+}
+
+@Composable
+private fun HomeScreen(
+    user: UserDto,
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    openChat: (String) -> Unit,
+    moduleNav: ModuleNav,
+    chatUnreadState: MutableIntState,
+    noticeUnreadState: MutableIntState,
+    openNotices: () -> Unit,
+) {
+    val chatUnread by chatUnreadState
+    var noticeUnread by noticeUnreadState
+    // Hora (del evento, no del clic) en que se soltaron los dos últimos toques sobre Inicio: el
+    // clic puede procesarse tarde si la pantalla está ocupada recomponiendo, el evento no.
+    val homeUps = remember { LongArray(2) }
+    val entity = LocalActiveEntity.current
+    val hybrid = ActiveEntity.isHybrid
+    val haptics = rememberHaptics()
+    val snackbar = remember { SnackbarHostState() }
+
     // Aviso breve con cada cambio (doble toque, chip de Inicio o selector de Más).
     LaunchedEffect(Unit) {
         ActiveEntity.changes.drop(1).collectLatest { now ->
@@ -831,10 +871,6 @@ private fun HomeScreen(
 
     // Cada pestaña conserva su scroll y sus filtros al volver a ella.
     val tabStates = rememberSaveableStateHolder()
-    // R9 (defecto 2): en un teléfono acostado (alto compacto) o una tableta las pestañas pasan a un riel lateral y el contenido
-    // se centra con ancho máximo; la barra de abajo se comía el 25 % de la altura y la lista iba a todo el ancho.
-    val config = LocalConfiguration.current
-    val rail = navLayoutFor(config.screenWidthDp, config.screenHeightDp) == NavLayout.Rail
     // Solo mira (pase inicial, sin consumir): el clic de la pestaña sigue igual. Con lector de pantalla el doble toque es
     // «activar»: el cambio va como acción propia.
     val homeModifier = Modifier
@@ -857,41 +893,64 @@ private fun HomeScreen(
             },
         )
     val onTabClick: (Tab) -> Unit = { if (it == Tab.Inicio) onHomeTap() else onTab(it) }
+    TabsScaffold(tab, onTabClick, chatUnread, homeModifier) { padding ->
+        // R10 (defecto 6): `fillMaxSize` para que el Box ocupe todo el espacio junto al riel y centre de verdad el contenido de 640 dp
+        // (antes medía lo que su hijo y se quedaba pegado al riel con 194 dp en blanco a la derecha).
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) {
+                AnimatedContent(
+                    targetState = tab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = { fadeIn(tween(200, delayMillis = 40)) togetherWith fadeOut(tween(90)) },
+                    label = "tab",
+                ) { current ->
+                    tabStates.SaveableStateProvider(current.name) {
+                        when (current) {
+                            Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices, chatUnread = chatUnread)
+                            Tab.Eventos -> EventsScreen(nav = moduleNav, showBack = false)
+                            Tab.Tareas -> TasksScreen(nav = moduleNav)
+                            Tab.Chats -> ChatListScreen(openChat = openChat)
+                            Tab.Mas -> MoreScreen(user = user, nav = moduleNav, chatUnread = chatUnread)
+                        }
+                    }
+                }
+                // Aviso «Ahora en …» arriba, como en la propuesta: tinta en ARTA, plata en Auditorio.
+                SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 10.dp)) { data ->
+                    EntitySwitchBanner(data.visuals.message)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * El cascarón de pestañas: la barra de abajo (o el riel lateral en un teléfono acostado y en tabletas) más el espacio del contenido.
+ * Lo usa Inicio y también el perfil (12-12-2026), así que la barra es la misma en los dos. [contentWindowInsets] decide qué bordes
+ * reserva el cuerpo: por omisión los del sistema; el perfil pasa cero para que su portada llegue hasta arriba.
+ */
+@Composable
+private fun TabsScaffold(
+    tab: Tab,
+    onTab: (Tab) -> Unit,
+    chatUnread: Int,
+    homeModifier: Modifier = Modifier,
+    contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    // R9 (defecto 2): en un teléfono acostado (alto compacto) o una tableta las pestañas pasan a un riel lateral y el contenido
+    // se centra con ancho máximo; la barra de abajo se comía el 25 % de la altura y la lista iba a todo el ancho.
+    val config = LocalConfiguration.current
+    val rail = navLayoutFor(config.screenWidthDp, config.screenHeightDp) == NavLayout.Rail
     Row(Modifier.fillMaxSize()) {
-        if (rail) TabRail(tab, onTabClick, chatUnread, homeModifier)
+        if (rail) TabRail(tab, onTab, chatUnread, homeModifier)
         Scaffold(
             // En el riel lateral el Scaffold ya no pinta el borde de ese lado (lo pintó el riel).
             modifier = Modifier.weight(1f).then(if (rail) Modifier.consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Start)) else Modifier),
             containerColor = Color.Transparent,
-            bottomBar = { if (!rail) TabBar(tab, onTabClick, chatUnread, homeModifier) },
-        ) { padding ->
-            // R10 (defecto 6): `fillMaxSize` para que el Box ocupe todo el espacio junto al riel y centre de verdad el contenido de 640 dp
-            // (antes medía lo que su hijo y se quedaba pegado al riel con 194 dp en blanco a la derecha).
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp).fillMaxSize()) {
-                    AnimatedContent(
-                        targetState = tab,
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = { fadeIn(tween(200, delayMillis = 40)) togetherWith fadeOut(tween(90)) },
-                        label = "tab",
-                    ) { current ->
-                        tabStates.SaveableStateProvider(current.name) {
-                            when (current) {
-                                Tab.Inicio -> InicioScreen(user = user, nav = moduleNav, noticeUnread = noticeUnread, openNotices = openNotices, chatUnread = chatUnread)
-                                Tab.Eventos -> EventsScreen(nav = moduleNav, showBack = false)
-                                Tab.Tareas -> TasksScreen(nav = moduleNav)
-                                Tab.Chats -> ChatListScreen(openChat = openChat)
-                                Tab.Mas -> MoreScreen(user = user, nav = moduleNav, chatUnread = chatUnread)
-                            }
-                        }
-                    }
-                    // Aviso «Ahora en …» arriba, como en la propuesta: tinta en ARTA, plata en Auditorio.
-                    SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).padding(horizontal = 14.dp, vertical = 10.dp)) { data ->
-                        EntitySwitchBanner(data.visuals.message)
-                    }
-                }
-            }
-        }
+            contentWindowInsets = contentWindowInsets,
+            bottomBar = { if (!rail) TabBar(tab, onTab, chatUnread, homeModifier) },
+            content = content,
+        )
     }
 }
 

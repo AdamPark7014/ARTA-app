@@ -492,14 +492,25 @@ fun ArtaActionButton(label: String, onClick: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** Barra de avance de la maqueta: pista de 6 dp (o [height]) y relleno del color del módulo. Sin avance no se dibuja el relleno. */
+/**
+ * Barra de avance de la maqueta: pista de 6 dp (o [height]) y relleno del color del módulo. Sin avance no se dibuja el relleno.
+ * Adam, 12-12-2026 («todo debe ser nativo»): es el `LinearProgressIndicator` de Material 3 (puntas redondas, sin hueco ni punto final) en
+ * vez de dos cajas dibujadas a mano: así el lector de pantalla la anuncia como barra de progreso («40 por ciento») y no como nada.
+ */
 @Composable
 fun ArtaProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 6.dp) {
     val t = LocalArtaTokens.current
     val track = if (t.isDark) t.fill else Color(0xFFE3E1DC)
-    Box(modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height)).background(track)) {
-        if (fraction > 0f) Box(Modifier.fillMaxWidth(fraction.coerceIn(0.04f, 1f)).height(height).clip(RoundedCornerShape(height)).background(color))
-    }
+    androidx.compose.material3.LinearProgressIndicator(
+        // Un avance mínimo se ve (4 %) en vez de desaparecer; sin avance no hay relleno.
+        progress = { if (fraction > 0f) fraction.coerceIn(0.04f, 1f) else 0f },
+        modifier = modifier.fillMaxWidth().height(height),
+        color = color,
+        trackColor = track,
+        strokeCap = StrokeCap.Round,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 }
 
 // ─── Póster del evento ──────────────────────────────────────────────────────

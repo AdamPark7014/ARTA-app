@@ -869,7 +869,8 @@ internal fun moduleColor(path: String): Color {
         // propio, #157548 (blanco 5.7:1; R12b igual que iOS R14). Sus avisos, su fila de Inicio y sus referencias del chat usan este mismo color.
         "advances" -> Color(0xFF157548)
         "tasks" -> Color(0xFFC2510A)
-        "checklists" -> Color(0xFF5D4037)
+        // Adam, 12-12-2026 (igual que iOS R14): Plantillas pasa del café a un petróleo #2F6B7C (blanco 6:1); Resúmenes (`digests`) conserva el café.
+        "checklists" -> Color(0xFF2F6B7C)
         "digests" -> Color(0xFF5D4037)
         "risk" -> Color(0xFFBF360C)
         "calendar" -> Color(0xFFD93025)

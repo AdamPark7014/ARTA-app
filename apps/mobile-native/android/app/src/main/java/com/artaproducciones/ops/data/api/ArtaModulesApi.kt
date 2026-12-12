@@ -194,6 +194,20 @@ data class EventPoRef(
     val adendumFileName: String? = null,
 )
 
+/** Lo que contesta `POST /uploads` (el `EventFile` creado): la ruta bajo `/uploads/` y el nombre original. */
+data class UploadedFileDto(
+    val url: String,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+)
+
+/** Lo que contesta `POST /purchase-orders`: solo se usa el id y el estado con que nació (el resto se relee del evento). */
+data class CreatedPoDto(
+    val id: String,
+    val status: String = "",
+    val amount: String? = null,
+)
+
 /** Fila de `GET /testigos/event/:eventId` (`PublicityProof`): la prueba de que un anuncio salió. */
 data class WitnessDto(
     val id: String,
@@ -431,6 +445,23 @@ interface ArtaModulesApi {
     @Multipart
     @POST("tasks/{id}/evidence")
     suspend fun addEvidence(@Path("id") id: String, @Part file: MultipartBody.Part): TaskEvidenceDto
+
+    /**
+     * `POST /uploads`: sube un archivo a un evento (la carta de un adendum: `module = oc`). Los campos de texto van antes del
+     * archivo (el orden de los parámetros es el de las partes): el API los lee ya con el archivo en disco, pero así el servidor
+     * no depende de que lleguen después. Pide `po.edit` y que el evento siga abierto.
+     */
+    @Multipart
+    @POST("uploads")
+    suspend fun uploadEventFile(
+        @Part eventId: MultipartBody.Part,
+        @Part module: MultipartBody.Part,
+        @Part file: MultipartBody.Part,
+    ): UploadedFileDto
+
+    /** `POST /purchase-orders`: una orden nueva (un adendum es una con `paymentMethod = ADENDUM`); nace «Por autorizar». */
+    @POST("purchase-orders")
+    suspend fun createPurchaseOrder(@Body body: JsonBody): CreatedPoDto
 
     @POST("tasks/{id}/submit")
     suspend fun submitTask(@Path("id") id: String, @Body body: JsonBody): TaskDto

@@ -33,12 +33,13 @@ class CarteleraRulesTest {
     @Test
     fun `la fecha se lee en UTC y no se corre de dia`() {
         assertEquals(LocalDate.of(2026, 11, 4), CarteleraRules.date(show()))
-        assertEquals("mié 4 nov", CarteleraRules.dayMonth(show(), today))
+        assertEquals("mié 4 nov 2026", CarteleraRules.dayMonth(show(), today))
     }
 
     @Test
-    fun `el anio solo sale si no es este`() {
+    fun `el anio sale siempre, tambien el del anio en curso`() {
         assertEquals("vie 19 feb 2027", CarteleraRules.dayMonth(show(date = "2027-02-19T12:00:00.000Z"), today))
+        assertEquals("mié 4 nov 2026", CarteleraRules.dayMonth(show(), today))
     }
 
     @Test

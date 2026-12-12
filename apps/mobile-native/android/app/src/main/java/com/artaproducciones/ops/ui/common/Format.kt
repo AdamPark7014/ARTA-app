@@ -69,12 +69,13 @@ fun todayInArta(): LocalDate = artaNow().atZone(ArtaZone).toLocalDate()
 fun nowInArta(): ZonedDateTime = artaNow().atZone(ArtaZone)
 
 /**
- * Los dos únicos formatos de fecha de la app (R6, defecto 16). Largo: «miércoles 9 de diciembre de 2026». Corto: «mié 9 dic»
- * (con el año al final si no es el actual) y, con hora, «mié 9 dic · 20:30». Sin coma tras el día y sin puntos en la abreviatura.
+ * Los dos únicos formatos de fecha de la app (R6, defecto 16). Largo: «miércoles 9 de diciembre de 2026». Corto: «mié 9 dic 2026»
+ * (siempre con año, regla de Adam del 12-12-2026) y, con hora, «mié 9 dic · 20:30». Sin coma tras el día y sin puntos en la abreviatura.
  */
 fun dateLong(d: LocalDate): String =
     "${WEEKDAYS_LONG[d.dayOfWeek.value - 1]} ${d.dayOfMonth} de ${MONTHS_LONG[d.monthValue - 1]} de ${d.year}"
 
+/** [today] ya no cambia el resultado (el año va siempre); se conserva para no tocar a los que ya lo mandan. */
 fun dateShort(d: LocalDate, today: LocalDate? = null): String {
     val month = MONTHS_SHORT[d.monthValue - 1]
     // R7 (defecto 12), R8 (defecto 9) y R8b (defecto 15): «mar 2 mar» (martes, marzo) se lee con dos «mar» pegados. El día completo
@@ -82,7 +83,8 @@ fun dateShort(d: LocalDate, today: LocalDate? = null): String {
     // día corto («mar, 2 mar»), como Google Calendar en español. Las demás fechas siguen «mié 9 dic».
     val weekday = WEEKDAYS_SHORT[d.dayOfWeek.value - 1]
     val date = if (weekday == month) "$weekday, ${d.dayOfMonth} $month" else "$weekday ${d.dayOfMonth} $month"
-    return date + if (today != null && d.year != today.year) " ${d.year}" else ""
+    // Adam, 12-12-2026: «que siempre le pongan año de ahora en adelante». El año va siempre, también en el año en curso.
+    return "$date ${d.year}"
 }
 
 /** «20:30», siempre en 24 horas (R6, defecto 15). */
@@ -116,8 +118,7 @@ fun relativeTime(iso: String?): String {
         days <= 0L -> HM.format(instant.atZone(zone))
         days == 1L -> "Ayer"
         // «mié», no «Miércoles» (ronda 5): el día abreviado como en el resto de la app.
-        days < 7L -> WEEKDAYS_SHORT[date.dayOfWeek.value - 1]
-        // R6: un solo formato corto («mié 9 dic»), no «09/12/26».
+        // Adam, 12-12-2026: fechas siempre con año; ya no «mié» solo para esta semana.
         else -> dateShort(date, today)
     }
 }
@@ -222,7 +223,23 @@ object PersonTones {
     fun forName(name: String): Color? = byName[name]
 }
 
-fun personColor(name: String): Color = PersonTones.forName(name) ?: PERSON_TONES[toneFor(name)]
+fun personColor(name: String): Color = PersonTones.forName(name) ?: demoToneOf(name)?.let { PERSON_TONES[it] } ?: PERSON_TONES[toneFor(name)]
+
+/**
+ * Adam, 12-12-2026 (igual que iOS R12, `PersonTone.demoTones`): las cuatro personas del modo de muestra llevan un tono fijo para que la
+ * captura de tienda no dependa del azar del nombre ni de quién llegue primero. Lucía (café sobre el banner café de su perfil) pasa al
+ * índigo vivo; Daniela, que quedaba en verde lima, al ámbar (la portada ámbar de su perfil); Mateo y Valeria conservan los suyos.
+ * Solo rige con la demo activa: las personas reales siguen con el reparto por nombre ([assignPersonTones]).
+ */
+private val DEMO_PERSON_TONES = mapOf(
+    "Lucía Méndez Arriaga" to 2,
+    "Daniela Reyes Montes" to 3,
+    "Mateo Ríos Calderón" to 1,
+    "Valeria Ortega Luna" to 5,
+)
+
+/** El tono fijo de la demo para esa persona, o null fuera de ella ([demo] = la demo está activa). */
+internal fun demoToneOf(name: String, demo: Boolean = DemoMode.isActive): Int? = if (demo) DEMO_PERSON_TONES[name] else null
 
 /** Matiz (0–360) de un tono, para medir qué tan distinto es de los que ya usa la conversación. */
 private fun hueOf(c: Color): Float {
@@ -251,10 +268,18 @@ private fun hueGap(a: Float, b: Float): Float {
  * está libre y se distingue de los ya repartidos (al menos 35° de matiz); si no, toma el libre más lejano en matiz. Se asigna
  * en orden de id, así no cambia según qué mensajes estén cargados. Con más de 8 personas los tonos se reciclan.
  */
-fun assignPersonTones(people: List<Pair<String, String>>): Map<String, Color> {
+fun assignPersonTones(people: List<Pair<String, String>>, demo: Boolean = DemoMode.isActive): Map<String, Color> {
     val used = mutableListOf<Int>()
     val out = mutableMapOf<String, Color>()
-    for ((id, name) in people.distinctBy { it.first }.sortedBy { it.first }) {
+    val distinct = people.distinctBy { it.first }.sortedBy { it.first }
+    // Demo: los tonos fijos van primero, así nadie más los toma ni se mueven por la llegada de otra persona.
+    for ((id, name) in distinct) {
+        val fixed = demoToneOf(name, demo) ?: continue
+        used += fixed
+        out[id] = PERSON_TONES[fixed]
+    }
+    for ((id, name) in distinct) {
+        if (id in out) continue
         val own = toneFor(name)
         fun gap(t: Int) = used.minOfOrNull { hueGap(hueOf(PERSON_TONES[t]), hueOf(PERSON_TONES[it])) } ?: 360f
         val free = PERSON_TONES.indices.filter { it !in used }
