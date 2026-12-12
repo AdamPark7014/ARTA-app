@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { AdendumForm } from './AdendumForm';
 import { EmptyLite, Pill, SectionHead, Tile } from '@/components/ui/Lite';
-import { writeDraft, poHandoffKey } from '@/lib/draft-store';
 import { moneyKpi } from '@/lib/format';
 import { mxn } from '@/lib/price-list';
 import { poDateShort, poIsPending, poNeedsProof, poStatePill, poStateView } from '@/lib/po-payment';
@@ -47,9 +47,10 @@ export function EventAdendumPanel({
   event,
   closed,
   canCreate,
-  onCreate,
+  onChanged,
   flash,
-}: EventPanelProps & { canCreate: boolean; onCreate: () => void }) {
+}: EventPanelProps & { canCreate: boolean; onCreate?: () => void }) {
+  const [creating, setCreating] = useState(false);
   const rows = useMemo(
     () =>
       (event.purchaseOrders ?? [])
@@ -75,9 +76,9 @@ export function EventAdendumPanel({
   const noProof = noProofList.length;
   const canAdd = canCreate && !closed;
 
+  // Adam (12-12-2026): el adendum se crea aquí mismo, en su ventana, sin pasar por Órdenes de compra.
   function start() {
-    writeDraft(poHandoffKey(event.id), { paymentMethod: 'ADENDUM' });
-    onCreate();
+    setCreating(true);
   }
 
   async function copy(value: string) {
@@ -116,6 +117,18 @@ export function EventAdendumPanel({
 
   return (
     <div className="sx-stack ad-panel">
+      {creating ? (
+        <AdendumForm
+          eventId={event.id}
+          eventName={event.name}
+          onClose={() => setCreating(false)}
+          onCreated={(text) => {
+            setCreating(false);
+            flash(text, 'success');
+            void onChanged();
+          }}
+        />
+      ) : null}
       <SectionHead
         title="Adendums"
         sub="Lo que se le pide a la boletera que pague a un tercero con lo recaudado. Se autoriza como orden de compra."
@@ -166,37 +179,32 @@ export function EventAdendumPanel({
             ) : null}
           </div>
 
-          <section className="surface" aria-labelledby="ad-by-title">
+          {/* Para el cierre: cuánto se pidió pagar y a quién, en barras (la gente es visual, Adam 12-12-2026). */}
+          <section className="surface ad-bars" aria-labelledby="ad-by-title">
             <div className="surface__head">
               <h3 className="surface__title" id="ad-by-title">
-                Para el cierre: cuánto se pidió pagar y a quién
+                A quién le paga la boletera
               </h3>
-              <span className="mi-draft" title="Formato en propuesta: falta el visto bueno de Adam y Arturo">
-                Propuesta
-              </span>
+              <span className="ad-bars__total">{mxn(sum(live))}</span>
             </div>
-            <div className="surface__body">
-              <table className="ad-by">
-                <thead>
-                  <tr>
-                    <th>A quién</th>
-                    <th>Pedido a la boletera</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {byPerson.map(([who, amount]) => (
-                    <tr key={who}>
-                      <td>{who}</td>
-                      <td>{mxn(amount)}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <th>Total del evento</th>
-                    <th>{mxn(sum(live))}</th>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <ul className="ad-bars__list">
+              {byPerson.map(([who, amount]) => {
+                const total = sum(live) || 1;
+                const pct = Math.max(2, Math.round((amount / total) * 100));
+                return (
+                  <li key={who} className="ad-bars__row">
+                    <span className="ad-bars__who">{who}</span>
+                    <span className="ad-bars__track" aria-hidden>
+                      <span className="ad-bars__fill" style={{ width: `${pct}%` }} />
+                    </span>
+                    <span className="ad-bars__amount">
+                      {mxn(amount)}
+                      <span className="ad-bars__pct"> · {Math.round((amount / total) * 100)} %</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <div className="surface ad-list">

@@ -844,3 +844,129 @@ a.mcal__art:focus-visible {
     min-height: 56px;
   }
 }
+
+/* Adendums (Adam, 12-12-2026): «rápido, eficiente y bien hecho»; visual antes que tablas de texto. */
+.ad-bars .surface__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ad-bars__total {
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+}
+.ad-bars__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 24px 20px;
+  display: grid;
+  gap: 14px;
+}
+.ad-bars__row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.2fr) minmax(120px, 3fr) auto;
+  align-items: center;
+  gap: 16px;
+}
+.ad-bars__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-500);
+}
+.ad-bars__track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--tile-soft, #eef0f3);
+  overflow: hidden;
+}
+.ad-bars__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6d28d9, #db2777);
+}
+.ad-bars__amount {
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.ad-bars__pct {
+  color: var(--muted, #666);
+  font-weight: var(--fw-400);
+}
+@media (max-width: 700px) {
+  .ad-bars__list {
+    padding: 4px 16px 16px;
+  }
+  .ad-bars__row {
+    grid-template-columns: 1fr auto;
+    row-gap: 6px;
+  }
+  .ad-bars__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.adf__grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 16px;
+}
+.adf__concept {
+  grid-column: 1 / 2;
+}
+.adf__money {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.adf__money > span {
+  color: var(--muted, #666);
+  font-weight: var(--fw-600);
+}
+.adf__money input {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-600);
+}
+.adf__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px dashed var(--line, #ddd);
+  border-radius: 12px;
+}
+.adf-total {
+  margin-right: auto;
+  font-size: var(--fs-20);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  .adf__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+// Ventanas: el panel ya no deja ver lo de atrás (antes 82 % de opacidad sin desenfoque).
+html[data-entity] .layer {
+  background: rgba(250, 250, 252, 0.97);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+}
+html[data-entity='EXPLANADA'] .layer {
+  background: rgba(44, 44, 48, 0.97);
+}

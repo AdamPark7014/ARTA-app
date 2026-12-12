@@ -284,15 +284,44 @@ test.describe('Órdenes de compra', () => {
     const table = page.locator('.ad-table');
     await expect(table.getByRole('cell', { name: /^Sofía Méndez/ })).toBeVisible();
     // Para el cierre: cuánto se pidió pagar y a quién (propuesta).
-    const byPerson = page.locator('.ad-by');
-    await expect(byPerson.getByRole('row', { name: /Sofía Méndez/ })).toContainText('$15,000');
-    await expect(byPerson.getByRole('row', { name: /Total del evento/ })).toContainText('$15,000');
+    const byPerson = page.locator('.ad-bars');
+    await expect(byPerson.locator('.ad-bars__row', { hasText: 'Sofía Méndez' })).toContainText('$15,000');
+    await expect(byPerson.locator('.ad-bars__total')).toHaveText('$15,000.00');
     // La CLABE se lee en grupos de cuatro y se copia completa.
     await expect(table.getByRole('cell', { name: /^0121 8000 1234 5678 90/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copiar la cuenta de Sofía Méndez' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'adendum.pdf' })).toBeVisible();
     // Paula paga; no los crea.
     await expect(page.getByRole('button', { name: 'Nuevo adendum' })).toHaveCount(0);
+  });
+
+  test('un adendum se crea en su propia ventana: a quién, cuánto, por qué y la cuenta', async ({ page, baseURL }) => {
+    await openEvent(page, baseURL!, JP, {}, '?tab=adendum');
+    const posted: Array<Record<string, unknown>> = [];
+    await page.route('**/api/purchase-orders', async (route: Route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      posted.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"po-new"}' });
+    });
+    await page.getByRole('button', { name: 'Nuevo adendum' }).first().click();
+    const dlg = page.getByRole('dialog', { name: 'Nuevo adendum' });
+    await dlg.getByRole('button', { name: 'Crear adendum' }).click();
+    await expect(dlg.getByText('Escribe a quién se le paga.')).toBeVisible();
+    expect(posted).toHaveLength(0);
+    await dlg.getByLabel('A quién se le paga').fill('Representante del artista');
+    await dlg.getByLabel('Monto').fill('500000');
+    await dlg.getByLabel('Por qué').fill('Honorarios, segundo pago');
+    await dlg.getByLabel('Cuenta o CLABE').fill('012180001234567890');
+    await dlg.getByRole('button', { name: 'Crear adendum' }).click();
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({
+      paymentMethod: 'ADENDUM',
+      adendumPerson: 'Representante del artista',
+      adendumAccount: '012180001234567890',
+      lines: [{ concept: 'Honorarios, segundo pago', qty: 1, unitPrice: 500000 }],
+    });
+    // Se queda en Adendums: no salta a Órdenes de compra.
+    await expect(page).toHaveURL(/tab=adendum/);
   });
 
   // Adam (12-12-2026): en el perfil de dirección faltaba con qué meter datos. OC y adendums: JP, Chacho y Arturo.

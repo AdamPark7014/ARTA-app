@@ -1,5 +1,11 @@
 # RELEVO
 
+## 12-dic-2026 ~16:10 (México) — Adendums rápidos (nube)
+- Web: «Nuevo adendum» abre su propia ventana en la pestaña Adendums (components/events/AdendumForm.tsx): a quién se le paga, monto, por qué, cuenta/CLABE y carta opcional. Se guarda como OC ADENDUM y Dirección recibe el aviso.
+- La tabla de texto del cierre se cambió por barras «A quién le paga la boletera».
+- Todas las ventanas (.layer) ya no se transparentan: fondo 97 % + desenfoque.
+- e2e roles-clientes, purchase-orders y app-shell: 64/64. Falta el OK de Adam para desplegar (a95a52a, 184ee61 y esto).
+
 - **2026-12-12 15:45 México (claude-code, PC) — FINDE a 2027 (producción, dato) y respuestas de clasificación por edad de Apple.**
   - Adam: «si es de 2027 yo creo… ponle año». `Event` `cmvl7ctbj00hfdv0hczv0idwb` (FINDE): `startsAt` **antes `2026-02-20 03:00:00` UTC**
     → `2027-02-20 03:00:00` (vie 19-feb-2027 21:00 México); `endsAt` vacío. Respaldo `/root/arta-event-antes-finde-20261212.sql.gz`.
