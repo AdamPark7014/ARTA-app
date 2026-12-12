@@ -17,6 +17,11 @@
   - Quitada la leyenda «Sin responsable» de los checklists (web, Android `checklistAssignmentLine`, iOS `assignmentLine`).
   - Pruebas: web build + Playwright 340 (3 arregladas, luego 37/37 en roles-clientes); Android/iOS sin compilar aún.
 
+- **2026-12-12 11:35 México (claude-code, PC) — Lara Campos: segunda función a las 20:00 (producción, dato).** Adam: «Lara Campos 6:30 y
+  Lara Campos 8». `Event` `cmw9q14iq0034qa534zc8ecay`: `startsAt` **antes `2026-12-18 06:00:00` UTC** (00:00 México, sin hora) → ahora
+  `2026-12-19 02:00:00` UTC (vie 18-dic 20:00 México). La otra ficha (`cmwtkvswx…`) sigue a las 18:30. No se borró ninguna.
+  **Revertir:** `UPDATE "Event" SET "startsAt"='2026-12-18 06:00:00' WHERE id='cmw9q14iq0034qa534zc8ecay';`
+
 - **2026-12-12 11:45 México (claude-code, PC) — Hora de la función en las tarjetas de Eventos (web, sin desplegar).** Adam: «hay dos de lara
   campos… que afuera de la imagen aparezca el horario para que diga Lara Campos 6:30 y Lara Campos 8… Y así, pero en todos».
   - Web `/events`: la línea de fecha ahora dice «Vie 18 dic · 18:30» en todas las tarjetas (24 h, como el resto del panel). A medianoche no
