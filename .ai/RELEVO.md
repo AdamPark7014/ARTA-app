@@ -1,5 +1,13 @@
 # RELEVO
 
+- **2026-12-12 11:45 México (claude-code, PC) — Hora de la función en las tarjetas de Eventos (web, sin desplegar).** Adam: «hay dos de lara
+  campos… que afuera de la imagen aparezca el horario para que diga Lara Campos 6:30 y Lara Campos 8… Y así, pero en todos».
+  - Web `/events`: la línea de fecha ahora dice «Vie 18 dic · 18:30» en todas las tarjetas (24 h, como el resto del panel). A medianoche no
+    se pone hora; si hay otra función del mismo show ese día, dice «· sin hora». iOS y Android ya mostraban la hora («mié 9 dic · 20:30»).
+  - Producción (solo lectura): LARA CAMPOS cmw9q14iq… está a las 00:00 del 18-dic (sin hora capturada) y la otra a las 18:30. **Falta que ARTA
+    capture la hora de la primera función** (o borrar la duplicada si es la misma función, como anotó el turno de la 01:35).
+  - Pruebas: typecheck web y `e2e/app-shell.spec.ts` 11/11 (nueva aserción de `.cartel__time`). Sin desplegar: espera el sí de Adam.
+
 - **2026-12-12 11:26 México (claude-code, PC) — Disco del Hetzner: borradas las imágenes de respaldo de otros proyectos.** Adam, en la
   tarjeta «¿Borro las imágenes de respaldo de otros proyectos para liberar 6.7 GB del servidor?»: «Sí, bórralas».
   - Borradas con `docker rmi` (antes se comprobó que ningún contenedor, corriendo o detenido, usaba sus IDs): `acceso-escuelas-api` y

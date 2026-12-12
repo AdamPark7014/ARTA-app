@@ -93,6 +93,8 @@ test.describe('App shell', () => {
     await page.waitForURL('**/events?scope=active');
     await expect(page.getByText('Noche de Bandas').first()).toBeVisible();
     await expect(page.getByText('Festival Explanada').first()).toBeVisible();
+    // Adam, 12-12-2026: la hora de la función va junto a la fecha en cada tarjeta.
+    await expect(page.locator('.cartel__time').first()).toHaveText(/· \d{2}:\d{2}$/);
   });
 
   test('un rol de convenios conserva Carpetas generales en el menú', async ({ page, baseURL }) => {

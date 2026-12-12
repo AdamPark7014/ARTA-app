@@ -8,7 +8,7 @@ import { EmptyLite } from '@/components/ui/Lite';
 import { ErrorState, Skeleton, useLoad } from '@/components/ui/LoadState';
 import { FieldSearch, PageHeader } from '@/components/ui/PageChrome';
 import { api } from '@/lib/api';
-import { eventWhen } from '@/lib/format';
+import { eventWhen, hhmm } from '@/lib/format';
 import { canAccessEventOps, userHasPermission } from '@/lib/access-matrix';
 import { canEditEventInfo } from '@arta/rbac';
 import { useUser } from '@/lib/user-context';
@@ -47,6 +47,19 @@ function isPastEvent(e: EventRow, today: number) {
 function withYear(label: string, iso: string) {
   const y = new Date(iso).getFullYear();
   return y === new Date().getFullYear() || /\b\d{4}\b/.test(label) ? label : `${label} ${y}`;
+}
+
+/**
+ * Hora de la función junto a la fecha (Adam, 12-12-2026: «que afuera de la imagen aparezca el horario… y así,
+ * pero en todos»): dos funciones del mismo show el mismo día se distinguen sin abrirlas. Medianoche = sin hora.
+ */
+function showTime(iso?: string | null) {
+  const t = hhmm(iso);
+  return !!t && t !== '00:00';
+}
+
+function twinKey(e: EventRow) {
+  return `${e.name.trim().toLowerCase()}|${e.startsAt ? new Date(e.startsAt).toDateString() : ''}`;
 }
 
 function startOfToday() {
@@ -114,6 +127,12 @@ function EventsPageInner() {
         return scope === 'past' ? tb - ta : ta - tb;
       });
   }, [events.data, scope, q, revision, today]);
+  /** Funciones del mismo show el mismo día: a la que no tiene hora se le dice «sin hora» para distinguirla. */
+  const twins = useMemo(() => {
+    const seen = new Map<string, number>();
+    for (const e of list) if (e.startsAt) seen.set(twinKey(e), (seen.get(twinKey(e)) ?? 0) + 1);
+    return new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k));
+  }, [list]);
 
   const loaded = events.data !== undefined;
   const failed = events.status === 'error' && !loaded;
@@ -178,6 +197,11 @@ function EventsPageInner() {
                 <span className="cartel__date">
                   {e.status === 'CANCELLED' ? 'Cancelado · ' : ''}
                   {e.startsAt ? withYear(cap(eventWhen(e.startsAt, e.endsAt).split(' · ')[0]), e.startsAt) : 'Sin fecha'}
+                  {showTime(e.startsAt) ? (
+                    <span className="cartel__time"> · {hhmm(e.startsAt)}</span>
+                  ) : e.startsAt && twins.has(twinKey(e)) ? (
+                    <span className="cartel__time"> · sin hora</span>
+                  ) : null}
                 </span>
               </span>
             </Link>
