@@ -1,5 +1,14 @@
 # RELEVO
 
+- **2026-12-12 15:45 México (claude-code, PC) — FINDE a 2027 (producción, dato) y respuestas de clasificación por edad de Apple.**
+  - Adam: «si es de 2027 yo creo… ponle año». `Event` `cmvl7ctbj00hfdv0hczv0idwb` (FINDE): `startsAt` **antes `2026-02-20 03:00:00` UTC**
+    → `2027-02-20 03:00:00` (vie 19-feb-2027 21:00 México); `endsAt` vacío. Respaldo `/root/arta-event-antes-finde-20261212.sql.gz`.
+    **Revertir:** `UPDATE "Event" SET "startsAt"='2026-02-20 03:00:00' WHERE id='cmvl7ctbj00hfdv0hczv0idwb';`
+  - **Ojo:** ya existía otro FINDE `cmvv6z2f7004fvzhj1xlwn5g9` el 19-feb-2027 a las 20:00 (creado 30-10, 8 formatos y 10 archivos; el movido tiene 8
+    formatos, 11 archivos y 1 campaña). Ahora hay dos fichas esa noche (20:00 y 21:00): preguntar a Adam si son dos funciones o una duplicada.
+  - Apple: respuestas listas en `C:\dev\datos\proyectos-claude\arta-producciones\apple-clasificacion-edad.md` (chat y ubicación compartida = Sí;
+    lo demás No/None). Las envía Adam. **Límite de Apple: 12-01-2027** (aviso del 02-11-2026), no el 15-01.
+
 - **2026-12-12 15:45 México (claude-code, nube) — Letra pareja en tarjetas de Eventos e Inicio (web, sin desplegar).** Pendiente del capataz
   (mínimo 7.8 por demasiados tamaños y grosores). Tarjetas de Eventos e Inicio solo con la escala del sistema (`--fs-14/16/20/28/40`,
   `--fw-400/600`), nombre del show a dos renglones, tarjetas del mismo alto por renglón y, en teléfono, dos carteles por renglón con
