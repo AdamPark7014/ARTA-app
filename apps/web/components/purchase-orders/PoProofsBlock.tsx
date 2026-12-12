@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { UploadButton } from '@/components/ui/UploadButton';
 import { api, userMessage } from '@/lib/api';
 import { mxn } from '@/lib/price-list';
@@ -54,11 +54,22 @@ export function PoProofsBlock({
   onChange,
 }: PoProofsBlockProps) {
   const [err, setErr] = useState('');
+  // Minuta 09-12-2026: «los anticipos y su registro de pago se manejan desde la orden de compra».
+  // Cada comprobante lleva su monto; lo que falta se propone solo y se puede bajar para un anticipo.
+  const paid = useMemo(() => proofs.reduce((s, p) => s + (Number(p.amount) || 0), 0), [proofs]);
+  const remaining = Math.max(0, Math.round((poAmount - paid) * 100) / 100);
+  const [amountText, setAmountText] = useState('');
+  const amount = amountText.trim() === '' ? remaining || poAmount : Number(amountText.replace(/[$,\s]/g, ''));
 
   async function onPick(file: File) {
     setErr('');
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setErr('Escribe cuánto se pagó con este comprobante.');
+      return;
+    }
     try {
-      await uploadPoProof({ poId, eventId, amount: poAmount, file });
+      await uploadPoProof({ poId, eventId, amount, file });
+      setAmountText('');
       await onChange();
     } catch (e) {
       setErr(userMessage(e, 'subir el comprobante'));
@@ -66,6 +77,7 @@ export function PoProofsBlock({
   }
 
   const missing = required && !proofs.length;
+  const partial = proofs.length > 0 && paid > 0 && remaining > 0;
 
   return (
     <div className={`oc-proofs ${missing ? 'is-missing' : ''}`}>
@@ -93,6 +105,23 @@ export function PoProofsBlock({
       ) : (
         <span className="oc-proofs__empty">{missing ? 'Súbelo para poder marcarla pagada.' : 'Sin archivo.'}</span>
       )}
+      {partial ? (
+        <span className="oc-proofs__sum">
+          Anticipo: pagado {mxn(paid)} de {mxn(poAmount)} · falta {mxn(remaining)}
+        </span>
+      ) : null}
+      {canUpload ? (
+        <label className="oc-proofs__amount">
+          <span>Monto de este pago</span>
+          <input
+            inputMode="decimal"
+            placeholder={mxn(remaining || poAmount)}
+            value={amountText}
+            onChange={(e) => setAmountText(e.target.value)}
+            aria-label="Monto de este pago"
+          />
+        </label>
+      ) : null}
       {canUpload ? (
         <UploadButton
           accept=".pdf,image/*"

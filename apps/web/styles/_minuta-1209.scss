@@ -648,3 +648,21 @@ html[data-flotante] {
     white-space: nowrap;
   }
 }
+
+// OC: anticipos (pagos parciales con su comprobante).
+.oc-proofs__sum {
+  display: block;
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+}
+.oc-proofs__amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+  input {
+    width: 9rem;
+    min-height: 36px;
+  }
+}

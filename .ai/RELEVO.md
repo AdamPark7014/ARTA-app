@@ -129,6 +129,12 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Pasada 12 de la minuta — 12-12-2026 00:43 México (claude-code nube)
+
+- Adam: «Revisa qué falta, cómo está… para que todo ya quede funcionando a la perfección» y «nuestro servidor tiene una API de Cloud como universal… conéctala a este proyecto… aproxímame costos… mensualidad».
+- Anticipos desde la OC (minuta 3.3): al subir un comprobante se escribe el monto de ese pago (propone lo que falta). Si se pagó una parte, la OC dice «Anticipo: pagado $X de $Y · falta $Z». Marcar pagada sigue siendo manual. Solo web (`PoProofsBlock.tsx`); las apps abren la OC en la web.
+- Pruebas: web build OK y Playwright 337/337. Sin desplegar.
+
 ## Pasada 11 de la minuta — 11-12-2026 14:09 México (claude-code nube)
 
 - Precisión a la pasada 10: antes el aviso de riesgo iba a dirección y gerencias (no a todo el equipo); ahora va a quien creó el evento, a los responsables de formatos pendientes y a sus jefes.
