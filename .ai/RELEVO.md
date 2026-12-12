@@ -1,5 +1,20 @@
 # RELEVO
 
+- **2026-12-12 01:35 México (claude-code, PC) — Arte oficial en los eventos actuales (producción, sin despliegue).** Adam: «ve los eventos
+  actuales que tiene la plataforma y métele su imagen y todo, búscala en internet… si no está en el formato… renderízalo de forma que quede
+  impecablemente bien».
+  - 7 eventos activos futuros sin arte propio → los 7 con póster oficial (todos con logo ARTA salvo Lara Campos/Emma Ponce, del recinto o boletera):
+    LARA CAMPOS ×2 (cmw9q14iq…, cmwtkvswx…; 18-dic, eticket 36175), YURI Y LUCERO ACAPULCO (28-dic, lucero.com.mx), EMMA PONCE (12-feb-27, Arema
+    21785), entre amigas Yuri-Lucero Puebla (13-feb-27, lucero.com.mx), FINDE (19-feb-27, Arema 21483), EARTH WIND AND FIRE (5-mar-27, Arema 21315:
+    es «EWF Experience by Al McKay», Auditorio Arema Explanada). EWF tenía en ARTES_SHOWS un arte equivocado (Tecate Comuna); no se borró, el
+    póster nuevo gana por `module='poster'`. «Concierto de Gala 2025» (11-dic) ya pasó: no se tocó.
+  - Render 1080×1350 JPEG q88: originales, finales, script y fuentes en `C:\dev\datos\proyectos-claude\arta-producciones\posters-2026-12-12\` (FUENTES.md).
+  - Producción: archivos `poster-<eventId>-20261212.jpg` en el volumen `arta_arta_uploads` (200 en `/uploads/…`) y 7 filas en "EventFile"
+    (id `poster20261212…`, module 'poster', creadas a nombre del dir_general más antiguo). SQL en `/root/arta-posters-20261212.sql`.
+    **Revertir:** `DELETE FROM "EventFile" WHERE id LIKE 'poster20261212%';` y borrar esos 7 archivos.
+  - Notado: Lara Campos aparece dos veces (misma función del 18-dic); Yuri y Lucero Acapulco y Emma Ponce: boleteras dicen 21:00/20:30 y
+    una fuente da 13-feb para Emma: confirmar fechas/horas con ARTA.
+
 - **2026-12-12 01:10 México (claude-code, PC) — Desplegado, avisos purgados y llave de Anthropic permanente.** Adam: «Sí, despliega y la llave de
   Anthropic ya es permanente. Cambia la documentación… Y sí, borra los avisos viejos de producción».
   - **Producción: `108deef`.** Dos corridas de `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` en `/var/www/arta-app`: `2a5a5e8` (log
