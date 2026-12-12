@@ -1,5 +1,10 @@
 # RELEVO
 
+- **2026-12-12 12:55 México (claude-code, nube) — «Ver sitio Arta» al dominio principal (web, sin desplegar).** Adam: «Ver sitio… te manda
+  al subdominio, cuando debería… el dominio… no debería existir esta ruta solo en el dominio principal». El menú abre
+  https://artaproducciones.com/p/arta en otra pestaña (`navHref`). En arta.* y auditorio.*, `/site` sola redirige (307) al sitio público; solo
+  queda como vista previa de Studio (`?embed=1` en su marco y `?vista=1` al abrirla aparte desde Studio). Web 340/340.
+
 - **2026-12-12 12:35 México (claude-code, PC) — Producción: `3cba6a7`.** Adam: «si despliega» (17:52 UTC) y en la tarjeta «Despliega ya» (los
   tamaños de letra después). Trae `fee8d22` (hora en tarjetas), `4ee2709` (OC/adendums para dirección, «Solicitar orden de compra», carteles en
   el Calendario, sin «Sin responsable»), `7cb7081` (chat nuevo) y `b27f70f` (contraste del chat y fechas en oscuro). En `/var/www/arta-app`:

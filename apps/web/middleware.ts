@@ -48,6 +48,12 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
 
+  // Adam (12-12-2026): el sitio se ve en el dominio principal. En el panel, /site solo existe como vista previa
+  // de Studio (en su marco, `embed=1`, o abierta desde Studio, `vista=1`); sola, lleva al sitio público.
+  if (hostEntity && pathname === '/site' && !searchParams.has('embed') && !searchParams.has('vista')) {
+    return panelNoIndex(NextResponse.redirect(`https://${ROOT_DOMAIN}/p/arta`, 307), true);
+  }
+
   const response = NextResponse.next({
     request: { headers: requestHeaders },
   });

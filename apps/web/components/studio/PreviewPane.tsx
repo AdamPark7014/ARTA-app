@@ -93,7 +93,7 @@ export const PreviewPane = forwardRef<PreviewHandle, { onClose?: () => void; onR
             </button>
           ))}
         </div>
-        <a className="st-preview__open" href={`/site${mode === 'publicado' ? '?modo=publicado' : ''}`} target="_blank" rel="noopener noreferrer">
+        <a className="st-preview__open" href={`/site?vista=1${mode === 'publicado' ? '&modo=publicado' : ''}`} target="_blank" rel="noopener noreferrer">
           Abrir
         </a>
         {onClose ? (

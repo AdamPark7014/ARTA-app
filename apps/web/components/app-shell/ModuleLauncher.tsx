@@ -47,6 +47,7 @@ export function ModuleLauncher({
             <li key={navKey(item)}>
               <Link
                 href={navHref(item)}
+                {...(navHref(item).startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 className="launch__app"
                 data-mod={modKey(item)}
                 aria-label={n ? `${item.label}, ${n} pendientes` : item.label}

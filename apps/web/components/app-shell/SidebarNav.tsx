@@ -138,6 +138,7 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
                   <Link
                     key={key}
                     href={navHref(item)}
+                    {...(navHref(item).startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                     className={key === activeKey ? 'active' : ''}
                     aria-current={key === activeKey ? 'page' : undefined}
                     title={rail ? item.label : undefined}

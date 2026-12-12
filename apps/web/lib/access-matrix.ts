@@ -14,6 +14,7 @@ import {
   type Permission,
   type RoleKey as RbacRole,
 } from '@arta/rbac';
+import { ROOT_DOMAIN } from './domains';
 
 export type EntityKey = 'ARTA' | 'EXPLANADA';
 export type RoleKey =
@@ -441,6 +442,8 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** URL final del item (ruta + query si lo tiene). */
 export function navHref(item: NavItem): string {
+  // Adam (12-12-2026): «Ver sitio» abre el sitio en el dominio principal, no la vista previa del panel.
+  if (item.href === '/site') return `https://${ROOT_DOMAIN}/p/arta`;
   return item.query ? `${item.href}?${item.query}` : item.href;
 }
 

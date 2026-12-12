@@ -136,6 +136,10 @@ test.describe('App shell', () => {
     for (const name of ['Hospedaje', 'Plantillas', 'Corridas', 'Notificaciones', 'Inventario de limpieza']) {
       await expect(nav.getByRole('link', { name })).toHaveCount(0);
     }
+    // «Ver sitio» va al dominio principal, en otra pestaña (Adam, 12-12-2026).
+    const ver = nav.getByRole('link', { name: 'Ver sitio Arta' });
+    await expect(ver).toHaveAttribute('href', /^https:\/\/[^/]*artaproducciones\.com\/p\/arta$/);
+    await expect(ver).toHaveAttribute('target', '_blank');
   });
 
   test('el menú lateral está siempre a la vista, marca dónde se está y se contrae a iconos', async ({
