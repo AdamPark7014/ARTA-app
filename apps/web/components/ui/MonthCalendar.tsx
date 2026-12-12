@@ -451,9 +451,10 @@ function CalendarArt({ it, hidden = false }: { it: Normalized; hidden?: boolean 
   const a11y = hidden ? ({ 'aria-hidden': true, tabIndex: -1 } as const) : {};
   const body = (
     <>
-      <span className="mcal__art-name">
-        {it.label}
-        {it.sub ? <span className="mcal__art-sub"> · {it.sub}</span> : null}
+      {/* La hora nunca se corta: es lo que distingue dos funciones del mismo show el mismo día. */}
+      <span className="mcal__art-top">
+        <span className="mcal__art-name">{it.label}</span>
+        {it.sub ? <span className="mcal__art-sub">{it.sub}</span> : null}
       </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="mcal__art-img" src={it.image as string} alt="" loading="lazy" decoding="async" />

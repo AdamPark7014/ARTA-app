@@ -1,5 +1,11 @@
 # RELEVO
 
+- **2026-12-12 12:05 México (claude-code, nube) — Chat flotante rehecho y hora del cartel del Calendario que no se corta (web, sin desplegar).**
+  Adam: «el chat no cuadra bien… acomodarlo… visualmente muy atractivo». Ventana de 400 px (antes 360), alto hasta 640 px dejando libre la
+  barra de arriba, esquinas de 20 px, sombra en dos capas, entrada suave; cabecera con marca, «Pantalla completa» y cerrar como íconos.
+  Dentro: sin el título «Chat» repetido, el campo de mensaje en una línea sin flechas de desplazamiento. Calendario: la hora del cartel va
+  aparte y nunca se corta («LARA CAMP… 18:30»). Capturas en /mnt/project-files/capturas-2026-12-12/ (chat-flotante-*, calendario-con-carteles).
+
 - **2026-12-12 11:50 México (claude-code, nube) — OC y adendums: JP, Chacho y Arturo; sin «Pedir anticipo»; carteles en el Calendario; sin «Sin responsable» (web y apps, sin desplegar).**
   - Adam: «aquí no tienes para agregar un adendum o lo de las órdenes de compra en el perfil de los directores» y «lo único que puede es JP,
     Chacho y Arturo en temas de órdenes de compra». `hasPermission`: `dir_general` ya tiene `po.edit` sin permiso extra (rbac, API, Android,

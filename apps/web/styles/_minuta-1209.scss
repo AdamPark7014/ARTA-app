@@ -48,16 +48,31 @@
   text-align: center;
 }
 .fchat__win {
-  // Compacta, como la ventanita de chat de una red social (Adam, 11-12-2026).
-  width: min(360px, calc(100vw - 24px));
-  height: min(520px, calc(100dvh - 110px));
+  // Compacta, como la ventanita de chat de una red social (Adam, 11-12-2026); 12-12: más aire y mejor acabado.
+  width: min(400px, calc(100vw - 24px));
+  height: min(640px, calc(100dvh - 150px));
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line, #ddd);
-  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--line, #ddd) 70%, transparent);
+  border-radius: 20px;
   background: var(--bg-elev, #fff);
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.28);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.06),
+    0 24px 64px rgb(0 0 0 / 0.24);
   overflow: hidden;
+  transform-origin: bottom right;
+  animation: fchat-in 0.18s ease-out;
+}
+@keyframes fchat-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fchat__win {
+    animation: none;
+  }
 }
 .fchat__win[hidden] {
   display: none;
@@ -66,16 +81,27 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 10px 10px 16px;
+  min-height: 56px;
+  padding: 8px 8px 8px 14px;
   border-bottom: 1px solid var(--line, #ddd);
+  background: var(--bg-elev, #fff);
+}
+.fchat__mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ink, #111);
+  color: var(--bg, #fff);
 }
 .fchat__head strong {
   flex: 1;
   font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
-.fchat__full {
-  font-size: 13px;
-}
+.fchat__full,
 .fchat__close {
   display: grid;
   place-items: center;
@@ -84,8 +110,19 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: inherit;
+  color: var(--muted, #666);
   cursor: pointer;
+  text-decoration: none;
+}
+.fchat__full:hover,
+.fchat__close:hover {
+  background: var(--tile-soft, #f2f2f2);
+  color: var(--text, #111);
+}
+.fchat__full:focus-visible,
+.fchat__close:focus-visible {
+  outline: 2px solid var(--focus, #2563eb);
+  outline-offset: 1px;
 }
 .fchat__frame {
   flex: 1;
@@ -131,6 +168,22 @@ html[data-flotante] {
   }
   .content {
     padding: 0 !important;
+  }
+  // La ventana ya dice «Chat» arriba: sin el título repetido.
+  .chat-side-title {
+    display: none;
+  }
+  // El campo de mensaje en una sola línea, sin flechas de desplazamiento (Adam, 12-12-2026).
+  .chat-composer__input {
+    scrollbar-width: none;
+  }
+  .chat-composer__input::-webkit-scrollbar {
+    display: none;
+  }
+  .chat-composer__input::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -683,8 +736,16 @@ html[data-flotante] {
   text-decoration: none;
 }
 
+.mcal__art-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
 .mcal__art-name {
   display: block;
+  flex: 1 1 auto;
   min-width: 0;
   font-size: var(--fs-12);
   font-weight: var(--fw-600);
@@ -695,8 +756,11 @@ html[data-flotante] {
 }
 
 .mcal__art-sub {
+  flex: 0 0 auto;
   color: var(--muted);
-  font-weight: var(--fw-500);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+  font-variant-numeric: tabular-nums;
 }
 
 .mcal__art-img {

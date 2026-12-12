@@ -62,8 +62,8 @@ test.describe('Calendario de eventos', () => {
     await page.goto(`/calendar?date=${day}`);
     const cell = page.locator(`[data-day="${day}"]`);
     await expect(cell.locator('.mcal__art')).toHaveCount(2);
-    await expect(cell.locator('.mcal__art').first()).toContainText('LARA CAMPOS · 18:30');
-    await expect(cell.locator('.mcal__art').nth(1)).toContainText('LARA CAMPOS · 20:00');
+    await expect(cell.locator('.mcal__art').first()).toHaveText('LARA CAMPOS18:30');
+    await expect(cell.locator('.mcal__art').nth(1)).toHaveText('LARA CAMPOS20:00');
     await expect(cell.locator('.mcal__art img')).toHaveCount(2);
     await expect(cell.locator('.mcal__art').first()).toHaveAttribute('href', '/events/lc-1');
     // Las notas del día siguen: el cartel no quita «Agregar nota».

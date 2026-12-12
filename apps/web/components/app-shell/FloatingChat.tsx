@@ -57,9 +57,16 @@ export function FloatingChat({ unread = 0, hidden = false }: { unread?: number; 
       {loaded ? (
         <section className="fchat__win" aria-label="Chat" hidden={!open}>
           <header className="fchat__head">
+            <span className="fchat__mark" aria-hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M4 5h16v11H9l-5 4V5z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+              </svg>
+            </span>
             <strong>Chat</strong>
-            <a className="fchat__full" href="/chat" title="Abrir el chat en pantalla completa">
-              Pantalla completa
+            <a className="fchat__full" href="/chat" aria-label="Abrir el chat en pantalla completa" title="Pantalla completa">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </a>
             <button type="button" className="fchat__close" aria-label="Cerrar el chat" onClick={() => setOpen(false)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
