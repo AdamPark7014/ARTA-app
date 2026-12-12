@@ -63,10 +63,6 @@ struct HomeView: View {
     @State private var noticeUnread = 0
     @State private var lastInicioTap = Date.distantPast
     @State private var countsTask: Task<Void, Never>?
-    /// Revisión 05-12-2026 (maqueta aprobada): barra de pestañas flotante propia. Cada pestaña se crea al abrirla por
-    /// primera vez y queda viva (con su pila y su desplazamiento), como en `TabView`; las demás no se ven.
-    @State private var visited: Set<AppTab> = [.inicio]
-    @State private var keyboardUp = false
 
     /// Tocar la pestaña ya activa vuelve a su raíz (`AppRouter.select`); dos toques
     /// seguidos en Inicio cambian de entidad.
@@ -84,38 +80,46 @@ struct HomeView: View {
         if isDouble { activeEntity.toggle() }
     }
 
-    /// Dentro de una conversación, como WhatsApp: sin barra de pestañas.
-    private var barHidden: Bool { router.tab == .chats && !router.chatPath.isEmpty }
-
-    /// Lo que se le deja libre al contenido abajo: la barra flotante y su aire; con el teclado arriba, nada.
-    private var barReserved: CGFloat { (barHidden || keyboardUp) ? 0 : ArtaFloatingTabBar.reserved }
+    /// Adam, 12-12-2026: «todo debe ser nativo». La barra de pestañas vuelve a ser la del sistema (`TabView`): tamaño, vidrio,
+    /// globos, VoiceOver y letra grande los pone iOS. Tocar la pestaña activa sigue llevando a su raíz: el `set` del enlace
+    /// también llega cuando se toca la que ya está elegida.
+    private var tabSelection: Binding<AppTab> {
+        Binding(get: { router.tab }, set: { select($0) })
+    }
 
     var body: some View {
-        ZStack {
-            page(.inicio) { inicioStack }
-            page(.eventos) { eventosStack }
-            page(.tareas) { tareasStack }
-            page(.chats) { chatStack }
-            page(.mas) { masStack }
+        TabView(selection: tabSelection) {
+            inicioStack
+                .environment(\.artaTabActive, router.tab == .inicio)
+                .tabItem { Label("Inicio", systemImage: "house") }
+                .tag(AppTab.inicio)
+                .accessibilityIdentifier("tab-inicio")
+            eventosStack
+                .environment(\.artaTabActive, router.tab == .eventos)
+                .tabItem { Label("Eventos", systemImage: "star") }
+                .tag(AppTab.eventos)
+                .accessibilityIdentifier("tab-eventos")
+            tareasStack
+                .environment(\.artaTabActive, router.tab == .tareas)
+                .tabItem { Label("Tareas", systemImage: "checkmark.square") }
+                .tag(AppTab.tareas)
+                .accessibilityIdentifier("tab-tareas")
+            chatStack
+                .environment(\.artaTabActive, router.tab == .chats)
+                .tabItem { Label("Chat", systemImage: "bubble.left") }
+                .badge(chatUnread)
+                .tag(AppTab.chats)
+                .accessibilityIdentifier("tab-chats")
+            masStack
+                .environment(\.artaTabActive, router.tab == .mas)
+                .tabItem { Label("Todo", systemImage: "square.grid.2x2") }
+                .tag(AppTab.mas)
+                .accessibilityIdentifier("tab-mas")
         }
-        .environment(\.artaBarReserved, barReserved)
-        .overlay(alignment: .bottom) {
-            if !barHidden && !keyboardUp {
-                // Ronda 7 (defecto 8): fondo opaco bajo toda la barra (y a sus lados) con un desvanecido corto arriba;
-                // antes se veían filas y botones fantasma asomando entre la barra y el contenido.
-                ZStack(alignment: .bottom) {
-                    ArtaBarBackdrop()
-                    ArtaFloatingTabBar(selection: router.tab, chatUnread: chatUnread) { select($0) }
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, ArtaFloatingTabBar.bottomGap)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.easeOut(duration: 0.2), value: barHidden)
-        .onChange(of: router.tab, initial: true) { _, tab in visited.insert(tab) }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        // La pestaña activa en el color de su módulo, como antes en la barra propia.
+        .tint(ModuleTint.style(tab: router.tab).ink)
+        // La barra del sistema ya reserva su espacio: el contenido no necesita el aire de la barra flotante.
+        .environment(\.artaBarReserved, 0)
         .task {
             // Personas bloqueadas en el chat: el socket ignora lo que manden (docs/chat-reportar-bloquear.md).
             ChatBlocks.shared.refresh(force: true)
@@ -139,20 +143,6 @@ struct HomeView: View {
         }
         .onReceive(RealtimeClient.shared.connected.filter { $0 }) { _ in Task { await loadCounts() } }
         .onChange(of: chatUnread + noticeUnread) { _, total in PushManager.shared.setBadge(total) }
-    }
-
-    /// Una pestaña: viva desde que se abre, visible solo si es la activa. Las demás no reciben toques ni las lee VoiceOver.
-    @ViewBuilder
-    private func page<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
-        if visited.contains(tab) || router.tab == tab {
-            let active = router.tab == tab
-            content()
-                .environment(\.artaTabActive, active)
-                .opacity(active ? 1 : 0)
-                .allowsHitTesting(active)
-                .accessibilityHidden(!active)
-                .zIndex(active ? 1 : 0)
-        }
     }
 
     // Mismas pestañas y en el mismo orden que la barra del panel en teléfono (`BottomNav.tsx`). Cada raíz dibuja su propio
@@ -192,9 +182,12 @@ struct HomeView: View {
                 .navigationDestination(for: ChatRoute.self) { route in
                     switch route {
                     case let .conversation(channelId, focus):
+                        // Dentro de una conversación, como WhatsApp: sin barra de pestañas.
                         ConversationView(channelId: channelId, parentId: nil, focusMessageId: focus)
+                            .toolbar(.hidden, for: .tabBar)
                     case let .thread(channelId, rootId):
                         ConversationView(channelId: channelId, parentId: rootId, focusMessageId: nil)
+                            .toolbar(.hidden, for: .tabBar)
                     case let .channelInfo(channelId):
                         ChannelInfoView(channelId: channelId)
                     case .saved:
@@ -340,91 +333,10 @@ extension View {
     func noticesBell(unread: Int) -> some View { modifier(NoticesBell(unread: unread)) }
 }
 
-// MARK: - Barra de pestañas flotante
+// MARK: - Barra de pestañas
 
-/// Revisión 05-12-2026 (maqueta aprobada): cápsula flotante con la pestaña activa en el color de su módulo y un fondo
-/// suave de ese color. Mismos identificadores de siempre (`tab-inicio`, `tab-eventos`, `tab-tareas`, `tab-chats`,
-/// `tab-mas`) para las pruebas de capturas.
-struct ArtaFloatingTabBar: View {
-    let selection: AppTab
-    let chatUnread: Int
-    let onSelect: (AppTab) -> Void
-
-    static let height: CGFloat = 62
-    static let bottomGap: CGFloat = 8
-    /// Lo que se le deja libre al contenido: la barra y su aire con el borde de abajo.
-    static var reserved: CGFloat { height + bottomGap }
-
-    private struct Item: Identifiable {
-        let tab: AppTab
-        let title: String
-        let symbol: String
-        let identifier: String
-
-        var id: String { identifier }
-    }
-
-    private static let items: [Item] = [
-        Item(tab: .inicio, title: "Inicio", symbol: "house", identifier: "tab-inicio"),
-        Item(tab: .eventos, title: "Eventos", symbol: "star", identifier: "tab-eventos"),
-        Item(tab: .tareas, title: "Tareas", symbol: "checkmark.square", identifier: "tab-tareas"),
-        Item(tab: .chats, title: "Chat", symbol: "bubble.left", identifier: "tab-chats"),
-        Item(tab: .mas, title: "Todo", symbol: "square.grid.2x2", identifier: "tab-mas"),
-    ]
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Self.items) { item in
-                tabButton(item)
-            }
-        }
-        .padding(.horizontal, 6)
-        .frame(height: Self.height)
-        // La barra no crece más allá de «xxxLarge» (permitido por HIG): con letra de accesibilidad las cinco etiquetas
-        // no caben; el resto de la pantalla sí crece (ronda 6).
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .background(Capsule().fill(ArtaTheme.isLight ? Color.white.opacity(0.96) : Color(hex: 0x2A2A2D, opacity: 0.96)))
-        .overlay(Capsule().strokeBorder(ArtaTheme.isLight ? Color.black.opacity(0.06) : Color.white.opacity(0.10), lineWidth: 0.5))
-        // Sombra corta y suave (ronda 5, 05-12-2026): antes se leía como una mancha gris grande bajo la barra.
-        .shadow(color: Color.black.opacity(ArtaTheme.isLight ? 0.10 : 0.35), radius: 8, x: 0, y: 3)
-        .accessibilityElement(children: .contain)
-    }
-
-    private func tabButton(_ item: Item) -> some View {
-        let on = item.tab == selection
-        let module = ModuleTint.style(tab: item.tab)
-        let unread = item.tab == .chats ? chatUnread : 0
-        return Button {
-            onSelect(item.tab)
-        } label: {
-            VStack(spacing: 2) {
-                // Ronda 11 (defecto 10): el símbolo `checkmark.square` trae su propia descripción («Seleccionado»), que se sumaba al
-                // botón y hacía que «Tareas» saliera seleccionada siempre. El botón ya dice todo con su rótulo y su rasgo (abajo).
-                Image(systemName: item.symbol)
-                    .font(.system(size: 22, weight: .regular))
-                    .frame(height: 26)
-                    .overlay(alignment: .topTrailing) {
-                        if unread > 0 { ArtaBadge(count: unread).offset(x: 12, y: -6) }
-                    }
-                    .accessibilityHidden(true)
-                Text(item.title)
-                    .font(.arta(10.5, .semibold))
-                    .lineLimit(1)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(on ? module.ink : ArtaColor.tertiary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 52)
-            .background {
-                if on {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(module.soft)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(item.identifier)
-        .accessibilityLabel(unread > 0 ? "\(item.title), \(unread) sin leer" : item.title)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
+/// Adam, 12-12-2026: la barra de pestañas es la del sistema (`TabView`). Queda solo la medida que usan los avisos flotantes
+/// (cartel del modo de muestra) para no quedar encima de ella.
+enum ArtaFloatingTabBar {
+    static let reserved: CGFloat = 56
 }

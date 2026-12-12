@@ -46,7 +46,7 @@ enum ArtaClock {
     }
 
     private static let hourMinute = makeFormatter("HH:mm")
-    private static let dayHourMinute = makeFormatter("EEE d MMM · HH:mm")
+    private static let dayHourMinute = makeFormatter("EEE d MMM yyyy · HH:mm")
 
     /// «20:30» si es hoy y se pide sin día; si no, «mié 9 dic · 20:30». Siempre 24 h, como el resto de la app
     /// (`.formatted(time: .shortened)` salía «8:30 p. m.», ronda 6).

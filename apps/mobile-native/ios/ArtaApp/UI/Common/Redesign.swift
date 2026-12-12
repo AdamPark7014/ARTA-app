@@ -401,7 +401,10 @@ struct ModuleGlyph: View {
 
 // MARK: - Segmentado y buscador
 
-/// Segmentado de la maqueta: riel gris con la opción activa blanca. Cada opción es un botón con su identificador.
+/// Adam, 12-12-2026: «todo debe ser nativo». El segmentado es el `Picker` segmentado del sistema (`UISegmentedControl`, con el
+/// riel y la opción activa que fija `Appearance`). Con letra de accesibilidad tres opciones no caben en un renglón: ahí es el
+/// menú del sistema, que muestra la opción elegida completa y abre la lista (HIG). Cada opción lleva su identificador para las
+/// pruebas de capturas.
 struct ArtaSegmented<Option: Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
@@ -410,55 +413,33 @@ struct ArtaSegmented<Option: Hashable>: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
-        // Ronda 7 (revisión 2): con letra de accesibilidad tres opciones en un renglón partían las palabras
-        // («Envia-dos»); ahí las opciones se apilan, una por renglón y a todo el ancho.
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 0))
-        layout {
-            ForEach(options, id: \.self) { option in
-                segment(option)
-            }
-        }
-        .padding(3)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(track))
-        // Ronda 11 (defecto 9): VoiceOver lo oye como un grupo («Vista») con sus opciones dentro, una seleccionada, no como botones sueltos.
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Vista")
-    }
-
-    private var track: Color { ArtaTheme.isLight ? Color(hex: 0xE7E5E0) : ArtaColor.surface2 }
-
-    private func segment(_ option: Option) -> some View {
-        let on = option == selection
-        return Button {
-            guard !on else { return }
+    private var picked: Binding<Option> {
+        Binding(get: { selection }, set: { option in
+            guard option != selection else { return }
             Haptics.selection()
             withAnimation(.snappy(duration: 0.2)) { selection = option }
-        } label: {
-            Text(title(option))
-                .font(.arta(14, .semibold))
-                .foregroundStyle(on ? ArtaColor.text : ArtaColor.muted)
-                // Ronda 7: con letra grande la opción baja a un segundo renglón en vez de cortarse o ensanchar la pantalla.
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.85)
-                .padding(.vertical, 4)
-                // Ronda 11 (defecto 9): 44 pt (antes 38) para el dedo; el riel pasa de 44 a 50 pt.
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background {
-                    if on {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(ArtaTheme.isLight ? Color.white : Color(hex: 0x636366))
-                            .shadow(color: Color.black.opacity(ArtaTheme.isLight ? 0.10 : 0), radius: 2, x: 0, y: 1)
-                    }
-                }
-                .contentShape(Rectangle())
+        })
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            Picker("Vista", selection: picked) { items }
+                .pickerStyle(.menu)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Picker("Vista", selection: picked) { items }
+                .pickerStyle(.segmented)
+                .frame(minHeight: 36)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier(identifier?(option) ?? "")
+    }
+
+    @ViewBuilder
+    private var items: some View {
+        ForEach(options, id: \.self) { option in
+            Text(title(option))
+                .tag(option)
+                .accessibilityIdentifier(identifier?(option) ?? "")
+        }
     }
 }
 

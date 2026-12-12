@@ -122,7 +122,7 @@ enum NoticeKinds {
         }
     }
 
-    private static let dayMonth: DateFormatter = formatter("d MMM")
+    private static let dayMonth: DateFormatter = formatter("d MMM yyyy")
     private static let dayMonthYear: DateFormatter = formatter("d MMM yyyy")
 
     private static func formatter(_ pattern: String) -> DateFormatter {
@@ -177,7 +177,7 @@ enum NoticeKinds {
         return 4
     }
 
-    private static let weekdayDayMonth: DateFormatter = formatter("EEE d MMM")
+    private static let weekdayDayMonth: DateFormatter = formatter("EEE d MMM yyyy")
 
     /// Título de la sección de un día: «Hoy», «Ayer» o la fecha corta («lun 30 nov»); sin fecha legible, «Antes».
     static func dayTitle(_ day: Date, now: Date = artaNow()) -> String {

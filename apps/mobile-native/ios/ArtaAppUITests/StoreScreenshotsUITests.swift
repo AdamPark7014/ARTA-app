@@ -1505,8 +1505,15 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     // MARK: - Elementos
 
+    /// 12-12-2026: los segmentados son el `Picker` del sistema; sus opciones se buscan por la etiqueta si el identificador no llega.
+    private static let segmentos = ["notice-filter-action": "Por atender", "notice-filter-all": "Todos", "notice-filter-sent": "Enviados"]
+
     private func porId(_ id: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: id).firstMatch
+        let elemento = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        if let etiqueta = Self.segmentos[id], !elemento.exists {
+            return app.segmentedControls.buttons[etiqueta].firstMatch
+        }
+        return elemento
     }
 
     private func porPrefijo(_ prefijo: String) -> XCUIElement {

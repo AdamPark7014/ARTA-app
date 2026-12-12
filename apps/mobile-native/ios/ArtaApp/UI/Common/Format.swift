@@ -23,9 +23,9 @@ private func formatter(_ pattern: String) -> DateFormatter {
 }
 
 private let hm = formatter("HH:mm")
-private let shortDate = formatter("dd/MM/yy")
+private let shortDate = formatter("d MMM yyyy")
 private let weekday = formatter("EEEE")
-private let longDate = formatter("EEEE d 'de' MMMM")
+private let longDate = formatter("EEEE d 'de' MMMM 'de' yyyy")
 
 func parseDate(_ iso: String?) -> Date? {
     guard let iso, !iso.isEmpty else { return nil }
@@ -45,8 +45,8 @@ func relativeTime(_ iso: String?) -> String {
     case ...0: return hm.string(from: date)
     case 1: return "Ayer"
     // «jueves» en minúscula, como en la lista de Mensajes de iOS (ronda 6: «Jueves» con mayúscula se veía fuera de lugar).
-    case 2..<7: return weekday.string(from: date)
-    default: return shortDate.string(from: date)
+    // Adam, 12-12-2026: «que siempre le pongan año»; ya no el día de la semana solo.
+    default: return shortDate.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 }
 

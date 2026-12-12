@@ -32,7 +32,7 @@ enum HomeText {
     /// «sábado 5 de diciembre»: el día en minúscula, como el resto de la app («sáb 12 dic», «mié 9 dic»); ronda 11, defecto 16
     /// (antes «Sábado», con capital solo aquí y en el mosaico del Auditorio).
     static func longDate(_ now: Date = artaNow()) -> String {
-        format("EEEE d 'de' MMMM", now)
+        format("EEEE d 'de' MMMM 'de' yyyy", now)
     }
 
     /// «Hoy a las 20:30», «Esta noche a las 21:00», «Mañana a las 18:00» o «Lun 7 dic, 02:30», como la web.
@@ -43,7 +43,7 @@ enum HomeText {
         if days <= 0 { return (cal.component(.hour, from: now) >= 17 ? "Esta noche" : "Hoy") + " a las \(hm)" }
         if days == 1 { return "Mañana a las \(hm)" }
         let wd = format("EEE", start)
-        return wd.prefix(1).uppercased() + wd.dropFirst() + " " + format("d MMM", start) + ", " + hm
+        return wd.prefix(1).uppercased() + wd.dropFirst() + " " + format("d MMM yyyy", start) + ", " + hm
     }
 
     static func daysUntil(_ start: Date, now: Date = artaNow()) -> Int {

@@ -878,7 +878,7 @@ extension View {
     func artaTabBarScrim(glow: Bool = true, top: Bool = true) -> some View {
         self
             .contentMargins(.bottom, ArtaLayout.scrollBottomMargin, for: .scrollContent)
-            .overlay(alignment: .bottom) { ArtaBottomScrim() }
+            // 12-12-2026: con la barra de pestañas del sistema el fondo de abajo lo pone su material; sin desvanecido propio.
             .overlay(alignment: .top) {
                 if top { ArtaStatusBarScrim(glow: glow) }
             }

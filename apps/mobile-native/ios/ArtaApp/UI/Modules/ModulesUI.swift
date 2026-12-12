@@ -473,11 +473,12 @@ enum MDate {
     }
 
     private static let hm = formatter("HH:mm")
-    private static let dayMonth = formatter("d MMM")
-    private static let weekdayDayMonth = formatter("EEE d MMM")
+    private static let dayMonth = formatter("d MMM yyyy")
+    private static let weekdayDayMonth = formatter("EEE d MMM yyyy")
     private static let weekday = formatter("EEEE")
-    private static let longDay = formatter("EEEE d 'de' MMMM")
+    private static let longDay = formatter("EEEE d 'de' MMMM 'de' yyyy")
     private static let monthYear = formatter("LLLL yyyy")
+    private static let monthShort = formatter("MMM")
     private static let stamp = formatter("d MMM yyyy, HH:mm")
     private static let dayMonthYear = formatter("d MMM yyyy")
 
@@ -551,7 +552,6 @@ enum MDate {
         case 0: text = "Hoy"
         case 1: text = "Mañana"
         case -1: text = "Ayer"
-        case 2...6: text = capitalized(weekday.string(from: start))
         default: text = capitalized(weekdayDayMonth.string(from: start))
         }
         let time = hm.string(from: start)
@@ -572,7 +572,6 @@ enum MDate {
         return dayMonth.string(from: start)
     }
 
-    private static let stampNoYear = formatter("d MMM, HH:mm")
 
     /// Para historiales (ronda 7, defecto 17: un solo formato): «hoy 07:36», «ayer 19:10», «12 sept, 14:05» y, solo si no es
     /// el año en curso, «12 sept 2025, 14:05».
@@ -582,9 +581,8 @@ enum MDate {
         let time = hm.string(from: date)
         if n == 0 { return "hoy " + time }
         if n == -1 { return "ayer " + time }
-        let cal = ArtaClock.calendar
-        let sameYear = cal.component(.year, from: date) == cal.component(.year, from: artaNow())
-        return (sameYear ? stampNoYear : stamp).string(from: date).replacingOccurrences(of: ".", with: "")
+        // Adam, 12-12-2026: el año siempre («12 sept 2026, 14:05»).
+        return stamp.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 
     /// Solo el día: «12 sept 2026». Una fecha guardada como medianoche UTC no se corre un día.
@@ -602,7 +600,7 @@ enum MDate {
     static func longDayTitle(_ date: Date) -> String { capitalized(longDay.string(from: date)) }
     static func dayNumber(_ date: Date) -> String { String(ArtaClock.calendar.component(.day, from: date)) }
     static func shortMonth(_ date: Date) -> String {
-        dayMonth.string(from: date).split(separator: " ").last.map(String.init)?.replacingOccurrences(of: ".", with: "") ?? ""
+        monthShort.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 }
 

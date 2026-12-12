@@ -25,27 +25,21 @@ enum EventSheetText {
         return f
     }
 
-    private static let dayNoYear = formatter("EEEE d 'de' MMMM")
-    private static let shortNoYear = formatter("EEE d MMM")
     private static let shortWithYear = formatter("EEE d MMM yyyy")
 
-    /// El año solo si no es el actual (la misma regla de la cartelera).
-    private static func isThisYear(_ date: Date) -> Bool {
-        let cal = ArtaClock.calendar
-        return cal.component(.year, from: date) == cal.component(.year, from: artaNow())
-    }
 
     /// «miércoles 9 de diciembre» (ronda 9, defecto 10: sin el año cuando es el actual; «miércoles 9 de diciembre de 2027» si no).
     static func dateLabel(_ iso: String?) -> String? {
         guard let date = parseDate(iso) else { return nil }
-        let text = isThisYear(date) ? dayNoYear.string(from: date) : dayFormatter.string(from: date)
+        // Adam, 12-12-2026: el año siempre («que siempre le pongan año»).
+        let text = dayFormatter.string(from: date)
         return text.replacingOccurrences(of: ".", with: "")
     }
 
     /// «mié 9 dic» (con el año solo si no es el actual): el día del encabezado del detalle, en un renglón.
     static func dateShort(_ iso: String?) -> String? {
         guard let date = parseDate(iso) else { return nil }
-        let text = isThisYear(date) ? shortNoYear.string(from: date) : shortWithYear.string(from: date)
+        let text = shortWithYear.string(from: date)
         return text.replacingOccurrences(of: ".", with: "")
     }
 
