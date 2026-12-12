@@ -1,5 +1,14 @@
 # RELEVO
 
+- **2026-12-12 11:26 México (claude-code, PC) — Disco del Hetzner: borradas las imágenes de respaldo de otros proyectos.** Adam, en la
+  tarjeta «¿Borro las imágenes de respaldo de otros proyectos para liberar 6.7 GB del servidor?»: «Sí, bórralas».
+  - Borradas con `docker rmi` (antes se comprobó que ningún contenedor, corriendo o detenido, usaba sus IDs): `acceso-escuelas-api` y
+    `-web:previo-b6ccd6c`; `acrobat-app-app`, `-queue` y `-scheduler:prev`; `mailing-agentes:prev-genericos-20261207`,
+    `prev-personas-20261209` y `prev-sin-retencion-20261212`; `nexara-api:prev` y `nexara-web:prev`; `pumpkin-admin`, `-api` y
+    `-web:rollback-20261212`. Sin tocar volúmenes, datos ni imágenes en uso (tampoco `zynora-consola:prev` ni `go2rtc:1.9.7`).
+  - `df -h /`: antes 68 G usados, **4.6 G libres (94 %)** → después 61 G, **12 G libres (85 %)**. Los 57 contenedores siguen corriendo.
+  - Consecuencia: esos cinco sistemas ya no tienen su versión anterior para regresar con un clic; un regreso exige recompilar.
+
 - **2026-12-12 11:25 México (claude-code, PC) — Menú nuevo en producción.** Adam, en la tarjeta «¿Despliego ya el menú nuevo (sin Más
   herramientas ni Notificaciones)?»: «Sí, despliega».
   - **Producción: `72fff65`** (trae `3cdfb3d`, menú según la minuta). En `/var/www/arta-app`: `git pull --ff-only`, y
