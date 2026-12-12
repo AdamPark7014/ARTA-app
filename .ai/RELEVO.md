@@ -1,5 +1,19 @@
 # RELEVO
 
+- **2026-12-12 12:40 México (claude-code, PC) — Carteles de eventos pasados (producción, dato) y capataz de la ronda a desplegar.**
+  - Adam: «te faltan las imágenes de los eventos pasados». 8 carteles oficiales subidos como los del 01:35 (`poster-<id>-20261212.jpg` en
+    `arta_arta_uploads` + "EventFile" `poster20261212…`, module 'poster'): ANDRES PARRA, Pasaje Siniestro (La Llorona, Casa de los Enanos),
+    CIRCO SINIESTRO, SOY LUNA, BOAVENTURA TOLUCA y PUEBLA, EARTH WIND AND FIRE del 10-dic-2026 (cartel de antes de reprogramarse) y FINDE
+    «20-feb-2026» (mismo cartel que el de 2027: no existe otro FINDE; parece el año mal capturado). Respaldo antes:
+    `/root/arta-eventfile-antes-pasados-20261212.sql.gz`; SQL `/root/arta-posters-pasados-20261212.sql`. Fuentes y finales en
+    `C:\dev\datos\proyectos-claude\arta-producciones\posters-2026-12-12\` (FUENTES.md, `hacer-finales-pasados.py`).
+    **Revertir solo estos 8:** `DELETE FROM "EventFile" WHERE id IN (SELECT 'poster20261212'||left("eventId",9)||'00' FROM "Event" WHERE "startsAt" < '2026-12-12');`
+  - **Sin cartel: MIJARES SINFONICO TAMPICO** (10-dic): solo hay uno horizontal con la fecha vieja «24 OCTUBRE». Los eventos de prueba no tienen cartel real.
+  - Capataz (`e2e/audit/capataz.audit.ts`, 11 anchos, 407 capturas): r1 mín 66/prom 92.8 (`C:\dev\datos\capataz\arta-2026-12-12-r1`) →
+    `b27f70f` (botón del chat con `--text/--bg`: daba 1.11:1 en Auditorio; `--ink-2` inexistente → `--muted`; huecos 18/14 → 16;
+    aire bajo el botón en teléfono) → r3 **mín 78, prom 94.8** (`…-r3b`). Queda: escala de letra de `.cartel`/`.home3` (16/18/44 px, 5 grosores).
+    El puerto 3100 lo ocupa un Next de EXPERIENCEBT de otra sesión: correr con servidor propio en otro puerto (ver -r3b).
+
 - **2026-12-12 12:05 México (claude-code, nube) — Chat flotante rehecho y hora del cartel del Calendario que no se corta (web, sin desplegar).**
   Adam: «el chat no cuadra bien… acomodarlo… visualmente muy atractivo». Ventana de 400 px (antes 360), alto hasta 640 px dejando libre la
   barra de arriba, esquinas de 20 px, sombra en dos capas, entrada suave; cabecera con marca, «Pantalla completa» y cerrar como íconos.
