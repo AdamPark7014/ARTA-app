@@ -1,5 +1,12 @@
 # RELEVO
 
+- **2026-12-12 12:55 México (claude-code, PC) — Cartel vertical de MIJARES SINFONICO TAMPICO (producción, dato).** Adam: «No veo el arte de
+  mijares Sinfónico» y «busca el cartel de mijares sinfónico vertical o ve cómo hacerlo vertical». No existe vertical oficial: se recompuso el
+  horizontal oficial en 1080×1350 con piezas del mismo arte, sin texto nuevo y sin la fecha vieja «24 OCTUBRE». "EventFile"
+  `poster20261212cmwtkv5gq00`; respaldo `/root/arta-eventfile-antes-mijares-20261212.sql.gz`. **Revertir:**
+  `DELETE FROM "EventFile" WHERE id='poster20261212cmwtkv5gq00';`. Fuente y script en `posters-2026-12-12\FUENTES.md`.
+  - «Ver sitio Arta» al dominio principal (otra sesión, 2adf935…): **sin desplegar**; pedí a Adam su sí escrito (el de la tarjeta llegó como copia).
+
 - **2026-12-12 12:55 México (claude-code, nube) — «Ver sitio Arta» al dominio principal (web, sin desplegar).** Adam: «Ver sitio… te manda
   al subdominio, cuando debería… el dominio… no debería existir esta ruta solo en el dominio principal». El menú abre
   https://artaproducciones.com/p/arta en otra pestaña (`navHref`). En arta.* y auditorio.*, `/site` sola redirige (307) al sitio público; solo
