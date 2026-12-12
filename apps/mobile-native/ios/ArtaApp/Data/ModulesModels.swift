@@ -300,14 +300,13 @@ struct EventChecklistRef: Codable, Equatable, Identifiable {
 
     /// «Responsable: Ana · vence hoy» (ronda 7: «Lo debe» sonaba a deuda en una app con dinero).
     func assignmentLine(now: Date = artaNow()) -> String {
-        let who: String = {
-            if let name = owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-                return "Responsable: \(name)"
-            }
-            return "Sin responsable"
-        }()
-        guard let due = MDate.dueText(dueAt) else { return who }
-        return "\(who) · \(due)"
+        // Adam (12-12-2026): sin la leyenda «Sin responsable»; sin dueño solo queda la fecha (o nada).
+        var parts: [String] = []
+        if let name = owner?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            parts.append("Responsable: \(name)")
+        }
+        if let due = MDate.dueText(dueAt) { parts.append(due) }
+        return parts.joined(separator: " · ")
     }
 }
 

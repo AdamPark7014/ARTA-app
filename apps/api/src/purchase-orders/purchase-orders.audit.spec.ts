@@ -451,8 +451,8 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
       expect(updated).toMatchObject({ status: 'AUTHORIZED', authorizedById: 'u-dir_auditorio' });
     });
 
-    it.each(['dir_general', 'dir_adjunta', 'gerente_arta', 'dir_auditorio', 'produccion', 'logistica', 'convenios', 'enlace_gobierno', 'contabilidad'])(
-      'hacer, editar y borrar OC es de compras: %s no puede',
+    it.each(['dir_adjunta', 'gerente_arta', 'dir_auditorio', 'produccion', 'logistica', 'convenios', 'enlace_gobierno', 'contabilidad'])(
+      'hacer, editar y borrar OC es de JP, Chacho y Arturo: %s no puede',
       async (role) => {
         order = makeOrder({ status: 'PENDING_AUTH' });
         const actor = { user: user(role, both) } as never;
@@ -476,10 +476,10 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
       expect(actions()).toEqual(['po.create', 'po.update', 'po.delete']);
     });
 
-    it('dirección general hace OC solo con el permiso extra', async () => {
-      const chacho = { ...user('dir_general'), permissions: ['po.edit'] };
-      await controller.create({ user: chacho } as never, poBody as never);
-      expect(created).toMatchObject({ amount: 5000, createdById: 'u-dir_general' });
+    // Adam (12-12-2026): solo JP, Chacho y Arturo hacen OC y adendums.
+    it.each(['dir_general'])('%s hace OC y adendums', async (role) => {
+      await controller.create({ user: user(role, both) } as never, poBody as never);
+      expect(created).toMatchObject({ amount: 5000, createdById: `u-${role}` });
     });
 
     it.each(['dir_adjunta', 'gerente_arta', 'compras', 'contabilidad', 'produccion', 'logistica', 'convenios', 'enlace_gobierno'])(

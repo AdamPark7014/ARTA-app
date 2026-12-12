@@ -294,8 +294,7 @@ describe('contabilidad · campaña, convenios, evento y documentos', () => {
     expect(canReplaceSlot({ roleKey: 'dir_adjunta', permissions: [] }, 'CORRIDA')).toBe(false);
     expect(canReplaceSlot({ roleKey: 'dir_general', permissions: [] }, 'CORRIDA')).toBe(true);
     expect(canReplaceSlot({ roleKey: 'compras', permissions: [] }, 'OC')).toBe(true);
-    expect(canReplaceSlot({ roleKey: 'dir_general', permissions: [] }, 'OC')).toBe(false);
-    expect(canReplaceSlot({ roleKey: 'dir_general', permissions: ['po.edit'] }, 'OC')).toBe(true);
+    expect(canReplaceSlot({ roleKey: 'dir_general', permissions: [] }, 'OC')).toBe(true);
   });
 
   it('el endpoint de reemplazo rechaza un formato antes de tocar nada', async () => {

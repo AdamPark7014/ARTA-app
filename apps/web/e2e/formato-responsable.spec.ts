@@ -25,9 +25,9 @@ test.describe('Formatos · responsable', () => {
     await expect(produccion.locator('.fmt-owner__name')).toHaveText(/Octavio/);
     await expect(produccion.locator('.fmt-owner__due')).toHaveText(/vence/);
 
-    // El que no, lo dice y se asigna ahí mismo.
+    // El que no, ya no lleva leyenda (Adam, 12-12-2026) y se asigna ahí mismo.
     const transporte = page.locator('.fmt-item', { hasText: 'Transporte terrestre' });
-    await expect(transporte.getByText('Sin responsable')).toBeVisible();
+    await expect(transporte.getByText('Sin responsable')).toHaveCount(0);
     await transporte.getByRole('button', { name: /Asignar responsable de Transporte/ }).click();
     const people = transporte.getByRole('combobox', { name: 'Responsable', exact: true });
     const firstPerson = await people.locator('option').nth(1).getAttribute('value');
@@ -40,10 +40,10 @@ test.describe('Formatos · responsable', () => {
     expect((sent[1].body as { dueAt: string }).dueAt).toMatch(/^2026-12-0[45]T/);
   });
 
-  test('«Lo siguiente» nombra al responsable o dice que no hay', async ({ page, baseURL }) => {
+  test('«Lo siguiente» ya no dice «Sin responsable»', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
     await mockApi(page, { ...RICH_STUBS, '/auth/me': { user: RICH_USER } } as never);
     await page.goto('/events/evt-rich-1');
-    await expect(page.locator('.next-steps__detail')).toContainText('Sin responsable');
+    await expect(page.locator('.next-steps__detail')).not.toContainText('Sin responsable');
   });
 });

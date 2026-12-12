@@ -11,6 +11,10 @@ export type CalendarItem = {
   to?: string | null;
   tone?: 'show' | 'run';
   href?: string;
+  /** Arte del show (Adam, 12-12-2026): en su día sale la imagen con el nombre encima. */
+  image?: string | null;
+  /** Hora u otro dato corto bajo el nombre, por ejemplo «20:30». */
+  sub?: string;
 };
 
 const DOW = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
@@ -232,7 +236,17 @@ export function MonthCalendar({
     for (let i = 0; i < cells.length; i += 7) out.push(cells.slice(i, i + 7).map(dayKey));
     return out;
   }, [cells]);
-  const { bars, overflow, lanesUsed } = useMemo(() => layoutBars(normalized, weekKeys), [normalized, weekKeys]);
+  /** Shows de un día con arte: van como cartel dentro de la casilla, no como barra. */
+  const isArt = (it: Normalized) => !!it.image && it.fromDay === it.toDay;
+  const artByDay = useMemo(() => {
+    const map = new Map<string, Normalized[]>();
+    for (const it of normalized) if (isArt(it)) map.set(it.fromDay, [...(map.get(it.fromDay) || []), it]);
+    return map;
+  }, [normalized]);
+  const { bars, overflow, lanesUsed } = useMemo(
+    () => layoutBars(normalized.filter((it) => !isArt(it)), weekKeys),
+    [normalized, weekKeys],
+  );
 
   /** Shows por día (los de varios días cuentan en cada uno): puntos del teléfono y nombre de la casilla. */
   const showsPerDay = useMemo(() => {
@@ -397,6 +411,9 @@ export function MonthCalendar({
                   {lanesUsed[week] ? (
                     <span className="mcal__lanes" style={{ height: `calc(${lanesUsed[week]} * var(--mcal-lane))` }} aria-hidden />
                   ) : null}
+                  {(artByDay.get(key) || []).map((it) => (
+                    <CalendarArt key={it.key} it={it} hidden={picking} />
+                  ))}
                   {expanded ? extra.map((it) => <CalendarChip key={it.key} it={it} />) : null}
                   {extra.length ? (
                     <button
@@ -426,6 +443,38 @@ export function MonthCalendar({
         ))}
       </div>
     </div>
+  );
+}
+
+/** Cartel del show en su casilla: el nombre (y la hora) arriba, el arte abajo. */
+function CalendarArt({ it, hidden = false }: { it: Normalized; hidden?: boolean }) {
+  const a11y = hidden ? ({ 'aria-hidden': true, tabIndex: -1 } as const) : {};
+  const body = (
+    <>
+      <span className="mcal__art-name">
+        {it.label}
+        {it.sub ? <span className="mcal__art-sub"> · {it.sub}</span> : null}
+      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="mcal__art-img" src={it.image as string} alt="" loading="lazy" decoding="async" />
+    </>
+  );
+  const title = it.sub ? `${it.label} · ${it.sub}` : it.label;
+  return it.href ? (
+    <Link
+      className="mcal__art"
+      href={it.href}
+      title={title}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      {...a11y}
+    >
+      {body}
+    </Link>
+  ) : (
+    <span className="mcal__art" title={title} {...a11y}>
+      {body}
+    </span>
   );
 }
 

@@ -1,5 +1,16 @@
 # RELEVO
 
+- **2026-12-12 11:50 México (claude-code, nube) — OC y adendums: JP, Chacho y Arturo; sin «Pedir anticipo»; carteles en el Calendario; sin «Sin responsable» (web y apps, sin desplegar).**
+  - Adam: «aquí no tienes para agregar un adendum o lo de las órdenes de compra en el perfil de los directores» y «lo único que puede es JP,
+    Chacho y Arturo en temas de órdenes de compra». `hasPermission`: `dir_general` ya tiene `po.edit` sin permiso extra (rbac, API, Android,
+    iOS). Leida/Sol/gerencia siguen sin hacer OC. Pruebas actualizadas (API 1255 ok).
+  - Pestaña Órdenes de compra: el botón se llama «Solicitar orden de compra» (abre la ventana ahí mismo) y se quitó «Pedir anticipo», que
+    llevaba al módulo retirado /advances. El anticipo se registra dentro de la orden (PoProofsBlock). También el menú Crear y el selector.
+  - Calendario: el show con arte (`posterUrl`) sale como cartel en su día, nombre y hora encima; la agenda del día lo trae en miniatura.
+    Las notas del día siguen igual. Medianoche = sin hora (ni en «Sigue»).
+  - Quitada la leyenda «Sin responsable» de los checklists (web, Android `checklistAssignmentLine`, iOS `assignmentLine`).
+  - Pruebas: web build + Playwright 340 (3 arregladas, luego 37/37 en roles-clientes); Android/iOS sin compilar aún.
+
 - **2026-12-12 11:45 México (claude-code, PC) — Hora de la función en las tarjetas de Eventos (web, sin desplegar).** Adam: «hay dos de lara
   campos… que afuera de la imagen aparezca el horario para que diga Lara Campos 6:30 y Lara Campos 8… Y así, pero en todos».
   - Web `/events`: la línea de fecha ahora dice «Vie 18 dic · 18:30» en todas las tarjetas (24 h, como el resto del panel). A medianoche no

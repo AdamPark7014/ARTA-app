@@ -16,9 +16,10 @@ fun checklistAssignmentLine(
     today: LocalDate = todayInArta(),
     now: Instant = artaNow(),
 ): String {
-    val who = ownerName?.trim()?.takeIf { it.isNotEmpty() }?.let { "Responsable: $it" } ?: "Sin responsable"
-    val due = dueAtIso?.let { dueLabel(it, today, now) }?.replaceFirstChar { it.lowercase() }
-    return if (due.isNullOrBlank()) who else "$who · $due"
+    // Adam (12-12-2026): sin la leyenda «Sin responsable»; sin dueño solo queda la fecha (o nada).
+    val who = ownerName?.trim()?.takeIf { it.isNotEmpty() }?.let { "Responsable: $it" }
+    val due = dueAtIso?.let { dueLabel(it, today, now) }?.replaceFirstChar { it.lowercase() }?.takeIf { it.isNotBlank() }
+    return listOfNotNull(who, due).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
 fun EventChecklistRef.assignmentLine(today: LocalDate = todayInArta(), now: Instant = artaNow()): String =

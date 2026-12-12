@@ -46,6 +46,30 @@ test.describe('Calendario de eventos', () => {
     await expect(agenda.getByRole('link', { name: /Noche de Bandas/ })).toHaveAttribute('href', '/events/evt-e2e-1');
   });
 
+  test('un show con arte sale como cartel en su día, con su nombre y hora encima (Adam, 12-12-2026)', async ({ page, baseURL, isMobile }) => {
+    test.skip(isMobile, 'En el teléfono cada show es un punto; el cartel va en la agenda.');
+    const day = '2030-03-14';
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    const at = (h: number, m: number) => new Date(2030, 2, 14, h, m).toISOString();
+    await seedSession(page, baseURL!);
+    await mockAuthenticatedApi(page, {
+      '/events': [
+        { id: 'lc-1', name: 'LARA CAMPOS', status: 'PLANNED', entity: 'ARTA', startsAt: at(18, 30), posterUrl: png },
+        { id: 'lc-2', name: 'LARA CAMPOS', status: 'PLANNED', entity: 'ARTA', startsAt: at(20, 0), posterUrl: png },
+      ],
+      '/calendar/notes': [],
+    });
+    await page.goto(`/calendar?date=${day}`);
+    const cell = page.locator(`[data-day="${day}"]`);
+    await expect(cell.locator('.mcal__art')).toHaveCount(2);
+    await expect(cell.locator('.mcal__art').first()).toContainText('LARA CAMPOS · 18:30');
+    await expect(cell.locator('.mcal__art').nth(1)).toContainText('LARA CAMPOS · 20:00');
+    await expect(cell.locator('.mcal__art img')).toHaveCount(2);
+    await expect(cell.locator('.mcal__art').first()).toHaveAttribute('href', '/events/lc-1');
+    // Las notas del día siguen: el cartel no quita «Agregar nota».
+    await expect(page.getByRole('region', { name: /jueves 14 de marzo/i }).getByRole('button', { name: 'Agregar nota' })).toBeVisible();
+  });
+
   test('una nota se escribe en una ventana, se confirma y se quita solo si el servidor la borró', async ({ page, baseURL }) => {
     const day = '2030-03-14';
     const notes: Array<{ id: string; date: string; text: string; createdAt: string; updatedAt: string }> = [];

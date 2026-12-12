@@ -28,7 +28,7 @@ enum Rbac {
         "advance.request", "practicantes.manage",
     ]
 
-    /// Lo que tienen Leida y Sol (`dir_adjunta`) y la gerencia de Arta: todo Arta, sin modificar corrida ni tocar OC.
+    /// Lo que tienen Leida y Sol (`dir_adjunta`) y la gerencia de Arta: todo Arta, sin modificar corrida ni hacer OC.
     private static let ARTA_MANAGEMENT: [String] = [
         "finance.view", "corrida.view", "corrida.upload", "po.view", "campaign.view", "campaign.edit",
         "convenios.view", "convenios.edit", "ticketing.view", "ticketing.edit", "event.create", "event.close",
@@ -73,10 +73,10 @@ enum Rbac {
         "practicante": ["studio.edit", "testigos.edit"],
     ]
 
-    /// Hacer OC es de compras aunque dirección «pueda todo»: `po.edit` solo como permiso extra.
+    /// Dirección general puede todo: OC y adendums los hacen JP, Chacho y Arturo (Adam, 12-12-2026).
     static func hasPermission(_ roleKey: String, _ extra: [String]?, _ needed: String) -> Bool {
         if roleKey == "super_admin" { return true }
-        if roleKey == "dir_general" { return needed != "po.edit" || (extra ?? []).contains(needed) }
+        if roleKey == "dir_general" { return true }
         if (ROLE_PERMISSIONS[roleKey] ?? []).contains(needed) { return true }
         return (extra ?? []).contains(needed)
     }

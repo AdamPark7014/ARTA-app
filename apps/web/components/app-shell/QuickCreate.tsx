@@ -31,7 +31,7 @@ export function QuickCreate({
     has('/tasks') ? { href: '/tasks?nueva=1', label: 'Nueva tarea', hint: 'Para ti o para alguien del equipo', keys: 'n' } : null,
     canCreateEvent || has('/events/new') ? { href: '/events/new', label: 'Crear evento', hint: 'Abre el checklist de creación', keys: '' } : null,
     has('/purchase-orders') && canCreatePo
-      ? { href: '/purchase-orders?nueva=1', label: 'Nueva orden de compra', hint: 'Proveedor, concepto y monto', keys: '' }
+      ? { href: '/purchase-orders?nueva=1', label: 'Solicitar orden de compra', hint: 'Proveedor, concepto y monto', keys: '' }
       : null,
   ].filter(<T,>(x: T | null): x is T => x !== null);
 

@@ -240,13 +240,9 @@ describe('PurchaseOrdersController · avisos', () => {
   });
 
   it('borrar una OC avisa a quien la pidió', async () => {
-    // Otro que puede borrarla: dirección general solo con el permiso extra.
-    await controller.remove({ user: user('u-dir', 'dir_general', ['po.edit']) } as never, 'po-1');
+    // Otro que puede borrarla: dirección general (12-12-2026, sin permiso extra).
+    await controller.remove({ user: user('u-dir', 'dir_general', []) } as never, 'po-1');
     expect(notifyUsers).toHaveBeenCalledWith(['u-pide'], expect.objectContaining({ type: 'po.deleted' }));
   });
 
-  it('dirección general sin el permiso extra no borra OC y nadie recibe aviso', async () => {
-    await expect(controller.remove({ user: arturo() } as never, 'po-1')).rejects.toBeInstanceOf(ForbiddenException);
-    expect(notifyUsers).not.toHaveBeenCalled();
-  });
 });

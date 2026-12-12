@@ -203,9 +203,7 @@ export function ChecklistPicker({ checklists, activeId, onSelect, compact, assig
                     </span>
                     <span className="fmt-owner__name">{c.owner.fullName}</span>
                   </span>
-                ) : (
-                  <span className="fmt-owner__who fmt-owner__who--none">Sin responsable</span>
-                )}
+                ) : null /* Adam (12-12-2026): sin la leyenda «Sin responsable». */}
                 {due ? <span className={`fmt-owner__due ${due.late ? 'is-late' : ''}`}>{due.text}</span> : null}
               </>
             ) : (

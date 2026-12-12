@@ -258,7 +258,7 @@ test.describe('Órdenes de compra · crear', () => {
   test('el formulario vacío no crea una OC de $0, y dice qué falta', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
     const posted = await countCreates(page);
-    await page.getByRole('button', { name: 'Nueva orden de compra' }).first().click();
+    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
 
     const crear = page.getByRole('button', { name: /^Crear orden/ });
     await expect(page.getByText('Agrega una partida')).toBeVisible();
@@ -273,7 +273,7 @@ test.describe('Órdenes de compra · crear', () => {
   test('con concepto e importe el botón dice cuánto, y sin proveedor no se manda', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
     const posted = await countCreates(page);
-    await page.getByRole('button', { name: 'Nueva orden de compra' }).first().click();
+    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
 
     // Por nombre accesible y no por `placeholder`: el texto de ayuda ya cambió
     // una vez y dejó la prueba roja sin que nada se hubiera roto.
@@ -303,7 +303,7 @@ test.describe('Órdenes de compra · crear', () => {
 
   test('elegir efectivo avisa que no habrá comprobante', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
-    await page.getByRole('button', { name: 'Nueva orden de compra' }).first().click();
+    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
 
     await expect(page.getByText(/al liquidar se pedirá/i)).toBeVisible();
 

@@ -373,13 +373,8 @@ describe('lo que el cliente pidió sobre todo', () => {
   });
 
   describe('las órdenes de compra', () => {
-    it('solo compras las hace (y la plataforma)', () => {
-      expect(rolesWithPermission(PERMISSIONS.PO_EDIT)).toEqual(['compras', 'super_admin']);
-    });
-
-    it('dirección general solo con el permiso extra', () => {
-      expect(hasPermission('dir_general', [], PERMISSIONS.PO_EDIT)).toBe(false);
-      expect(hasPermission('dir_general', [PERMISSIONS.PO_EDIT], PERMISSIONS.PO_EDIT)).toBe(true);
+    it('las hacen solo JP, Chacho y Arturo (Adam, 12-12-2026)', () => {
+      expect(rolesWithPermission(PERMISSIONS.PO_EDIT)).toEqual(['compras', 'dir_general', 'super_admin']);
     });
 
     it('autoriza dirección general: ni Leida ni Sol ni la gerencia, ni los roles viejos sin extra', () => {

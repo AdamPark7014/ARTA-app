@@ -222,15 +222,15 @@ test.describe('Formatos', () => {
 });
 
 test.describe('Órdenes de compra', () => {
-  test('solo Juan Pablo las hace: Chacho autoriza, pero no crea', async ({ page, baseURL }) => {
-    await openEvent(page, baseURL!, CHACHO, {}, '?tab=ocs');
+  test('Leida no las hace: solo JP, Chacho y Arturo (Adam, 12-12-2026)', async ({ page, baseURL }) => {
+    await openEvent(page, baseURL!, LEIDA, {}, '?tab=ocs');
     await expect(page.getByText('Sin órdenes de compra')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Nueva orden|Crear orden/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Solicitar orden|Crear orden/ })).toHaveCount(0);
   });
 
   test('adenda: persona y cuenta son obligatorias y viajan en la orden', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, JP, {}, '?tab=ocs');
-    await page.getByRole('button', { name: /Nueva orden|Crear orden/ }).first().click();
+    await page.getByRole('button', { name: /Solicitar orden|Crear orden/ }).first().click();
     await page.getByRole('radio', { name: 'Adendum' }).click();
 
     const posted: Array<Record<string, unknown>> = [];
@@ -294,6 +294,18 @@ test.describe('Órdenes de compra', () => {
     // Paula paga; no los crea.
     await expect(page.getByRole('button', { name: 'Nuevo adendum' })).toHaveCount(0);
   });
+
+  // Adam (12-12-2026): en el perfil de dirección faltaba con qué meter datos. OC y adendums: JP, Chacho y Arturo.
+  for (const who of [CHACHO, JP]) {
+    test(`${who.fullName} levanta adendums y órdenes de compra`, async ({ page, baseURL }) => {
+      await openEvent(page, baseURL!, who, {}, '?tab=adendum');
+      await expect(page.getByRole('button', { name: 'Nuevo adendum' })).toBeVisible();
+      await openEvent(page, baseURL!, who, {}, '?tab=ocs');
+      await expect(page.getByRole('button', { name: 'Solicitar orden de compra' }).first()).toBeVisible();
+      // Sin módulo aparte de anticipos: todo vive en la pestaña.
+      await expect(page.getByRole('link', { name: 'Pedir anticipo' })).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('Boletera en Resumen', () => {

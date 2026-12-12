@@ -160,7 +160,7 @@ internal fun eventNextSteps(
             val worst = todo.minBy { it.progressPct ?: 0.0 }
             val pct = (worst.progressPct ?: 0.0).toInt()
             headline = if (todo.size == 1) "Falta un formato: ${shortTitleWeb(worst.title)}" else "Faltan ${todo.size} formatos"
-            val who = worst.owner?.fullName?.takeIf { it.isNotBlank() }?.let { "Responsable: $it" } ?: "Sin responsable"
+            val who = worst.owner?.fullName?.takeIf { it.isNotBlank() }?.let { "Responsable: $it" }
             detail = listOfNotNull(
                 "${if (todo.size == 1) "Es" else "El más atrasado:"} ${shortTitleWeb(worst.title)} ($pct %)",
                 who,

@@ -36,10 +36,10 @@ class RbacTest {
     }
 
     @Test
-    fun dirGeneralCanDoEverythingButMakePurchaseOrders() {
-        assertFalse(Rbac.hasPermission("dir_general", null, "po.edit"))
-        assertFalse(Rbac.hasPermission("dir_general", emptyList(), "po.edit"))
-        assertTrue(Rbac.hasPermission("dir_general", listOf("po.edit"), "po.edit"))
+    fun dirGeneralCanDoEverythingIncludingPurchaseOrders() {
+        // Adam (12-12-2026): dirección también levanta OC y adendums.
+        assertTrue(Rbac.hasPermission("dir_general", null, "po.edit"))
+        assertTrue(Rbac.hasPermission("dir_general", emptyList(), "po.edit"))
         assertTrue(Rbac.hasPermission("dir_general", null, "po.authorize"))
         assertTrue(Rbac.hasPermission("dir_general", null, "users.manage"))
     }
@@ -196,7 +196,7 @@ class RbacTest {
     @Test
     fun modulesPermsFollowTheSameRules() {
         val perms = { role: String -> ModulesPerms(ModulesMe(id = "u1", roleKey = role, entities = both)) }
-        assertFalse(perms("dir_general").has("po.edit"))
+        assertTrue(perms("dir_general").has("po.edit"))
         assertTrue(perms("compras").has("po.edit"))
         // Antes `dir_adjunta` traía todo menos usuarios: ya no autoriza OC.
         assertFalse(perms("dir_adjunta").canAuthorizePo)
@@ -209,7 +209,7 @@ class RbacTest {
         assertFalse(perms("dir_auditorio").canSeeModule("ARTA", EventModule.TASKS))
         assertFalse(perms("compras").canSeeModule(null, EventModule.PO))
         // Un permiso extra llega por `permissions`, no por el rol.
-        val covering = ModulesPerms(ModulesMe(id = "u2", roleKey = "dir_general", permissions = listOf("po.edit")))
+        val covering = ModulesPerms(ModulesMe(id = "u2", roleKey = "enlace_gobierno", permissions = listOf("po.edit")))
         assertTrue(covering.has("po.edit"))
     }
 

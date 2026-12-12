@@ -150,7 +150,7 @@ function EventDetailInner() {
   const canTicketing = !!user && canEditTicketing(user, entity);
   const canSeeTicketing = see('ticketing');
   const canSeeSponsors = see('convenios');
-  // Hacer OC es de Juan Pablo aunque dirección «pueda todo»: por eso no pasa por `has`.
+  // Adam (12-12-2026): compras y dirección levantan OC y adendums.
   const canMakePo = hasPermission(role as RbacRoleKey, user?.permissions || [], 'po.edit');
   const canVendorPin = has(['vendor.pin']);
   const canAuthorize = has(['po.authorize']);
@@ -162,7 +162,6 @@ function EventDetailInner() {
   const canDeleteEvent = canReopen;
   const canCreateEvent = canEditEvent && has(['event.create']);
   // Los mismos permisos que abren Anticipos en el menú.
-  const canRequestAdvance = has(['checklist.edit', 'finance.view', 'finance.edit']);
   /** Dirección borra cualquier tarea del evento; los demás solo la que pidieron. */
   const canDeleteAnyTask = isDirectionRole(role);
 
@@ -880,7 +879,6 @@ function EventDetailInner() {
               canAuthorize={canAuthorize}
               canMarkPaid={canMarkPaid}
               currentUserName={user?.fullName || ''}
-              canRequestAdvance={canRequestAdvance}
             />
           </div>
         )}

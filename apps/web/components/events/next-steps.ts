@@ -130,7 +130,7 @@ export function eventNextSteps(
       // Quién lo debe y para cuándo: es lo que la franja no podía decir antes.
       detail: [
         `${todo.length === 1 ? 'Es' : 'El más atrasado:'} ${shortTitle(worst.title)} (${pct} %)`,
-        worst.owner ? `Lo debe ${worst.owner.fullName}` : 'Sin responsable',
+        worst.owner ? `Lo debe ${worst.owner.fullName}` : null,
         due?.text,
         when,
       ]

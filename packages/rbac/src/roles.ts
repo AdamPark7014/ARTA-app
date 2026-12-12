@@ -73,7 +73,7 @@ export const ROLE_HINTS: Record<RoleKey, string> = {
   contabilidad:
     'Paula: ve Arta y Auditorio sin la corrida, entra a Finanzas, paga OC y anticipos y sube comprobantes. Le llega cada transferencia.',
   practicante: 'Por temporada: edita el sitio en Studio y sube testigos de publicidad. Nada más.',
-  compras: 'Juan Pablo: ve todo sin la corrida y sin editar; es el único que hace OC, paga lo autorizado y lleva barra y merch.',
+  compras: 'Juan Pablo: ve todo sin la corrida y sin editar; hace OC (con dirección), paga lo autorizado y lleva barra y merch.',
   produccion: 'Williams: en Auditorio ve y edita todo; en Arta ve todo y edita campaña, producción, transporte y hospedaje.',
   contenido: 'Monse y Kika: suben imágenes a los formatos generales y ven la campaña, sin editar.',
   catering: 'Iliana: ve la información general y edita solo catering.',
@@ -154,7 +154,7 @@ export const PERMISSIONS = {
   TICKETING_EDIT: 'ticketing.edit',
   FOLDERS_EDIT: 'folders.edit',
   VENDOR_PIN: 'vendor.pin',
-  /** Ver las OC. Hacerlas y editarlas es `po.edit`: solo compras (Juan Pablo, 01-11-2026). */
+  /** Ver las OC. Hacerlas y editarlas es `po.edit`: compras (JP), Chacho y Arturo (12-12-2026). */
   PO_VIEW: 'po.view',
   PO_EDIT: 'po.edit',
   /** La corrida solo la ven Chacho, Arturo, Leida y Sol. Leida y Sol suben; solo dirección modifica. */
@@ -203,7 +203,7 @@ export const ASSIGNABLE_PERMISSIONS: Permission[] = [
   PERMISSIONS.PRACTICANTES_MANAGE,
 ];
 
-/** Lo que tiene Leida y Sol (`dir_adjunta`) y la gerencia de Arta: todo Arta, sin modificar corrida ni tocar OC. */
+/** Lo que tiene Leida y Sol (`dir_adjunta`) y la gerencia de Arta: todo Arta, sin modificar corrida ni hacer OC. */
 const ARTA_MANAGEMENT: Permission[] = [
   PERMISSIONS.FINANCE_VIEW,
   PERMISSIONS.CORRIDA_VIEW,
@@ -228,7 +228,7 @@ const ARTA_MANAGEMENT: Permission[] = [
 
 export const ROLE_PERMISSIONS: Record<RoleKey, Permission[]> = {
   super_admin: [PERMISSIONS.EVERYTHING],
-  /** Chacho y Arturo. Todo, menos hacer OC: eso es de Juan Pablo (`hasPermission`). */
+  /** Chacho y Arturo: todo, OC y adendums incluidos (12-12-2026). */
   dir_general: [PERMISSIONS.EVERYTHING, ...ASSIGNABLE_PERMISSIONS, PERMISSIONS.USERS_MANAGE, PERMISSIONS.USERS_CREATE],
   /** Leida y Sol (01-11-2026): todo Arta; la corrida la suben, no la modifican; no manejan usuarios. */
   dir_adjunta: ARTA_MANAGEMENT,
@@ -332,9 +332,8 @@ export function hasPermission(
   needed: Permission,
 ): boolean {
   if (roleKey === ROLES.SUPER_ADMIN) return true;
-  // Hacer OC es de compras aunque dirección «pueda todo»: si falta Juan Pablo, Chacho o Arturo
-  // le dan el permiso a alguien (o a sí mismos) en Usuarios.
-  if (roleKey === ROLES.DIR_GENERAL) return needed !== PERMISSIONS.PO_EDIT || (extra ?? []).includes(needed);
+  // Adam (12-12-2026): las OC y los adendums los hacen solo JP (compras), Chacho y Arturo.
+  if (roleKey === ROLES.DIR_GENERAL) return true;
   if ((ROLE_PERMISSIONS[roleKey] ?? []).includes(needed)) return true;
   return (extra ?? []).includes(needed);
 }

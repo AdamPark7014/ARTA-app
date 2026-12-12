@@ -672,3 +672,65 @@ html[data-flotante] {
     min-height: 36px;
   }
 }
+
+/* Calendario (Adam, 12-12-2026): el show con arte sale como cartel en su día, el nombre arriba. */
+.mcal__art {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.mcal__art-name {
+  display: block;
+  min-width: 0;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+  line-height: var(--lh-12);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcal__art-sub {
+  color: var(--muted);
+  font-weight: var(--fw-500);
+}
+
+.mcal__art-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center 30%;
+  border-radius: 8px;
+  background: var(--tile-soft);
+}
+
+a.mcal__art:hover .mcal__art-img {
+  filter: brightness(0.92);
+}
+
+a.mcal__art:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* En el teléfono cada show sigue siendo un punto; el cartel va en la agenda del día. */
+@media (max-width: 768px) {
+  .mcal--pick .mcal__art {
+    display: none;
+  }
+}
+
+.cal-day__art {
+  display: block;
+  width: 48px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--tile-soft);
+}

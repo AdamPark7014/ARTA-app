@@ -110,6 +110,6 @@ class EventModulesDtoTest {
         assertNull(event.checklists[1].owner)
         val today = java.time.LocalDate.of(2026, 12, 4)
         assertEquals("Responsable: Mariela Fuentes · vence hoy", checklistAssignmentLine(withOwner.owner?.fullName, withOwner.dueAt, today, java.time.Instant.parse("2026-12-04T10:00:00Z")))
-        assertEquals("Sin responsable", checklistAssignmentLine(null, null, today))
+        assertEquals("", checklistAssignmentLine(null, null, today))
     }
 }

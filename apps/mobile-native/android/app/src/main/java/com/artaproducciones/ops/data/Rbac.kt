@@ -28,7 +28,7 @@ object Rbac {
         "advance.request", "practicantes.manage",
     )
 
-    /** Lo que tienen Leida y Sol (`dir_adjunta`) y la gerencia de Arta: todo Arta, sin modificar corrida ni tocar OC. */
+    /** Lo que tienen Leida y Sol (`dir_adjunta`) y la gerencia de Arta: todo Arta, sin modificar corrida ni hacer OC. */
     private val ARTA_MANAGEMENT = setOf(
         "finance.view", "corrida.view", "corrida.upload", "po.view", "campaign.view", "campaign.edit",
         "convenios.view", "convenios.edit", "ticketing.view", "ticketing.edit", "event.create", "event.close",
@@ -70,10 +70,10 @@ object Rbac {
         "practicante" to setOf("studio.edit", "testigos.edit"),
     )
 
-    /** Hacer OC es de compras aunque dirección «pueda todo»: `po.edit` solo como permiso extra. */
+    /** Dirección general puede todo: OC y adendums los hacen JP, Chacho y Arturo (Adam, 12-12-2026). */
     fun hasPermission(roleKey: String, extra: List<String>?, needed: String): Boolean {
         if (roleKey == "super_admin") return true
-        if (roleKey == "dir_general") return needed != "po.edit" || extra.orEmpty().contains(needed)
+        if (roleKey == "dir_general") return true
         if (needed in ROLE_PERMISSIONS[roleKey].orEmpty()) return true
         return extra.orEmpty().contains(needed)
     }

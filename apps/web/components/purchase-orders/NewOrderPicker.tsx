@@ -39,7 +39,7 @@ export function NewOrderPicker({ open, entity, onClose }: { open: boolean; entit
   }, [events.data, q]);
 
   return (
-    <Modal open={open} title="Nueva orden de compra" description="¿Para qué evento es?" onClose={onClose} size="sm" className="oc-layer">
+    <Modal open={open} title="Solicitar orden de compra" description="¿Para qué evento es?" onClose={onClose} size="sm" className="oc-layer">
       {events.status === 'loading' ? (
         <Skeleton shape="list" count={4} label="Cargando eventos" />
       ) : events.status === 'error' ? (

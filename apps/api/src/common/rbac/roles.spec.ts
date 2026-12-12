@@ -32,16 +32,11 @@ describe('rbac/roles', () => {
       expect(hasPermission('super_admin', [], PERMISSIONS.PO_EDIT)).toBe(true);
     });
 
-    it('grants dir_general every permission except making OC (cliente, 01-11-2026)', () => {
+    it('grants dir_general every permission, OC and adendums included (Adam, 12-12-2026)', () => {
       for (const p of Object.values(PERMISSIONS)) {
-        expect(hasPermission('dir_general', [], p)).toBe(p !== PERMISSIONS.PO_EDIT);
+        expect(hasPermission('dir_general', [], p)).toBe(true);
       }
-    });
-
-    it('dir_general only makes OC when it holds po.edit as an extra permission', () => {
-      expect(hasPermission('dir_general', null, PERMISSIONS.PO_EDIT)).toBe(false);
-      expect(hasPermission('dir_general', [PERMISSIONS.STUDIO_EDIT], PERMISSIONS.PO_EDIT)).toBe(false);
-      expect(hasPermission('dir_general', [PERMISSIONS.PO_EDIT], PERMISSIONS.PO_EDIT)).toBe(true);
+      expect(hasPermission('dir_general', null, PERMISSIONS.PO_EDIT)).toBe(true);
     });
 
     it('denies a permission not on the role and not in extra permissions', () => {

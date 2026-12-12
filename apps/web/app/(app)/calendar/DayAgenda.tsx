@@ -11,6 +11,8 @@ export type EventRow = {
   status: string;
   startsAt?: string | null;
   endsAt?: string | null;
+  /** Arte del evento (mismo cartel de la lista de eventos). */
+  posterUrl?: string | null;
 };
 
 export type NoteRow = {
@@ -58,7 +60,9 @@ export function showsOnDay(events: EventRow[], day: string) {
 function showTime(e: EventRow, day: string) {
   const from = localDay(e.startsAt);
   if (from && from < day) return 'Sigue';
-  return hhmm(e.startsAt) || '—';
+  const t = hhmm(e.startsAt);
+  // Sin hora capturada (medianoche) no se inventa una.
+  return t && t !== '00:00' ? t : '—';
 }
 
 function showSub(e: EventRow, day: string) {
@@ -122,10 +126,17 @@ export function DayAgenda({
       ) : (
         <ul className="cal-day__list">
           {shows.map((e) => {
-            const sub = showSub(e, day);
+            const time = showTime(e, day);
+            // Con arte, el cartel ocupa la columna de la hora y la hora baja al renglón de abajo.
+            const sub = [e.posterUrl && time !== '—' ? time : null, showSub(e, day)].filter(Boolean).join(' · ');
             const body = (
               <>
-                <span className="cal-day__time">{showTime(e, day)}</span>
+                {e.posterUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="cal-day__art" src={e.posterUrl} alt="" loading="lazy" decoding="async" />
+                ) : (
+                  <span className="cal-day__time">{time}</span>
+                )}
                 <span className="cal-day__copy">
                   <span className="cal-day__name">{e.name}</span>
                   {sub ? <span className="cal-day__sub">{sub}</span> : null}

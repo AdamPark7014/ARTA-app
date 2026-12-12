@@ -124,6 +124,8 @@ function EventsCalendarPageInner() {
         to: e.endsAt || e.startsAt,
         tone: 'show' as const,
         href: readOnly ? undefined : `/events/${e.id}`,
+        image: e.posterUrl ?? null,
+        sub: hhmm(e.startsAt) && hhmm(e.startsAt) !== '00:00' ? hhmm(e.startsAt) : undefined,
       })),
     [events, readOnly],
   );
@@ -296,7 +298,8 @@ function EventsCalendarPageInner() {
                     className="cal-ink__when"
                     onClick={() => selectDay(dayKey(new Date(nextShow.startsAt as string)))}
                   >
-                    {dayShort(dayKey(new Date(nextShow.startsAt as string)))} · {hhmm(nextShow.startsAt)}
+                    {dayShort(dayKey(new Date(nextShow.startsAt as string)))}
+                    {hhmm(nextShow.startsAt) && hhmm(nextShow.startsAt) !== '00:00' ? ` · ${hhmm(nextShow.startsAt)}` : ''}
                   </button>
                 </>
               ) : (

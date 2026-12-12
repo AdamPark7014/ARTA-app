@@ -409,7 +409,7 @@ function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit 
   return (
     <Modal
       open
-      title={mode === 'create' ? 'Nueva orden de compra' : 'Editar orden de compra'}
+      title={mode === 'create' ? 'Solicitar orden de compra' : 'Editar orden de compra'}
       description={description}
       onClose={() => void close()}
       busy={busy}
@@ -856,7 +856,6 @@ export function EventPurchaseOrdersPanel({
   canAuthorize,
   canMarkPaid,
   currentUserName,
-  canRequestAdvance = false,
   onChanged,
   flash,
 }: EventPanelProps & {
@@ -864,8 +863,6 @@ export function EventPurchaseOrdersPanel({
   canAuthorize: boolean;
   canMarkPaid: boolean;
   currentUserName: string;
-  /** Puede pedir un anticipo para este evento («Pedir anticipo» lleva a /advances con el evento puesto). */
-  canRequestAdvance?: boolean;
 }) {
   const orders = useMemo(
     () =>
@@ -1216,10 +1213,10 @@ export function EventPurchaseOrdersPanel({
   }
 
   const newButton = (big: boolean) => (
-    <button type="button" className={`${big ? 'btn' : 'btn btn-sm'} oc-new`} aria-label="Nueva orden de compra" onClick={openCreate}>
-      <span className="oc-new__long">Nueva orden de compra</span>
+    <button type="button" className={`${big ? 'btn' : 'btn btn-sm'} oc-new`} aria-label="Solicitar orden de compra" onClick={openCreate}>
+      <span className="oc-new__long">Solicitar orden de compra</span>
       <span className="oc-new__short" aria-hidden>
-        Nueva OC
+        Solicitar OC
       </span>
     </button>
   );
@@ -1227,11 +1224,7 @@ export function EventPurchaseOrdersPanel({
   return (
     <div className="sx-stack oc-panel">
       <SectionHead title="Órdenes de compra" sub={<PayDaysNote state={win} />}>
-        {canRequestAdvance && !closed ? (
-          <Link className="btn ghost btn-sm" href={`/advances?nuevo=1&event=${encodeURIComponent(event.id)}`}>
-            Pedir anticipo
-          </Link>
-        ) : null}
+        {/* Adam (12-12-2026): sin «Pedir anticipo» aparte; el anticipo se registra dentro de la orden. */}
         {editable && orders.length > 0 ? newButton(false) : null}
       </SectionHead>
 
