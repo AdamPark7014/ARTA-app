@@ -1,5 +1,13 @@
 # RELEVO
 
+- **2026-12-12 12:35 México (claude-code, PC) — Producción: `3cba6a7`.** Adam: «si despliega» (17:52 UTC) y en la tarjeta «Despliega ya» (los
+  tamaños de letra después). Trae `fee8d22` (hora en tarjetas), `4ee2709` (OC/adendums para dirección, «Solicitar orden de compra», carteles en
+  el Calendario, sin «Sin responsable»), `7cb7081` (chat nuevo) y `b27f70f` (contraste del chat y fechas en oscuro). En `/var/www/arta-app`:
+  `git pull --ff-only origin main` (la rama del servidor no tiene upstream) y `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` → exit 0 (log
+  `/root/arta-deploy-20261212c.log`). Verificado: `arta-web`/`arta-api`/`arta-db` healthy; `/login`, `/api/ready` y un póster nuevo → 200;
+  0 errores en logs de API y web a los 2 min. Disco 85 % → 89 % (8.4 GB libres). Rollback: `bash deploy/rollback.sh` (vuelve a `72fff65`).
+  - **Pendiente:** escala de letra de `.cartel`/`.home3` hasta 10/10 del capataz (hoy mín 78); cartel de Mijares Tampico (lo pide Adam).
+
 - **2026-12-12 12:40 México (claude-code, PC) — Carteles de eventos pasados (producción, dato) y capataz de la ronda a desplegar.**
   - Adam: «te faltan las imágenes de los eventos pasados». 8 carteles oficiales subidos como los del 01:35 (`poster-<id>-20261212.jpg` en
     `arta_arta_uploads` + "EventFile" `poster20261212…`, module 'poster'): ANDRES PARRA, Pasaje Siniestro (La Llorona, Casa de los Enanos),
