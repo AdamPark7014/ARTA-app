@@ -134,6 +134,13 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Costo de la IA y mensualidad propuesta — 12-12-2026 00:49 México (claude-code nube)
+
+- Precios usados (tabla oficial cacheada 03-11-2026): Haiku 5.5 0.10 / 0.50 USD por millón de tokens de entrada / salida; Sonnet 5.5 2 / 10.
+- Cierre con Haiku (~2 mil de entrada, ~1.5 mil de salida con pensamiento): ~0.001 USD. Concentrado anual (~15 mil / 2 mil): ~0.003 USD. Aun con 100 cierres y 10 concentrados al mes: menos de 0.15 USD. Tope en la puerta: 5 USD/mes.
+- Si un día se agrega un asistente para todo el equipo (opción de la minuta 3.9): 10 personas × 20 consultas al día × 22 días ≈ 4,400 llamadas ≈ 4–5 USD/mes con Haiku, ~90 USD con Sonnet.
+- Propuesta a Adam: el costo de API es casi cero; la mensualidad se cobra por el servicio. IA de cierre y concentrado incluida o 500 MXN/mes; asistente del equipo con Haiku 1,500 MXN/mes. Decide Adam.
+
 ## IA del cierre por la puerta IA — 12-12-2026 00:47 México (claude-code nube)
 
 - Adam: «nuestro servidor tiene una API de Cloud como universal… asegúrate de conectarla a este proyecto».
