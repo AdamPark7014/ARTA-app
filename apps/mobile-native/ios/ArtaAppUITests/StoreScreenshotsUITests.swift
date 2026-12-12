@@ -1103,15 +1103,16 @@ final class StoreScreenshotsUITests: XCTestCase {
     private func capturarSeccionesDelEvento() {
         for _ in 0..<2 { app.swipeDown(); pausa(0.4) }
         let secciones: [(String, String)] = [
-            ("overview", "arta-30-evento-resumen"), ("checklists", "arta-31-evento-checklist"),
-            ("campaign", "arta-32-evento-campana"), ("ocs", "arta-33-evento-ordenes"), ("adendum", "arta-34-evento-adendums")
+            ("event-module-overview", "arta-30-evento-resumen"), ("event-group-checklist", "arta-31-evento-checklist"),
+            ("event-group-campana", "arta-32-evento-campana"), ("event-group-ordenes", "arta-33-evento-ordenes"),
+            ("event-group-adendums", "arta-34-evento-adendums")
         ]
         for (clave, nombre) in secciones {
-            if tocarSiExiste([porId("event-module-\(clave)")], timeout: 5) {
+            if tocarSiExiste([porId(clave)], timeout: 5) {
                 pausa(1.5)
                 revisar(nombre)
             } else {
-                omitir("\(nombre): no se encontró la sección event-module-\(clave)")
+                omitir("\(nombre): no se encontró la sección \(clave)")
             }
         }
         guard tocarSiExiste([porId("adendum-new")], timeout: 5) else {
