@@ -207,7 +207,8 @@ html[data-flotante] {
 }
 .home3__hello {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
   color: var(--muted, #555);
   text-align: center;
 }
@@ -250,8 +251,8 @@ html[data-flotante] {
   border-radius: 22px;
   background: var(--ink, #111);
   color: var(--bg, #fff);
-  font-size: 30px;
-  font-weight: 700;
+  font-size: var(--fs-28);
+  font-weight: var(--fw-600);
 }
 .home3__icon img {
   width: 56px;
@@ -268,11 +269,13 @@ html[data-flotante] {
   background: #4b5563;
 }
 .home3__title {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: var(--fw-600);
 }
 .home3__sub {
-  font-size: 14px;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
   color: var(--muted, #555);
 }
 
@@ -286,9 +289,14 @@ html[data-flotante] {
   gap: 16px;
   max-width: 100%;
 }
+.cartel > li {
+  display: flex;
+}
+// Tarjetas parejas en cada renglón, aunque un nombre baje a dos líneas (12-12-2026).
 .cartel__item {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
   border-radius: 14px;
   overflow: hidden;
@@ -326,30 +334,43 @@ html[data-flotante] {
   text-align: center;
 }
 .cartel__noart b {
-  font-size: 18px;
-  line-height: 1.2;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: var(--fw-600);
   overflow-wrap: anywhere;
 }
 .cartel__q {
-  font-size: 44px;
-  font-weight: 800;
+  font-size: var(--fs-40);
+  line-height: var(--lh-40);
+  font-weight: var(--fw-600);
   opacity: 0.7;
 }
 .cartel__body {
   padding: 10px 12px 12px;
   min-width: 0;
 }
+// Escala de letra de la tarjeta (12-12-2026): dos tamaños y dos pesos del sistema, el nombre en dos renglones.
 .cartel__name {
-  display: block;
-  font-weight: 700;
-  font-size: 15px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: var(--fw-600);
   overflow-wrap: anywhere;
 }
 .cartel__date {
   display: block;
-  font-size: 13px;
-  color: var(--muted, #555);
   margin-top: 2px;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: var(--fw-400);
+  color: var(--muted, #555);
+}
+.cartel__time {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
 }
 .cartel__new {
   display: flex;
@@ -357,7 +378,8 @@ html[data-flotante] {
   justify-content: center;
   min-height: 140px;
   border-style: dashed;
-  font-weight: 700;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
 }
 
 /* ═══ 4 · Evento: cinco secciones planas, sin segunda tira ni scroll lateral ════════════════════════ */
@@ -440,8 +462,8 @@ html[data-flotante] {
   background: var(--bg-elev, #fff);
   color: var(--ink, #111);
   border: 2px solid currentColor;
-  font-size: 18px;
-  font-weight: 800;
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
   line-height: 1;
 }
 
@@ -617,7 +639,8 @@ html[data-flotante] {
     width: 46px;
   }
   .home3__title {
-    font-size: 18px;
+    font-size: var(--fs-16);
+    line-height: var(--lh-16);
     align-self: end;
   }
   .home3__sub {
@@ -803,4 +826,21 @@ a.mcal__art:focus-visible {
   object-fit: cover;
   border-radius: 6px;
   background: var(--tile-soft);
+}
+
+// Teléfono: dos carteles por renglón, como la cartelera de una boletera (12-12-2026).
+@media (max-width: 700px) {
+  .cartel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .cartel__body {
+    padding: 8px 10px 10px;
+  }
+  .cartel > li:has(.cartel__new) {
+    grid-column: 1 / -1;
+  }
+  .cartel__new {
+    min-height: 56px;
+  }
 }

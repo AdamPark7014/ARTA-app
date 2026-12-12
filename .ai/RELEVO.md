@@ -1,5 +1,11 @@
 # RELEVO
 
+- **2026-12-12 15:45 México (claude-code, nube) — Letra pareja en tarjetas de Eventos e Inicio (web, sin desplegar).** Pendiente del capataz
+  (mínimo 7.8 por demasiados tamaños y grosores). Tarjetas de Eventos e Inicio solo con la escala del sistema (`--fs-14/16/20/28/40`,
+  `--fw-400/600`), nombre del show a dos renglones, tarjetas del mismo alto por renglón y, en teléfono, dos carteles por renglón con
+  «+ Crear evento» a lo ancho. Web 339/340 + la que falló (enlaces-filas, Usuarios ?user=) pasa sola: intermitente. Capturas en
+  /mnt/project-files/capturas-2026-12-12/eventos-letra-*.png.
+
 - **2026-12-12 14:12 México (claude-code, PC) — Producción: `881e65b` («Ver sitio Arta» al dominio principal).** Adam: «si subelo».
   `git pull --ff-only origin main` + `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` → exit 0 (log `/root/arta-deploy-20261212d.log`).
   Verificado: contenedores healthy; `/login`, `/api/ready`, `/p/arta` → 200; `arta.artaproducciones.com/site` → 307 a
