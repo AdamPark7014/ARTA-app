@@ -25,6 +25,9 @@ struct EventDetailView: View {
     @State private var openingChat = false
     @State private var chatError: String?
     @State private var showNewTask = false
+    /// «Nuevo adendum» nativo (12-12-2026).
+    @State private var showNewAdendum = false
+    @State private var adendumSent = false
     @State private var showDone = false
     /// «Mencionado en el chat» (docs/CHAT-V2-CONTRATO.md §9). Sin ninguno, la sección no aparece.
     @State private var backlinks: [ChatBacklink] = []
@@ -123,6 +126,17 @@ struct EventDetailView: View {
         }
         .task { await load() }
         .quickLookPreview($previewURL)
+        .sheet(isPresented: $showNewAdendum) {
+            AdendumFormSheet(eventId: eventId) {
+                adendumSent = true
+                Task { await load() }
+            }
+        }
+        .alert("Adendum enviado a autorizar", isPresented: $adendumSent) {
+            Button("Listo", role: .cancel) {}
+        } message: {
+            Text("Arturo lo verá en sus órdenes por autorizar.")
+        }
         .sheet(isPresented: $showNewTask) {
             TaskFormSheet(mode: .create(eventId: eventId)) { created in
                 tasks.insert(created, at: 0)
@@ -430,23 +444,42 @@ struct EventDetailView: View {
 
     // MARK: Adendum
 
-    /// Las órdenes con esa forma de pago: a quién, a qué cuenta, cuánto y su archivo. Solo lectura:
-    /// se crean y se autorizan como cualquier OC, en la web.
+    /// Las órdenes con esa forma de pago: a quién, a qué cuenta, cuánto y su archivo. 12-12-2026: se piden aquí mismo con
+    /// «Nuevo adendum» (hoja nativa, quien puede hacer OC: JP, Chacho y Arturo) y arriba va «A quién le paga la boletera».
     private func adendumPane(_ event: ArtaEventDetail) -> some View {
         let rows = (event.purchaseOrders ?? [])
             .filter(\.isAdendum)
             .sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
-        let total = rows.reduce(0.0) { $0 + ($1.amount?.value ?? 0) }
+        let canCreate = !event.isClosed && profile?.can("po.edit") == true
         return VStack(alignment: .leading, spacing: 12) {
+            if canCreate {
+                Button {
+                    showNewAdendum = true
+                } label: {
+                    Label("Nuevo adendum", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .tint(ModuleTint.style(tab: .eventos).ink)
+                .accessibilityIdentifier("adendum-new")
+            }
             if rows.isEmpty {
-                ModuleEmptyView(icon: "banknote", title: "Sin adendums", message: "Cuando se haga uno, aparecerá aquí.")
-                    .frame(minHeight: 240)
+                ModuleEmptyView(
+                    icon: "banknote",
+                    title: "Sin adendums",
+                    message: canCreate
+                        ? "Un adendum le pide a la boletera que pague a alguien con lo recaudado. Lleva a quién, cuánto, por qué y su cuenta."
+                        : "Cuando se haga uno, aparecerá aquí."
+                )
+                .frame(minHeight: 240)
             } else {
+                if !Adendums.byPerson(rows).isEmpty {
+                    AdendumSummaryCard(rows: rows)
+                }
                 CardSection(title: "Adendums", count: rows.count, items: rows) { po in
                     adendumRow(po)
                 }
-                FactRow(label: "Monto total", value: Money.mxn(total))
-                    .padding(.horizontal, ArtaSpace.xs)
             }
         }
     }
@@ -461,7 +494,7 @@ struct EventDetailView: View {
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                     if let account = po.adendumAccount?.moduleTrimmed, !account.isEmpty {
-                        Text("Cuenta \(account)")
+                        Text("Cuenta \(Adendums.groupAccount(account))")
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(ArtaColor.muted)

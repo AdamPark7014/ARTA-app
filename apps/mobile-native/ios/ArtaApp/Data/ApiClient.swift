@@ -220,12 +220,13 @@ final class ApiClient {
         fileURL: URL,
         filename: String,
         mime: String,
+        fields: [String: String] = [:],
         progress: (@Sendable (Double) -> Void)? = nil
     ) async throws -> UploadResult {
         var req = request("POST", path)
         let boundary = "arta-\(UUID().uuidString)"
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        let body = try Self.multipartFile(for: fileURL, filename: filename, mime: mime, boundary: boundary)
+        let body = try Self.multipartFile(for: fileURL, filename: filename, mime: mime, boundary: boundary, fields: fields)
         defer { try? FileManager.default.removeItem(at: body) }
         let delegate = progress.map { UploadProgressDelegate(onProgress: $0) }
         let (data, response) = try await uploadSession.upload(for: req, fromFile: body, delegate: delegate)
@@ -237,12 +238,19 @@ final class ApiClient {
         return try decoder.decode(UploadResult.self, from: data)
     }
 
-    private static func multipartFile(for fileURL: URL, filename: String, mime: String, boundary: String) throws -> URL {
+    private static func multipartFile(
+        for fileURL: URL, filename: String, mime: String, boundary: String, fields: [String: String] = [:]
+    ) throws -> URL {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("multipart-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: out.path, contents: nil)
         let writer = try FileHandle(forWritingTo: out)
         defer { try? writer.close() }
         let safeName = filename.components(separatedBy: CharacterSet(charactersIn: "\"\r\n")).joined()
+        // Campos de texto antes del archivo (`POST uploads` pide `eventId` y `module`).
+        for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+            let part = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n"
+            try writer.write(contentsOf: Data(part.utf8))
+        }
         let head = "--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: \(mime)\r\n\r\n"
         try writer.write(contentsOf: Data(head.utf8))
         let reader = try FileHandle(forReadingFrom: fileURL)
