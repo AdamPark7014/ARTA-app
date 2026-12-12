@@ -1113,6 +1113,22 @@ if PARTE in ('todo', 'c'):
     # R12 (defecto 6): quedaba el filo de una barra de avance bajo la barra (y = 275-285): misma medida del hueco, con el pie limpio.
     franja_medida_o_fallo('17-evento-baja', lambda n: n.get('content-desc', '') == 'Atrás', desde=14, interior=True, con_pie=True)
     captura_ajustada('17-evento-baja', alinear=False, interior=True, exigir_limpio=True)
+    # 12-12-2026 (Adam: «si adendums enséñamelo»): la sección Adendums del mismo evento (tres adendums de la demo con sus barras
+    # «A quién le paga la boletera») y la hoja «Nuevo adendum». Son de revisión: si algo no aparece, se anota y la corrida sigue.
+    try:
+        al_inicio()
+        tocar(lambda n: n.get('text', '') == 'Adendums', 'pestaña Adendums del evento', intentos=10)
+        time.sleep(2)
+        captura('16c-evento-adendums')
+        tocar(por_texto('Nuevo adendum'), 'botón Nuevo adendum', intentos=10)
+        time.sleep(2)
+        captura('16d-nuevo-adendum')
+        shell('input', 'keyevent', 'KEYCODE_BACK', check=False)
+        time.sleep(1)
+    except SystemExit as e:
+        print('adendums:', e, flush=True)
+        if FALLOS and str(e) in FALLOS[-1]:
+            FALLOS.pop()
     # La conversación abre en lo más reciente. R8 (defecto 12): arriba flota la píldora del día de lo que se ve («Ayer») y, en una
     # segunda captura, se sube hasta el principio para ver el separador «Ayer» de verdad con los primeros mensajes de ayer.
     abrir_demo('arta_demo_channel', 'c65090e75d0dc02ce58fd8254', '18-conversacion', 'Escribe un mensaje', modo='natural')
