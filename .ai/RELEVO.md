@@ -1,5 +1,22 @@
 # RELEVO
 
+- **2026-12-12 01:10 México (claude-code, PC) — Desplegado, avisos purgados y llave de Anthropic permanente.** Adam: «Sí, despliega y la llave de
+  Anthropic ya es permanente. Cambia la documentación… Y sí, borra los avisos viejos de producción».
+  - **Producción: `108deef`.** Dos corridas de `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` en `/var/www/arta-app`: `2a5a5e8` (log
+    `/root/arta-deploy-20261212.log`) y luego `108deef` (arreglo de teléfono; log `/root/arta-deploy-20261212b.log`), ambas «Done.».
+    Migración `20261211000000_cierre_evento` aplicada por el entrypoint («All migrations have been successfully applied»). `arta-web` y
+    `arta-api` sanos, `/login` y `/api/ready` 200 en artaproducciones.com, sin errores en `arta-api`; dentro de `arta-api` existen
+    `ANTHROPIC_BASE_URL` y `ANTHROPIC_API_KEY` (la IA del cierre ya corre). Disco 97 % tras el segundo build → `docker builder prune`
+    liberó 5.2 GB → 90 %. Rollback: `bash deploy/rollback.sh` (vuelve a `2a5a5e8`; `:prev` es la imagen del primer despliegue).
+  - **Purga de avisos (OK de Adam).** Respaldo antes: `/root/arta-purga-20261212.sql.gz` (75 KB, `pg_dump --data-only` de `Notification` y
+    `ChatMessage`; al restaurar usar `--disable-triggers` por la FK circular de ChatMessage). Antes: 2,220 avisos (los 2,220 caían en la
+    regla: ninguno sin leer, de 7 días y de OC/anticipo/tarea) y 45 mensajes de chat, 5 automáticos (SYSTEM) sin respuestas, sin reacciones,
+    guardados ni referencias. En una transacción: borrados 2,220 avisos y 5 mensajes automáticos. Después: 0 avisos, 40 mensajes, 0 SYSTEM.
+  - **Llave de Anthropic permanente:** actualizados `C:\dev\.ai\memoria\puerta-ia-llave-revocada-2026-11-21.md`, su línea en `MEMORY.md`
+    y `C:\dev\scripts\ai-os\IA-CLAUDE.md` (+ copia `/opt/IA-CLAUDE.md`). Ya no hay pendiente de cambiarla.
+  - Capturas iOS (run 48944136819) y Android (48944138649) en modo demo las lanzó otra sesión a las 06:55 UTC; no las dupliqué.
+  - Pendiente de Adam: formato oficial de cierre de Arturo y formato del adendum (dijo que mañana); decidir si se publican las apps.
+
 - **2026-12-12 00:50 México (claude-code) — ARTA conectada a la puerta IA (sin desplegar).** Adam: «asegúrate de conectarla a este proyecto».
   - Proyecto `arta` en la puerta (Haiku 5.5 + Sonnet 5.5, 5 USD/mes, 60 rpm, tope 4096; PUERTA-IA-app 0c892cf). Pase: `C:/dev/secrets/puerta-ia/arta.token`.
   - Servidor: `ANTHROPIC_BASE_URL=http://puerta-ia:8080` y `ANTHROPIC_API_KEY` añadidas al final de `/var/www/arta-app/deploy/.env.arta` (respaldo `.env.arta.bak-20261212064807`). `arta-api` NO se reinició: la IA del cierre (1e9502c) entra con el siguiente `deploy/update.sh`, que Adam aún no autoriza.
