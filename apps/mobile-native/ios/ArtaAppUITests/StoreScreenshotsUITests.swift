@@ -239,6 +239,7 @@ final class StoreScreenshotsUITests: XCTestCase {
                 capturar(3, "evento-detalle", llegada: { self.porId("event-module-overview").exists }, corte: .encabezado)
                 // El mismo evento en Producción: ya no es captura de tienda (ronda 9, defecto 1); queda en debug/.
                 capturarEventoProduccion()
+                capturarSeccionesDelEvento()
                 volver(a: tituloEventos, pestana: .eventos)
             } else {
                 omitir("evento-detalle: no se abrió el primer evento de la lista de Eventos")
@@ -250,7 +251,7 @@ final class StoreScreenshotsUITests: XCTestCase {
 
         // 9. «Todo» (cada módulo a un toque, con su color). El perfil propio ya no es captura de tienda (ronda 8: el 10 es el
         // perfil de otra persona y no deben ir dos perfiles); se revisa aparte en `arta-26-perfil-propio` (debug).
-        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas"), app.tabBars.buttons["Todo"]], timeout: 6) {
             pausa(1.5)
             // La barra de estado termina en y≈62: la tarjeta del perfil no puede quedar a medias debajo de ella (arriba: 64).
             capturar(9, "todo", llegada: { self.porId("more-profile").exists }, corte: .limpio(arriba: 64))
@@ -349,7 +350,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("se: no se encontró la pestaña Chat")
         }
 
-        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas"), app.tabBars.buttons["Todo"]], timeout: 6) {
             pausa(1.5)
             revisar("se-04-todo")
         } else {
@@ -497,7 +498,7 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
 
         // Más: arriba y el final de la lista.
-        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas"), app.tabBars.buttons["Todo"]], timeout: 6) {
             pausa(1.0)
             revisar("arta-17-mas")
             deslizarArriba(4)
@@ -660,7 +661,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("letra grande \(prefijo): no se abrieron los Avisos")
             adjuntarJerarquia("dbg-\(prefijo)-sin-avisos")
         }
-        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas"), app.tabBars.buttons["Todo"]], timeout: 6) {
             pausa(1.2)
             revisar("\(prefijo)-06-todo")
             // El perfil propio con letra grande (ronda 7: la tarjeta de Todo y la portada tenían que probarse también aquí).
@@ -956,7 +957,7 @@ final class StoreScreenshotsUITests: XCTestCase {
 
     /// Cambia de productora desde Todo → Productora (el chip de Inicio se quitó en la ronda 6). `true` si el menú existía.
     private func cambiarProductora(a nombre: String) -> Bool {
-        guard tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6),
+        guard tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas"), app.tabBars.buttons["Todo"]], timeout: 6),
               buscar([porId("more-entity-picker")], timeout: 8) != nil else { return false }
         // Todo puede quedar desplazado de la revisión anterior: se sube hasta poder tocar la fila «Productora».
         subirAlInicio(porId("more-entity-picker"))
@@ -1030,7 +1031,7 @@ final class StoreScreenshotsUITests: XCTestCase {
                 volver(a: "Avisos", pestana: .avisos)
             }
         }
-        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas")], timeout: 6) {
+        if tocarSiExiste([app.tabBars.buttons.matching(identifier: "tab-mas").firstMatch, porId("tab-mas"), app.tabBars.buttons["Todo"]], timeout: 6) {
             pausa(1.0)
             adjuntarCapturaDebug("auditorio-06-mas")
             deslizarArriba(4)
@@ -1092,6 +1093,47 @@ final class StoreScreenshotsUITests: XCTestCase {
         let llego = Date().addingTimeInterval(8)
         while !(nuevaTarea.exists || app.staticTexts["Abiertas"].exists) && Date() < llego { pausa(0.3) }
         revisar("arta-28-evento-produccion")
+    }
+
+    // MARK: - Secciones del evento y adendums (12-12-2026)
+
+    /// `arta-30…34` (revisión, no tienda): las cinco secciones del evento abierto (Resumen, Checklist, Campaña, Órdenes de compra y
+    /// Adendums) y `arta-35-nuevo-adendum`, la hoja nativa con sus cuatro campos llenos (Adam: «si adendums enséñamelo»). La hoja se
+    /// cierra con «Cancelar»: no se envía nada.
+    private func capturarSeccionesDelEvento() {
+        for _ in 0..<2 { app.swipeDown(); pausa(0.4) }
+        let secciones: [(String, String)] = [
+            ("overview", "arta-30-evento-resumen"), ("checklists", "arta-31-evento-checklist"),
+            ("campaign", "arta-32-evento-campana"), ("ocs", "arta-33-evento-ordenes"), ("adendum", "arta-34-evento-adendums")
+        ]
+        for (clave, nombre) in secciones {
+            if tocarSiExiste([porId("event-module-\(clave)")], timeout: 5) {
+                pausa(1.5)
+                revisar(nombre)
+            } else {
+                omitir("\(nombre): no se encontró la sección event-module-\(clave)")
+            }
+        }
+        guard tocarSiExiste([porId("adendum-new")], timeout: 5) else {
+            omitir("nuevo-adendum: no salió el botón «Nuevo adendum» (¿po.edit en la demo?)")
+            adjuntarJerarquia("dbg-sin-nuevo-adendum")
+            return
+        }
+        let campos: [(String, String)] = [
+            ("adendum-person", "Trío Luna de Plata"), ("adendum-amount", "15000"),
+            ("adendum-concept", "Hospedaje del trío, dos noches"), ("adendum-account", "012180001234567891")
+        ]
+        for (id, texto) in campos {
+            let campo = app.textFields[id].exists ? app.textFields[id] : app.textViews[id]
+            if campo.waitForExistence(timeout: 4) {
+                campo.tap()
+                campo.typeText(texto)
+            }
+        }
+        pausa(1.0)
+        revisar("arta-35-nuevo-adendum")
+        _ = tocarSiExiste([app.buttons["Cancelar"]], timeout: 4)
+        pausa(1.0)
     }
 
     // MARK: - Cortes limpios (ronda 8)

@@ -168,6 +168,142 @@
     }
    ],
    "proofs": []
+  },
+  {
+   "id": "cad1a7e0c2b94d18a6f3e5b01",
+   "eventId": "cbf9b2784b0797342c1629b09",
+   "rubro": "artes",
+   "vendorName": "Trío Luna de Plata",
+   "description": "Pago del trío: 70 % antes del show",
+   "amount": "59500",
+   "currency": "MXN",
+   "status": "AUTHORIZED",
+   "paymentMethod": "ADENDUM",
+   "payeeType": "OTRO",
+   "withIva": false,
+   "createdById": "c7c0ae50aaa46fda9060d0947",
+   "authorizedById": "cff66a001f339cdbbe0796ce0",
+   "authorizedAt": "2026-12-08T18:00:00.000Z",
+   "paidAt": null,
+   "createdAt": "2026-12-07T16:00:00.000Z",
+   "updatedAt": "2026-12-07T16:00:00.000Z",
+   "adendumPerson": "Trío Luna de Plata",
+   "adendumAccount": "012180001234567891",
+   "adendumFileUrl": "/uploads/demo/carta-adendum-trio.pdf",
+   "adendumFileName": "carta-adendum-trio.pdf",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "createdBy": {
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "authorizedBy": {
+    "fullName": "Daniela Reyes Montes"
+   },
+   "lines": [
+    {
+     "id": "cad1a7e0c2b94d18a6f3e5b01l",
+     "orderId": "cad1a7e0c2b94d18a6f3e5b01",
+     "concept": "Pago del trío: 70 % antes del show",
+     "qty": "1",
+     "unitPrice": "59500",
+     "total": "59500"
+    }
+   ],
+   "proofs": []
+  },
+  {
+   "id": "cad2b8f1d3ca5e29b704f6c12",
+   "eventId": "cbf9b2784b0797342c1629b09",
+   "rubro": "artes",
+   "vendorName": "Trío Luna de Plata",
+   "description": "Resto del pago del trío al terminar",
+   "amount": "25500",
+   "currency": "MXN",
+   "status": "PENDING_AUTH",
+   "paymentMethod": "ADENDUM",
+   "payeeType": "OTRO",
+   "withIva": false,
+   "createdById": "c7c0ae50aaa46fda9060d0947",
+   "authorizedById": null,
+   "authorizedAt": null,
+   "paidAt": null,
+   "createdAt": "2026-12-10T17:30:00.000Z",
+   "updatedAt": "2026-12-10T17:30:00.000Z",
+   "adendumPerson": "Trío Luna de Plata",
+   "adendumAccount": "012180001234567891",
+   "adendumFileUrl": null,
+   "adendumFileName": null,
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "createdBy": {
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "authorizedBy": null,
+   "lines": [
+    {
+     "id": "cad2b8f1d3ca5e29b704f6c12l",
+     "orderId": "cad2b8f1d3ca5e29b704f6c12",
+     "concept": "Resto del pago del trío al terminar",
+     "qty": "1",
+     "unitPrice": "25500",
+     "total": "25500"
+    }
+   ],
+   "proofs": []
+  },
+  {
+   "id": "cad3c902e4db6f3ac815a7d23",
+   "eventId": "cbf9b2784b0797342c1629b09",
+   "rubro": "artes",
+   "vendorName": "Transportes Cholula Express",
+   "description": "Traslado del trío y su equipo, ida y vuelta",
+   "amount": "8600",
+   "currency": "MXN",
+   "status": "AUTHORIZED",
+   "paymentMethod": "ADENDUM",
+   "payeeType": "OTRO",
+   "withIva": false,
+   "createdById": "c7c0ae50aaa46fda9060d0947",
+   "authorizedById": "cff66a001f339cdbbe0796ce0",
+   "authorizedAt": "2026-12-08T18:00:00.000Z",
+   "paidAt": null,
+   "createdAt": "2026-12-08T15:10:00.000Z",
+   "updatedAt": "2026-12-08T15:10:00.000Z",
+   "adendumPerson": "Transportes Cholula Express",
+   "adendumAccount": "646180157000000004",
+   "adendumFileUrl": "/uploads/demo/carta-transporte.pdf",
+   "adendumFileName": "carta-transporte.pdf",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros",
+    "entity": "ARTA",
+    "status": "ACTIVE"
+   },
+   "createdBy": {
+    "fullName": "Mateo Ríos Calderón"
+   },
+   "authorizedBy": {
+    "fullName": "Daniela Reyes Montes"
+   },
+   "lines": [
+    {
+     "id": "cad3c902e4db6f3ac815a7d23l",
+     "orderId": "cad3c902e4db6f3ac815a7d23",
+     "concept": "Traslado del trío y su equipo, ida y vuelta",
+     "qty": "1",
+     "unitPrice": "8600",
+     "total": "8600"
+    }
+   ],
+   "proofs": []
   }
  ],
  "financeRuns": [

@@ -11,6 +11,7 @@
   ],
   "permissions": [
    "po.authorize",
+   "po.edit",
    "finanzas.view",
    "campaign.view",
    "ticketing.view"
