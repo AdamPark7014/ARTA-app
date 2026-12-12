@@ -94,7 +94,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -257,7 +256,7 @@ object WebModules {
         Rule("/studio/practicantes", "Perfiles de practicante", "Sitio web", Icons.Outlined.Badge, permissions = listOf("practicantes.manage", "everything"), hidden = true),
         Rule("/site", "Ver sitio Arta", "Sitio web", Icons.Outlined.Public, entities = listOf(ARTA)),
         Rule("/users", "Usuarios", "Admin", Icons.Outlined.Group, permissions = listOf("users.manage", "users.create"), roles = ADMINS),
-        Rule("/settings", "Notificaciones", "Admin", Icons.Outlined.Settings, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
+        Rule("/settings", "Notificaciones", "Admin", Icons.Outlined.Settings, permissions = listOf("users.manage", "everything"), roles = DIRECTION, retired = true),
         Rule("/organizations", "Organización", "Admin", Icons.Outlined.Business, permissions = listOf("users.manage", "everything"), roles = ADMINS),
         Rule("/security", "Sesiones", "Admin", Icons.Outlined.Security),
         Rule("/audit", "Auditoría", "Admin", Icons.AutoMirrored.Outlined.FactCheck, permissions = listOf("users.manage", "everything"), roles = DIRECTION),
@@ -269,14 +268,14 @@ object WebModules {
         Rule("/campaigns", "Campañas", "Eventos", Icons.Outlined.Campaign, permissions = listOf("campaign.view", "campaign.edit", "everything"), entities = listOf(ARTA), requiresEventOps = true, retired = true),
         Rule("/ticketing", "Boletera", "Eventos", Icons.Outlined.ConfirmationNumber, permissions = listOf("ticketing.view", "ticketing.edit", "everything"), requiresEventOps = true, retired = true),
         Rule("/advances", "Anticipos", HIDDEN_GROUP, ConceptIcon.Anticipo, permissions = listOf("checklist.edit", "finance.view", "finance.edit", "everything"), requiresEventOps = true, hidden = true, retired = true),
-        Rule("/hospitality", "Hospedaje", HIDDEN_GROUP, Icons.Outlined.Hotel, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/transport", "Transportación", HIDDEN_GROUP, Icons.Outlined.DirectionsBus, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/catering", "Catering", HIDDEN_GROUP, Icons.Outlined.Restaurant, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/press", "Rueda de prensa", HIDDEN_GROUP, Icons.Outlined.Mic, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/arts", "Artes", HIDDEN_GROUP, Icons.Outlined.Palette, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/pendones", "Pendones", HIDDEN_GROUP, Icons.Outlined.Flag, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/risk", "Riesgo", HIDDEN_GROUP, Icons.Outlined.ReportProblem, permissions = OPS, requiresEventOps = true, hidden = true),
-        Rule("/maintenance", "Mantenimiento", HIDDEN_GROUP, Icons.Outlined.Build, permissions = OPS, entities = listOf(EXPLANADA), requiresEventOps = true, hidden = true),
+        Rule("/hospitality", "Hospedaje", HIDDEN_GROUP, Icons.Outlined.Hotel, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/transport", "Transportación", HIDDEN_GROUP, Icons.Outlined.DirectionsBus, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/catering", "Catering", HIDDEN_GROUP, Icons.Outlined.Restaurant, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/press", "Rueda de prensa", HIDDEN_GROUP, Icons.Outlined.Mic, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/arts", "Artes", HIDDEN_GROUP, Icons.Outlined.Palette, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/pendones", "Pendones", HIDDEN_GROUP, Icons.Outlined.Flag, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/risk", "Riesgo", HIDDEN_GROUP, Icons.Outlined.ReportProblem, permissions = OPS, requiresEventOps = true, hidden = true, retired = true),
+        Rule("/maintenance", "Mantenimiento", HIDDEN_GROUP, Icons.Outlined.Build, permissions = OPS, entities = listOf(EXPLANADA), requiresEventOps = true, hidden = true, retired = true),
         Rule("/vendor", "PIN proveedores", HIDDEN_GROUP, Icons.Outlined.Key, permissions = listOf("vendor.pin", "everything"), requiresEventOps = true, hidden = true, retired = true),
     )
 
@@ -360,8 +359,6 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
     // Campañas y Corridas solo en Arta: manda el negocio en el que se está trabajando.
     val entity = ActiveEntity.current.key
     val modules = remember(user, entity) { WebModules.visibleFor(user, entity, includeNative = true) }
-    val hiddenModules = remember(modules) { modules.filter { it.hidden } }
-    var showMore by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var loggingOut by remember { mutableStateOf(false) }
     var dndUntil by remember { mutableStateOf<OffsetDateTime?>(null) }
@@ -440,20 +437,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
             }
         }
 
-        if (hiddenModules.isNotEmpty()) {
-            item(key = "more-tools") {
-                Column(Modifier.padding(top = 16.dp)) {
-                    MoreCard {
-                        MoreToolsToggle(open = showMore, count = hiddenModules.size, onClick = { showMore = !showMore })
-                        if (showMore) {
-                            hiddenModules.forEach { module ->
-                                MoreRow(icon = module.icon, label = module.label, tile = moduleColor(module.path), divider = true, onClick = { nav.openWeb(module.path, module.label) })
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // Adam (12-12-2026): sin «Más herramientas»; lo que la minuta no conserva ya no sale en el menú.
 
         item(key = "h-app") { SectionLabel("App") }
         item(key = "app") {
@@ -919,31 +903,6 @@ internal fun moduleColor(path: String): Color {
     }
 }
 
-/**
- * Fila del acordeón «Más herramientas». R8 (defecto 11): sin el cuadro gris con flecha blanca (2.8:1); la flecha va en el
- * texto secundario (#515154, 7.9:1 sobre blanco) y el estado se anuncia como «Abierto» o «Cerrado».
- */
-@Composable
-private fun MoreToolsToggle(open: Boolean, count: Int, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { stateDescription = if (open) "Abierto" else "Cerrado" }
-            .heightIn(min = 52.dp)
-            .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-            contentDescription = null,
-            tint = ArtaColors.Muted,
-            modifier = Modifier.size(24.dp),
-        )
-        Text(if (open) "Ocultar herramientas" else "Más herramientas ($count)", color = ArtaColors.Text, fontSize = 17.sp, lineHeight = 22.sp, modifier = Modifier.weight(1f))
-    }
-}
 
 @Composable
 private fun MoreRow(

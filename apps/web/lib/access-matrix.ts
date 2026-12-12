@@ -229,8 +229,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     href: '/settings',
-    // Minuta 09-12-2026: «las notificaciones se mantienen como configuración».
+    // Minuta 09-12-2026: «las notificaciones se mantienen como configuración». Adam (12-12): fuera del menú, ya está
+    // la campana; se entra desde Avisos › «Preferencias de avisos» o el buscador.
     label: 'Notificaciones',
+    hidden: true,
     permissions: ['users.manage', 'everything'],
     roles: ['dir_general', 'dir_adjunta', 'super_admin'],
     group: 'Admin',
@@ -345,7 +347,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
     keywords: 'hospitality hotel rider',
   },
   {
@@ -354,7 +357,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
   },
   {
     href: '/catering',
@@ -362,7 +366,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
   },
   {
     href: '/press',
@@ -370,7 +375,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
   },
   {
     href: '/arts',
@@ -378,7 +384,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
   },
   {
     href: '/pendones',
@@ -386,7 +393,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
   },
   {
     href: '/risk',
@@ -394,7 +402,8 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
     keywords: 'risk workspace alertas criticos',
   },
   {
@@ -404,12 +413,15 @@ export const NAV_ITEMS: NavItem[] = [
     permissions: ['checklist.edit', 'event.create', 'everything'],
     group: HIDDEN_NAV_GROUP,
     requiresEventOps: true,
-    hidden: true,
+    // Adam (12-12-2026): «literal eliminaras muchos módulos».
+    retired: true,
   },
   // Junta 23-10-2026: inventario de limpieza semanal del Auditorio (no cuelga de un evento).
   {
     href: '/maintenance/inventario-limpieza',
     label: 'Inventario de limpieza',
+    // Adam (12-12-2026): fuera, como el resto de las vistas sueltas que la minuta no conserva.
+    retired: true,
     entities: ['EXPLANADA'],
     group: 'Equipo',
     requiresEventOps: true,

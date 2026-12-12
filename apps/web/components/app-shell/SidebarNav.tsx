@@ -30,7 +30,7 @@ type Props = {
  * Junta 2026-08-28: el menú por defecto solo lleva Dashboard, las cuatro
  * entradas de eventos, órdenes de compra y la administración. Las vistas de
  * portafolio quedan marcadas `hidden` — el menú deja de desglosar cada check —
- * pero se abren en un clic desde «Más herramientas», sin tener que adivinar un
+ * y desde el 12-12-2026 (Adam) solo salen al buscarlas: ya no hay «Más herramientas». Antes se abrían sin adivinar un
  * término en el buscador.
  *
  * Vive en su propio componente porque `useSearchParams` obliga a un límite de
@@ -40,7 +40,6 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searching = !!query.trim();
-  const [showMore, setShowMore] = useState(false);
   // Grupos plegados, como las secciones de la barra lateral del Finder. Se recuerdan en este navegador.
   const [closed, setClosed] = useState<string[]>([]);
   useEffect(() => {
@@ -62,12 +61,11 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
       return next;
     });
 
-  const hiddenItems = useMemo(() => items.filter((item) => item.hidden), [items]);
 
   const groups = useMemo(() => {
     const visible = searching
       ? items.filter((item) => navItemMatches(item, query))
-      : items.filter((item) => !item.hidden || showMore);
+      : items.filter((item) => !item.hidden);
 
     const map = new Map<string, NavItem[]>();
     for (const item of visible) {
@@ -76,7 +74,7 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
       map.get(g)!.push(item);
     }
     return Array.from(map.entries());
-  }, [items, query, searching, showMore]);
+  }, [items, query, searching]);
 
   const activeKey = useMemo(() => {
     const key = activeNavKey(items, pathname, searchParams);
@@ -161,22 +159,6 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
         );
       })}
 
-      {!searching && hiddenItems.length ? (
-        <button
-          type="button"
-          className="nav-more"
-          aria-expanded={showMore}
-          title={rail ? (showMore ? 'Ocultar herramientas' : `Más herramientas (${hiddenItems.length})`) : undefined}
-          onClick={() => setShowMore((v) => !v)}
-        >
-          <span className="nav-more__sign" aria-hidden>
-            {showMore ? '−' : '+'}
-          </span>
-          <span className="nav-more__text">
-            {showMore ? 'Ocultar herramientas' : `Más herramientas (${hiddenItems.length})`}
-          </span>
-        </button>
-      ) : null}
     </nav>
   );
 }

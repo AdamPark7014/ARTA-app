@@ -121,7 +121,7 @@ test.describe('App shell', () => {
     await expect(nav.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
   });
 
-  test('«Más herramientas» abre las vistas de portafolio sin buscar', async ({ page, baseURL, isMobile }) => {
+  test('sin «Más herramientas»: el menú solo trae lo que la minuta conserva', async ({ page, baseURL, isMobile }) => {
     test.skip(isMobile, 'barra lateral de escritorio');
     await seedSession(page, baseURL!);
     await mockAuthenticatedApi(page);
@@ -130,14 +130,10 @@ test.describe('App shell', () => {
     await openMenu(page);
 
     const nav = page.getByRole('navigation', { name: 'Módulos del panel' });
-    await expect(nav.getByRole('link', { name: 'Hospedaje' })).toHaveCount(0);
-
-    await nav.getByRole('button', { name: /Más herramientas/ }).click();
-
-    await expect(nav.getByRole('link', { name: 'Hospedaje' })).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Plantillas' })).toBeVisible();
-    // Lo que la minuta del 09-12-2026 quitó tampoco sale aquí.
-    await expect(nav.getByRole('link', { name: 'Corridas' })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: /Más herramientas/ })).toHaveCount(0);
+    for (const name of ['Hospedaje', 'Plantillas', 'Corridas', 'Notificaciones', 'Inventario de limpieza']) {
+      await expect(nav.getByRole('link', { name })).toHaveCount(0);
+    }
   });
 
   test('el menú lateral está siempre a la vista, marca dónde se está y se contrae a iconos', async ({

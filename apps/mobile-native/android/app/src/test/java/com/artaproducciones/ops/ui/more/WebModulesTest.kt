@@ -37,7 +37,8 @@ class WebModulesTest {
     @Test
     fun sessionsAndNotificationsKeepTheMinutaNames() {
         assertEquals("Sesiones", menu("dir_general").first { it.path == "/security" }.label)
-        assertEquals("Notificaciones", menu("dir_general").first { it.path == "/settings" }.label)
+        // Adam (12-12-2026): «Notificaciones» sale del menú (ya están la campana y «Ajustes de avisos»).
+        assertTrue(menu("dir_general").none { it.path == "/settings" })
     }
 
     @Test

@@ -151,6 +151,14 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Menú contra la minuta, punto por punto — 12-12-2026 01:21 México (claude-code nube)
+
+- Adam: «el módulo de notificaciones en el sidebar no le veo el chiste si ya existe la campanita… más herramientas no entiendo… te dije que literal eliminaras muchos módulos» y «Revisa muy fuertemente la minuta… qué módulos ya no servían y cuáles sí».
+- Minuta: se quedan calendario, chat (flotante), tareas y la configuración (Usuarios solo para dirección general, Sesiones, Auditoría, notificaciones como ajuste); se quitan finanzas, campañas, boletera, OC generales, Conexiones, Resúmenes, documentos atrasados, notas y proveedores.
+- Web: sin «Más herramientas»; «Notificaciones» (/settings) sale del menú (se entra por Avisos › «Preferencias de avisos» o el buscador); retiradas Hospedaje, Transportación, Catering, Rueda de prensa, Artes, Pendones, Riesgo, Mantenimiento e Inventario de limpieza. Plantillas, Carpetas, Testigos y Perfiles de practicante quedan fuera del menú (buscador; Carpetas y Testigos siguen en el menú de los roles que trabajan con ellas). Se quedan Ubicación (la minuta la nombra como función de la app), Studio web y Ver sitio (no se trataron en la junta; Adam decide).
+- Android: lo mismo (sin «Más herramientas», /settings retirado porque la app tiene «Ajustes de avisos»). iOS: mismas rutas retiradas.
+- Pruebas: web build y Playwright 337/337. Falta compilar iOS y Android. Sin desplegar.
+
 ## Capturas para Adam y dos arreglos de teléfono — 12-12-2026 01:01 México (claude-code nube)
 
 - Adam: «Despliega, pero enséñame cómo quedaron las apps». Eligió en tarjeta «Sí, lanza las capturas»: se lanzaron `ios-screenshots` y `android-capturas` (modo demo, no suben nada a tiendas).

@@ -691,6 +691,9 @@ struct WebModule: Identifiable, Hashable {
     /// datos siguen; cada evento lleva sus órdenes, su campaña y sus adendums.
     static let retired: Set<String> = [
         "/finanzas", "/purchase-orders", "/campaigns", "/ticketing", "/webhooks", "/digests", "/finance", "/advances", "/vendor",
+        // Adam (12-12-2026): «literal eliminaras muchos módulos». Notificaciones ya es «Ajustes de avisos» de la app.
+        "/hospitality", "/transport", "/catering", "/press", "/arts", "/pendones", "/risk", "/maintenance",
+        "/settings", "/checklists", "/studio/practicantes",
     ]
 
     private static func canSee(_ module: WebModule, access: WebAccess, entity: String) -> Bool {
