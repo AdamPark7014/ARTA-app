@@ -1,5 +1,10 @@
 # RELEVO
 
+- **2026-12-12 00:50 México (claude-code) — ARTA conectada a la puerta IA (sin desplegar).** Adam: «asegúrate de conectarla a este proyecto».
+  - Proyecto `arta` en la puerta (Haiku 5.5 + Sonnet 5.5, 5 USD/mes, 60 rpm, tope 4096; PUERTA-IA-app 0c892cf). Pase: `C:/dev/secrets/puerta-ia/arta.token`.
+  - Servidor: `ANTHROPIC_BASE_URL=http://puerta-ia:8080` y `ANTHROPIC_API_KEY` añadidas al final de `/var/www/arta-app/deploy/.env.arta` (respaldo `.env.arta.bak-20261212064807`). `arta-api` NO se reinició: la IA del cierre (1e9502c) entra con el siguiente `deploy/update.sh`, que Adam aún no autoriza.
+  - Prueba desde la red `proxy` con el pase: 200 con Haiku, 0.0000057 USD.
+
 - **Último turno:** claude-code
 - **Fecha:** 2026-12-07
 - **Rama:** main
