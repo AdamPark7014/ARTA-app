@@ -400,7 +400,7 @@ function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit 
         >
           {busy
             ? 'Guardando…'
-            : `${mode === 'create' ? 'Crear orden' : 'Guardar'}${totals.total > 0 ? ` · ${mxn(totals.total)}` : ''}`}
+            : `${mode === 'create' ? (d.paymentMethod === 'ADENDUM' ? 'Crear adendum' : 'Crear orden') : 'Guardar'}${totals.total > 0 ? ` · ${mxn(totals.total)}` : ''}`}
         </button>
       </div>
     </div>
@@ -409,7 +409,8 @@ function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit 
   return (
     <Modal
       open
-      title={mode === 'create' ? 'Solicitar orden de compra' : 'Editar orden de compra'}
+      // Desde Adendums la ventana dice lo que es (Adam, 12-12-2026): un adendum se autoriza como OC, pero se llama adendum.
+      title={mode === 'create' ? (d.paymentMethod === 'ADENDUM' ? 'Nuevo adendum' : 'Solicitar orden de compra') : d.paymentMethod === 'ADENDUM' ? 'Editar adendum' : 'Editar orden de compra'}
       description={description}
       onClose={() => void close()}
       busy={busy}
@@ -421,11 +422,11 @@ function PoForm({ mode, initial, description, eventId, busy, onCancel, onSubmit 
 
       <div className="fx-grid oc-form__head">
         <label>
-          Nombre de proveedor
+          {d.paymentMethod === 'ADENDUM' ? 'Concepto (opcional)' : 'Nombre de proveedor'}
           <input
             value={d.vendorName}
             onChange={(e) => patch({ vendorName: e.target.value })}
-            placeholder="Razón social o nombre"
+            placeholder={d.paymentMethod === 'ADENDUM' ? 'Ej. Pago al artista' : 'Razón social o nombre'}
             autoComplete="organization"
             aria-invalid={inv('vendor')}
             aria-describedby={inv('vendor') ? `${uid}-reason` : undefined}

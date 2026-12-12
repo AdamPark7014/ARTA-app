@@ -5,6 +5,19 @@ import { Field } from '@/components/ui/Field';
 import type { EventDetail } from './event-detail.types';
 
 /**
+ * Adam (12-12-2026): un show quedó capturado con el año equivocado. Bajo la fecha se dice el año completo
+ * y, si ya pasó, se avisa para revisarlo antes de guardar.
+ */
+function yearHint(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  const d = new Date(`${date}T12:00:00`);
+  const label = d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return d < today ? `${label}. Ojo: esta fecha ya pasó; revisa el año.` : label;
+}
+
+/**
  * Datos del evento — el mismo formulario al crear y al editar.
  *
  * Junta 11-09-2026: «Artista» y «Nombre del evento» se fusionan en un solo
@@ -205,7 +218,7 @@ export function EventFields({
       </Field>
 
       <div className="fx-row fx-row--when">
-        <Field label="Fecha del evento" error={errors.date}>
+        <Field label="Fecha del evento" error={errors.date} hint={yearHint(value.date)}>
           <input className="field" type="date" required value={value.date} onChange={(e) => set({ date: e.target.value })} />
         </Field>
         {count === 1 ? (

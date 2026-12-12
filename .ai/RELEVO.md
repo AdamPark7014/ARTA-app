@@ -8,6 +8,10 @@
     formatos, 11 archivos y 1 campaña). Ahora hay dos fichas esa noche (20:00 y 21:00): preguntar a Adam si son dos funciones o una duplicada.
   - Apple: respuestas listas en `C:\dev\datos\proyectos-claude\arta-producciones\apple-clasificacion-edad.md` (chat y ubicación compartida = Sí;
     lo demás No/None). Las envía Adam. **Límite de Apple: 12-01-2027** (aviso del 02-11-2026), no el 15-01.
+- **2026-12-12 15:45 México (claude-code, nube) — Fechas de shows siempre con año; ventana «Nuevo adendum» (web, sin desplegar).** Adam: «checa que
+  siempre le pongan año de ahora en adelante». `eventWhen` y tarjetas de Eventos siempre con año; al crear/editar evento, bajo la fecha se
+  lee el día completo con año y, si ya pasó, «Ojo: esta fecha ya pasó; revisa el año». Desde Adendums la ventana dice «Nuevo adendum»,
+  «Concepto (opcional)» en vez de proveedor y «Crear adendum». Pruebas: roles-clientes, purchase-orders y app-shell 63/63.
 
 - **2026-12-12 15:45 México (claude-code, nube) — Letra pareja en tarjetas de Eventos e Inicio (web, sin desplegar).** Pendiente del capataz
   (mínimo 7.8 por demasiados tamaños y grosores). Tarjetas de Eventos e Inicio solo con la escala del sistema (`--fs-14/16/20/28/40`,

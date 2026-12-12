@@ -46,7 +46,8 @@ function isPastEvent(e: EventRow, today: number) {
 /** En otro año, la fecha lleva el año («Dom 20 sep 2025»): en Eventos pasados se mezclan años. */
 function withYear(label: string, iso: string) {
   const y = new Date(iso).getFullYear();
-  return y === new Date().getFullYear() || /\b\d{4}\b/.test(label) ? label : `${label} ${y}`;
+  // Siempre con año (Adam, 12-12-2026).
+  return /\b\d{4}\b/.test(label) ? label : `${label} ${y}`;
 }
 
 /**

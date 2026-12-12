@@ -87,7 +87,8 @@ export function eventWhen(
   if (!s) return '';
   const e = valid(endsAt);
   const multi = !!e && dayStart(e) > dayStart(s);
-  const year = s.getFullYear() !== now.getFullYear() || (multi && e!.getFullYear() !== now.getFullYear());
+  // Adam (12-12-2026): la fecha de un show siempre lleva año (un año mal capturado salta a la vista).
+  const year = true;
   let date: string;
   if (multi) {
     const sameMonth = s.getMonth() === e!.getMonth() && s.getFullYear() === e!.getFullYear();
