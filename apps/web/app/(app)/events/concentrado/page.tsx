@@ -75,7 +75,7 @@ export default function ConcentradoPage() {
             <p className="conc__counts">
               <Pill tone="quiet">Borrador</Pill> {c.counts.total} eventos: {c.counts.Realizado} realizados, {c.counts.Cancelado}{' '}
               cancelados, {c.counts.Pospuesto} pospuestos y {c.counts['Por realizar']} por realizar.
-              {c.totals.sinVenta ? ` ${c.totals.sinVenta} realizados aún sin venta capturada.` : ''}
+              {c.totals.sinVenta ? ` ${c.totals.sinVenta} ${c.totals.sinVenta === 1 ? 'realizado' : 'realizados'} aún sin venta capturada.` : ''}
             </p>
             <div className="surface conc__wrap">
               <table className="conc__table">

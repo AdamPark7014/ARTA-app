@@ -134,6 +134,12 @@ Esta sección la escribe la sesión de nube. Cada entrada se sube a main en el m
   dos columnas en teléfono; filtros de OC 2×2; «Subir comprobante» ya no tapa la cifra de adendums. «Adenda» → «Adendum» en web, API,
   avisos, iPhone y Android. Pruebas: API 1258, web Playwright 337/337.
 
+## Capturas para Adam y dos arreglos de teléfono — 12-12-2026 01:01 México (claude-code nube)
+
+- Adam: «Despliega, pero enséñame cómo quedaron las apps». Eligió en tarjeta «Sí, lanza las capturas»: se lanzaron `ios-screenshots` y `android-capturas` (modo demo, no suben nada a tiendas).
+- Capturas de la web (datos de demostración, escritorio y teléfono, 20 PNG) en la carpeta del proyecto `capturas-2026-12-12/`.
+- Arreglos vistos en las capturas: en teléfono las pestañas del evento ya no se enciman («Campaña publicitaria» baja a dos renglones) y las cifras del cierre caben en su tarjeta; el concentrado dice «1 realizado» en singular. Playwright 337/337.
+
 ## Costo de la IA y mensualidad propuesta — 12-12-2026 00:49 México (claude-code nube)
 
 - Precios usados (tabla oficial cacheada 03-11-2026): Haiku 5.5 0.10 / 0.50 USD por millón de tokens de entrada / salida; Sonnet 5.5 2 / 10.
