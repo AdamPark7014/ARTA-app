@@ -121,7 +121,9 @@ import retrofit2.HttpException
 import java.time.LocalDate
 
 internal enum class NativeTab {
-    SUMMARY, TASKS, ADENDUM, TESTIGOS, TEAM;
+    // CHECKLIST, CAMPAIGN y ORDERS (12-12-2026: «todo debe ser nativo») se abren desde la barra del evento; sus ligas `?tab=` siguen
+    // yendo a la web (ahí se llenan los formatos, se arma la campaña y se piden las órdenes), por eso `fromKey` no las conoce.
+    SUMMARY, CHECKLIST, CAMPAIGN, ORDERS, TASKS, ADENDUM, TESTIGOS, TEAM;
 
     companion object {
         /** `?tab=` de una liga `/events/<id>?tab=…` → pestaña con la que abre el hub; lo desconocido cae en Resumen. */
@@ -139,6 +141,9 @@ internal enum class NativeTab {
 private data class EventModuleTab(val label: String, val tab: NativeTab? = null, val webKey: String? = null) {
     /** La clave de la web (`?tab=`) con la que se agrupa en la barra. */
     val key: String get() = webKey ?: when (tab) {
+        NativeTab.CHECKLIST -> "checklists"
+        NativeTab.CAMPAIGN -> "campaign"
+        NativeTab.ORDERS -> "ocs"
         NativeTab.TASKS -> "tasks"
         NativeTab.ADENDUM -> "adendum"
         NativeTab.TESTIGOS -> "testigos"
@@ -149,17 +154,21 @@ private data class EventModuleTab(val label: String, val tab: NativeTab? = null,
 
 /**
  * `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026 (Arturo): cinco secciones al mismo nivel y sin pantallas
- * anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums. Cada grupo lleva un solo módulo.
+ * anidadas: Resumen, Checklist, Campaña, Órdenes y Adendums (los mismos rótulos cortos que iOS). Cada grupo lleva un solo módulo y
+ * todos se pintan aquí mismo (12-12-2026: «todo debe ser nativo»).
  */
 private val TAB_GROUPS = listOf(
     Triple("checklist", "Checklist", listOf("checklists")),
-    Triple("campana", "Campaña publicitaria", listOf("campaign")),
-    Triple("ordenes", "Órdenes de compra", listOf("ocs")),
+    Triple("campana", "Campaña", listOf("campaign")),
+    Triple("ordenes", "Órdenes", listOf("ocs")),
     Triple("adendums", "Adendums", listOf("adendum")),
 )
 
 private fun groupOf(tab: NativeTab): String = when (tab) {
     NativeTab.SUMMARY, NativeTab.TASKS, NativeTab.TESTIGOS, NativeTab.TEAM -> "resumen"
+    NativeTab.CHECKLIST -> "checklist"
+    NativeTab.CAMPAIGN -> "campana"
+    NativeTab.ORDERS -> "ordenes"
     NativeTab.ADENDUM -> "adendums"
 }
 
@@ -169,9 +178,9 @@ private fun groupOf(tab: NativeTab): String = when (tab) {
  */
 private fun eventModules(p: ModulesPerms, entity: String): List<EventModuleTab> = buildList {
     add(EventModuleTab("Resumen", tab = NativeTab.SUMMARY))
-    if (p.canSeeModule(entity, EventModule.FORMATS)) add(EventModuleTab("Checklist", webKey = "checklists"))
-    if (p.canSeeModule(entity, EventModule.CAMPAIGN)) add(EventModuleTab("Campaña publicitaria", webKey = "campaign"))
-    if (p.canSeeModule(entity, EventModule.PO)) add(EventModuleTab("Órdenes de compra", webKey = "ocs"))
+    if (p.canSeeModule(entity, EventModule.FORMATS)) add(EventModuleTab("Checklist", tab = NativeTab.CHECKLIST))
+    if (p.canSeeModule(entity, EventModule.CAMPAIGN)) add(EventModuleTab("Campaña", tab = NativeTab.CAMPAIGN))
+    if (p.canSeeModule(entity, EventModule.PO)) add(EventModuleTab("Órdenes", tab = NativeTab.ORDERS))
     if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Adendums", tab = NativeTab.ADENDUM))
 }
 
@@ -347,13 +356,37 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                     closed = closed,
                                     p = p,
                                     entity = entity,
-                                    openWeb = { key, label -> nav.openWeb("/events/$eventId?tab=$key", label) },
+                                    openSection = { target ->
+                                        group = groupOf(target)
+                                        tab = target
+                                    },
                                     openPath = { path, label -> nav.openWeb(path, label) },
                                     openTasks = { nav.openTasks() },
                                     openUrl = { openInBrowser(context, it) },
                                 )
                                 item(key = "mencionado") { RefBacklinksSection("event", eventId, onOpen = { nav.openWeb(it) }) }
                             }
+                            NativeTab.CHECKLIST -> checklistPaneItems(
+                                ev = ev,
+                                closed = closed,
+                                canCreateFormats = Rbac.canCreateFormats(p.access, entity),
+                                openWeb = { path, label -> nav.openWeb(path, label) },
+                            )
+                            NativeTab.CAMPAIGN -> campaignPaneItems(
+                                ev = ev,
+                                closed = closed,
+                                canEdit = Rbac.canEditCampaign(p.access, entity),
+                                openWeb = { path, label -> nav.openWeb(path, label) },
+                            )
+                            NativeTab.ORDERS -> ordersPaneItems(
+                                ev = ev,
+                                closed = closed,
+                                canMakePo = p.canMakePo,
+                                canAuthorize = p.canAuthorizePoFor(entity),
+                                canMarkPaid = p.canMarkPaid,
+                                openApproval = { poId -> nav.openApproval(poId = poId) },
+                                openWeb = { path, label -> nav.openWeb(path, label) },
+                            )
                             NativeTab.TASKS -> {
                                 val today = todayInArta()
                                 val ref = TaskEventRef(ev.id, ev.name, ev.status, ev.entity)
@@ -705,7 +738,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     closed: Boolean,
     p: ModulesPerms,
     entity: String,
-    openWeb: (key: String, label: String) -> Unit,
+    openSection: (NativeTab) -> Unit,
     openPath: (path: String, label: String) -> Unit,
     openTasks: () -> Unit,
     openUrl: (String) -> Unit,
@@ -721,7 +754,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     val toPay = orders.filter { it.status == "AUTHORIZED" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
     val seesPo = p.canSeeModule(entity, EventModule.PO)
     val seesFormats = p.canSeeModule(entity, EventModule.FORMATS)
-    val openChecklist: (EventChecklistRef) -> Unit = { c -> openPath("/events/${ev.id}?tab=checklists&checklist=${c.id}", c.title ?: "Formato") }
+    val openChecklist: (EventChecklistRef) -> Unit = { c -> openPath(ChecklistSection.openPath(ev.id, c.id), c.title ?: "Formato") }
     val next = eventNextSteps(
         ev,
         closed = closed,
@@ -729,9 +762,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
         seesFormats = seesFormats,
         seesTasks = p.canSeeModule(entity, EventModule.TASKS),
         canAuthorizePo = p.canAuthorizePoFor(entity),
-        openFormats = { ver -> openPath("/events/${ev.id}?tab=checklists" + (ver?.let { "&ver=$it" } ?: ""), "Formatos") },
+        // Agregar formatos se hace en la web (ahí se eligen las plantillas); ver los que esperan autorización es la lista nativa.
+        openFormats = { ver -> if (ver == "agregar") openPath(ChecklistSection.addPath(ev.id), "Formatos") else openSection(NativeTab.CHECKLIST) },
         openChecklist = openChecklist,
-        openOrders = { openWeb("ocs", "Órdenes de compra") },
+        openOrders = { openSection(NativeTab.ORDERS) },
         openTasks = openTasks,
     )
     // R9 (defecto 7): «Lo siguiente» ya nombra al formato más atrasado (con su responsable y su plazo); la lista de abajo no lo repite.
@@ -757,11 +791,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                     EventWebTile(
                         "Formatos", "$ready de ${checklists.size}",
                         if (todo > 0) "$todo por terminar" else if (review > 0) "$review por autorizar" else "Todos terminados",
-                        warn = false, onClick = { openWeb("checklists", "Formatos") }, modifier = m,
+                        warn = false, onClick = { openSection(NativeTab.CHECKLIST) }, modifier = m,
                         progress = ready.toFloat() / checklists.size,
                         // R8b (defecto 3): sin el renglón «Siguiente: …» (ya lo dice «Lo siguiente»); la tarjeta remata en botón como Órdenes.
                         actionLabel = if (seesFormats) "Ver formatos" else null,
-                        onAction = { openWeb("checklists", "Formatos") },
+                        onAction = { openSection(NativeTab.CHECKLIST) },
                         actionColor = ModuleTint.Eventos,
                     )
                 }
@@ -782,9 +816,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                             toPay > 0 -> "autorizado por pagar"
                             else -> if (orders.size == 1) "orden en el evento" else "órdenes en el evento"
                         },
-                        warn = pending > 0, onClick = { openWeb("ocs", "Órdenes de compra") }, modifier = m,
+                        warn = pending > 0, onClick = { openSection(NativeTab.ORDERS) }, modifier = m,
                         actionLabel = if (pending > 0 && canAuthorize && !closed) "Autorizar" else null,
-                        onAction = { openWeb("ocs", "Órdenes de compra") },
+                        onAction = { openSection(NativeTab.ORDERS) },
                     )
                 }
             }

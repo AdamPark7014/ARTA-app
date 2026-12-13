@@ -54,7 +54,7 @@ enum EventSections {
 
     static func campaignStatus(_ s: String?) -> (String, PillTone) {
         switch (s ?? "DRAFT").uppercased() {
-        case "REVIEW": return ("En revisión", .warn)
+        case "REVIEW": return ("Por autorizar", .warn)
         case "AUTHORIZED": return ("Autorizada", .info)
         case "PAID": return ("Pagada", .ok)
         default: return ("Borrador", .neutral)

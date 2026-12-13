@@ -1114,6 +1114,18 @@ if PARTE in ('todo', 'c'):
     # R12 (defecto 6): quedaba el filo de una barra de avance bajo la barra (y = 275-285): misma medida del hueco, con el pie limpio.
     franja_medida_o_fallo('17-evento-baja', lambda n: n.get('content-desc', '') == 'Atrás', desde=14, interior=True, con_pie=True)
     captura_ajustada('17-evento-baja', alinear=False, interior=True, exigir_limpio=True)
+    # 12-12-2026 (Adam: «todo debe ser nativo»): Checklist, Campaña y Órdenes del mismo evento ya son paneles nativos. Cada una se abre con el
+    # texto de su pestaña (Checklist, Campaña, Órdenes); son de revisión: si algo no aparece, se anota y la corrida sigue.
+    for pestana, captura_nombre in (('Checklist', '16e-evento-checklist'), ('Campaña', '16f-evento-campana'), ('Órdenes', '16g-evento-ordenes')):
+        try:
+            al_inicio()
+            tocar(lambda n, t=pestana: n.get('text', '') == t, f'pestaña {pestana} del evento', intentos=10)
+            time.sleep(2)
+            captura(captura_nombre)
+        except SystemExit as e:
+            print(f'{pestana}:', e, flush=True)
+            if FALLOS and str(e) in FALLOS[-1]:
+                FALLOS.pop()
     # 12-12-2026 (Adam: «si adendums enséñamelo»): la sección Adendums del mismo evento (tres adendums de la demo con sus barras
     # «A quién le paga la boletera») y la hoja «Nuevo adendum». Son de revisión: si algo no aparece, se anota y la corrida sigue.
     try:

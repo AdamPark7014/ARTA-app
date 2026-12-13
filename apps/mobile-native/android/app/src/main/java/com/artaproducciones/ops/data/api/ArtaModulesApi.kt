@@ -192,6 +192,30 @@ data class EventPoRef(
     val adendumAccount: String? = null,
     val adendumFileUrl: String? = null,
     val adendumFileName: String? = null,
+    /** Rubro, descripción y partidas de la orden (la lista de Órdenes del evento, 12-12-2026). Faltan en el API viejo. */
+    val rubro: String? = null,
+    val description: String? = null,
+    val lines: List<EventPoLineRef> = emptyList(),
+)
+
+/** Una partida de la orden dentro de `GET events/:id`: solo se cuentan; el detalle completo lo da `PoLineDto`. */
+data class EventPoLineRef(val id: String = "", val concept: String = "", val qty: String? = null, val unitPrice: String? = null, val total: String? = null)
+
+/**
+ * `campaign` de `GET events/:id` (la campaña publicitaria; null si el rol no la ve o no existe). `dataJson` es JSON libre
+ * (`concepts`, `finalNotes`, `convenios`): llega como mapas y listas y se lee con tolerancia en [com.artaproducciones.ops.ui.modules.Campaigns].
+ */
+data class EventCampaignDto(
+    val id: String? = null,
+    val authorized: Boolean? = null,
+    val type: String? = null,
+    val status: String? = null,
+    val submittedAt: String? = null,
+    val authorizedAt: String? = null,
+    val paidAt: String? = null,
+    val convenioStatus: String? = null,
+    val updatedAt: String? = null,
+    val dataJson: Any? = null,
 )
 
 /** Lo que contesta `POST /uploads` (el `EventFile` creado): la ruta bajo `/uploads/` y el nombre original. */
@@ -251,6 +275,8 @@ data class EventDetailDto(
     val ticketingSetups: List<IdRef> = emptyList(),
     /** Liga de la boletera en línea (solo `https://`). Falta en el API viejo. */
     val boleteraUrl: String? = null,
+    /** Campaña publicitaria del evento; null si no hay o el rol no la ve. */
+    val campaign: EventCampaignDto? = null,
 )
 
 data class CalendarNoteDto(
