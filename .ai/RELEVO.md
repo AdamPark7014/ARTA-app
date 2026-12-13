@@ -1,5 +1,17 @@
 # RELEVO
 
+- **2026-12-12 20:30 México (claude-code, PC) — Apps: Checklist, Campaña y Órdenes nativas en el evento (iOS y Android, sin tiendas).** Adam: «todo debe
+  ser nativo… de la forma más profesional y enséñamelos». iOS `b13f419`+`8bf8f5f` (`EventSections.swift`, `EventCampaignRef`); Android `dc32ebe`
+  (`EventSections.kt`, `EventSectionPanes.kt`, 37 pruebas nuevas; 346 en verde, lint y build). Mismos permisos que la web: «Solicitar orden de compra»
+  solo con `po.edit`; costo interno y ahorro de campaña solo para quien la edita; la orden por autorizar se abre en Aprobaciones para quien autoriza.
+  Llenar un formato y editar la campaña siguen en la web. Campaña REVIEW = «Por autorizar» (como la web). Demo: campaña de Noche de Boleros (`9736ddc`).
+  - iOS: hoja de ubicación −28 pt en iOS 26 (pasa la prueba de 24 pt); prueba de capturas mide el corte contra la barra del sistema (856–867 pt) y arrastra
+    por el margen (`fcfc177`). ios-build 49048906004 y ios-screenshots 49052845873 en verde.
+  - Android: android-capturas 49050407414 sin caída del emulador, pero en rojo por chequeos estrictos ya conocidos (barra de estado del emulador en
+    01–10 y 16d, 15b avisos, 17-evento-baja, 20-perfil-baja, píldora de gestos en 16-evento). Pendiente antes de tiendas.
+  - Capturas: `C:\dev\datos\proyectos-claude\arta-producciones\capturas-apps-2026-12-12\v3\` y hojas en `.ai/capturas-apps/2026-12-13/`.
+  - Notado, no tocado: ligas `?tab=checklists|campaign|ocs` siguen abriendo la web en Android (evita bucle con `NATIVE_EVENT_TABS`).
+
 - **2026-12-12 16:10 México (claude-code, PC) — Producción: `2adf694` (adendums nuevos, fechas con año, letra de tarjetas).** Adam: «si subelo»
   (22:01 UTC). Trae `a95a52a`, `184ee61`, `2adf694` (web) y los cambios de iOS `cd4f469`/`41adab5` (no afectan al servidor). En `/var/www/arta-app`:
   `git pull --ff-only origin main` + `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` → exit 0 (log `/root/arta-deploy-20261212e.log`). Verificado:
