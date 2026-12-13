@@ -57,6 +57,9 @@ struct EventDetailView: View {
         switch pane {
         case .summary, .tasks, .testigos: return "resumen"
         case .adendum: return "adendums"
+        case .checklist: return "checklist"
+        case .campaign: return "campana"
+        case .orders: return "ordenes"
         }
     }
 
