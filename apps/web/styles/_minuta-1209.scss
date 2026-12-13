@@ -1373,3 +1373,92 @@ html[data-entity='EXPLANADA'] .layer {
     }
   }
 }
+
+// Arte del evento al crearlo (Adam 13-12-2026): arrastrar y soltar, vista previa vertical.
+.poster-drop {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 20px;
+  align-items: center;
+  padding: 16px;
+  border: 1.5px dashed rgba(120, 120, 128, 0.35);
+  border-radius: 16px;
+  background: rgba(120, 120, 128, 0.04);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+  &.is-over {
+    border-color: var(--accent, #6d28d9);
+    background: rgba(109, 40, 217, 0.06);
+  }
+  &.has-file {
+    border-style: solid;
+    border-color: rgba(120, 120, 128, 0.2);
+  }
+}
+.poster-drop__thumb {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(109, 40, 217, 0.12), rgba(219, 39, 119, 0.12));
+  color: var(--accent, #6d28d9);
+  cursor: pointer;
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent, #6d28d9);
+    outline-offset: 2px;
+  }
+}
+.poster-drop__text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  strong {
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+  }
+  p {
+    margin: 0;
+    font-size: var(--fs-14);
+    overflow-wrap: anywhere;
+  }
+}
+.poster-drop__note {
+  color: var(--muted, #666);
+}
+.poster-drop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+// En el teléfono no se arrastra: se elige de Fotos o Archivos.
+.poster-drop__phone {
+  display: none;
+}
+@media (hover: none), (max-width: 700px) {
+  .poster-drop__desk {
+    display: none;
+  }
+  .poster-drop__phone {
+    display: inline;
+  }
+}
+@media (max-width: 480px) {
+  .poster-drop {
+    grid-template-columns: 96px 1fr;
+    gap: 14px;
+  }
+  .poster-drop__thumb {
+    width: 96px;
+  }
+}

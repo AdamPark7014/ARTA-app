@@ -1,5 +1,9 @@
 # RELEVO
 
+## 13-dic-2026 ~01:30 (México) — Arte del evento al crearlo (nube)
+- /events/new: componente PosterDrop (components/events/PosterDrop.tsx): arrastrar y soltar en escritorio; en teléfono elegir de fotos o archivos (sin cámara). Vista previa 3:4, JPG/PNG/WebP/HEIC hasta 15 MB. Se sube a /uploads (module poster) después de crear el evento; si falla, la ficha avisa con ?arte=pendiente.
+- e2e/crear-evento-arte.spec.ts. Falta: desplegar (OK de Adam) y confirmar que el WebView de Android abre el selector de archivos (onShowFileChooser).
+
 ## 12-dic-2026 ~21:40 (México) — Cierre profesional y funciones obligatorias (nube)
 - Crear/editar evento (web, y las apps porque abren /events/new): «Funciones» (mínimo 1) y la hora de cada función son obligatorias.
 - Cierre del evento: nueva liquidación (apps/api/src/cierre/liquidacion.ts, columna EventClosing.detail JSONB, migración 20261213000000_cierre_liquidacion, aditiva). Taquilla por localidad → IVA, impuesto sobre espectáculos, comisiones boletera y banco, derechos de autor → ingreso neto + patrocinios/otros → gastos por rubro (OC y adendums) → resultado → socios; y lo que la boletera deposita a ARTA. El concentrado y la IA la usan.

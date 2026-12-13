@@ -14,6 +14,7 @@ import { focusFirstInvalid } from '@/components/ui/Field';
 import { FlashMessage } from '@/components/ui/PageChrome';
 import { api, userMessage } from '@/lib/api';
 import { useUser } from '@/lib/user-context';
+import { PosterDrop } from '@/components/events/PosterDrop';
 
 type PastEvent = { venue?: string | null; promoter?: string | null; startsAt?: string | null; updatedAt?: string };
 
@@ -64,6 +65,7 @@ function NewEventInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const formRef = useRef<HTMLFormElement | null>(null);
+  const [poster, setPoster] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<EventFormErrors>({});
@@ -149,12 +151,26 @@ function NewEventInner() {
         }),
       });
       const copied = source ? await copyFormats(created.id, source) : null;
+      // El arte se sube ya con el evento creado; si falla, el evento queda y se puede subir desde su ficha.
+      let posterFailed = false;
+      if (poster) {
+        try {
+          const fd = new FormData();
+          fd.append('file', poster);
+          fd.append('eventId', created.id);
+          fd.append('module', 'poster');
+          await api('/uploads', { method: 'POST', body: fd });
+        } catch {
+          posterFailed = true;
+        }
+      }
       // Lo que sigue tras crear: elegir sus formatos (o, si se duplicó, asignarles responsables).
       const next = new URLSearchParams({ tab: 'checklists', nuevo: '1' });
       if (source && copied !== null) {
         next.set('copiados', String(copied));
         next.set('de', source.name);
       }
+      if (posterFailed) next.set('arte', 'pendiente');
       router.push(`/events/${created.id}?${next.toString()}`);
     } catch (err) {
       setError(userMessage(err, 'crear el evento'));
@@ -203,11 +219,13 @@ function NewEventInner() {
             <p className="new-event__lead">
               {source
                 ? `Con los datos y los formatos de «${source.name}». Solo faltan la fecha y los horarios.`
-                : 'Nombre y fecha bastan para empezar; lo demás se completa después.'}
+                : 'Nombre, fecha, funciones y su horario; lo demás se completa después.'}
             </p>
           </header>
 
           <EventFields value={form} onChange={change} autoFocus errors={errors} suggest={suggest} />
+
+          <PosterDrop file={poster} onChange={setPoster} />
 
           {error ? <FlashMessage variant="error">{error}</FlashMessage> : null}
 

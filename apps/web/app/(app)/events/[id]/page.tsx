@@ -237,8 +237,11 @@ function EventDetailInner() {
         ? `Evento creado con ${formats}${origin ? ` de «${origin}»` : ''}. Falta asignar responsables.`
         : 'Evento creado. Siguiente: elige sus formatos.',
     );
+    if (searchParams.get('arte') === 'pendiente') {
+      flash('El evento se creó, pero el arte no se subió. Súbelo en «Arte del evento».', 'error');
+    }
     const params = new URLSearchParams(searchParams.toString());
-    for (const key of ['nuevo', 'copiados', 'de']) params.delete(key);
+    for (const key of ['nuevo', 'copiados', 'de', 'arte']) params.delete(key);
     const qs = params.toString();
     router.replace(qs ? `/events/${id}?${qs}` : `/events/${id}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
