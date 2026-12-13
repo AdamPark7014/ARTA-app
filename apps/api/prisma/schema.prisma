@@ -1530,6 +1530,8 @@ model EventClosing {
   partners    String?
   postponed   Boolean   @default(false)
   notes       String?
+  /// Liquidación: localidades, deducciones (%), patrocinios, anticipos y socios. Ver `src/cierre/liquidacion.ts`.
+  detail      Json?
   /// Texto del cierre redactado por la IA (se puede volver a pedir).
   aiSummary   String?
   aiModel     String?

@@ -158,10 +158,10 @@ export function eventPayload(v: EventFormValue) {
 /** Por qué todavía no se puede guardar, o `null`. */
 export function eventFormProblem(v: EventFormValue): string | null {
   const errors = eventFormErrors(v);
-  return errors.name || errors.date || errors.endDate || null;
+  return errors.name || errors.date || errors.functions || errors.times || errors.endDate || null;
 }
 
-export type EventFormErrors = Partial<Record<'name' | 'date' | 'endDate', string>>;
+export type EventFormErrors = Partial<Record<'name' | 'date' | 'endDate' | 'functions' | 'times', string>>;
 
 /** Lo que falta, campo por campo, para marcarlo junto al campo al enviar. */
 export function eventFormErrors(v: EventFormValue): EventFormErrors {
@@ -169,6 +169,18 @@ export function eventFormErrors(v: EventFormValue): EventFormErrors {
   if (!v.name.trim()) errors.name = 'Escribe el nombre del evento.';
   if (!v.date) errors.date = 'Elige la fecha del evento.';
   if (v.endDate && v.date && v.endDate < v.date) errors.endDate = 'El último día no puede ser antes de la fecha del evento.';
+  // Adam, 12-12-2026: cada evento nuevo pide cuántas funciones son y la hora de cada una.
+  const n = Number(v.functions);
+  if (!Number.isInteger(n) || n < 1) errors.functions = 'Escribe cuántas funciones son (mínimo 1).';
+  else {
+    const missing = Array.from({ length: functionCount(v.functions) }, (_, i) => i).filter((i) => !v.times[i]);
+    if (missing.length) {
+      errors.times =
+        functionCount(v.functions) === 1
+          ? 'Pon la hora del show.'
+          : `Falta la hora de la función ${missing.map((i) => i + 1).join(', ')}.`;
+    }
+  }
   return errors;
 }
 
@@ -222,11 +234,11 @@ export function EventFields({
           <input className="field" type="date" required value={value.date} onChange={(e) => set({ date: e.target.value })} />
         </Field>
         {count === 1 ? (
-          <Field label="Horario">
-            <input className="field" type="time" value={value.times[0] || ''} onChange={(e) => setTime(0, e.target.value)} />
+          <Field label="Horario" error={errors.times}>
+            <input className="field" type="time" required value={value.times[0] || ''} onChange={(e) => setTime(0, e.target.value)} />
           </Field>
         ) : null}
-        <Field label="Funciones">
+        <Field label="Funciones" error={errors.functions}>
           <input
             className="field"
             type="number"
@@ -252,10 +264,15 @@ export function EventFields({
           </Field>
           {count > 1
             ? Array.from({ length: count }, (_, i) => (
-                <Field key={i} label={`Función ${i + 1}, horario`} optional>
+                <Field
+                  key={i}
+                  label={`Función ${i + 1}, horario`}
+                  error={!value.times[i] && errors.times ? 'Pon la hora.' : undefined}
+                >
                   <input
                     className="field"
                     type="time"
+                    required
                     value={value.times[i] || ''}
                     aria-label={`Horario de la función ${i + 1}`}
                     onChange={(e) => setTime(i, e.target.value)}

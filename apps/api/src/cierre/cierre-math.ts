@@ -10,6 +10,8 @@
  *   baja si pierde 10 % o más, media en medio.
  */
 
+import { liquidacion, type CierreDetail } from './liquidacion';
+
 export const COUNTED_PO = ['AUTHORIZED', 'PAID'] as const;
 
 export type CierrePo = {
@@ -18,6 +20,7 @@ export type CierrePo = {
   paymentMethod?: string | null;
   adendumPerson?: string | null;
   vendorName?: string | null;
+  rubro?: string | null;
 };
 
 /** Una línea de «a quién se le pidió pagar a la boletera»: suma por persona (minuta: «un millón a uno y quinientos mil a otros»). */
@@ -31,7 +34,7 @@ export type CierreEvent = {
   endsAt?: Date | null;
   status: string;
   purchaseOrders?: CierrePo[];
-  closing?: { ticketSales?: unknown; attendance?: number | null; postponed?: boolean | null } | null;
+  closing?: { ticketSales?: unknown; attendance?: number | null; postponed?: boolean | null; detail?: unknown } | null;
 };
 
 export type Estatus = 'Realizado' | 'Cancelado' | 'Pospuesto' | 'Por realizar';
@@ -80,8 +83,18 @@ export function cierreRow(e: CierreEvent, now = new Date()): CierreRow {
   const inversion = money(pos.reduce((s, p) => s + money(p.amount), 0));
   const adendums = money(pos.filter((p) => p.paymentMethod === 'ADENDUM').reduce((s, p) => s + money(p.amount), 0));
   const rawSales = e.closing?.ticketSales;
-  const venta = rawSales == null ? null : money(rawSales);
-  const resultado = venta == null ? null : money(venta - inversion);
+  const detail = e.closing?.detail as CierreDetail | null | undefined;
+  const hasLiq = !!detail?.localidades?.some((l) => Number(l?.sold) > 0);
+  let venta = rawSales == null ? null : money(rawSales);
+  let resultado = venta == null ? null : money(venta - inversion);
+  let asistentes = e.closing?.attendance ?? null;
+  if (hasLiq || (detail && venta != null)) {
+    // Con liquidación: venta = taquilla bruta; resultado = ingresos netos (taquilla neta + patrocinios + otros) − gastos.
+    const liq = liquidacion(detail, e.purchaseOrders ?? [], venta);
+    venta = liq.taquilla.gross;
+    resultado = liq.resultado;
+    asistentes ??= liq.taquilla.scanned ?? (liq.taquilla.issued || null);
+  }
   const estatus = estatusOf(e, now);
   return {
     id: e.id,
@@ -95,7 +108,7 @@ export function cierreRow(e: CierreEvent, now = new Date()): CierreRow {
     adendums,
     resultado,
     nivel: estatus === 'Realizado' ? nivelOf(resultado, inversion) : null,
-    asistentes: e.closing?.attendance ?? null,
+    asistentes,
   };
 }
 

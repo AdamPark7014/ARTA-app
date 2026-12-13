@@ -1,0 +1,196 @@
+{
+ "row": {
+  "id": "evt-rich-1",
+  "name": "Noche de Bandas",
+  "city": "Puebla",
+  "venue": "Auditorio Explanada",
+  "startsAt": "2026-12-10T03:00:00.000Z",
+  "estatus": "Realizado",
+  "venta": 2826000,
+  "inversion": 1980000,
+  "adendums": 1500000,
+  "resultado": 189580.35,
+  "nivel": "Media",
+  "asistentes": 4020
+ },
+ "liquidacion": {
+  "taquilla": {
+   "localidades": [
+    {
+     "name": "VIP",
+     "capacity": 600,
+     "sold": 560,
+     "courtesies": 20,
+     "price": 1450,
+     "gross": 812000,
+     "issued": 580,
+     "occupancy": 0.9666666666666667
+    },
+    {
+     "name": "Preferente",
+     "capacity": 1400,
+     "sold": 1210,
+     "courtesies": 60,
+     "price": 850,
+     "gross": 1028500,
+     "issued": 1270,
+     "occupancy": 0.9071428571428571
+    },
+    {
+     "name": "General",
+     "capacity": 2800,
+     "sold": 2190,
+     "courtesies": 80,
+     "price": 450,
+     "gross": 985500,
+     "issued": 2270,
+     "occupancy": 0.8107142857142857
+    }
+   ],
+   "capacity": 4800,
+   "sold": 3960,
+   "courtesies": 160,
+   "issued": 4120,
+   "scanned": 4020,
+   "occupancy": 0.8583333333333333,
+   "gross": 2826000,
+   "averagePrice": 713.64
+  },
+  "deducciones": {
+   "iva": 389793.1,
+   "showTax": 194896.55,
+   "boletera": 226080,
+   "bank": 70650,
+   "authors": 0,
+   "total": 881419.65
+  },
+  "netTicketing": 1944580.35,
+  "ingresos": {
+   "taquilla": 1944580.35,
+   "sponsorship": 180000,
+   "other": 45000,
+   "total": 2169580.35
+  },
+  "gastos": {
+   "rubros": [
+    {
+     "rubro": "adendums",
+     "amount": 1500000
+    },
+    {
+     "rubro": "audio",
+     "amount": 180000
+    },
+    {
+     "rubro": "publicidad",
+     "amount": 120000
+    },
+    {
+     "rubro": "hospedaje",
+     "amount": 95000
+    },
+    {
+     "rubro": "transporte",
+     "amount": 60000
+    },
+    {
+     "rubro": "catering",
+     "amount": 25000
+    }
+   ],
+   "adendums": 1500000,
+   "total": 1980000
+  },
+  "resultado": 189580.35,
+  "margen": 0.09574765151515152,
+  "socios": [
+   {
+    "name": "ARTA",
+    "pct": 60,
+    "amount": 113748.21
+   },
+   {
+    "name": "Promotor local",
+    "pct": 40,
+    "amount": 75832.14
+   }
+  ],
+  "sociosPct": 100,
+  "boletera": {
+   "gross": 2826000,
+   "retained": 491626.55,
+   "adendums": 1500000,
+   "advances": 400000,
+   "deposit": 434373.45
+  }
+ },
+ "adendums": [
+  {
+   "to": "Banda principal",
+   "amount": 1000000,
+   "orders": 1
+  },
+  {
+   "to": "Audio y Luces del Centro",
+   "amount": 500000,
+   "orders": 1
+  }
+ ],
+ "closing": {
+  "ticketSales": 2826000,
+  "attendance": 4020,
+  "capacity": 4800,
+  "partners": "ARTA 60 %, Promotor local 40 %",
+  "postponed": false,
+  "notes": "",
+  "detail": {
+   "localidades": [
+    {
+     "name": "VIP",
+     "capacity": 600,
+     "sold": 560,
+     "courtesies": 20,
+     "price": 1450
+    },
+    {
+     "name": "Preferente",
+     "capacity": 1400,
+     "sold": 1210,
+     "courtesies": 60,
+     "price": 850
+    },
+    {
+     "name": "General",
+     "capacity": 2800,
+     "sold": 2190,
+     "courtesies": 80,
+     "price": 450
+    }
+   ],
+   "scanned": 4020,
+   "vatIncluded": true,
+   "showTaxPct": 8,
+   "boleteraPct": 8,
+   "bankPct": 2.5,
+   "authorsPct": 0,
+   "sponsorship": 180000,
+   "otherIncome": 45000,
+   "advances": 400000,
+   "socios": [
+    {
+     "name": "ARTA",
+     "pct": 60
+    },
+    {
+     "name": "Promotor local",
+     "pct": 40
+    }
+   ]
+  },
+  "aiSummary": null,
+  "aiAt": null
+ },
+ "canEdit": true,
+ "aiReady": true,
+ "draft": true
+}

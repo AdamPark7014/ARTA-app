@@ -970,3 +970,317 @@ html[data-entity] .layer {
 html[data-entity='EXPLANADA'] .layer {
   background: rgba(44, 44, 48, 0.97);
 }
+
+// Cierre profesional (Adam 12-12-2026): cascada de la venta al resultado, taquilla por localidad,
+// liquidación de la boletera, socios y gastos por rubro. Visual, sin tablas de texto.
+.cierre__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  &:empty {
+    display: none;
+  }
+}
+.cierre-block {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+  border-radius: 14px;
+  background: var(--bg-elev, #fff);
+  > strong {
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+  }
+}
+.cierre-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  strong {
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+  }
+  .muted {
+    font-size: var(--fs-14);
+  }
+}
+.cierre-cascada {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--bg-elev, #fff);
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+}
+.cierre-cascada__row {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) 1fr minmax(110px, auto);
+  align-items: center;
+  gap: 12px;
+  font-size: var(--fs-14);
+  &.is-total,
+  &.is-result {
+    font-weight: var(--fw-600);
+  }
+  &.is-result {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+    font-size: var(--fs-16);
+  }
+}
+.cierre-cascada__track {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(120, 120, 128, 0.1);
+}
+.cierre-cascada__bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 7px;
+  .is-total & {
+    background: linear-gradient(90deg, #6d28d9, #db2777);
+  }
+  .is-minus & {
+    background: #f97066;
+  }
+  .is-plus & {
+    background: #12b76a;
+  }
+  .is-result & {
+    background: #12b76a;
+  }
+  .is-result.is-neg & {
+    background: #d92d20;
+  }
+}
+.cierre-cascada__amt {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cierre-locs,
+.cierre-socios {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) 2fr minmax(110px, auto);
+    align-items: center;
+    gap: 12px;
+    font-size: var(--fs-14);
+  }
+}
+.cierre-locs__name {
+  display: grid;
+  font-weight: var(--fw-600);
+  small {
+    font-weight: var(--fw-400);
+    color: var(--muted, #666);
+  }
+}
+.cierre-locs__track,
+.cierre-socios__track {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(120, 120, 128, 0.12);
+}
+.cierre-locs__sold {
+  background: linear-gradient(90deg, #6d28d9, #db2777);
+}
+.cierre-locs__court {
+  background: rgba(219, 39, 119, 0.3);
+}
+.cierre-socios__track > span {
+  background: linear-gradient(90deg, #6d28d9, #db2777);
+  border-radius: 6px;
+}
+.cierre-socios__track.is-cost > span {
+  background: #f97066;
+}
+.cierre-locs__amt,
+.cierre-socios__amt {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-600);
+  small {
+    font-weight: var(--fw-400);
+    color: var(--muted, #666);
+  }
+}
+.cierre-socios__amt {
+  display: block;
+  text-align: right;
+}
+.cierre-deposit dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: var(--fs-14);
+  }
+  dt {
+    color: var(--muted, #666);
+  }
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.cierre-deposit__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(18, 183, 106, 0.1);
+  color: #067647;
+  strong {
+    font-size: var(--fs-20);
+    font-variant-numeric: tabular-nums;
+  }
+  &.is-neg {
+    background: rgba(217, 45, 32, 0.08);
+    color: #b42318;
+  }
+}
+@media (max-width: 700px) {
+  .cierre-cascada__row {
+    grid-template-columns: 1fr auto;
+  }
+  .cierre-cascada__track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .cierre-locs li,
+  .cierre-socios li {
+    grid-template-columns: 1fr auto;
+  }
+  .cierre-locs__track,
+  .cierre-socios__track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+
+// Ventana «Liquidación del evento».
+.liq {
+  display: grid;
+  gap: 18px;
+}
+.liq__group {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  legend {
+    margin-bottom: 8px;
+    padding: 0;
+    font-size: var(--fs-16);
+    font-weight: var(--fw-600);
+  }
+}
+.liq__locs {
+  display: grid;
+  gap: 6px;
+}
+.liq__loc {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1.2fr 32px;
+  gap: 8px;
+  align-items: center;
+  &--head span {
+    font-size: var(--fs-12);
+    color: var(--muted, #666);
+  }
+}
+.liq__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.liq__field,
+.liq__inline {
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-14);
+}
+.liq__inline {
+  max-width: 320px;
+}
+.liq__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-14);
+}
+.liq__socio {
+  display: grid;
+  grid-template-columns: 2fr 1fr 32px;
+  gap: 8px;
+  align-items: center;
+}
+.liq__socio-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .liq__loc {
+    grid-template-columns: 1fr 1fr 1fr;
+    &--head {
+      display: none;
+    }
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+.cierre-block {
+  align-content: start;
+}
+.cierre-deposit__iva {
+  margin: 0;
+  font-size: var(--fs-14);
+}
+.liq-modal {
+  .liq,
+  .liq__group,
+  .liq__locs,
+  .liq__loc > *,
+  .liq__grid > *,
+  .liq__socio > *,
+  .liq__field .adf__money,
+  .liq__field input {
+    min-width: 0;
+  }
+  .liq__group > .btn,
+  .liq__socio-foot > .btn {
+    justify-self: start;
+    width: auto;
+  }
+  .liq__loc .btn-quiet,
+  .liq__socio .btn-quiet {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+}

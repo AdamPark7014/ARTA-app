@@ -25,8 +25,49 @@ export type CierreRow = {
 
 export type AdendumLine = { to: string; amount: number; orders: number };
 
+export type Localidad = { name: string; capacity: number; sold: number; courtesies: number; price: number };
+export type Socio = { name: string; pct: number };
+export type CierreDetail = {
+  localidades?: Localidad[];
+  scanned?: number | null;
+  vatIncluded?: boolean;
+  boleteraPct?: number | null;
+  bankPct?: number | null;
+  showTaxPct?: number | null;
+  authorsPct?: number | null;
+  sponsorship?: number | null;
+  otherIncome?: number | null;
+  advances?: number | null;
+  socios?: Socio[];
+};
+
+/** Igual que `apps/api/src/cierre/liquidacion.ts`. */
+export type Liquidacion = {
+  taquilla: {
+    localidades: (Localidad & { gross: number; issued: number; occupancy: number | null })[];
+    capacity: number;
+    sold: number;
+    courtesies: number;
+    issued: number;
+    scanned: number | null;
+    occupancy: number | null;
+    gross: number;
+    averagePrice: number | null;
+  };
+  deducciones: { iva: number; showTax: number; boletera: number; bank: number; authors: number; total: number };
+  netTicketing: number;
+  ingresos: { taquilla: number; sponsorship: number; other: number; total: number };
+  gastos: { rubros: { rubro: string; amount: number }[]; adendums: number; total: number };
+  resultado: number;
+  margen: number | null;
+  socios: (Socio & { amount: number })[];
+  sociosPct: number;
+  boletera: { gross: number; retained: number; adendums: number; advances: number; deposit: number };
+};
+
 export type EventCierre = {
   row: CierreRow;
+  liquidacion?: Liquidacion;
   /** Lo pedido a la boletera por adendum, por persona. */
   adendums?: AdendumLine[];
   closing: {
@@ -36,6 +77,7 @@ export type EventCierre = {
     partners?: string | null;
     postponed: boolean;
     notes: string | null;
+    detail?: CierreDetail | null;
     aiSummary: string | null;
     aiAt: string | null;
   } | null;

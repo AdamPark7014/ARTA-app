@@ -1,5 +1,11 @@
 # RELEVO
 
+## 12-dic-2026 ~21:40 (México) — Cierre profesional y funciones obligatorias (nube)
+- Crear/editar evento (web, y las apps porque abren /events/new): «Funciones» (mínimo 1) y la hora de cada función son obligatorias.
+- Cierre del evento: nueva liquidación (apps/api/src/cierre/liquidacion.ts, columna EventClosing.detail JSONB, migración 20261213000000_cierre_liquidacion, aditiva). Taquilla por localidad → IVA, impuesto sobre espectáculos, comisiones boletera y banco, derechos de autor → ingreso neto + patrocinios/otros → gastos por rubro (OC y adendums) → resultado → socios; y lo que la boletera deposita a ARTA. El concentrado y la IA la usan.
+- Web: EventCierreCard rediseñada (cascada, localidades, liquidación boletera, socios, gastos) y ventana «Liquidación del evento». e2e 343/343, API 1258.
+- Es propuesta base para Arturo; el Excel del PC (docs/cierre/formato-cierre-evento-ARTA-v1.xlsx) lleva los mismos campos. Falta: OK de Adam para desplegar; apps nativas del cierre.
+
 - **2026-12-12 21:10 México (claude-code, PC) — FINDE y Lara Campos: horas (producción, dato) y formato de cierre v1.** Adam: «Lo de finde deben de ser
   2 funciones. Revisa en internet y confírmalo… ponle sus horas… de lo de la compos a las 8… yo creo que sí… el formato de cierre… con los parámetros
   de la minuta… perfecciónalo acorde a… una boletera profesional».

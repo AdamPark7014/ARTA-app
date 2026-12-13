@@ -55,6 +55,7 @@ type ClosingExtra = {
   capacity?: number | null;
   partners?: string | null;
   adendums?: { to: string; amount: number }[];
+  liquidacion?: unknown;
 };
 
 export function eventPrompt(row: CierreRow, extra: ClosingExtra): string {
@@ -70,13 +71,16 @@ ${JSON.stringify(
     sociosYPorcentajes: extra.partners ?? null,
     pedidoALaBoleteraPorPersona: extra.adendums ?? [],
     notasDeQuienCierra: extra.notes ?? null,
+    liquidacion: extra.liquidacion ?? null,
   },
   null,
   2,
 )}
 
 Reglas de la empresa: inversión = órdenes de compra autorizadas o pagadas; adendums = lo que paga la boletera a terceros;
-resultado = venta − inversión; nivel alta/media/baja = ganancia ≥ 10 %, en medio, pérdida ≥ 10 % sobre la inversión.`;
+si viene «liquidacion», manda ella: taquilla por localidad, deducciones (IVA, impuesto sobre espectáculos, comisiones de boletera y banco,
+derechos de autor), ingreso neto, patrocinios, gastos por rubro, resultado, reparto a socios y lo que la boletera debe depositar;
+sin liquidación, resultado = venta − inversión; nivel alta/media/baja = ganancia ≥ 10 %, en medio, pérdida ≥ 10 % sobre la inversión.`;
 }
 
 export function yearPrompt(c: Concentrado, entity: string): string {

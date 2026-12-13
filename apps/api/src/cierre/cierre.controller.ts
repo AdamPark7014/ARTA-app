@@ -12,7 +12,8 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { IsBoolean, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Prisma } from '@prisma/client';
 import { EntityKey } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -26,7 +27,8 @@ import {
   type RoleKey,
 } from '../common/rbac/roles';
 import { assertSameTenant, tenantIdOf } from '../common/tenant';
-import { adendumLines, cierreRow, concentrado, yearRange } from './cierre-math';
+import { adendumLines, cierreRow, concentrado, money, yearRange } from './cierre-math';
+import { cleanDetail, liquidacion, type CierreDetail } from './liquidacion';
 import { aiConfigured, writeEventClosing, writeYearReport } from './cierre-ai';
 
 type AuthUser = {
@@ -45,9 +47,11 @@ class SaveClosingDto {
   @IsOptional() @IsString() @MaxLength(1000) partners?: string | null;
   @IsOptional() @IsBoolean() postponed?: boolean;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
+  /** Liquidación (localidades, deducciones, socios). Se limpia con `cleanDetail`. */
+  @IsOptional() @IsObject() detail?: Record<string, unknown> | null;
 }
 
-const PO_SELECT = { amount: true, status: true, paymentMethod: true, adendumPerson: true, vendorName: true } as const;
+const PO_SELECT = { amount: true, status: true, paymentMethod: true, adendumPerson: true, vendorName: true, rubro: true } as const;
 
 /** Quién ve el cierre: dirección o quien ve las finanzas. Quién lo captura: dirección o quien edita finanzas. */
 export function canViewClosing(u: { roleKey: string; permissions?: string[] }): boolean {
@@ -87,8 +91,11 @@ export class CierreController {
   }
 
   private present(event: Awaited<ReturnType<CierreController['loadEvent']>>, user: AuthUser) {
+    const detail = (event.closing?.detail ?? null) as CierreDetail | null;
+    const sales = event.closing?.ticketSales == null ? null : money(event.closing.ticketSales);
     return {
       row: cierreRow(event),
+      liquidacion: liquidacion(detail, event.purchaseOrders, sales),
       adendums: adendumLines(event.purchaseOrders),
       closing: event.closing
         ? {
@@ -98,6 +105,7 @@ export class CierreController {
             partners: event.closing.partners,
             postponed: event.closing.postponed,
             notes: event.closing.notes,
+            detail,
             aiSummary: event.closing.aiSummary,
             aiAt: event.closing.aiAt,
             updatedAt: event.closing.updatedAt,
@@ -125,6 +133,12 @@ export class CierreController {
       partners: dto.partners === undefined ? undefined : dto.partners?.trim() || null,
       postponed: dto.postponed,
       notes: dto.notes === undefined ? undefined : dto.notes?.trim() || null,
+      detail:
+        dto.detail === undefined
+          ? undefined
+          : dto.detail === null
+            ? Prisma.DbNull
+            : (cleanDetail(dto.detail) as unknown as Prisma.InputJsonValue),
       updatedById: req.user.id,
     };
     await this.prisma.eventClosing.upsert({ where: { eventId: id }, create: { eventId: id, ...data }, update: data });
@@ -144,6 +158,11 @@ export class CierreController {
       capacity: event.closing?.capacity,
       partners: event.closing?.partners,
       adendums: adendumLines(event.purchaseOrders),
+      liquidacion: liquidacion(
+        (event.closing?.detail ?? null) as CierreDetail | null,
+        event.purchaseOrders,
+        event.closing?.ticketSales == null ? null : money(event.closing.ticketSales),
+      ),
     });
     if (!text) throw new BadRequestException('La IA no devolvió texto. Inténtalo otra vez.');
     const data = { aiSummary: text, aiModel: model, aiAt: new Date(), updatedById: req.user.id };
