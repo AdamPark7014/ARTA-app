@@ -1284,3 +1284,37 @@ html[data-entity='EXPLANADA'] .layer {
     padding: 0;
   }
 }
+.cierre-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: grid;
+    gap: 2px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(120, 120, 128, 0.08);
+    span {
+      font-size: var(--fs-12);
+      color: var(--muted, #666);
+    }
+    strong {
+      font-size: var(--fs-20);
+      font-weight: var(--fw-600);
+      font-variant-numeric: tabular-nums;
+    }
+    small {
+      font-size: var(--fs-12);
+      color: var(--muted, #666);
+    }
+    &.is-ok {
+      background: rgba(18, 183, 106, 0.1);
+    }
+    &.is-warn {
+      background: rgba(247, 144, 9, 0.12);
+    }
+  }
+}

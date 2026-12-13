@@ -63,6 +63,7 @@ export type Liquidacion = {
   socios: (Socio & { amount: number })[];
   sociosPct: number;
   boletera: { gross: number; retained: number; adendums: number; advances: number; deposit: number };
+  indicadores?: { netPerTicket: number | null; costPerAttendee: number | null; breakEvenTickets: number | null; breakEvenOccupancy: number | null };
 };
 
 export type EventCierre = {

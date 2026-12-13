@@ -25,6 +25,7 @@ test.describe('Cierre del evento', () => {
     await expect(card).toContainText('VIP');
     await expect(card).toContainText('La boletera deposita a ARTA');
     await expect(card).toContainText('Reparto entre socios');
+    await expect(card.getByLabel('Indicadores')).toContainText('Punto de equilibrio');
     if (process.env.CIERRE_SHOTS) await card.screenshot({ path: '/tmp/cierre-1.png' });
   });
 

@@ -122,6 +122,12 @@
    "adendums": 1500000,
    "advances": 400000,
    "deposit": 434373.45
+  },
+  "indicadores": {
+   "netPerTicket": 491.06,
+   "costPerAttendee": 492.54,
+   "breakEvenTickets": 3574,
+   "breakEvenOccupancy": 0.7445833333333334
   }
  },
  "adendums": [

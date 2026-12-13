@@ -59,6 +59,13 @@ export type Liquidacion = {
   socios: (Socio & { amount: number })[];
   sociosPct: number;
   boletera: { gross: number; retained: number; adendums: number; advances: number; deposit: number };
+  /** Indicadores de una hoja de cierre profesional. */
+  indicadores: {
+    netPerTicket: number | null;
+    costPerAttendee: number | null;
+    breakEvenTickets: number | null;
+    breakEvenOccupancy: number | null;
+  };
 };
 
 const n = (v: unknown) => {
@@ -149,6 +156,18 @@ export function liquidacion(detail: CierreDetail | null | undefined, pos: (Cierr
     socios,
     sociosPct: socios.reduce((s, x) => s + x.pct, 0),
     boletera: { gross, retained, adendums: money(adendums), advances, deposit: money(gross - retained - adendums - advances) },
+    indicadores: (() => {
+      const netPerTicket = sold ? money(netTicketing / sold) : null;
+      const attendees = scanned ?? issued;
+      const toCover = gastos - sponsorship - other;
+      const breakEvenTickets = netPerTicket ? Math.max(0, Math.ceil(toCover / netPerTicket)) : null;
+      return {
+        netPerTicket,
+        costPerAttendee: attendees ? money(gastos / attendees) : null,
+        breakEvenTickets,
+        breakEvenOccupancy: breakEvenTickets != null && capacity ? breakEvenTickets / capacity : null,
+      };
+    })(),
   };
 }
 

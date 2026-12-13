@@ -89,6 +89,8 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
 
       {liq && liq.taquilla.localidades.length ? <Taquilla liq={liq} /> : null}
 
+      {liq?.indicadores && hasSales ? <Indicadores liq={liq} /> : null}
+
       <div className="cierre__pair">
         {liq && hasSales ? <Boletera liq={liq} /> : null}
         {liq && liq.socios.length ? <Socios liq={liq} /> : null}
@@ -222,6 +224,38 @@ function Taquilla({ liq }: { liq: Liquidacion }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Indicadores de la hoja de cierre: lo que dirección mira para decidir si repetir el show. */
+function Indicadores({ liq }: { liq: Liquidacion }) {
+  const i = liq.indicadores!;
+  const t = liq.taquilla;
+  const beat = i.breakEvenTickets != null && t.sold >= i.breakEvenTickets;
+  const items = [
+    { label: 'Boleto promedio', value: t.averagePrice == null ? '—' : moneyExact(t.averagePrice), sub: 'Venta bruta entre vendidos' },
+    { label: 'Neto por boleto', value: i.netPerTicket == null ? '—' : moneyExact(i.netPerTicket), sub: 'Lo que queda tras deducciones' },
+    { label: 'Costo por asistente', value: i.costPerAttendee == null ? '—' : moneyExact(i.costPerAttendee), sub: 'Gastos entre los que entraron' },
+    {
+      label: 'Punto de equilibrio',
+      value: i.breakEvenTickets == null ? '—' : `${i.breakEvenTickets.toLocaleString('es-MX')} boletos`,
+      sub:
+        i.breakEvenTickets == null
+          ? 'Falta la venta'
+          : `${i.breakEvenOccupancy != null ? `${Math.round(i.breakEvenOccupancy * 100)} % del aforo · ` : ''}${beat ? 'se superó' : 'no se alcanzó'}`,
+      tone: i.breakEvenTickets == null ? '' : beat ? 'is-ok' : 'is-warn',
+    },
+  ];
+  return (
+    <ul className="cierre-kpis" aria-label="Indicadores">
+      {items.map((k) => (
+        <li key={k.label} className={k.tone || ''}>
+          <span>{k.label}</span>
+          <strong>{k.value}</strong>
+          <small>{k.sub}</small>
+        </li>
+      ))}
+    </ul>
   );
 }
 

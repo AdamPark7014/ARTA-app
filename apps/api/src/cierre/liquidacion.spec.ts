@@ -39,6 +39,9 @@ describe('liquidación del evento', () => {
     expect(l.gastos.adendums).toBe(200000);
     expect(l.resultado).toBe(l.netTicketing + 50000 - 350000);
     expect(l.socios[0].amount).toBeCloseTo(l.resultado * 0.6, 1);
+    expect(l.indicadores.netPerTicket).toBeCloseTo(l.netTicketing / 780, 1);
+    expect(l.indicadores.costPerAttendee).toBeCloseTo(350000 / 830, 1);
+    expect(l.indicadores.breakEvenTickets).toBe(Math.ceil((350000 - 50000) / l.indicadores.netPerTicket!));
     expect(l.boletera.deposit).toBe(556800 - (55680 + 16704 + 38400) - 200000 - 100000);
   });
 
