@@ -6,6 +6,24 @@
 - Web: EventCierreCard rediseñada (cascada, localidades, liquidación boletera, socios, gastos) y ventana «Liquidación del evento». e2e 343/343, API 1258.
 - Es propuesta base para Arturo; el Excel del PC (docs/cierre/formato-cierre-evento-ARTA-v1.xlsx) lleva los mismos campos. Falta: OK de Adam para desplegar; apps nativas del cierre.
 
+- **2026-12-12 22:40 México (claude-code, PC) — Apps 1.1.0 a tiendas y web pulida (sin desplegar por disco).** Adam: «manda las apps a produccion
+  asegurandote que sigan todos los lineamientos» y «si esta bien… solo perfeccionalo porfa» (OK a la web).
+  - Código: `20a5d9b` (ligas `?tab=checklists|campaign|ocs` sin formato/orden/alta abren lo nativo en Android e iOS; `editPath` de campaña lleva
+    `&editar=1` para ir a la web; barra del evento Android opaca en cuanto el héroe cabe bajo ella; capturas: deslizar hacia abajo desde el 30 %,
+    no sobre los chips), `51112a4` (1.1.0: iOS build 21, Android versionCode 12), `02bab2f` (Liquidación del evento en teléfono: rótulos por dato,
+    pie con total en su renglón, cifras sin partirse; `e2e/audit/cierre-shots.audit.ts`). Gradle test+lint+build, ios-build, CI y 61 e2e en verde.
+  - Tiendas: estado previo App Store 1.0.7 (20) y Play producción 1.0.8 (11). iOS 1.1.0 (21) subido por ios-testflight 49063063872, VALID,
+    versión creada con `asc_version.py preparar` (novedades es-MX) y 10 capturas nuevas (APP_IPHONE_67) con `asc_capturas.py`. **El envío a
+    revisión (`asc_version.py enviar 1.1.0`) lo bloqueó el clasificador: falta el sí de Adam en el aviso.** Android: android-capturas
+    49062896482 en curso; después `android-play.yml` con version_name 1.1.0, version_code 12, canal production.
+  - Pre-vuelo: URLs legales (`/legal/privacidad|terminos|eliminar-cuenta|soporte`) 200, cuenta de revisión activa (último acceso 12-12), targetSdk 36,
+    permisos con texto, `UIBackgroundModes` solo remote-notification, sin placeholders. Clasificación por edad de Apple: la manda Adam (límite 12-01-2027).
+  - Web NO desplegada: disco del Hetzner 95–99 % (≈2 GB libres) por imágenes `experiencebt-corporate:rollback-*` (13, otra sesión). Se borraron solo
+    `arta-web:prev` y `arta-api:prev` viejas (el despliegue las iba a reemplazar). Pendiente: OK de Adam para liberar espacio y desplegar main
+    (migración aditiva `20261213000000_cierre_liquidacion`).
+  - Capataz web (`C:\dev\datos\capataz\arta-2026-12-13-web-r1|r2`): nuevo evento 98–99, evento 89/95, finanzas 96/99; faltas restantes previas
+    (botón flotante de chat encima en teléfono, 9 tamaños de letra, tarjeta «Datos del evento» alta).
+
 - **2026-12-12 21:10 México (claude-code, PC) — FINDE y Lara Campos: horas (producción, dato) y formato de cierre v1.** Adam: «Lo de finde deben de ser
   2 funciones. Revisa en internet y confírmalo… ponle sus horas… de lo de la compos a las 8… yo creo que sí… el formato de cierre… con los parámetros
   de la minuta… perfecciónalo acorde a… una boletera profesional».
