@@ -8,7 +8,7 @@ ENV_FILE="$SCRIPT_DIR/.env.arta"
 TRAEFIK_SRC="$SCRIPT_DIR/traefik/arta.yml"
 TRAEFIK_DST="/opt/traefik/config/arta.yml"
 BACKUP_DIR="${ARTA_BACKUP_DIR:-/root/arta-backups}"
-BACKUP_KEEP="${ARTA_BACKUP_KEEP:-10}"
+BACKUP_KEEP="${ARTA_BACKUP_KEEP:-2}"
 
 FORCE_ALL=false
 SKIP_PULL=false

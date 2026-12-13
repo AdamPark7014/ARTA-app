@@ -40,7 +40,7 @@ ARTA_BACKUP_REMOTE_DAYS="${ARTA_BACKUP_REMOTE_DAYS:-$(env_get ARTA_BACKUP_REMOTE
 
 BACKUP_DIR="${ARTA_BACKUP_DIR:-/root/arta-backups}"
 DAILY_DIR="$BACKUP_DIR/diarios"
-KEEP_DAYS="${ARTA_BACKUP_DAYS:-14}"
+KEEP_SETS="${ARTA_BACKUP_SETS:-1}"
 REMOTE="${ARTA_BACKUP_REMOTE:-}"
 REMOTE_DAYS="${ARTA_BACKUP_REMOTE_DAYS:-60}"
 
@@ -87,8 +87,9 @@ mv "$UP_FILE.part" "$UP_FILE"
 
 ls -lh "$DB_FILE" "$UP_FILE"
 
-# Rotación local
-find "$DAILY_DIR" -type f -name '*.gz' -mtime +"$KEEP_DAYS" -delete
+# Rotación local: solo el último juego (BD + archivos); Adam, 13-12-2026: «copias solo las últimas».
+ls -1t "$DAILY_DIR"/*-db.sql.gz 2>/dev/null | tail -n +"$((KEEP_SETS + 1))" | xargs -r rm -f
+ls -1t "$DAILY_DIR"/*-uploads.tar.gz 2>/dev/null | tail -n +"$((KEEP_SETS + 1))" | xargs -r rm -f
 find "$DAILY_DIR" -type f -name '*.part' -mmin +120 -delete
 
 # Copia fuera del servidor
