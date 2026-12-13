@@ -452,7 +452,9 @@ function LiquidacionForm({
       onClose={onClose}
       footer={
         <>
-          <span className="adf-total">{moneyExact(gross)} de venta bruta</span>
+          <span className="adf-total liq-total">
+            {moneyExact(gross)} <small>de venta bruta</small>
+          </span>
           <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
@@ -477,10 +479,22 @@ function LiquidacionForm({
             {locs.map((l, i) => (
               <div className="liq__loc" role="row" key={i}>
                 <input className="field" aria-label="Localidad" placeholder="VIP, Preferente, General…" value={l.name} onChange={(e) => setLoc(i, { name: e.target.value })} />
-                <input className="field" aria-label="Aforo" inputMode="numeric" value={l.capacity} onChange={(e) => setLoc(i, { capacity: e.target.value })} />
-                <input className="field" aria-label="Vendidos" inputMode="numeric" value={l.sold} onChange={(e) => setLoc(i, { sold: e.target.value })} />
-                <input className="field" aria-label="Cortesías" inputMode="numeric" value={l.courtesies} onChange={(e) => setLoc(i, { courtesies: e.target.value })} />
-                <input className="field" aria-label="Precio" inputMode="decimal" placeholder="$" value={l.price} onChange={(e) => setLoc(i, { price: e.target.value })} />
+                <label className="liq__cell">
+                  <span className="liq__cap" aria-hidden>Aforo</span>
+                  <input className="field" aria-label="Aforo" inputMode="numeric" value={l.capacity} onChange={(e) => setLoc(i, { capacity: e.target.value })} />
+                </label>
+                <label className="liq__cell">
+                  <span className="liq__cap" aria-hidden>Vendidos</span>
+                  <input className="field" aria-label="Vendidos" inputMode="numeric" value={l.sold} onChange={(e) => setLoc(i, { sold: e.target.value })} />
+                </label>
+                <label className="liq__cell">
+                  <span className="liq__cap" aria-hidden>Cortesías</span>
+                  <input className="field" aria-label="Cortesías" inputMode="numeric" value={l.courtesies} onChange={(e) => setLoc(i, { courtesies: e.target.value })} />
+                </label>
+                <label className="liq__cell">
+                  <span className="liq__cap" aria-hidden>Precio</span>
+                  <input className="field" aria-label="Precio" inputMode="decimal" placeholder="$" value={l.price} onChange={(e) => setLoc(i, { price: e.target.value })} />
+                </label>
                 <button type="button" className="btn-quiet" aria-label={`Quitar ${l.name || 'localidad'}`} onClick={() => setLocs(locs.filter((_, j) => j !== i))} disabled={locs.length === 1}>
                   ✕
                 </button>
