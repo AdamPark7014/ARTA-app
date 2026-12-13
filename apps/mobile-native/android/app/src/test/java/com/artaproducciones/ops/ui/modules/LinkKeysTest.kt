@@ -20,8 +20,11 @@ class LinkKeysTest {
         assertEquals(NativeTab.TESTIGOS, NativeTab.fromKey(" testigos "))
         assertEquals(NativeTab.TEAM, NativeTab.fromKey("team"))
         assertEquals(NativeTab.TEAM, NativeTab.fromKey("equipo"))
-        // Lo que vive en la web no llega aquí; si llegara, cae en Resumen.
-        assertEquals(NativeTab.SUMMARY, NativeTab.fromKey("ocs"))
+        // 13-12-2026: Checklist, Campaña y Órdenes también abren nativas; lo desconocido cae en Resumen.
+        assertEquals(NativeTab.CHECKLIST, NativeTab.fromKey("checklists"))
+        assertEquals(NativeTab.CAMPAIGN, NativeTab.fromKey("campaign"))
+        assertEquals(NativeTab.ORDERS, NativeTab.fromKey("ocs"))
+        assertEquals(NativeTab.SUMMARY, NativeTab.fromKey("corrida"))
     }
 
     /** Mismas llaves que `FILTRO_PARAM` y `VISTA_PARAM` en `apps/web/app/(app)/tasks/page.tsx`. */

@@ -95,6 +95,13 @@ enum PanelLink {
             guard parts.count == 2, parts[1] != "new" else { return nil }
             if let task = value("task") { return .screen(.task(task)) }
             let tab = value("tab")
+            // 13-12-2026: Checklist, Campaña y Órdenes también son nativas, pero solo la liga «pelona»: con un formato, una orden,
+            // un alta o «editar» se queda en la web (ahí se llenan). La vista web no las intercepta (su script usa `nativeEventTabs`).
+            if let tab, ["checklists", "checklist", "formatos"].contains(tab), value("checklist") == nil, value("ver") == nil {
+                return .screen(.event(parts[1], tab: "checklists"))
+            }
+            if tab == "campaign", value("editar") == nil { return .screen(.event(parts[1], tab: "campaign")) }
+            if tab == "ocs", value("po") == nil, value("nueva") == nil { return .screen(.event(parts[1], tab: "ocs")) }
             if let tab, !nativeEventTabs.contains(tab) { return nil }
             return .screen(.event(parts[1], tab: tab))
         case "dashboard":

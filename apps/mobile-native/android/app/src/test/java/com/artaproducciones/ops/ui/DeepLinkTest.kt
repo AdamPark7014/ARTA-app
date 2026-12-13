@@ -56,7 +56,13 @@ class DeepLinkTest {
         assertEquals(DeepLink.Event("e1", "adendum"), link("/events/e1?tab=adendum"))
         assertEquals(DeepLink.Event("e1", "testigos"), link("/events/e1?tab=testigos"))
         assertEquals(DeepLink.Event("e1", "team"), link("/events/e1?tab=Team"))
-        assertEquals(DeepLink.Web("/events/e1?tab=ocs"), link("/events/e1?tab=ocs"))
+        // 13-12-2026: la sección pelona es nativa; con orden, alta o formato sigue en la web.
+        assertEquals(DeepLink.Event("e1", "ocs"), link("/events/e1?tab=ocs"))
+        assertEquals(DeepLink.Event("e1", "checklists"), link("/events/e1?tab=checklists"))
+        assertEquals(DeepLink.Event("e1", "campaign"), link("/events/e1?tab=campaign"))
+        assertEquals(DeepLink.Web("/events/e1?tab=campaign&editar=1"), link("/events/e1?tab=campaign&editar=1"))
+        assertEquals(DeepLink.Web("/events/e1?tab=ocs&nueva=1"), link("/events/e1?tab=ocs&nueva=1"))
+        assertEquals(DeepLink.Web("/events/e1?tab=checklists&ver=agregar"), link("/events/e1?tab=checklists&ver=agregar"))
         assertEquals(DeepLink.Web("/events/e1?tab=ocs&po=p1"), link("/events/e1?tab=ocs&po=p1"))
         // Lo que va a la web conserva su codificación tal cual.
         assertEquals(DeepLink.Web("/events/e1?tab=ocs&po=p%201"), link("/events/e1?tab=ocs&po=p%201"))

@@ -403,7 +403,8 @@ internal object Campaigns {
     /** «Editar en la web»: quien edita la campaña y con el evento abierto (cerrado es solo lectura). */
     fun canOpenEditor(canEdit: Boolean, closed: Boolean): Boolean = canEdit && !closed
 
-    fun editPath(eventId: String): String = "/events/${urlPart(eventId)}?tab=campaign"
+    /** `editar=1` hace que la liga vaya a la web (la sección nativa abre con `?tab=campaign` a secas). */
+    fun editPath(eventId: String): String = "/events/${urlPart(eventId)}?tab=campaign&editar=1"
 
     fun emptyText(canEdit: Boolean): String =
         if (canEdit) "Arma los conceptos en la web: cantidad, fechas y precios." else "Cuando se arme la campaña publicitaria, aparecerá aquí."

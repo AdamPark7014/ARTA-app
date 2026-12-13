@@ -452,8 +452,10 @@ def deslizar(dy):
     salga un fling: en el emulador el contenido se mueve lo pedido con unos 3 px de error. Los primeros ~21 px los gasta el
     umbral de arrastre del toque. R9: los puntos del gesto van en proporción a la pantalla (1080 x 2400: x 540, y 2000 / 400)."""
     ancho, alto = PANT
-    dist = min(abs(dy) + 21, int(alto * 0.77))
-    y0 = int(alto * 5 / 6) if dy > 0 else int(alto / 6)
+    # 13-12-2026: al bajar el contenido el dedo empezaba en y = alto/6 (400 px), justo sobre los chips de Avisos (una fila que se
+    # desplaza de lado): el gesto no movía la lista y 15b repetía la misma medida 14 veces. Ahora baja desde el 30 % de la pantalla.
+    dist = min(abs(dy) + 21, int(alto * 0.77) if dy > 0 else int(alto * 0.62))
+    y0 = int(alto * 5 / 6) if dy > 0 else int(alto * 0.30)
     y1 = y0 - dist if dy > 0 else y0 + dist
     shell('input', 'swipe', str(ancho // 2), str(y0), str(ancho // 2), str(y1), str(max(600, dist * 8)), check=False)
     time.sleep(1.5)

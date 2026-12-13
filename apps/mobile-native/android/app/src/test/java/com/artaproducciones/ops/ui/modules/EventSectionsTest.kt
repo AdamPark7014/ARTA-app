@@ -472,7 +472,7 @@ class EventSectionsTest {
         assertTrue(Campaigns.canOpenEditor(canEdit = true, closed = false))
         assertFalse(Campaigns.canOpenEditor(canEdit = true, closed = true))
         assertFalse(Campaigns.canOpenEditor(canEdit = false, closed = false))
-        assertEquals("/events/e1?tab=campaign", Campaigns.editPath("e1"))
+        assertEquals("/events/e1?tab=campaign&editar=1", Campaigns.editPath("e1"))
         assertTrue(Campaigns.emptyText(true).contains("en la web"))
         assertFalse(Campaigns.emptyText(false).contains("web"))
     }

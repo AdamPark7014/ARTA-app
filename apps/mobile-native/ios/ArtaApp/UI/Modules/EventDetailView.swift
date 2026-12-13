@@ -293,7 +293,13 @@ struct EventDetailView: View {
             seesTasks: sees(.tasks, event),
             canAuthorizePo: profile?.authorizesPO(entity: entityOf(event)) == true,
             openFormats: { ver in
-                router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists" + (ver.map { "&ver=\($0)" } ?? ""), title: "Formatos"))
+                // Igual que Android: «agregar» se llena en la web; lo demás abre la sección nativa de Checklist.
+                if ver == "agregar" {
+                    router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&ver=agregar", title: "Formatos"))
+                } else {
+                    Haptics.selection()
+                    withAnimation(.snappy(duration: 0.22)) { group = "checklist"; pane = .checklist }
+                }
             },
             openChecklist: { c in
                 router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(c.id)", title: c.title ?? "Formato"))

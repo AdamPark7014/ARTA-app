@@ -43,6 +43,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -121,8 +123,8 @@ import retrofit2.HttpException
 import java.time.LocalDate
 
 internal enum class NativeTab {
-    // CHECKLIST, CAMPAIGN y ORDERS (12-12-2026: «todo debe ser nativo») se abren desde la barra del evento; sus ligas `?tab=` siguen
-    // yendo a la web (ahí se llenan los formatos, se arma la campaña y se piden las órdenes), por eso `fromKey` no las conoce.
+    // CHECKLIST, CAMPAIGN y ORDERS (12-12-2026: «todo debe ser nativo»). Desde el 13-12 su liga `?tab=` sin más abre la sección nativa;
+    // con un formato, una orden o una acción (`checklist=`, `po=`, `nueva=`, `ver=`, `editar=`) sigue en la web (DeepLink.resolve).
     SUMMARY, CHECKLIST, CAMPAIGN, ORDERS, TASKS, ADENDUM, TESTIGOS, TEAM;
 
     companion object {
@@ -132,6 +134,9 @@ internal enum class NativeTab {
             "adendum" -> ADENDUM
             "testigos" -> TESTIGOS
             "team", "equipo" -> TEAM
+            "checklists", "checklist", "formatos" -> CHECKLIST
+            "campaign" -> CAMPAIGN
+            "ocs" -> ORDERS
             else -> SUMMARY
         }
     }
@@ -287,7 +292,17 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
 
     val listState = rememberLazyListState()
     // El nombre sube a la barra solo cuando el encabezado (que ya lo dice en grande) se fue de vista.
-    val headerGone by remember { derivedStateOf { listState.firstVisibleItemIndex >= 2 } }
+    // 13-12-2026 (captura 17-evento-baja): con el héroe a medio salir la barra seguía transparente; la fecha del póster quedaba bajo
+    // el reloj y la flecha y «abrir en la web» encima de las pestañas. Ahora la barra toma su fondo en cuanto lo que queda del héroe
+    // cabe debajo de ella (barra de estado + EVENT_BAR_HEIGHT).
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val barBottomPx = WindowInsets.statusBars.getTop(density) + with(density) { EVENT_BAR_HEIGHT.toPx() }
+    val headerGone by remember(barBottomPx) {
+        derivedStateOf {
+            val hero = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+            hero == null || hero.offset + hero.size <= barBottomPx
+        }
+    }
 
     // R12 (defecto 2): la pantalla va de borde a borde (el héroe cubre toda la barra de estado, también en horizontal) y solo el cuerpo se
     // limita a 640 dp: `side` es lo que sobra a cada lado (0 en un teléfono vertical).

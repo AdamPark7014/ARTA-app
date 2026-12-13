@@ -230,6 +230,7 @@ sealed interface DeepLink {
          */
         private val SUMMARY_TABS = setOf("", "overview", "summary", "resumen")
         private val NATIVE_EVENT_TABS = SUMMARY_TABS + setOf("tasks", "tareas", "adendum", "testigos", "team", "equipo")
+        private val CHECKLIST_TABS = setOf("checklists", "checklist", "formatos")
 
         /** `arta://…`, `https://…`, `mailto:…`: cualquier cosa con esquema. */
         private val HAS_SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -300,6 +301,11 @@ sealed interface DeepLink {
                         segments.size > 2 -> Web(clean)
                         // Resumen y sus alias viajan sin pestaña: es la misma pantalla de siempre.
                         tab in NATIVE_EVENT_TABS -> Event(id, tab.takeIf { it !in SUMMARY_TABS })
+                        // 13-12-2026: Checklist, Campaña y Órdenes también son nativas. Solo la liga «pelona» abre la sección;
+                        // con un formato, una orden, «nueva», «agregar» o «editar» sigue en la web (ahí se llena).
+                        tab in CHECKLIST_TABS && q("checklist") == null && q("ver") == null -> Event(id, "checklists")
+                        tab == "campaign" && q("editar") == null -> Event(id, "campaign")
+                        tab == "ocs" && q("po") == null && q("nueva") == null -> Event(id, "ocs")
                         else -> Web(clean)
                     }
                 }
