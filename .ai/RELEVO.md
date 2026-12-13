@@ -6,6 +6,12 @@
 - Web: EventCierreCard rediseñada (cascada, localidades, liquidación boletera, socios, gastos) y ventana «Liquidación del evento». e2e 343/343, API 1258.
 - Es propuesta base para Arturo; el Excel del PC (docs/cierre/formato-cierre-evento-ARTA-v1.xlsx) lleva los mismos campos. Falta: OK de Adam para desplegar; apps nativas del cierre.
 
+- **2026-12-13 01:00 México (claude-code, PC) — FINDE: borrada la ficha duplicada de las 20:00.** Adam: «si no hay segunda funcion elimina duplicado».
+  AREMA (arema.mx/e/21483, leído con navegador) solo vende vie 19-feb-2027 20:30 en Sala Forum. Borrado `Event cmvv6z2f7004fvzhj1xlwn5g9` (FINDE 20:00,
+  alta 30-10; 8 checklists al 11–55 %, 9 PDF de checklist y un Excel de pendones, todos con el mismo nombre en la buena, y el póster). La buena
+  `cmvl7ctbj…` (20:30, checklists al 100 %, 11 archivos, campaña) queda intacta; no hubo nada que pasar. Respaldo completo previo:
+  `/root/arta-backups/antes-borrar-finde-duplicado-20261213.sql.gz` (para regresarla, restaurar las filas de ese evento desde ese volcado).
+
 - **2026-12-13 00:30 México (claude-code, PC) — Producción `85a51c1` y apps 1.1.0 en tiendas.** Adam (04:55 UTC): «sí, borra los respaldos viejos
   de ExperienceBT y deja los 2 más nuevos» y «sí, sube Android a Play».
   - Hetzner: borradas 13 imágenes `experiencebt-corporate:rollback-*` (quedan `rollback-20261213c` y `-d`); disco 98 % (1.7 GB libres) → 87 % (9.6 GB).
