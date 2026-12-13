@@ -4,7 +4,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 /** Hasta 15 MB: un cartel en buena resolución pesa 1 a 5 MB. */
 export const POSTER_MAX_BYTES = 15 * 1024 * 1024;
-const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+// Sin HEIC: Chrome y Android no lo pintan, y el cartel saldría en blanco en Eventos actuales. Sin pedirlo,
+// el iPhone convierte la foto a JPG al elegirla.
+const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function posterProblem(file: File): string | null {
   if (!OK_TYPES.includes(file.type)) {
@@ -119,7 +121,7 @@ export function PosterDrop({ file, onChange }: { file: File | null; onChange: (f
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+        accept="image/jpeg,image/png,image/webp"
         hidden
         aria-label="Arte del evento"
         onChange={(e) => {
