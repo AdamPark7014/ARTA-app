@@ -1,5 +1,21 @@
 # RELEVO
 
+- **2026-12-12 21:10 México (claude-code, PC) — FINDE y Lara Campos: horas (producción, dato) y formato de cierre v1.** Adam: «Lo de finde deben de ser
+  2 funciones. Revisa en internet y confírmalo… ponle sus horas… de lo de la compos a las 8… yo creo que sí… el formato de cierre… con los parámetros
+  de la minuta… perfecciónalo acorde a… una boletera profesional».
+  - Internet: **FINDE** en Arema (boletera oficial, evento 21483, leído con navegador): **una sola función, vie 19-feb-2027 20:30**, Sala Forum
+    (Oazis igual). **Lara Campos** en eticket (evento 36175): solo **vie 18-dic-2026 18:30**; la de 20:00 no aparece en internet (Adam la confirma).
+  - Producción: respaldo `/root/arta-event-antes-horas-20261212.sql.gz`. FINDE `cmvl7ctbj…` (la que tiene campaña y 11 archivos): `startsAt`
+    `2027-02-20 03:00` → `02:30` UTC (20:30) y schedule «21:00» → «20:30». Lara Campos `cmw9q14iq…`: schedule vacío → «20:00» (hora ya era 20:00).
+    **Revertir:** `UPDATE "Event" SET "startsAt"='2027-02-20 03:00:00', schedule='21:00' WHERE id='cmvl7ctbj00hfdv0hczv0idwb';` y
+    `UPDATE "Event" SET schedule=NULL WHERE id='cmw9q14iq0034qa534zc8ecay';`. No se borró ni fusionó nada: la otra FINDE (`cmvv6z2f…`, 20:00)
+    queda igual hasta que Adam diga si hay segunda función (la boletera solo muestra una).
+  - Crear evento: las apps (iOS/Android) ya abren el alta de la web (`/events/new`); que pida funciones y horas lo hace la sesión de la nube en la web.
+  - Formato de cierre v1 (Excel, para revisar con Arturo): `docs/cierre/formato-cierre-evento-ARTA-v1.xlsx` (+ `generar-formato-cierre.py`) y copia en
+    `C:\dev\datos\proyectos-claude\arta-producciones\cierre\`. Hojas: cierre (datos, taquilla por función y zona, deducciones, venta neta, gastos por
+    rubro con OC, adendums, liquidación con la boletera, resultado, socios y %, indicadores y nivel Alta/Media/Baja ±10 %, firmas), concentrado anual
+    (ciudad, recinto, fecha, estatus, asistencia, venta, inversión, resultado) y «Cómo se llena». Fórmulas probadas con Excel con datos de ejemplo.
+
 - **2026-12-12 20:30 México (claude-code, PC) — Apps: Checklist, Campaña y Órdenes nativas en el evento (iOS y Android, sin tiendas).** Adam: «todo debe
   ser nativo… de la forma más profesional y enséñamelos». iOS `b13f419`+`8bf8f5f` (`EventSections.swift`, `EventCampaignRef`); Android `dc32ebe`
   (`EventSections.kt`, `EventSectionPanes.kt`, 37 pruebas nuevas; 346 en verde, lint y build). Mismos permisos que la web: «Solicitar orden de compra»
