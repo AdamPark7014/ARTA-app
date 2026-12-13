@@ -1107,10 +1107,16 @@ final class StoreScreenshotsUITests: XCTestCase {
             ("event-group-campana", "arta-32-evento-campana"), ("event-group-ordenes", "arta-33-evento-ordenes"),
             ("event-group-adendums", "arta-34-evento-adendums")
         ]
+        // Cada sección (menos Resumen) se abre como pantalla propia encima del evento: se captura y se regresa con «atrás»,
+        // salvo Adendums, la última, donde además se abre la hoja.
         for (clave, nombre) in secciones {
             if tocarSiExiste([porId(clave)], timeout: 5) {
                 pausa(1.5)
                 revisar(nombre)
+                if clave != "event-module-overview" && clave != "event-group-adendums" {
+                    _ = tocarSiExiste([app.navigationBars.buttons["BackButton"], app.navigationBars.buttons.firstMatch], timeout: 4)
+                    pausa(1.0)
+                }
             } else {
                 omitir("\(nombre): no se encontró la sección \(clave)")
             }
@@ -1134,6 +1140,8 @@ final class StoreScreenshotsUITests: XCTestCase {
         pausa(1.0)
         revisar("arta-35-nuevo-adendum")
         _ = tocarSiExiste([app.buttons["Cancelar"]], timeout: 4)
+        pausa(1.0)
+        _ = tocarSiExiste([app.navigationBars.buttons["BackButton"]], timeout: 4)
         pausa(1.0)
     }
 
