@@ -63,10 +63,11 @@ STAMP="$(date +%Y%m%d-%H%M)"
 DB_FILE="$DAILY_DIR/${STAMP}-db.sql.gz"
 UP_FILE="$DAILY_DIR/${STAMP}-uploads.tar.gz"
 
-# Necesita espacio: no llenar el disco con el respaldo (a 90 % se cae Postgres).
-USED_PCT="$(df -P "$BACKUP_DIR" | awk 'NR==2 {gsub("%","",$5); print $5}')"
-if [[ "${USED_PCT:-0}" -ge 85 ]]; then
-  echo "Disco al ${USED_PCT}% — no respaldo localmente para no tumbar la BD."
+# Necesita espacio: no llenar el disco con el respaldo. El juego pesa ~50 MB; se exige un colchón de 2 GB libres
+# (antes era «menos de 85 % usado» y en un disco de 75 GB eso dejó a ARTA sin respaldo del 05 al 13-12-2026).
+FREE_MB="$(df -P -BM "$BACKUP_DIR" | awk 'NR==2 {gsub("M","",$4); print $4}')"
+if [[ "${FREE_MB:-0}" -lt "${ARTA_BACKUP_MIN_FREE_MB:-2048}" ]]; then
+  echo "Solo ${FREE_MB} MB libres — no respaldo localmente para no tumbar la BD."
   false
 fi
 
