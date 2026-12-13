@@ -329,7 +329,73 @@
    "updatedAt": "2026-12-05T15:41:01.402Z"
   }
  ],
- "campaign": null,
+ "campaign": {
+  "id": "ccamp7a1b2c3d4e5f60718293a",
+  "authorized": false,
+  "type": "ESTANDAR",
+  "notes": null,
+  "status": "REVIEW",
+  "submittedAt": "2026-12-09T17:00:00.000Z",
+  "authorizedAt": null,
+  "paidAt": null,
+  "convenioStatus": "DRAFT",
+  "updatedAt": "2026-12-09T17:00:00.000Z",
+  "dataJson": {
+   "concepts": [
+    {
+     "concept": "Espectacular en Vía Atlixcáyotl",
+     "qty": 1,
+     "from": "2026-12-01",
+     "to": "2026-12-16",
+     "precioInterno": 18000,
+     "precioExterno": 24000
+    },
+    {
+     "concept": "Pauta en Instagram y Facebook",
+     "qty": 2,
+     "from": "2026-12-05",
+     "to": "2026-12-16",
+     "precioInterno": 6500,
+     "precioExterno": 9000
+    },
+    {
+     "concept": "Spots en radio (20 s)",
+     "qty": 30,
+     "from": "2026-12-08",
+     "to": "2026-12-15",
+     "precioInterno": 350,
+     "precioExterno": 500
+    },
+    {
+     "concept": "Carteles en cafeterías del centro",
+     "qty": 40,
+     "from": "2026-12-03",
+     "to": "2026-12-16",
+     "precioInterno": 45,
+     "precioExterno": 70
+    }
+   ],
+   "finalNotes": [
+    {
+     "from": "2026-12-01",
+     "to": "2026-12-16",
+     "text": "Precios válidos del 1 al 16 de diciembre de 2026."
+    }
+   ],
+   "convenios": [
+    {
+     "zona": "Preferente",
+     "qty": 10,
+     "price": 650
+    },
+    {
+     "zona": "General",
+     "qty": 20,
+     "price": 380
+    }
+   ]
+  }
+ },
  "ticketingSetups": [],
  "tasks": [
   {
