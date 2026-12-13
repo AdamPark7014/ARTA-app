@@ -59,11 +59,12 @@ struct EventDetailView: View {
     }
 
     /// `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026: cinco secciones al mismo nivel y sin pantallas
-    /// anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums.
+    /// anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums. 12-12-2026: en la barra van cortas
+    /// («Campaña», «Órdenes»): las cinco caben sin «Campaña…»; la pantalla que abren conserva el nombre completo.
     private static let tabGroups: [(key: String, label: String, tabs: [String])] = [
         ("checklist", "Checklist", ["checklists"]),
-        ("campana", "Campaña publicitaria", ["campaign"]),
-        ("ordenes", "Órdenes de compra", ["ocs"]),
+        ("campana", "Campaña", ["campaign"]),
+        ("ordenes", "Órdenes", ["ocs"]),
         ("adendums", "Adendums", ["adendum"]),
     ]
 
