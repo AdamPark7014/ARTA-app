@@ -200,7 +200,11 @@ enum LocationSheetMetrics {
         // salió con 45 pt vacíos al pie (run 47809891351, intento 2: hoja 456 pt, último renglón a 44 pt del borde).
         anfitrion.safeAreaRegions = []
         let tamano: CGSize = anfitrion.sizeThatFits(in: CGSize(width: width, height: CGFloat(10000)))
-        let alto: CGFloat = tamano.height.rounded(.up)
+        var alto: CGFloat = tamano.height.rounded(.up)
+        // 12-12-2026: en iOS 26 la hoja flotante sale 30 pt más alta que su detente `.height` (cinco corridas seguidas con 45.0 pt
+        // vacíos al pie = 12 de margen + 3 de la línea + 30). Se descuentan 28: el pie queda en ≈ 17 pt y, si algún día iOS lo
+        // corrige, el texto no se corta (la hoja trae `ScrollView` y desplaza esos 28 pt).
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .phone { alto -= CGFloat(28) }
         // Un alto absurdo (cero, infinito, o de una pantalla entera) es una medida fallida: mejor el 62 % que una hoja mal puesta.
         guard alto.isFinite, alto >= CGFloat(160), alto <= CGFloat(2000) else { return nil }
         cache[key] = alto

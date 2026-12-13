@@ -323,8 +323,109 @@ struct EventPurchaseOrderRef: Codable, Equatable, Identifiable {
     var adendumAccount: String?
     var adendumFileUrl: String?
     var adendumFileName: String?
+    var description: String?
 
     var isAdendum: Bool { paymentMethod == "ADENDUM" }
+}
+
+/// Campaña publicitaria del evento (`campaign` de `GET events/:id`, junta 11-09-2026). Se lee a la medida y sin tumbar el evento: un
+/// dato raro (número como texto, campo vacío) se ignora.
+struct EventCampaignRef: Codable, Equatable {
+    struct Concept: Codable, Equatable, Identifiable {
+        var id: String { "\(concept)|\(from ?? "")|\(to ?? "")|\(qty)" }
+        var concept: String
+        var qty: Double
+        var from: String?
+        var to: String?
+        var precioInterno: Double?
+        var precioExterno: Double?
+        var description: String?
+    }
+    struct FinalNote: Codable, Equatable, Identifiable {
+        var id: String { "\(from ?? "")|\(to ?? "")|\(text)" }
+        var from: String?
+        var to: String?
+        var text: String
+    }
+    struct Zone: Codable, Equatable, Identifiable {
+        var id: String { zona }
+        var zona: String
+        var qty: Double
+        var price: Double?
+    }
+
+    var status: String?
+    var convenioStatus: String?
+    var submittedAt: String?
+    var authorizedAt: String?
+    var paidAt: String?
+    var concepts: [Concept] = []
+    var finalNotes: [FinalNote] = []
+    var convenios: [Zone] = []
+
+    private enum Keys: String, CodingKey {
+        case status, convenioStatus, submittedAt, authorizedAt, paidAt, dataJson
+    }
+    private enum DataKeys: String, CodingKey { case concepts, finalNotes, convenios }
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(_ s: String) { stringValue = s }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(status: String? = nil, concepts: [Concept] = [], finalNotes: [FinalNote] = [], convenios: [Zone] = []) {
+        self.status = status
+        self.concepts = concepts
+        self.finalNotes = finalNotes
+        self.convenios = convenios
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        status = try? c.decodeIfPresent(String.self, forKey: .status)
+        convenioStatus = try? c.decodeIfPresent(String.self, forKey: .convenioStatus)
+        submittedAt = try? c.decodeIfPresent(String.self, forKey: .submittedAt)
+        authorizedAt = try? c.decodeIfPresent(String.self, forKey: .authorizedAt)
+        paidAt = try? c.decodeIfPresent(String.self, forKey: .paidAt)
+        guard let data = try? c.nestedContainer(keyedBy: DataKeys.self, forKey: .dataJson) else { return }
+        func rows(_ key: DataKeys) -> [KeyedDecodingContainer<AnyKey>] {
+            guard var list = try? data.nestedUnkeyedContainer(forKey: key) else { return [] }
+            var out: [KeyedDecodingContainer<AnyKey>] = []
+            while !list.isAtEnd {
+                if let row = try? list.nestedContainer(keyedBy: AnyKey.self) { out.append(row) } else { _ = try? list.decode(FlexDouble.self) }
+            }
+            return out
+        }
+        func text(_ row: KeyedDecodingContainer<AnyKey>, _ k: String) -> String? {
+            (try? row.decodeIfPresent(String.self, forKey: AnyKey(k)))?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        }
+        func number(_ row: KeyedDecodingContainer<AnyKey>, _ k: String) -> Double? {
+            guard row.contains(AnyKey(k)), (try? row.decodeNil(forKey: AnyKey(k))) != true else { return nil }
+            return (try? row.decode(FlexDouble.self, forKey: AnyKey(k)))?.value
+        }
+        concepts = rows(.concepts).compactMap { r in
+            guard let name = text(r, "concept") else { return nil }
+            if (try? r.decodeIfPresent(Bool.self, forKey: AnyKey("included"))) == false { return nil }
+            return Concept(concept: name, qty: number(r, "qty") ?? 1, from: text(r, "from"), to: text(r, "to"),
+                           precioInterno: number(r, "precioInterno"), precioExterno: number(r, "precioExterno"),
+                           description: text(r, "description"))
+        }
+        finalNotes = rows(.finalNotes).compactMap { r in
+            guard let t = text(r, "text") else { return nil }
+            return FinalNote(from: text(r, "from"), to: text(r, "to"), text: t)
+        }
+        convenios = rows(.convenios).compactMap { r in
+            guard let zona = text(r, "zona") else { return nil }
+            return Zone(zona: zona, qty: number(r, "qty") ?? 0, price: number(r, "price"))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encodeIfPresent(status, forKey: .status)
+    }
 }
 
 struct EventFileRef: Codable, Equatable, Identifiable {
@@ -359,6 +460,8 @@ struct ArtaEventDetail: Codable, Equatable, Identifiable {
     var boleteraUrl: String?
     /// Póster de la demo (ver `ArtaEvent.posterUrl`).
     var posterUrl: String?
+    /// Campaña publicitaria (sección nativa desde el 12-12-2026). Falta si no hay o si el rol no la ve.
+    var campaign: EventCampaignRef?
 
     var isClosed: Bool { status == "CLOSED" || status == "CANCELLED" }
 }

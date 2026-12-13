@@ -1107,15 +1107,17 @@ final class StoreScreenshotsUITests: XCTestCase {
             ("event-group-campana", "arta-32-evento-campana"), ("event-group-ordenes", "arta-33-evento-ordenes"),
             ("event-group-adendums", "arta-34-evento-adendums")
         ]
-        // Cada sección (menos Resumen) se abre como pantalla propia encima del evento: se captura y se regresa con «atrás»,
-        // salvo Adendums, la última, donde además se abre la hoja.
+        // 12-12-2026: las cinco secciones son nativas y se pintan en el mismo evento (antes Checklist, Campaña y Órdenes abrían
+        // la web encima). Se captura cada una arriba y, si es larga, una segunda vez más abajo.
         for (clave, nombre) in secciones {
             if tocarSiExiste([porId(clave)], timeout: 5) {
                 pausa(1.5)
                 revisar(nombre)
-                if clave != "event-module-overview" && clave != "event-group-adendums" {
-                    _ = tocarSiExiste([app.navigationBars.buttons["BackButton"], app.navigationBars.buttons.firstMatch], timeout: 4)
+                if clave != "event-module-overview" {
+                    app.swipeUp()
                     pausa(1.0)
+                    revisar(nombre + "-abajo")
+                    for _ in 0..<2 { app.swipeDown(); pausa(0.4) }
                 }
             } else {
                 omitir("\(nombre): no se encontró la sección \(clave)")
@@ -1141,8 +1143,6 @@ final class StoreScreenshotsUITests: XCTestCase {
         revisar("arta-35-nuevo-adendum")
         _ = tocarSiExiste([app.buttons["Cancelar"]], timeout: 4)
         pausa(1.0)
-        _ = tocarSiExiste([app.navigationBars.buttons["BackButton"]], timeout: 4)
-        pausa(1.0)
     }
 
     // MARK: - Cortes limpios (ronda 8)
@@ -1150,8 +1150,10 @@ final class StoreScreenshotsUITests: XCTestCase {
     /// La barra de pestañas flotante es una cápsula que empieza en y≈850 pt y trae un desvanecido de 24 pt encima. Se leen las
     /// filas 62…839: lo que cae en 832…839 es lo que se vería asomando sobre la barra. Con esas 8 filas vacías, lo último que
     /// se ve (tarjeta, fila o botón) termina completo en un hueco y no hay un pedazo de la siguiente.
-    private static let filaCorteDesde = 832
-    private static let filaCorteHasta = 839
+    /// 12-12-2026: la barra ya es la del sistema (`TabView`, iOS 26): su cápsula de vidrio empieza en y≈866 pt y no lleva
+    /// desvanecido encima. Se miran las 16 filas justo arriba de ella (846…861): ahí lo que se ve debe terminar entero.
+    private static let filaCorteDesde = 846
+    private static let filaCorteHasta = 861
 
     /// Un bloque de contenido: filas consecutivas (en puntos) con algo distinto al fondo de la pantalla.
     private struct Banda {
@@ -1215,7 +1217,8 @@ final class StoreScreenshotsUITests: XCTestCase {
         var texto: [Int: Bool] = [:]
         for y in yMin...Self.filaCorteHasta {
             let referencia = luz(6, y)
-            let visible = y <= 826 ? 1.0 : max(Double(850 - y) / 24.0, 0.2)
+            // Sin desvanecido sobre la barra del sistema: el contraste es el mismo hasta su borde.
+            let visible = 1.0
             var contenido = false
             var oscuro = false
             for x in columnas {

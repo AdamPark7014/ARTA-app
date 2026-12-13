@@ -9,6 +9,8 @@ struct EventDetailView: View {
     /// Lo que se pinta aquí mismo; los demás módulos se abren en la vista web.
     enum Pane {
         case summary, tasks, adendum, testigos
+        /// Nativas desde el 12-12-2026 (antes abrían la web).
+        case checklist, campaign, orders
     }
 
     @EnvironmentObject private var router: AppRouter
@@ -71,6 +73,9 @@ struct EventDetailView: View {
     private static func initialPane(for tab: String?) -> Pane {
         switch tab ?? "" {
         case "adendum": return .adendum
+        case "checklists": return .checklist
+        case "campaign": return .campaign
+        case "ocs": return .orders
         default: return .summary
         }
     }
@@ -178,6 +183,34 @@ struct EventDetailView: View {
                 case .testigos:
                     testigosPane
                         .transition(.opacity)
+                case .checklist:
+                    EventChecklistPane(
+                        event: event,
+                        canCreate: profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false,
+                        open: { c in
+                            router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(c.id)", title: c.title ?? "Formato"))
+                        },
+                        openAll: { openWeb(event, tab: "checklists", label: "Checklist") }
+                    )
+                    .transition(.opacity)
+                case .campaign:
+                    EventCampaignPane(
+                        event: event,
+                        canEdit: profile.map { Rbac.canEditCampaign($0.access, entityOf(event)) } ?? false,
+                        openWeb: { openWeb(event, tab: "campaign", label: "Campaña publicitaria") }
+                    )
+                    .transition(.opacity)
+                case .orders:
+                    EventOrdersPane(
+                        event: event,
+                        canRequest: profile?.can("po.edit") == true,
+                        open: { po in openOrder(event, po) },
+                        request: {
+                            Haptics.tap()
+                            router.open(AppRoute.web(path: "/events/\(event.id)?tab=ocs&nueva=1", title: "Solicitar orden de compra"))
+                        }
+                    )
+                    .transition(.opacity)
                 }
                 // Ronda 11 (defecto 7): con datos de muestra no se ofrece salir a la web; quien revisa la app (guía 4.2) ve solo pantallas
                 // nativas (y en el demo no hay sesión web que firmar).
@@ -262,7 +295,7 @@ struct EventDetailView: View {
             openChecklist: { c in
                 router.open(AppRoute.web(path: "/events/\(event.id)?tab=checklists&checklist=\(c.id)", title: c.title ?? "Formato"))
             },
-            openOrders: { openWeb(event, tab: "ocs", label: "Órdenes de compra") },
+            openOrders: { showOrders() },
             openTasksPane: { router.select(.tareas) }
         )
         let showPo = sees(.po, event)
@@ -285,7 +318,8 @@ struct EventDetailView: View {
                     if !checklists.isEmpty {
                         EventWebTile(label: "Formatos", value: "\(ready) de \(checklists.count)",
                                      sub: todo > 0 ? "\(todo) por terminar" : review > 0 ? "\(review) por autorizar" : "Todos terminados") {
-                            openWeb(event, tab: "checklists", label: "Checklist")
+                            Haptics.selection()
+                            withAnimation(.snappy(duration: 0.22)) { group = "checklist"; pane = .checklist }
                         }
                     }
                     if showPo {
@@ -375,7 +409,7 @@ struct EventDetailView: View {
             return "Nada por autorizar"
         }()
         EventWebTile(label: label, value: value, sub: sub, warn: waiting > 0) {
-            openWeb(event, tab: "ocs", label: "Órdenes de compra")
+            showOrders()
         }
     }
 
@@ -693,9 +727,11 @@ struct EventDetailView: View {
         let pendingOrders = orders.filter { $0.status == "PENDING_AUTH" || $0.status == "AUTHORIZED" }.count
         var tabs = [EventModuleTab(key: "overview", label: "Resumen", count: 0, pane: .summary)]
         // Minuta del 09-12-2026: Corrida, Convenios, Boletera, Tareas, Documentos y Testigos ya no son pestañas.
-        if sees(.formats, event) { tabs.append(EventModuleTab(key: "checklists", label: "Checklist", count: (event.checklists ?? []).count)) }
-        if sees(.campaign, event) { tabs.append(EventModuleTab(key: "campaign", label: "Campaña publicitaria", count: 0)) }
-        if sees(.po, event) { tabs.append(EventModuleTab(key: "ocs", label: "Órdenes de compra", count: pendingOrders)) }
+        if sees(.formats, event) {
+            tabs.append(EventModuleTab(key: "checklists", label: "Checklist", count: (event.checklists ?? []).count, pane: .checklist))
+        }
+        if sees(.campaign, event) { tabs.append(EventModuleTab(key: "campaign", label: "Campaña publicitaria", count: 0, pane: .campaign)) }
+        if sees(.po, event) { tabs.append(EventModuleTab(key: "ocs", label: "Órdenes de compra", count: pendingOrders, pane: .orders)) }
         if sees(.adendum, event) {
             tabs.append(EventModuleTab(key: "adendum", label: "Adendums", count: orders.filter(\.isAdendum).count, pane: .adendum))
         }
@@ -759,6 +795,21 @@ struct EventDetailView: View {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let start = f.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
         return start.map { $0 < Date() } ?? false
+    }
+
+    /// La sección Órdenes (nativa) desde el mosaico y desde «Lo siguiente».
+    private func showOrders() {
+        Haptics.selection()
+        withAnimation(.snappy(duration: 0.22)) { group = "ordenes"; pane = .orders }
+    }
+
+    /// Una orden por autorizar, para quien autoriza, se abre en Aprobaciones (nativa); las demás, en su ficha de la web.
+    private func openOrder(_ event: ArtaEventDetail, _ po: EventPurchaseOrderRef) {
+        if po.status == "PENDING_AUTH", profile?.authorizesPO(entity: entityOf(event)) == true {
+            router.open(AppRoute.approvals(focus: po.id, web: "/purchase-orders?po=\(po.id)"))
+        } else {
+            router.open(AppRoute.web(path: "/events/\(event.id)?tab=ocs&po=\(po.id)", title: "Orden de compra"))
+        }
     }
 
     private func openWeb(_ event: ArtaEventDetail, tab: String, label: String) {
