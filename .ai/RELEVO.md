@@ -10,6 +10,13 @@
   - Despliegue (log `/root/arta-deploy-20261213c.log`, respaldo de base en `/root/arta-backups`) → disco 90 %. Verificado: contenedores healthy, `/login`,
     `/api/ready`, `/p/arta` 200, 0 errores, CSS de `poster-drop` servido; ExperienceBT sano (feria, corporate 200; admin 307).
 
+## 2026-12-13 08:30 UTC — Limpieza del Hetzner, nombres y llaves (claude-code, PC)
+- Respaldos: ARTA guarda 2 imágenes de despliegue (`ARTA_BACKUP_KEEP`) y 1 juego nocturno (1e9a9b1). El respaldo nocturno fallaba desde el 05-12 por el umbral de disco; ahora pide 2 GB libres (eda7ede) y ya corrió bien.
+- Servidor: pumpkin-* pasó a experiencebt-* (Feria; EXPERIENCEBT-app 53ba9e2) y acceso-escuelas a quillslate-* (ACCESO-ESCUELAS-app 874f66c). Se borraron volúmenes muertos y respaldos viejos, con copia en C:\dev\datos\respaldos-servidor\hetzner-limpieza-20261213. Disco al 87 %.
+- api.zynoratek.com ahora pasa por Cloudflare (ZYNORATEK-app 794a09e).
+- Regla «credenciales nunca en GitHub» agregada a AGENTS.md de 23 repos. El escaneo de gitleaks está en C:\dev\datos\proyectos-claude\arta-producciones\secretos-escaneo: no hay llaves reales en archivos actuales.
+- Pendiente: core/integra de NEXARA, en manos del proyecto NEXARA. El worker de ExperienceBT no tiene imagen: construirla antes de recrearlo.
+
 ## 13-dic-2026 ~01:30 (México) — Arte del evento al crearlo (nube)
 - /events/new: componente PosterDrop (components/events/PosterDrop.tsx): arrastrar y soltar en escritorio; en teléfono elegir de fotos o archivos (sin cámara). Vista previa 3:4, JPG/PNG/WebP/HEIC hasta 15 MB. Se sube a /uploads (module poster) después de crear el evento; si falla, la ficha avisa con ?arte=pendiente.
 - e2e/crear-evento-arte.spec.ts. Falta: desplegar (OK de Adam) y confirmar que el WebView de Android abre el selector de archivos (onShowFileChooser).
