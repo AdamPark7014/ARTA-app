@@ -236,7 +236,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             let tituloEventos = tituloActual()
             if abrir([porPrefijo("events-row-")], desde: tituloEventos, llegada: { self.porId("event-module-overview").exists }) {
                 pausa(1.5)
-                capturar(3, "evento-detalle", llegada: { self.porId("event-module-overview").exists }, corte: .encabezado)
+                capturar(3, "evento-detalle", llegada: { self.porId("event-module-overview").exists }, corte: .limpio(arriba: nil))
                 // El mismo evento en Producción: ya no es captura de tienda (ronda 9, defecto 1); queda en debug/.
                 capturarEventoProduccion()
                 capturarSeccionesDelEvento()
@@ -1150,10 +1150,11 @@ final class StoreScreenshotsUITests: XCTestCase {
     /// La barra de pestañas flotante es una cápsula que empieza en y≈850 pt y trae un desvanecido de 24 pt encima. Se leen las
     /// filas 62…839: lo que cae en 832…839 es lo que se vería asomando sobre la barra. Con esas 8 filas vacías, lo último que
     /// se ve (tarjeta, fila o botón) termina completo en un hueco y no hay un pedazo de la siguiente.
-    /// 12-12-2026: la barra ya es la del sistema (`TabView`, iOS 26): su cápsula de vidrio empieza en y≈866 pt y no lleva
-    /// desvanecido encima. Se miran las 16 filas justo arriba de ella (846…861): ahí lo que se ve debe terminar entero.
-    private static let filaCorteDesde = 846
-    private static let filaCorteHasta = 861
+    /// 12-12-2026: la barra ya es la del sistema (`TabView`, iOS 26): su cápsula de vidrio empieza en y≈873 pt (medido en las
+    /// capturas de la corrida 49049347395). Se miran las 12 filas justo arriba de ella (856…867): con la pantalla vacía ahí solo
+    /// hay 2–4 niveles de diferencia (el borde del sistema); algo que pase de 5.5 es contenido que sigue bajo la barra.
+    private static let filaCorteDesde = 856
+    private static let filaCorteHasta = 867
 
     /// Un bloque de contenido: filas consecutivas (en puntos) con algo distinto al fondo de la pantalla.
     private struct Banda {
@@ -1223,7 +1224,8 @@ final class StoreScreenshotsUITests: XCTestCase {
             var oscuro = false
             for x in columnas {
                 let diferencia = luz(x, y) - referencia
-                if diferencia > max(2.2 * visible, 1.6) || diferencia < -24 * visible {
+                let umbral = y >= Self.filaCorteDesde ? 5.5 : max(2.2 * visible, 1.6)
+                if diferencia > umbral || diferencia < -24 * visible {
                     contenido = true
                 }
                 // Texto: bastante más oscuro que cualquier sombra o filo de tarjeta (esos no pasan de -14 niveles).
@@ -1283,7 +1285,9 @@ final class StoreScreenshotsUITests: XCTestCase {
     private func desplazar(_ delta: Double, holgura: Double) {
         let recorrido = CGFloat(abs(delta) + holgura)
         let origen = app.coordinate(withNormalizedOffset: .zero)
-        let x = app.frame.width * 0.5
+        // En el margen izquierdo (fuera de las tarjetas): arrastrar desde el centro abría el menú «Productora» de Todo y la
+        // pantalla dejaba de moverse (corrida 49049347395).
+        let x: CGFloat = 8
         let sube = delta > 0
         let yInicio: CGFloat = sube ? 760 : 200
         let yFin = min(max(sube ? yInicio - recorrido : yInicio + recorrido, 120), 800)
@@ -1399,7 +1403,7 @@ final class StoreScreenshotsUITests: XCTestCase {
                     aceptarArriba = true
                 } else if let ultima = lectura.bandas.last {
                     // Que el bloque que asoma quede con su borde de arriba en y≈844 (bajo el desvanecido): lo de arriba termina ~17 pt antes.
-                    let descenso = Double(844 - ultima.arriba)
+                    let descenso = Double(870 - ultima.arriba)
                     if descenso <= 110 && subido >= descenso - 8 {
                         delta = -descenso
                     } else {
