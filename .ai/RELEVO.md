@@ -6,6 +6,17 @@
 - Web: EventCierreCard rediseñada (cascada, localidades, liquidación boletera, socios, gastos) y ventana «Liquidación del evento». e2e 343/343, API 1258.
 - Es propuesta base para Arturo; el Excel del PC (docs/cierre/formato-cierre-evento-ARTA-v1.xlsx) lleva los mismos campos. Falta: OK de Adam para desplegar; apps nativas del cierre.
 
+- **2026-12-13 00:30 México (claude-code, PC) — Producción `85a51c1` y apps 1.1.0 en tiendas.** Adam (04:55 UTC): «sí, borra los respaldos viejos
+  de ExperienceBT y deja los 2 más nuevos» y «sí, sube Android a Play».
+  - Hetzner: borradas 13 imágenes `experiencebt-corporate:rollback-*` (quedan `rollback-20261213c` y `-d`); disco 98 % (1.7 GB libres) → 87 % (9.6 GB).
+    Despliegue `ARTA_DEPLOY_MAX_DISK=93 bash deploy/update.sh` (log `/root/arta-deploy-20261213a.log`, respaldo de base en `/root/arta-backups`) → disco
+    92 % (6.1 GB). Verificado: contenedores healthy, migración `20261213000000_cierre_liquidacion` aplicada, `/login`, `/api/ready`, `/p/arta` 200, 0 errores
+    en logs. Rollback: `bash deploy/rollback.sh`. Sugerencia: que ExperienceBT limite sus `rollback-*` (hacía uno cada ~30 min).
+  - iOS 1.1.0 (21): WAITING_FOR_REVIEW. Android 1.1.0 (12): Play producción `completed` (android-play 49069028793) y ficha es-419 con 8 capturas nuevas
+    (`apps/mobile-native/android/scripts/capturas-play.py`). Siguientes libres: iOS build 22, Android versionCode 13.
+  - Pendiente: android-capturas sigue en rojo en capturas de apoyo (15b, 16, 16d, 20-perfil-baja); capataz web con faltas previas (chat flotante, tamaños
+    de letra, «Datos del evento» alta). FINDE: ¿segunda función a las 20:00?
+
 - **2026-12-12 22:40 México (claude-code, PC) — Apps 1.1.0 a tiendas y web pulida (sin desplegar por disco).** Adam: «manda las apps a produccion
   asegurandote que sigan todos los lineamientos» y «si esta bien… solo perfeccionalo porfa» (OK a la web).
   - Código: `20a5d9b` (ligas `?tab=checklists|campaign|ocs` sin formato/orden/alta abren lo nativo en Android e iOS; `editPath` de campaña lleva
