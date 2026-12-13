@@ -2,6 +2,8 @@ package com.artaproducciones.ops.ui.theme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -494,23 +496,21 @@ fun ArtaActionButton(label: String, onClick: () -> Unit, modifier: Modifier = Mo
 
 /**
  * Barra de avance de la maqueta: pista de 6 dp (o [height]) y relleno del color del módulo. Sin avance no se dibuja el relleno.
- * Adam, 12-12-2026 («todo debe ser nativo»): es el `LinearProgressIndicator` de Material 3 (puntas redondas, sin hueco ni punto final) en
- * vez de dos cajas dibujadas a mano: así el lector de pantalla la anuncia como barra de progreso («40 por ciento») y no como nada.
+ * Adam, 12-12-2026 («todo debe ser nativo»): el lector de pantalla la anuncia como barra de progreso («40 por ciento»). Se dibuja con dos
+ * cajas y no con `LinearProgressIndicator`: con él, el emulador de las capturas de CI se caía al desplazar el evento (runs 49032652034 y
+ * 49038366568, justo después de 16-evento).
  */
 @Composable
 fun ArtaProgressBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 6.dp) {
     val t = LocalArtaTokens.current
     val track = if (t.isDark) t.fill else Color(0xFFE3E1DC)
-    androidx.compose.material3.LinearProgressIndicator(
-        // Un avance mínimo se ve (4 %) en vez de desaparecer; sin avance no hay relleno.
-        progress = { if (fraction > 0f) fraction.coerceIn(0.04f, 1f) else 0f },
-        modifier = modifier.fillMaxWidth().height(height),
-        color = color,
-        trackColor = track,
-        strokeCap = StrokeCap.Round,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
-    )
+    val shown = if (fraction > 0f) fraction.coerceIn(0.04f, 1f) else 0f
+    Box(
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height)).background(track)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) },
+    ) {
+        if (shown > 0f) Box(Modifier.fillMaxWidth(shown).height(height).clip(RoundedCornerShape(height)).background(color))
+    }
 }
 
 // ─── Póster del evento ──────────────────────────────────────────────────────

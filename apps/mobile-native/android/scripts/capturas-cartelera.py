@@ -1034,7 +1034,8 @@ if PARTE in ('todo', 'b'):
         al_inicio()
         punto = traer_arriba('Más herramientas')
         if not punto:
-            raise SystemExit('No apareció: «Más herramientas»')
+            # Adam (12-12-2026): Todo ya no lleva «Más herramientas» (MoreScreen.kt); sin acordeón no hay segunda captura.
+            raise SystemExit('Sin «Más herramientas» en Todo (quitado el 12-12-2026): no hay 14b')
         shell('input', 'tap', str(punto[0]), str(punto[1]))
         print('tocó: abrir «Más herramientas»', punto, flush=True)
         time.sleep(3)
