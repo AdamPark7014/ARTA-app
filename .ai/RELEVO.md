@@ -1,5 +1,15 @@
 # RELEVO
 
+- **2026-12-13 01:25 México (claude-code, PC) — Producción `857c33f` (arte del evento al crear) y respaldos de ExperienceBT.** Adam: «si esta perfecto
+  sube todo porfa incluyendo en las apps» y «pumkin ya no debe existir… experience reduce sus respaldos… solo… ficti, feria de puebla y experience el general».
+  - `857c33f`: PosterDrop sin HEIC (Chrome/Android no lo pintan). Apps: sin versión nueva (abren `/events/new`; Android ya tiene `onShowFileChooser`,
+    iOS lo da WKWebView). e2e 15 en verde; capturas en `C:\dev\datos\capataz\arta-2026-12-13-arte`.
+  - Hetzner: **las imágenes `pumpkin-*` SON la Feria de Puebla de ExperienceBT** (`ebt-web`, `ebt-manager`, `ebt-api`, `ebt-taquilla` en
+    /opt/experiencebt): no se quitó Pumpkin. Se borraron respaldos viejos: `pumpkin-web:dfc7cee`, `pumpkin-admin:e2dddd4` + `rollback-20261213-ficti`,
+    `pumpkin-api:938d956` + `rollback-20261213-ficti`, `experiencebt-corporate:rollback-20261213c|d` (queda 1 respaldo por imagen). Disco 95 % → 88 %.
+  - Despliegue (log `/root/arta-deploy-20261213c.log`, respaldo de base en `/root/arta-backups`) → disco 90 %. Verificado: contenedores healthy, `/login`,
+    `/api/ready`, `/p/arta` 200, 0 errores, CSS de `poster-drop` servido; ExperienceBT sano (feria, corporate 200; admin 307).
+
 ## 13-dic-2026 ~01:30 (México) — Arte del evento al crearlo (nube)
 - /events/new: componente PosterDrop (components/events/PosterDrop.tsx): arrastrar y soltar en escritorio; en teléfono elegir de fotos o archivos (sin cámara). Vista previa 3:4, JPG/PNG/WebP/HEIC hasta 15 MB. Se sube a /uploads (module poster) después de crear el evento; si falla, la ficha avisa con ?arte=pendiente.
 - e2e/crear-evento-arte.spec.ts. Falta: desplegar (OK de Adam) y confirmar que el WebView de Android abre el selector de archivos (onShowFileChooser).
