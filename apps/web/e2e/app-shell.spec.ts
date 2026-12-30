@@ -50,8 +50,9 @@ test.describe('App shell', () => {
     await expect(accesos.getByRole('link', { name: /Eventos actuales/ })).toHaveAttribute('href', '/events?scope=active');
     await expect(accesos.getByRole('link', { name: /Eventos pasados/ })).toHaveAttribute('href', '/events?scope=past');
     await expect(page.getByText('Hola, Ana. ¿Qué quieres hacer?')).toBeVisible();
-    // El chat vive en una ventana flotante abajo.
-    await expect(page.getByRole('button', { name: /^Chat/ })).toBeVisible();
+    // El chat vive en una ventana flotante abajo; en el teléfono, en la barra inferior.
+    const phone = (page.viewportSize()?.width ?? 1280) <= 768;
+    await expect(phone ? page.locator('.bnav').getByRole('link', { name: /^Chat/ }) : page.getByRole('button', { name: /^Chat/ })).toBeVisible();
     await expect(page.getByText('Ana Robles').first()).toBeVisible();
   });
 
