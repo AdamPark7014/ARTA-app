@@ -39,6 +39,12 @@ enum DemoMode {
     /// hoja no sale, para no tapar las demás capturas; desde el botón de la entrada sí sale (Apple la puede ver).
     static let locationSheetRequested = UserDefaults.standard.bool(forKey: "ArtaDemoUbicacion")
 
+    /// `-ArtaDemoRol contabilidad`: la persona de la demo con ese rol, para capturar Administración (como `arta_demo_role` en Android).
+    static let launchRole: String? = {
+        let role = UserDefaults.standard.string(forKey: "ArtaDemoRol") ?? ""
+        return ["contabilidad", "dir_general"].contains(role) ? role : nil
+    }()
+
     /// Seguro de leer desde cualquier hilo (`DemoURLProtocol.canInit` corre en los de URLSession).
     static var isActive: Bool {
         lock.lock()
@@ -89,9 +95,20 @@ enum DemoMode {
         config.protocolClasses = classes
     }
 
+    /// `auth/me` de la demo, con el rol pedido al arrancar y sin permisos extra.
+    static func meData() -> Data? {
+        guard let data = DemoFixtures.data(forKey: "auth/me") else { return nil }
+        guard let launchRole, var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              var user = root["user"] as? [String: Any] else { return data }
+        user["roleKey"] = launchRole
+        user["permissions"] = [String]()
+        root["user"] = user
+        return try? JSONSerialization.data(withJSONObject: root)
+    }
+
     /// La persona en sesión (`fixtures/auth__me.json`, forma `{ "user": {...} }`).
     static func sessionUser() -> UserDto? {
-        guard let data = DemoFixtures.data(forKey: "auth/me") else { return nil }
+        guard let data = meData() else { return nil }
         return (try? JSONDecoder().decode(MeResponse.self, from: data))?.user
     }
 }

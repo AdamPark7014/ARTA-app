@@ -148,7 +148,7 @@ class ModulesPerms(val me: ModulesMe) {
     val canAuthorizePo: Boolean get() = has("po.authorize")
     val canMarkPaid: Boolean get() = has("po.mark_paid")
 
-    /** Pedir una OC o un adendum (`canMakePo` de la web): compras, Chacho y dirección general (Arturo). */
+    /** Pedir una OC o un addendum (`canMakePo` de la web): compras, Chacho y dirección general (Arturo). */
     val canMakePo: Boolean get() = has("po.edit")
 
     /** La gerencia de Arta solo autoriza OC de Arta y Rodrigo solo las del Auditorio. */
@@ -161,6 +161,9 @@ class ModulesPerms(val me: ModulesMe) {
 
     /** Aprobar o rechazar una entrega: quien la pidió o dirección (`canApproveTask` del API). */
     fun canReviewTask(t: TaskDto): Boolean = t.createdById == me.id || isDirection
+
+    /** Administración: contabilidad y los dos directores. */
+    val canSeeAdministracion: Boolean get() = Rbac.canSeeAdministracion(role)
 
     val canSeeFinance: Boolean get() = hasAny("finance.view", "finance.edit")
 
@@ -402,7 +405,8 @@ fun poPaymentLabel(method: String?): String = when (method) {
     "CHEQUE" -> "Cheque"
     "TARJETA" -> "Tarjeta"
     "OTRO" -> "Otro"
-    "ADENDUM" -> "Adendum"
+    "DEPOSITO" -> "Depósito"
+    "ADENDUM" -> "Addendum"
     else -> "Transferencia"
 }
 

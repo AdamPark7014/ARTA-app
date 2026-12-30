@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 
 /*
  * Adam, 12-12-2026 («todo debe ser nativo», «de la forma más profesional»): Checklist, Campaña y Órdenes del evento ya no abren la
- * web; se pintan aquí mismo, como Adendums. Todo lo que no es pantalla vive en este archivo para probarse en la JVM
+ * web; se pintan aquí mismo, como Addendums. Todo lo que no es pantalla vive en este archivo para probarse en la JVM
  * (`EventSectionsTest`): agrupar, sumar, rotular, leer la campaña con tolerancia y decidir permisos y destinos. Las mismas reglas
  * que la web (`ChecklistPicker.tsx`, `EventChecklistsPanel.tsx`, `EventCampaignPanel.tsx`, `lib/campaign-concepts.ts`).
  */
@@ -469,9 +469,6 @@ internal object OrdersSection {
     }
 
     fun orderPath(eventId: String, poId: String): String = "/events/${urlPart(eventId)}?tab=ocs&po=${urlPart(poId)}"
-
-    /** La solicitud de una orden nueva se llena en la web (partidas, proveedor, cuenta). */
-    fun newPath(eventId: String): String = "/events/${urlPart(eventId)}?tab=ocs&nueva=1"
 
     /** «Solicitar orden de compra»: quien puede pedirlas (`po.edit`) y con el evento abierto. */
     fun canRequest(canMakePo: Boolean, closed: Boolean): Boolean = canMakePo && !closed

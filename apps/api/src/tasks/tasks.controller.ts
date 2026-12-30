@@ -28,6 +28,7 @@ import { assertEventNotClosed } from '../common/event-guards';
 import { canSeeEntity, entityForNew, entityScope, userEntities } from '../common/entity-scope';
 import {
   canAccessEventOps,
+  seesOnlyMoney,
   canCreateTasks,
   eventOpsEntities,
   isDirectionRole,
@@ -229,10 +230,22 @@ export class TasksController {
 
   private async assertCanTouch(
     user: AuthUser,
-    task: { eventId: string | null; organizationId: string | null; entity?: EntityKey | null },
+    task: {
+      id: string;
+      eventId: string | null;
+      organizationId: string | null;
+      entity?: EntityKey | null;
+      assigneeId?: string | null;
+      createdById?: string | null;
+    },
   ) {
     if (task.eventId) {
       await this.assertEvent(user, task.eventId);
+      // Contabilidad no ve la operación del evento: solo la tarea que le piden o la que pidió.
+      if (seesOnlyMoney(user.roleKey) && task.assigneeId !== user.id && task.createdById !== user.id) {
+        const shared = await this.prisma.taskAssignment.count({ where: { id: task.id, coAssignees: { some: { userId: user.id } } } });
+        if (!shared) throw new ForbiddenException('Contabilidad ve solo el dinero de los eventos');
+      }
       return;
     }
     assertSameTenant(user, task.organizationId);
@@ -259,6 +272,7 @@ export class TasksController {
   @Get('event/:eventId')
   async byEvent(@Req() req: { user: AuthUser }, @Param('eventId') eventId: string) {
     await this.assertEvent(req.user, eventId);
+    if (seesOnlyMoney(req.user.roleKey)) throw new ForbiddenException('Contabilidad ve solo el dinero de los eventos');
     const rows = await this.prisma.taskAssignment.findMany({
       where: { eventId },
       include: TASK_INCLUDE,

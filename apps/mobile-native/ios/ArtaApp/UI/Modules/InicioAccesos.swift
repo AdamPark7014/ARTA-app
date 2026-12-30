@@ -6,6 +6,8 @@ struct InicioAccesos: View {
     /// Puede crear eventos en la entidad activa (`event.create` y editar la información del evento).
     let canCreate: Bool
     let isArta: Bool
+    /// Contabilidad y los dos directores entran a Administración sin pasar por un evento (30-12-2026).
+    var canSeeMoney = false
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
@@ -24,6 +26,12 @@ struct InicioAccesos: View {
                 router.open(AppRoute.events(scope: "past"))
             }
             .accessibilityIdentifier("inicio-eventos-pasados")
+            if canSeeMoney {
+                card(title: "Administración", sub: "El dinero de todos los eventos", sign: "dollarsign", tint: ModuleTint.style(for: "/administracion").color) {
+                    router.open(AppRoute.administracion())
+                }
+                .accessibilityIdentifier("inicio-administracion")
+            }
         }
     }
 

@@ -116,6 +116,7 @@ export class SlotsController {
   @Get('event/:eventId')
   async byEvent(@Req() req: { user: AuthUser }, @Param('eventId') eventId: string) {
     const event = await this.assertEvent(req.user, eventId);
+    if (req.user.roleKey === 'contabilidad') return [];
     return this.prisma.eventDocumentSlot.findMany({ where: { eventId: event.id } });
   }
 

@@ -206,7 +206,7 @@ object WebModules {
         "convenios" to "Convenios y patrocinios",
         "enlace_gobierno" to "Enlace gobierno y pagos",
         "solo_carpetas" to "Solo carpetas",
-        "contabilidad" to "Contabilidad y comercial",
+        "contabilidad" to "Contabilidad",
         "practicante" to "Practicante (sitio y testigos)",
         "compras" to "Compras",
         "produccion" to "Producción",
@@ -242,7 +242,8 @@ object WebModules {
 
     private val RULES = listOf(
         Rule("/dashboard", "Inicio", "Hoy", Icons.Outlined.Home),
-        Rule("/finanzas", "Finanzas", "Hoy", Icons.Outlined.AccountBalance, permissions = listOf("finanzas.view", "everything"), retired = true),
+        // 30-12-2026 (Adam): Administración, solo contabilidad y dirección general (`canSee` lo repite para que nadie más entre por permiso).
+        Rule("/administracion", "Administración", "Dinero", Icons.Outlined.AccountBalance),
         Rule("/chat", "Chat", "Hoy", Icons.Outlined.ChatBubbleOutline, retired = true),
         Rule("/ubicacion", "Ubicación", "Equipo", Icons.Outlined.LocationOn, roles = ADMINS),
         Rule("/events/new", "Nuevo evento", "Eventos", Icons.Outlined.Add, permissions = listOf("event.create", "everything"), requiresEventOps = true, retired = true),
@@ -315,6 +316,7 @@ object WebModules {
 
     private fun canSee(role: String, extra: List<String>, rule: Rule, entity: String): Boolean {
         if (rule.entities.isNotEmpty() && entity !in rule.entities) return false
+        if (rule.href == "/administracion" && !Rbac.canSeeAdministracion(role)) return false
         if (rule.href == "/folders" && !Rbac.canSeeGeneralFolders(role)) return false
         if (rule.href == "/ubicacion" && !Rbac.canSeeTeamLocation(role)) return false
         if (rule.requiresEventOps && !canAccessEventOps(role, entity)) return false
@@ -671,19 +673,19 @@ internal fun inicioLauncherFor(user: UserDto, entity: String): List<WebModule> =
 internal fun todoGroupOf(m: WebModule): String {
     val base = m.path.substringBefore('?')
     return when {
-        base == "/finanzas" || base == "/purchase-orders" || m.group == "Dinero" -> "Dinero"
+        base == "/administracion" || base == "/purchase-orders" || m.group == "Dinero" -> "Dinero"
         base == "/calendar" || base == "/folders" || m.group == "Eventos" -> "Eventos"
         else -> "Equipo y sitio"
     }
 }
 
 /**
- * Orden de los mosaicos dentro de cada sección de «Todo», el de la maqueta aprobada (R8, defecto 11): Dinero → Finanzas,
+ * Orden de los mosaicos dentro de cada sección de «Todo», el de la maqueta aprobada (R8, defecto 11): Dinero → Administración,
  * Órdenes; Eventos → Calendario, Campañas, Boletera, Carpetas; Equipo y sitio → Ubicación, Studio, Sitio web, Seguridad.
  * Lo que no está en la lista va al final de su sección, en el orden de la web.
  */
 private val TODO_TILE_ORDER = listOf(
-    "/finanzas", "/purchase-orders",
+    "/administracion", "/purchase-orders",
     "/calendar", "/campaigns", "/ticketing", "/folders",
     "/ubicacion", "/studio", "/site", "/security",
 )
@@ -863,7 +865,7 @@ internal fun moduleColor(path: String): Color {
     if (path.startsWith("/studio/practicantes")) return Color(0xFF00796B)
     return when (path.removePrefix("/").substringBefore('/').substringBefore('?')) {
         "dashboard" -> ArtaBlue
-        "finanzas" -> Color(0xFF1E8E3E)
+        "administracion", "finanzas" -> Color(0xFF1E8E3E)
         "finance" -> Color(0xFF1E8E3E)
         // R12 (igual que iOS, ronda 13): Anticipos pasa de #2E7D32 (a 9.5 de Finanzas #1E8E3E, en la misma tarjeta «Dinero») a un verde bosque
         // propio, #157548 (blanco 5.7:1; R12b igual que iOS R14). Sus avisos, su fila de Inicio y sus referencias del chat usan este mismo color.

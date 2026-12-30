@@ -159,14 +159,14 @@ private data class EventModuleTab(val label: String, val tab: NativeTab? = null,
 
 /**
  * `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026 (Arturo): cinco secciones al mismo nivel y sin pantallas
- * anidadas: Resumen, Checklist, Campaña, Órdenes y Adendums (los mismos rótulos cortos que iOS). Cada grupo lleva un solo módulo y
+ * anidadas: Resumen, Checklist, Campaña, Órdenes y Addendums (los mismos rótulos cortos que iOS). Cada grupo lleva un solo módulo y
  * todos se pintan aquí mismo (12-12-2026: «todo debe ser nativo»).
  */
 private val TAB_GROUPS = listOf(
     Triple("checklist", "Checklist", listOf("checklists")),
     Triple("campana", "Campaña", listOf("campaign")),
     Triple("ordenes", "Órdenes", listOf("ocs")),
-    Triple("adendums", "Adendums", listOf("adendum")),
+    Triple("adendums", "Addendums", listOf("adendum")),
 )
 
 private fun groupOf(tab: NativeTab): String = when (tab) {
@@ -186,7 +186,7 @@ private fun eventModules(p: ModulesPerms, entity: String): List<EventModuleTab> 
     if (p.canSeeModule(entity, EventModule.FORMATS)) add(EventModuleTab("Checklist", tab = NativeTab.CHECKLIST))
     if (p.canSeeModule(entity, EventModule.CAMPAIGN)) add(EventModuleTab("Campaña", tab = NativeTab.CAMPAIGN))
     if (p.canSeeModule(entity, EventModule.PO)) add(EventModuleTab("Órdenes", tab = NativeTab.ORDERS))
-    if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Adendums", tab = NativeTab.ADENDUM))
+    if (p.canSeeModule(entity, EventModule.ADENDUM)) add(EventModuleTab("Addendums", tab = NativeTab.ADENDUM))
 }
 
 /** [initialTab]: el `?tab=` de la liga con la que se llegó (`tasks`, `adendum`, `testigos`, `team`); null = Resumen. */
@@ -205,8 +205,9 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
     var tab by rememberSaveable { mutableStateOf(NativeTab.fromKey(initialTab)) }
     var group by rememberSaveable { mutableStateOf(groupOf(NativeTab.fromKey(initialTab))) }
     var creatingTask by remember { mutableStateOf(false) }
-    // «Nuevo adendum» (12-12-2026): el cuadro de captura sobrevive a girar la pantalla; el aviso de enviado sale en un Snackbar de Material.
+    // «Nuevo addendum» (12-12-2026) y «Solicitar orden de compra» (30-12-2026): el cuadro de captura sobrevive a girar la pantalla; el aviso de enviado sale en un Snackbar de Material.
     var addingAdendum by rememberSaveable { mutableStateOf(false) }
+    var addingOrder by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     var openingChat by remember { mutableStateOf(false) }
     // Persona del equipo a la que se le está abriendo un directo (una a la vez).
@@ -399,6 +400,7 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 canMakePo = p.canMakePo,
                                 canAuthorize = p.canAuthorizePoFor(entity),
                                 canMarkPaid = p.canMarkPaid,
+                                request = { addingOrder = true },
                                 openApproval = { poId -> nav.openApproval(poId = poId) },
                                 openWeb = { path, label -> nav.openWeb(path, label) },
                             )
@@ -434,18 +436,18 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 }
                             }
                             NativeTab.ADENDUM -> {
-                                // 12-12-2026 (Adam): se pide aquí mismo («Nuevo adendum», quien tiene `po.edit` y con el evento abierto); autorizarlo
-                                // y pagarlo sigue en la orden de compra (web).
+                                // 12-12-2026 (Adam): se pide aquí mismo («Nuevo addendum», quien tiene `po.edit` y con el evento abierto); quien
+                                // decide lo autoriza o lo paga en Aprobaciones y los demás lo ven en su página de la web.
                                 val canAdd = !closed && p.canMakePo
                                 val rows = ev.purchaseOrders.filter { it.paymentMethod == "ADENDUM" }.sortedByDescending { it.createdAt.orEmpty() }
                                 val summary = Adendums.summarize(rows)
                                 item {
-                                    SectionTitle("Adendums", count = rows.size.takeIf { it > 0 }) {
+                                    SectionTitle("Addendums", count = rows.size.takeIf { it > 0 }) {
                                         if (canAdd) {
                                             TextButton(onClick = { addingAdendum = true }) {
                                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(4.dp))
-                                                Text("Nuevo adendum")
+                                                Text("Nuevo addendum")
                                             }
                                         }
                                     }
@@ -453,9 +455,9 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 if (rows.isEmpty()) {
                                     item {
                                         EmptyState(
-                                            "Sin adendums",
+                                            "Sin addendums",
                                             if (canAdd) "Pídele a la boletera que le pague a un tercero; se descuenta de la venta en el corte." else "Cuando se haga uno, aparecerá aquí.",
-                                            actionLabel = if (canAdd) "Nuevo adendum" else null,
+                                            actionLabel = if (canAdd) "Nuevo addendum" else null,
                                             onAction = if (canAdd) ({ addingAdendum = true }) else null,
                                             icon = Icons.Outlined.RequestQuote,
                                         )
@@ -466,7 +468,12 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                                 items(rows, key = { "a-${it.id}" }) { po ->
                                     AdendumRow(
                                         po,
-                                        onOpenOrder = { nav.openWeb("/events/$eventId?tab=ocs&po=${Uri.encode(po.id)}", "Órdenes de compra") },
+                                        onOpenOrder = {
+                                            when (OrdersSection.destination(po, p.canAuthorizePoFor(entity), p.canMarkPaid)) {
+                                                OrdersSection.Destination.APPROVALS -> nav.openApproval(poId = po.id)
+                                                OrdersSection.Destination.WEB -> nav.openWeb("/purchase-orders/${Uri.encode(po.id)}", "Addendum")
+                                            }
+                                        },
                                         modifier = Modifier.animateItem(),
                                     )
                                 }
@@ -565,7 +572,21 @@ fun EventDetailScreen(eventId: String, nav: ModuleNav, initialTab: String? = nul
                 addingAdendum = false
                 ModulesStore.approvals = null
                 tick++
-                scope.launch { snackbar.showSnackbar("Adendum enviado a autorizar") }
+                scope.launch { snackbar.showSnackbar("Addendum enviado a autorizar") }
+            },
+        )
+    }
+
+    if (addingOrder && ev != null) {
+        NuevaOrdenSheet(
+            eventId = ev.id,
+            eventName = ev.name,
+            onDismiss = { addingOrder = false },
+            onSent = {
+                addingOrder = false
+                ModulesStore.approvals = null
+                tick++
+                scope.launch { snackbar.showSnackbar("Orden enviada a autorizar") }
             },
         )
     }
@@ -652,7 +673,7 @@ private fun AttachmentLine(label: String, icon: ImageVector, onClick: () -> Unit
 }
 
 /**
- * Un adendum: a quién, a qué cuenta, cuánto, en qué estado y su archivo. La tarjeta abre el archivo (si lo
+ * Un addendum: a quién, a qué cuenta, cuánto, en qué estado y su archivo. La tarjeta abre el archivo (si lo
  * hay); la orden misma se abre con su propio renglón ([onOpenOrder]): un toque, un destino.
  */
 @Composable
@@ -661,7 +682,7 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
     val scope = rememberCoroutineScope()
     val file = po.adendumFileUrl?.takeIf { it.isNotBlank() }
     val openFile: (() -> Unit)? = file?.let { { openRemoteFile(context, scope, it, po.adendumFileName) } }
-    ModuleCard(modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = openFile, onClickLabel = "Abrir el archivo del adendum") {
+    ModuleCard(modifier.padding(horizontal = 16.dp, vertical = 4.dp), onClick = openFile, onClickLabel = "Abrir el archivo del addendum") {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -670,8 +691,9 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                po.adendumAccount?.takeIf { it.isNotBlank() }?.let {
-                    Text("Cuenta ${Adendums.groupAccount(it)}", style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
+                Text(poPaymentLabel(PayRules.effective(po.paymentMethod, po.adendumMethod)), style = MaterialTheme.typography.bodySmall, color = ArtaColors.Muted)
+                PayRules.accountLine(po.payBank, po.adendumAccount)?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Muted)
                 }
                 localDateOf(po.createdAt)?.let {
                     Text(shortDate(it), style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR), color = ArtaColors.Tertiary)
@@ -686,8 +708,8 @@ private fun AdendumRow(po: EventPoRef, onOpenOrder: () -> Unit, modifier: Modifi
         if (openFile != null) {
             AttachmentLine(po.adendumFileName?.takeIf { it.isNotBlank() } ?: "Ver archivo", Icons.Default.AttachFile, openFile)
         }
-        // Además del archivo, la orden misma: autorizarla y pagarla se hace en su pantalla de la web.
-        AttachmentLine("Ver la orden de compra", Icons.AutoMirrored.Filled.OpenInNew, onOpenOrder)
+        // Además del archivo, el addendum mismo: ahí se autoriza y se paga.
+        AttachmentLine("Ver el addendum", Icons.AutoMirrored.Filled.OpenInNew, onOpenOrder)
     }
 }
 
@@ -765,12 +787,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     val behind = checklists.filter { it.bucket(closed) != ChecklistBucket.READY }.sortedBy { it.progressPct ?: 0.0 }
     val orders = ev.purchaseOrders
     val pending = orders.count { it.status == "PENDING_AUTH" }
+    // La cifra junta órdenes y addendums: se dice cuántos hay de cada uno.
+    val pendingAdendums = orders.count { it.status == "PENDING_AUTH" && it.paymentMethod == "ADENDUM" }
+    val pendingLabel = listOfNotNull(
+        (pending - pendingAdendums).takeIf { it > 0 }?.let { if (it == 1) "1 orden" else "$it órdenes" },
+        pendingAdendums.takeIf { it > 0 }?.let { if (it == 1) "1 addendum" else "$it addendums" },
+    ).joinToString(" y ")
     val pendingSum = orders.filter { it.status == "PENDING_AUTH" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
     val toPay = orders.filter { it.status == "AUTHORIZED" }.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }
     val seesPo = p.canSeeModule(entity, EventModule.PO)
     val seesFormats = p.canSeeModule(entity, EventModule.FORMATS)
     val openChecklist: (EventChecklistRef) -> Unit = { c -> openPath(ChecklistSection.openPath(ev.id, c.id), c.title ?: "Formato") }
-    val next = eventNextSteps(
+    // Contabilidad (Adam, 30-12-2026): del evento, solo su dinero; ni formatos, ni venta en línea.
+    val moneyOnly = Rbac.seesOnlyMoney(p.role)
+    val next = if (moneyOnly) null else eventNextSteps(
         ev,
         closed = closed,
         canAddFormats = Rbac.canCreateFormats(p.access, entity),
@@ -801,7 +831,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
     if (checklists.isNotEmpty() || (seesPo && orders.isNotEmpty())) {
         item(key = "tiles") {
             EventTilesRow { m ->
-                if (checklists.isNotEmpty()) {
+                if (checklists.isNotEmpty() && !moneyOnly) {
                     // R7 (defecto 2): la misma medida que Inicio y Eventos («3 de 8»), no el promedio de avance.
                     EventWebTile(
                         "Formatos", "$ready de ${checklists.size}",
@@ -818,7 +848,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                     val canAuthorize = p.canAuthorizePoFor(entity)
                     // R7 (defecto 16): la cifra es dinero («$37,700») y debajo cuántas órdenes; nunca «1 / de 1».
                     EventWebTile(
-                        "Órdenes de compra",
+                        "Órdenes y addendums",
                         when {
                             orders.isEmpty() -> null
                             pending > 0 -> moneyShort(pendingSum)
@@ -827,13 +857,21 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
                         },
                         when {
                             orders.isEmpty() -> "Sin órdenes todavía"
-                            pending > 0 -> if (pending == 1) "1 orden" else "$pending órdenes"
+                            pending > 0 -> pendingLabel
                             toPay > 0 -> "autorizado por pagar"
-                            else -> if (orders.size == 1) "orden en el evento" else "órdenes en el evento"
+                            else -> "en el evento"
                         },
                         warn = pending > 0, onClick = { openSection(NativeTab.ORDERS) }, modifier = m,
                         actionLabel = if (pending > 0 && canAuthorize && !closed) "Autorizar" else null,
                         onAction = { openSection(NativeTab.ORDERS) },
+                    )
+                }
+                if (moneyOnly) {
+                    val paid = orders.filter { it.status == "PAID" }
+                    EventWebTile(
+                        "Pagado", if (paid.isEmpty()) null else moneyShort(paid.sumOf { it.amount?.toDoubleOrNull() ?: 0.0 }),
+                        when (paid.size) { 0 -> "Sin pagos todavía"; 1 -> "1 pago"; else -> "${paid.size} pagos" },
+                        warn = false, onClick = { openSection(NativeTab.ORDERS) }, modifier = m,
                     )
                 }
             }
@@ -853,18 +891,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventSummaryItems(
         val facts = buildList {
             ev.artist?.takeIf { it.isNotBlank() && it != ev.name }?.let { add("Artista" to it) }
             // R6 (defecto 19): la fecha y el horario ya los dice la cabecera; no se repiten aquí.
-            add("Funciones" to (ev.functions?.toString() ?: "—"))
+            if (!moneyOnly) add("Funciones" to (ev.functions?.toString() ?: "—"))
             add("Recinto" to (listOfNotNull(ev.venue?.takeIf { it.isNotBlank() }, ev.city?.takeIf { it.isNotBlank() }).joinToString(", ").ifEmpty { "—" }))
             add("Promotor" to (ev.promoter?.trim()?.takeIf { it.isNotEmpty() } ?: "—"))
             // La descripción con su etiqueta y el mismo divisor que los demás renglones.
-            ev.description?.trim()?.takeIf { it.isNotEmpty() }?.let { add("Descripción" to it) }
+            ev.description?.trim()?.takeIf { it.isNotEmpty() && !moneyOnly }?.let { add("Descripción" to it) }
         }
         EventWebSurface("Datos del evento") {
             EventFactsList(facts)
         }
     }
     // La venta en línea se abre aparte: algunas boleteras no se dejan embeber (igual que la web).
-    ev.boleteraUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { url ->
+    ev.boleteraUrl?.trim()?.takeIf { it.isNotEmpty() && !moneyOnly }?.let { url ->
         item(key = "boletera") {
             EventWebSurface("Venta en línea", trailing = { EventQuietButton("Abrir aparte", outlined = true) { openUrl(url) } }) {
                 val host = runCatching { Uri.parse(url).host?.removePrefix("www.") }.getOrNull() ?: url

@@ -282,6 +282,7 @@ export class EventsController {
             proofs: true,
             createdBy: { select: { fullName: true } },
             authorizedBy: { select: { fullName: true } },
+            signature: { select: { signerName: true, signedAt: true } },
           },
         },
         financeRuns: true,

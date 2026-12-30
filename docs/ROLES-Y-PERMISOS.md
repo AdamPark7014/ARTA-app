@@ -14,7 +14,7 @@ persona no debe ver antes de mandarlo.
 | **Juan Pablo** (`compras`) | Ve todo menos corrida; **único que hace OC** | Igual, y edita Barra y Merch |
 | **Williams** (`produccion`) | Ve todo menos corrida y OC; edita campaña, producción, transporte y hospedaje | Ve y edita todo menos OC |
 | **Rodrigo** (`dir_auditorio`) | Solo formatos de transporte, hospedaje y catering | Ve y edita todo menos OC |
-| **Paula** (`contabilidad`) | Ve todo menos corrida; Finanzas; paga OC y anticipos con comprobante | Igual |
+| **Paula** (`contabilidad`) | Todos los eventos, pero solo su dinero: Administración, órdenes, addendums, cierre; paga con comprobante | Igual |
 | **Monse y Kika** (`contenido`) | Suben imágenes a los formatos generales; ven la campaña | Suben imágenes a Checklist Auditorio |
 | **Iliana** (`catering`) | Ve la información general; edita solo catering | Igual |
 | **Practicantes** (`practicante`) | Studio, testigos de publicidad y calendario, por temporada | Testigos y calendario |
@@ -44,16 +44,26 @@ La misma regla cubre el estado (aprobar, sellar, reabrir), la firma «Autorizado
 
 Las hace Juan Pablo (`po.edit`, ni dirección lo trae por su rol; `hasPermission` lo excluye a propósito y se
 puede dar como permiso extra si él falta). Las autorizan Chacho o Arturo. Al autorizar una transferencia o un
-adendum, el aviso `po.to_transfer` va a contabilidad, liga a `/purchase-orders?po=<id>`; Paula paga, sube el
+addendum, el aviso `po.to_transfer` va a contabilidad, liga a `/purchase-orders?po=<id>`; Paula paga, sube el
 comprobante y al quedar pagada se avisa también a quien autorizó.
 
-**Adendum** es una forma de pago de la OC: persona, cuenta, monto (el total de la orden) e imagen o PDF. La
-pestaña Adendum del evento y Finanzas los juntan; se crean y autorizan como cualquier OC.
+Se pagan en **efectivo, transferencia o depósito** (minuta del 14-12-2026); ya llenas se **firman de entregado** y con eso
+se mandan a autorizar. Cambiar lo firmado pide firmar otra vez. Las órdenes viejas con cheque se conservan.
+
+**Addendum** es un apartado propio, al lado de Órdenes de compra, con las mismas tres formas de pago. Por dentro sigue siendo
+una `PurchaseOrder` con `paymentMethod = 'ADENDUM'` y `adendumMethod` dice cómo se paga (vacío = transferencia, así llegan los
+de las apps 1.1.0).
+
+## Administración
+
+`/administracion`, API `/administracion/*` y `/finanzas/*`. **Solo** `dir_general` y `contabilidad` (`canSeeAdministracion`): ni
+la cuenta de plataforma ni un permiso extra la abren. Pagos (evento, concepto, monto, caja, a quién se le debe, quién entregó,
+fecha), por evento, addendums, comprobantes (lo que era Finanzas) y Excel, que se reemplaza sin historial.
 
 ## Lo nuevo por módulo
 
 - **Orden de pestañas del evento:** Resumen, Corrida, Campaña, Formatos, OC, Convenios, Boletera, Tareas,
-  Documentos, Adendum, Testigos de publicidad.
+  Documentos, Addendum, Testigos de publicidad.
 - **Boletera en Resumen:** `Event.boleteraUrl`, solo `https://`, embebida con `sandbox`. Una boletera puede
   negarse a salir embebida y el navegador no avisa, por eso «Abrir aparte» siempre está a la vista.
 - **Testigos de publicidad:** `PublicityProof`, `/testigos/*`. Foto, archivo o liga por medio; `POST
@@ -61,7 +71,7 @@ pestaña Adendum del evento y Finanzas los juntan; se crean y autorizan como cua
 - **Perfiles de practicante:** `/studio/practicantes`, `/practicantes`. Vencen con `User.accessExpiresAt`, que
   revisan el login y `jwt.strategy`: al vencer sale aunque tenga la sesión abierta. La contraseña se enseña una
   vez. Publicar lo da `studio.publish`, por perfil.
-- **Finanzas:** `/finanzas`, `finanzas.view`. Por pagar, pagado, adendums, anticipos y por evento; exporta CSV.
+- **Finanzas:** vive en Administración → Comprobantes; `/finanzas` lleva ahí.
 - **Barra y Merch:** plantillas `BARRA` y `MERCH` en `format-catalog.ts`, solo Auditorio.
 
 ## Cambiar un rol en producción

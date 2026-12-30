@@ -15,6 +15,7 @@ const T: Record<string, Tab> = {
   tareas: { href: '/tasks', label: 'Tareas' },
   chat: { href: '/chat', label: 'Chat' },
   ordenes: { href: '/purchase-orders', label: 'Órdenes' },
+  administracion: { href: '/administracion', label: 'Admin' },
   anticipos: { href: '/advances', label: 'Anticipos' },
   calendario: { href: '/calendar', label: 'Calendario' },
   carpetas: { href: '/folders', label: 'Carpetas' },
@@ -23,14 +24,14 @@ const T: Record<string, Tab> = {
 };
 
 /**
- * Los destinos de la barra según el trabajo de cada quien (flujos-20): compras y contabilidad
- * viven en órdenes y anticipos; el practicante, en los testigos de publicidad (flujos-19); los
+ * Los destinos de la barra según el trabajo de cada quien (flujos-20): compras vive en
+ * órdenes; contabilidad, en Administración; el practicante, en los testigos de publicidad (flujos-19); los
  * demás, en eventos y tareas. Se toman en orden los primeros cuatro que la persona puede ver;
  * si le faltan, los de reserva rellenan para que nunca queden dos o tres.
  */
 const BY_ROLE: Record<string, Tab[]> = {
   compras: [T.inicio, T.ordenes, T.tareas, T.chat],
-  contabilidad: [T.inicio, T.ordenes, T.anticipos, T.chat],
+  contabilidad: [T.inicio, T.administracion, T.ordenes, T.chat],
   practicante: [T.inicio, T.testigos, T.calendario, T.chat],
 };
 const DEFAULT_TABS: Tab[] = [T.inicio, T.eventos, T.tareas, T.chat];
@@ -59,10 +60,10 @@ export function BottomNav({
   const tabs: Array<Tab & { to: string }> = [];
   for (const t of [...(BY_ROLE[roleKey] ?? DEFAULT_TABS), ...FALLBACK]) {
     if (tabs.length >= SIZE || tabs.some((x) => x.href === t.href)) continue;
-    // Avisos es de todos aunque no salga en el menú.
+    // Avisos y Chat son de todos aunque no salgan en el menú (en teléfono el chat no tiene botón flotante).
     const item = items.find((i) => i.href === t.href && !i.hidden);
     if (item) tabs.push({ ...t, to: navHref(item) });
-    else if (t.href === '/notifications') tabs.push({ ...t, to: t.href });
+    else if (t.href === '/notifications' || t.href === '/chat') tabs.push({ ...t, to: t.href });
   }
   if (tabs.length < 2) return null;
   const active = tabs.find((t) => pathname === t.href || pathname.startsWith(`${t.href}/`))?.href;

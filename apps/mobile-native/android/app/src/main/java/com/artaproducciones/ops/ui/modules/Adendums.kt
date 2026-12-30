@@ -5,7 +5,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 /**
- * Adam, 12-12-2026: «mejora el tema de adendums que sea rápido, eficiente y bien hecho». Un adendum es el pedido a la boletera de
+ * Adam, 12-12-2026: «mejora el tema de adendums que sea rápido, eficiente y bien hecho». Un addendum es el pedido a la boletera de
  * pagarle a un tercero de lo que se vende en taquilla (se descuenta en el corte); en el API es una orden de compra con
  * `paymentMethod = ADENDUM`. Aquí vive todo lo que no es pantalla (se prueba en la JVM): validar el formulario, armar el cuerpo
  * del pedido, escribir la cuenta en grupos de 4 y el resumen «a quién le paga la boletera». Las mismas reglas que la web
@@ -32,7 +32,9 @@ object Adendums {
         val person: String = "",
         val amount: String = "",
         val concept: String = "",
-        val account: String = "",
+        val pay: PayRules.Value = PayRules.Value(),
+        /** Trae carátula bancaria: con ella no hace falta escribir la cuenta. */
+        val hasFile: Boolean = false,
     )
 
     /** Qué campo falla y con qué texto; null en todos = se puede enviar. */
@@ -40,9 +42,9 @@ object Adendums {
         val person: String? = null,
         val amount: String? = null,
         val concept: String? = null,
-        val account: String? = null,
+        val pay: PayRules.Problem? = null,
     ) {
-        val any: Boolean get() = person != null || amount != null || concept != null || account != null
+        val any: Boolean get() = person != null || amount != null || concept != null || pay != null
     }
 
     /**
@@ -61,7 +63,7 @@ object Adendums {
             else -> null
         },
         concept = if (form.concept.isBlank() && showEmpty) "Escribe por qué se le paga" else null,
-        account = if (form.account.isBlank() && showEmpty) "Escribe la cuenta o la CLABE" else null,
+        pay = if (showEmpty) PayRules.problem(form.pay, needsReference = false, hasFile = form.hasFile) else null,
     )
 
     /** Se puede enviar: todo lo obligatorio está y es válido. */
@@ -96,13 +98,6 @@ object Adendums {
         return if (digits.length >= 10 && digits.all { it in '0'..'9' }) digits.chunked(4).joinToString(" ") else value.trim()
     }
 
-    /** Lo que se guarda de la cuenta: sin espacios sobrantes; una CLABE se manda en dígitos corridos (los grupos son solo de vista). */
-    fun cleanAccount(value: String): String {
-        val t = value.trim().replace(Regex("\\s+"), " ")
-        val digits = t.replace(" ", "")
-        return (if (digits.length >= 10 && digits.all { it in '0'..'9' }) digits else t).take(ACCOUNT_MAX)
-    }
-
     /**
      * La cuenta mientras se teclea: una CLABE o tarjeta se guarda en dígitos corridos (los grupos de 4 son solo de vista, ver
      * [groupedOffset]); si trae letras o signos se respeta tal cual. Tope de [ACCOUNT_MAX].
@@ -118,25 +113,6 @@ object Adendums {
     /** Lo inverso de [groupedOffset]: de la posición en el texto con espacios a la de los dígitos corridos. */
     fun rawOffset(groupedOffset: Int): Int = groupedOffset - groupedOffset / 5
 
-    /** Una ayuda bajo el campo de la cuenta; [warning] pinta de aviso (no bloquea el envío: un banco puede tener otra forma). */
-    data class AccountHint(val text: String, val warning: Boolean = false)
-
-    /**
-     * Cuántos dígitos lleva y, en una CLABE de 18, si su último dígito (de control) cuadra: atrapa el dedazo antes de que
-     * Arturo autorice un pago a una cuenta que no existe. Null mientras no son solo dígitos o no hay nada escrito.
-     */
-    fun accountHint(account: String): AccountHint? {
-        val digits = account.replace(Regex("\\s+"), "")
-        if (digits.isEmpty() || !digits.all { it in '0'..'9' }) return null
-        return when {
-            digits.length == 18 ->
-                if (clabeControlOk(digits)) AccountHint("CLABE de 18 dígitos") else AccountHint("Revisa la CLABE: el último dígito no cuadra", warning = true)
-            digits.length > 18 -> AccountHint("Una CLABE lleva 18 dígitos; esta trae ${digits.length}", warning = true)
-            digits.length == 16 -> AccountHint("Tarjeta de 16 dígitos")
-            else -> AccountHint("${digits.length} dígitos")
-        }
-    }
-
     /** Dígito de control de la CLABE (Banxico): pesos 3-7-1 sobre los 17 primeros, cada producto mod 10. */
     fun clabeControlOk(digits: String): Boolean {
         if (digits.length != 18 || !digits.all { it in '0'..'9' }) return false
@@ -149,9 +125,10 @@ object Adendums {
     fun cleanFileName(name: String): String = name.replace(Regex("[\\r\\n]+"), " ").trim().take(FILE_NAME_MAX)
 
     /**
-     * El cuerpo de `POST /purchase-orders` de un adendum, tal cual lo pide el API: una sola partida por el monto, sin IVA,
-     * `payeeType = OTRO` (es una persona, no un proveedor) y rubro «artes». La carta (si se subió antes) va como
-     * `adendumFileUrl` + `adendumFileName`; sin carta esas dos llaves no viajan. null si el formulario no es válido.
+     * El cuerpo de `POST /purchase-orders` de un addendum, tal cual lo pide el API: una sola partida por el monto, sin IVA,
+     * `payeeType = OTRO` (es una persona, no un proveedor) y rubro «artes». `adendumMethod` dice cómo se paga; en efectivo no viaja
+     * ninguna cuenta. La carátula (si se subió antes) va como `adendumFileUrl` + `adendumFileName`; sin ella esas dos llaves no
+     * viajan. null si el formulario no es válido.
      */
     fun requestBody(eventId: String, form: Form, fileUrl: String? = null, fileName: String? = null): Map<String, Any?>? {
         if (!canSend(form)) return null
@@ -165,7 +142,11 @@ object Adendums {
             put("payeeType", "OTRO")
             put("vendorName", person)
             put("adendumPerson", person)
-            put("adendumAccount", cleanAccount(form.account))
+            put("adendumMethod", form.pay.method.key)
+            if (form.pay.method != PayRules.Method.CASH) {
+                put("adendumAccount", PayRules.digits(form.pay.account))
+                put("payBank", form.pay.bank.trim())
+            }
             put("description", concept)
             put("withIva", false)
             put("lines", listOf(mapOf("concept" to concept, "qty" to 1, "unitPrice" to amount)))

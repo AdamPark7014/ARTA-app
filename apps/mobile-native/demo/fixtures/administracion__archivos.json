@@ -1,0 +1,22 @@
+[
+ {
+  "id": "cadf0000000000000000000b1",
+  "name": "Contabilidad diciembre.xlsx",
+  "sizeBytes": 48200,
+  "createdAt": "2026-12-01T16:00:00.000Z",
+  "updatedAt": "2026-12-05T19:20:00.000Z",
+  "updatedBy": {
+   "fullName": "Daniela Reyes Montes"
+  }
+ },
+ {
+  "id": "cadf0000000000000000000b2",
+  "name": "Caja chica 2026.xlsx",
+  "sizeBytes": 21500,
+  "createdAt": "2026-11-10T16:00:00.000Z",
+  "updatedAt": "2026-12-02T18:05:00.000Z",
+  "updatedBy": {
+   "fullName": "Daniela Reyes Montes"
+  }
+ }
+]

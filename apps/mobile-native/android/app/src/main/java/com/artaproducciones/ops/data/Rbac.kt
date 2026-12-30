@@ -64,17 +64,18 @@ object Rbac {
         "enlace_gobierno" to setOf("checklist.edit", "po.view", "po.mark_paid", "event.create", "folders.edit", "advance.request"),
         "solo_carpetas" to emptySet(),
         "contabilidad" to setOf(
-            "finanzas.view", "finance.view", "po.view", "po.mark_paid", "campaign.view", "campaign.edit",
-            "convenios.view", "convenios.edit", "ticketing.view", "ticketing.edit",
+            "finanzas.view", "finance.view", "po.view", "po.mark_paid",
         ),
         "practicante" to setOf("studio.edit", "testigos.edit"),
     )
 
-    /** Dirección general puede todo: OC y adendums los hacen JP, Chacho y Arturo (Adam, 12-12-2026). */
+    /** Dirección general puede todo: OC y addendums los hacen JP, Chacho y Arturo (Adam, 12-12-2026). */
     fun hasPermission(roleKey: String, extra: List<String>?, needed: String): Boolean {
         if (roleKey == "super_admin") return true
         if (roleKey == "dir_general") return true
         if (needed in ROLE_PERMISSIONS[roleKey].orEmpty()) return true
+        // Contabilidad ve solo el dinero: un permiso suelto no le abre lo demás.
+        if (seesOnlyMoney(roleKey)) return false
         return extra.orEmpty().contains(needed)
     }
 
@@ -91,6 +92,14 @@ object Rbac {
 
     /** Es dato sensible: la ven solo ellos, y no se abre con permisos extra. */
     fun canSeeTeamLocation(roleKey: String?): Boolean = roleKey == "dir_general" || roleKey == "super_admin"
+
+    // ─── Administración (Adam, 30-12-2026) ──────────────────────────────────
+
+    /** Contabilidad y los dos directores. Va por rol: no se abre con permisos extra ni con la cuenta de plataforma. */
+    fun canSeeAdministracion(roleKey: String?): Boolean = roleKey == "contabilidad" || roleKey == "dir_general"
+
+    /** De los eventos solo ve el dinero: ni formatos, ni documentos, ni tareas, ni inventario del evento. */
+    fun seesOnlyMoney(roleKey: String?): Boolean = roleKey == "contabilidad"
 
     // ─── Entidades y operación de eventos ───────────────────────────────────
 
@@ -147,6 +156,8 @@ object Rbac {
     /** Pestaña del evento: ¿la ve esta persona en este negocio? */
     fun canSeeModule(user: AccessUser, entity: String, module: EventModule): Boolean {
         if (!entityHasModule(entity, module)) return false
+        // Contabilidad: de cada evento, solo el dinero; ni con permisos extra ve lo demás.
+        if (seesOnlyMoney(user.roleKey) && module != EventModule.PO && module != EventModule.ADENDUM) return false
         if (module == EventModule.TESTIGOS) {
             if (user.roleKey == "catering") return false
             if (user.roleKey == "dir_auditorio" && entity == ARTA) return false
@@ -186,7 +197,7 @@ object Rbac {
         return !(user.roleKey == "produccion" && entity == ARTA)
     }
 
-    /** Campaña: de dirección, gerencia, Williams y contabilidad; solo existe en Arta. */
+    /** Campaña: de dirección, gerencia y Williams; solo existe en Arta. */
     fun canEditCampaign(user: AccessUser, entity: String): Boolean =
         canSeeModule(user, entity, EventModule.CAMPAIGN) && can(user, "campaign.edit")
 
@@ -211,7 +222,7 @@ object Rbac {
         if (role == "dir_auditorio" && entity == ARTA) return key in RODRIGO_ARTA_FORMATS
         if (role == "catering") return key == "CATERING"
         if (role == "contenido") return key in GENERAL_FORMATS
-        return true
+        return !seesOnlyMoney(role)
     }
 
     fun canEditFormat(user: AccessUser, entity: String, key: String): Boolean {

@@ -25,6 +25,8 @@ import com.artaproducciones.ops.ui.Tab
  * - `arta_demo_entity`: `auditorio` (el tema oscuro) o `arta`: la entidad con la que arranca la sesión de la demo (R9: la matriz del
  *   capataz en oscuro recorre todas las pantallas sin tocar el selector de Todo). Solo cuenta en el arranque con `-S`.
  *
+ * - `arta_demo_role`: `contabilidad` o `dir_general`: la sesión de la demo entra con ese rol (lo que ve Administración).
+ *
  * Con el modo ya encendido, otro `am start` sin `-S` cambia de pantalla sin reiniciar.
  */
 object DemoLaunch {
@@ -37,6 +39,7 @@ object DemoLaunch {
     const val EXTRA_PATH = "arta_demo_path"
     const val EXTRA_STATE = "arta_demo_state"
     const val EXTRA_ENTITY = "arta_demo_entity"
+    const val EXTRA_ROLE = "arta_demo_role"
 
     @Volatile
     private var first = true
@@ -50,6 +53,7 @@ object DemoLaunch {
         if (first) {
             first = false
             if (wants) {
+                DemoMode.launchRole = intent.getStringExtra(EXTRA_ROLE)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
                 DemoMode.activateFromLaunch()
                 Log.i(TAG, "Modo demo encendido: datos de assets/fixtures, sin red")
             }

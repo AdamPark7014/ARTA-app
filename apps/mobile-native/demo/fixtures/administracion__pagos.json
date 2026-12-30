@@ -1,0 +1,202 @@
+{
+ "cashBoxes": [
+  {
+   "key": "VENTA",
+   "label": "Venta"
+  },
+  {
+   "key": "CAJA_CHICA",
+   "label": "Caja chica"
+  },
+  {
+   "key": "AUDITORIO",
+   "label": "Auditorio"
+  },
+  {
+   "key": "BARRA",
+   "label": "Barra"
+  },
+  {
+   "key": "OTRA",
+   "label": "Otra"
+  }
+ ],
+ "events": [
+  {
+   "id": "c72e8945a29563ab6a5da1ece",
+   "name": "Festival Sabores del Valle",
+   "entity": "ARTA",
+   "startsAt": null,
+   "status": "ACTIVE"
+  },
+  {
+   "id": "cbf9b2784b0797342c1629b09",
+   "name": "Noche de Boleros",
+   "entity": "ARTA",
+   "startsAt": null,
+   "status": "ACTIVE"
+  },
+  {
+   "id": "cfd4e7a9c1b3f5628d0a2c4e6",
+   "name": "Concierto de Año Nuevo",
+   "entity": "ARTA",
+   "startsAt": null,
+   "status": "ACTIVE"
+  }
+ ],
+ "totals": {
+  "pending": {
+   "amount": 82350,
+   "count": 4
+  },
+  "delivered": {
+   "amount": 13500,
+   "count": 2
+  },
+  "byBox": [
+   {
+    "key": "VENTA",
+    "label": "Venta",
+    "amount": 9200,
+    "count": 1
+   },
+   {
+    "key": "CAJA_CHICA",
+    "label": "Caja chica",
+    "amount": 0,
+    "count": 0
+   },
+   {
+    "key": "AUDITORIO",
+    "label": "Auditorio",
+    "amount": 0,
+    "count": 0
+   },
+   {
+    "key": "BARRA",
+    "label": "Barra",
+    "amount": 4300,
+    "count": 1
+   },
+   {
+    "key": "OTRA",
+    "label": "Otra",
+    "amount": 0,
+    "count": 0
+   }
+  ]
+ },
+ "rows": [
+  {
+   "id": "cad1a7e0c2b94d18a6f3e5b01",
+   "source": "ADDENDUM",
+   "purchaseOrderId": "cad1a7e0c2b94d18a6f3e5b01",
+   "entity": "ARTA",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros"
+   },
+   "concept": "Anticipo de artista",
+   "amount": 59500,
+   "paymentMethod": "TRANSFERENCIA",
+   "paid": false,
+   "cashBox": null,
+   "owedTo": "Trío Luna de Plata",
+   "deliveredBy": null,
+   "deliveredAt": null,
+   "createdAt": "2026-12-04T23:30:00.000Z"
+  },
+  {
+   "id": "c1220cf608964b389106426c2",
+   "source": "ORDEN",
+   "purchaseOrderId": "c1220cf608964b389106426c2",
+   "entity": "ARTA",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle"
+   },
+   "concept": "Comida para staff y artistas",
+   "amount": 12800,
+   "paymentMethod": "TRANSFERENCIA",
+   "paid": false,
+   "cashBox": null,
+   "owedTo": "Banquetes La Cazuela Azul",
+   "deliveredBy": null,
+   "deliveredAt": null,
+   "createdAt": "2026-12-04T23:30:00.000Z"
+  },
+  {
+   "id": "cad3c902e4db6f3ac815a7d23",
+   "source": "ADDENDUM",
+   "purchaseOrderId": "cad3c902e4db6f3ac815a7d23",
+   "entity": "ARTA",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros"
+   },
+   "concept": "Transporte de equipo",
+   "amount": 8600,
+   "paymentMethod": "TRANSFERENCIA",
+   "paid": false,
+   "cashBox": "CAJA_CHICA",
+   "owedTo": "Transportes Cholula Express",
+   "deliveredBy": null,
+   "deliveredAt": null,
+   "createdAt": "2026-12-04T23:30:00.000Z"
+  },
+  {
+   "id": "cadm0000000000000000000a1",
+   "source": "MANUAL",
+   "purchaseOrderId": null,
+   "entity": "ARTA",
+   "event": null,
+   "concept": "Papelería de la oficina",
+   "amount": 1450,
+   "paymentMethod": null,
+   "paid": false,
+   "cashBox": "CAJA_CHICA",
+   "owedTo": "Papelería del Centro",
+   "deliveredBy": null,
+   "deliveredAt": null,
+   "createdAt": "2026-12-05T17:00:00.000Z"
+  },
+  {
+   "id": "cadm0000000000000000000a2",
+   "source": "MANUAL",
+   "purchaseOrderId": null,
+   "entity": "ARTA",
+   "event": {
+    "id": "cfd4e7a9c1b3f5628d0a2c4e6",
+    "name": "Concierto de Año Nuevo"
+   },
+   "concept": "Renta de vallas",
+   "amount": 9200,
+   "paymentMethod": null,
+   "paid": true,
+   "cashBox": "VENTA",
+   "owedTo": "Estructuras del Sur",
+   "deliveredBy": "Daniela Reyes Montes",
+   "deliveredAt": "2026-12-03T18:00:00.000Z",
+   "createdAt": "2026-12-02T17:00:00.000Z"
+  },
+  {
+   "id": "cadm0000000000000000000a3",
+   "source": "MANUAL",
+   "purchaseOrderId": null,
+   "entity": "ARTA",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle"
+   },
+   "concept": "Limpieza del recinto",
+   "amount": 4300,
+   "paymentMethod": null,
+   "paid": true,
+   "cashBox": "BARRA",
+   "owedTo": "Servicios Brillo",
+   "deliveredBy": "Daniela Reyes Montes",
+   "deliveredAt": "2026-12-02T18:00:00.000Z",
+   "createdAt": "2026-12-01T17:00:00.000Z"
+  }
+ ]
+}

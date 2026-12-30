@@ -3047,15 +3047,17 @@ const ADENDUM_PO = {
   id: 'po-rich-adendum',
   rubro: 'produccion',
   vendorName: 'Sofía Méndez Arriaga',
-  description: 'Adendum por funciones extra',
+  description: 'Honorarios por funciones extra',
   amount: 48000,
   status: 'AUTHORIZED',
   paymentMethod: 'ADENDUM',
   adendumPerson: 'Sofía Méndez Arriaga',
-  adendumAccount: '012180001234567890',
+  adendumMethod: 'TRANSFERENCIA',
+  adendumAccount: '012180001234567899',
+  payBank: 'BBVA',
   adendumFileUrl: '/uploads/adendum-sofia.pdf',
-  adendumFileName: 'Adendum Sofía Méndez.pdf',
-  lines: [{ id: 'l-ad', concept: 'Adendum por funciones extra', qty: 1, unitPrice: 48000, total: 48000 }],
+  adendumFileName: 'Carátula Sofía Méndez.pdf',
+  lines: [{ id: 'l-ad', concept: 'Honorarios por funciones extra', qty: 1, unitPrice: 48000, total: 48000 }],
   proofs: [],
   createdAt: DAY(-3),
   authorizedAt: DAY(-1),
@@ -3133,9 +3135,54 @@ const ADENDUM_ROW = {
   vendorName: 'Sofía Méndez Arriaga',
   amount: 48000,
   paymentMethod: 'ADENDUM',
-  paymentLabel: 'Adendum',
-  adendum: { person: 'Sofía Méndez Arriaga', account: '012180001234567890', fileUrl: '/uploads/a.pdf', fileName: 'Adendum Sofía Méndez.pdf' },
+  paymentLabel: 'Transferencia',
+  adendum: { person: 'Sofía Méndez Arriaga', account: '012180001234567890', fileUrl: '/uploads/a.pdf', fileName: 'Carátula Sofía Méndez.pdf' },
 };
+
+const CAJAS = [
+  { key: 'VENTA', label: 'Venta' },
+  { key: 'CAJA_CHICA', label: 'Caja chica' },
+  { key: 'AUDITORIO', label: 'Auditorio' },
+  { key: 'BARRA', label: 'Barra' },
+  { key: 'OTRA', label: 'Otra' },
+];
+const adminRow = (over: Record<string, unknown>) => ({
+  id: 'po-rich-2',
+  source: 'ORDEN',
+  purchaseOrderId: 'po-rich-2',
+  entity: 'ARTA',
+  event: { id: EVT1_ID, name: EVT1_DETAIL.name },
+  concept: 'Iluminación robótica y tres pantallas LED de 6 × 3 m',
+  amount: 102080,
+  paymentMethod: 'TRANSFERENCIA',
+  paid: false,
+  cashBox: null,
+  owedTo: 'Iluminación Escénica Robótica Integral',
+  deliveredBy: null,
+  deliveredAt: null,
+  createdAt: DAY(-4),
+  ...over,
+});
+/** Administración: por entregar, entregado de varias cajas, un addendum y un gasto sin evento. */
+const ADMIN_PAGOS = {
+  cashBoxes: CAJAS,
+  events: [
+    { id: EVT1_ID, name: EVT1_DETAIL.name, startsAt: EVT1_DETAIL.startsAt, status: 'ACTIVE' },
+    { id: EVT2_ID, name: 'Show del Auditorio', startsAt: DAY(20), status: 'ACTIVE' },
+  ],
+  totals: { pending: { amount: 158580, count: 3 }, delivered: { amount: 60700, count: 2 }, byBox: [] },
+  rows: [
+    adminRow({}),
+    adminRow({ id: 'po-rich-adendum', source: 'ADDENDUM', concept: 'Honorarios por funciones extra', amount: 48000, owedTo: 'Sofía Méndez Arriaga' }),
+    adminRow({ id: 'adm-1', source: 'MANUAL', purchaseOrderId: null, event: null, concept: 'Papelería de oficina', amount: 8500, owedTo: 'Papelería Reforma', cashBox: 'CAJA_CHICA' }),
+    adminRow({ id: 'po-rich-p1', concept: 'Hospedaje del artista', amount: 52500, owedTo: 'Hotel Casona', cashBox: 'VENTA', paid: true, deliveredBy: 'Marta Solís', deliveredAt: DAY(-3) }),
+    adminRow({ id: 'adm-2', source: 'MANUAL', purchaseOrderId: null, concept: 'Hielo y vasos', amount: 8200, owedTo: 'Hielos del Centro', cashBox: 'BARRA', paid: true, deliveredBy: 'Marta Solís', deliveredAt: DAY(-1) }),
+  ],
+};
+const ADMIN_EXCEL = [
+  { id: 'xl-1', name: 'Contabilidad enero 2027.xlsx', sizeBytes: 48200, createdAt: DAY(-9), updatedAt: DAY(-1), updatedBy: { fullName: 'Marta Solís' } },
+  { id: 'xl-2', name: 'Relación de facturas y retenciones de los eventos del Auditorio 2026.xlsx', sizeBytes: 212000, createdAt: DAY(-30), updatedAt: DAY(-6), updatedBy: { fullName: 'Marta Solís' } },
+];
 
 const FINANZAS = {
   period: { from: DAY(-20), to: DAY(0) },
@@ -3340,6 +3387,8 @@ export const RICH_STUBS: ApiStubs = {
     { id: EVT1_ID, name: EVT1_DETAIL.name, entity: 'ARTA', status: 'ACTIVE', startsAt: EVT1_DETAIL.startsAt, count: WITNESSES.length },
   ],
   '/finanzas/resumen': FINANZAS,
+  '/administracion/pagos': ADMIN_PAGOS,
+  '/administracion/archivos': ADMIN_EXCEL,
   '/practicantes': PRACTICANTES,
   [`/documents/event/${EVT1_ID}`]: EVT1_DOCUMENTS,
   [`/vendor/event/${EVT1_ID}`]: [
@@ -3349,7 +3398,7 @@ export const RICH_STUBS: ApiStubs = {
   [`/uploads/event/${EVT1_ID}/deleted`]: [
     { id: 'file-rich-del-1', fileName: 'Corrida financiera — borrador anterior con montos de la gira 2025 (no usar).xlsx', deletedAt: daysAgo(4, 18) },
   ],
-  [`/purchase-orders/event/${EVT1_ID}`]: posOf(EVT1_ID),
+  [`/purchase-orders/event/${EVT1_ID}`]: [...posOf(EVT1_ID), ADENDUM_PO],
   [`/finance/advances/event/${EVT1_ID}`]: advancesOfEvent(EVT1_ID),
   '/audit': [
     { id: 'aud-rich-1', action: 'campaign.update', createdAt: daysAgo(1, 12), user: nameOnly(XIMENA), metaJson: null },
@@ -3543,8 +3592,8 @@ export const RICH_ROUTES: Array<{ name: string; path: string; note?: string }> =
   { name: 'chat-event', path: '/chat?channel=ch-rich-evt1', note: 'Canal del evento con nombre larguísimo (sin mensajes: estado vacío).' },
   { name: 'folders', path: '/folders', note: '6 carpetas; clic en la primera tarjeta para ver 6 archivos de nombre largo.' },
   { name: 'calendar', path: '/calendar', note: 'Mes actual con los shows y 5 notas (dos hoy).' },
-  { name: 'finanzas', path: '/finanzas', note: 'Por pagar con transferencia y adendum, pagado, anticipos.' },
-  { name: 'event-adendum', path: `${E1}?tab=adendum`, note: 'Un adendum autorizado con persona, cuenta y archivo.' },
+  { name: 'administracion', path: '/administracion', note: 'Pagos por entregar y entregados, por evento, addendums, comprobantes y Excel.' },
+  { name: 'event-adendum', path: `${E1}?tab=adendum`, note: 'Un addendum autorizado con persona, cuenta y archivo.' },
   { name: 'event-testigos', path: `${E1}?tab=testigos`, note: 'Tres testigos: foto, liga y PDF.' },
   { name: 'testigos', path: '/testigos', note: 'Pantalla del practicante.' },
   { name: 'practicantes', path: '/studio/practicantes', note: 'Activo, vencido y desactivado.' },

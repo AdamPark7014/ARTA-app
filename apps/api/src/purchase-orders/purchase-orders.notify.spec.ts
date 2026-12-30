@@ -101,7 +101,7 @@ describe('PurchaseOrdersController · avisos', () => {
     expect(items.map((i: any) => i.userId).sort()).toEqual(['u-paula', 'u-pide']);
   });
 
-  it.each(['TRANSFERENCIA', 'ADENDUM'])('%s: el aviso de pagar le llega solo a contabilidad', async (paymentMethod) => {
+  it.each(['TRANSFERENCIA', 'DEPOSITO', 'ADENDUM'])('%s: el aviso de pagar le llega solo a contabilidad', async (paymentMethod) => {
     order.paymentMethod = paymentMethod;
     await controller.setStatus({ user: arturo() } as never, 'po-1', {
       status: 'AUTHORIZED' as never,
@@ -138,11 +138,12 @@ describe('PurchaseOrdersController · avisos', () => {
     expect(sentTo(notifyMany.mock.calls[0][0], 'po.to_transfer')).toEqual(['u-auditorio', 'u-dir2']);
   });
 
-  it('si la forma de pago cambia al autorizar, el aviso sigue a la forma nueva', async () => {
-    await controller.setStatus({ user: arturo() } as never, 'po-1', {
-      status: 'AUTHORIZED' as never,
-      paymentMethod: 'CHEQUE' as never,
-    });
+  it('autorizar no cambia la forma de pago ya firmada; el aviso sigue a la de la orden', async () => {
+    const authorize = (paymentMethod?: string) =>
+      controller.setStatus({ user: arturo() } as never, 'po-1', { status: 'AUTHORIZED' as never, paymentMethod: paymentMethod as never });
+    await expect(authorize('EFECTIVO')).rejects.toThrow(/vuelve a firmar/);
+    order.paymentMethod = 'EFECTIVO';
+    await authorize();
     const items = notifyMany.mock.calls[0][0];
     expect(sentTo(items, 'po.to_pay')).toEqual(['u-dir2', 'u-gob', 'u-paula']);
     expect(sentTo(items, 'po.to_transfer')).toEqual([]);
@@ -212,13 +213,22 @@ describe('PurchaseOrdersController · avisos', () => {
     expect(toTransfer.body).toContain('Haz el pago y sube el comprobante');
   });
 
-  it('el aviso del adendum dice adendum; el de cheque, que falta pagarla', async () => {
+  it('un addendum en efectivo no se transfiere, y su aviso abre el apartado de addendums', async () => {
+    order.paymentMethod = 'ADENDUM';
+    order.adendumMethod = 'EFECTIVO';
+    await controller.setStatus({ user: arturo() } as never, 'po-1', { status: 'AUTHORIZED' as never });
+    const items = notifyMany.mock.calls[0][0];
+    expect(sentTo(items, 'po.to_transfer')).toEqual([]);
+    expect(items[0].linkUrl).toBe('/events/ev-1?tab=adendum&po=po-1');
+  });
+
+  it('el aviso del addendum dice addendum; el de cheque, que falta pagarla', async () => {
     order.paymentMethod = 'ADENDUM';
     await controller.setStatus({ user: arturo() } as never, 'po-1', {
       status: 'AUTHORIZED' as never,
     });
     const adendum = notifyMany.mock.calls[0][0].find((i: any) => i.type === 'po.to_transfer');
-    expect(adendum.title).toBe('Arturo T. autorizó la OC PO-1: falta el adendum');
+    expect(adendum.title).toBe('Arturo T. autorizó la OC PO-1: falta el addendum');
 
     order.paymentMethod = 'CHEQUE';
     notifyMany.mockClear();

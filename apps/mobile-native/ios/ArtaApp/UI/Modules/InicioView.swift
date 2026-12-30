@@ -163,7 +163,7 @@ struct InicioView: View {
             }
             // Minuta del 09-12-2026 (Arturo): solo tres accesos, como la web. Lo que espera a dirección (OC por autorizar)
             // le llega por la campana y por push; el tablero anterior queda en el historial de Git.
-            InicioAccesos(canCreate: canCreateEvents, isArta: isLight)
+            InicioAccesos(canCreate: canCreateEvents, isArta: isLight, canSeeMoney: profile?.canSeeAdministracion == true)
         }
     }
 

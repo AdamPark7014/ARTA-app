@@ -49,6 +49,11 @@ object DemoMode {
     var launchEntity: com.artaproducciones.ops.data.BizEntity? = null
         internal set
 
+    /** Rol con el que entra la demo (extra `arta_demo_role`, solo variante debug): para revisar lo que ve contabilidad o dirección. */
+    @Volatile
+    var launchRole: String? = null
+        internal set
+
     /** Seguro de leer desde cualquier hilo (el interceptor corre en los de OkHttp). */
     val isActive: Boolean get() = active
 
@@ -84,6 +89,7 @@ object DemoMode {
         fromLogin = false
         forcedState = null
         launchEntity = null
+        launchRole = null
         synchronized(this) { interceptor }?.reset()
     }
 }

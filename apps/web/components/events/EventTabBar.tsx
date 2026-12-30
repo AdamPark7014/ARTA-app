@@ -39,7 +39,7 @@ export const TAB_GROUPS: ReadonlyArray<{ key: string; label: string; tabs: reado
   { key: 'checklist', label: 'Checklist', tabs: ['checklists'] },
   { key: 'campana', label: 'Campaña publicitaria', tabs: ['campaign'] },
   { key: 'ordenes', label: 'Órdenes de compra', tabs: ['ocs'] },
-  { key: 'adendums', label: 'Adendums', tabs: ['adendum'] },
+  { key: 'adendums', label: 'Addendums', tabs: ['adendum'] },
 ];
 
 export function groupModules(modules: readonly ModuleTab[]) {

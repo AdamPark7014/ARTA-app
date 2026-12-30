@@ -2,6 +2,7 @@
 export const PO_PAYMENT_METHODS = [
   'EFECTIVO',
   'TRANSFERENCIA',
+  'DEPOSITO',
   'CHEQUE',
   'TARJETA',
   'OTRO',
@@ -10,23 +11,29 @@ export const PO_PAYMENT_METHODS = [
 
 export type PoPaymentMethod = (typeof PO_PAYMENT_METHODS)[number];
 
-/**
- * Las que ofrece el machote del cliente. TARJETA y OTRO quedan para órdenes
- * viejas: se siguen mostrando y conservando, pero ya no se ofrecen.
- */
-export const PO_PAYMENT_CHOICES = ['EFECTIVO', 'TRANSFERENCIA', 'CHEQUE', 'ADENDUM'] as const;
-
 export const PO_PAYMENT_LABELS: Record<PoPaymentMethod, string> = {
   EFECTIVO: 'Efectivo',
   TRANSFERENCIA: 'Transferencia',
+  DEPOSITO: 'Depósito',
   CHEQUE: 'Cheque',
   TARJETA: 'Tarjeta',
   OTRO: 'Otro',
-  ADENDUM: 'Adendum',
+  ADENDUM: 'Addendum',
 };
 
 export function isPoPaymentMethod(v: unknown): v is PoPaymentMethod {
   return typeof v === 'string' && (PO_PAYMENT_METHODS as readonly string[]).includes(v);
+}
+
+/** Un addendum se guarda como orden con esta marca; cómo se paga de verdad va en `adendumMethod`. */
+export function isAdendum(po: { paymentMethod?: string | null }): boolean {
+  return po.paymentMethod === 'ADENDUM';
+}
+
+/** Cómo sale el dinero: los addendums viejos no lo decían y eran transferencia (igual que la API). */
+export function poMethod(po: { paymentMethod?: string | null; adendumMethod?: string | null }): string {
+  if (isAdendum(po)) return po.adendumMethod || 'TRANSFERENCIA';
+  return po.paymentMethod || 'TRANSFERENCIA';
 }
 
 /** Todo lo que no sea efectivo pide comprobante (cheque incluido). */
@@ -350,6 +357,7 @@ export function isPoStateKey(v: unknown): v is PoStateKey {
 type PoStateSource = {
   status: string;
   paymentMethod?: string | null;
+  adendumMethod?: string | null;
   proofCount?: number;
   proofs?: unknown[] | null;
   state?: PoStateView | null;
@@ -359,7 +367,7 @@ type PoStateSource = {
 export function poStateView(po: PoStateSource): PoStateView {
   if (po.state && isPoStateKey(po.state.key)) return { ...po.state, label: PO_STATE_LABELS[po.state.key] };
   const proofs = po.proofCount ?? po.proofs?.length ?? 0;
-  const needsProof = poNeedsProof(po.paymentMethod || 'TRANSFERENCIA');
+  const needsProof = poNeedsProof(poMethod(po));
   const make = (key: PoStateKey, missing: string | null, hint: string): PoStateView => ({
     key,
     label: PO_STATE_LABELS[key],

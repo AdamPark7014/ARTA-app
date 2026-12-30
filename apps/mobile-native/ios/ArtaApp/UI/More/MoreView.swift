@@ -358,6 +358,7 @@ struct MoreView: View {
         switch module.path {
         case "/events?scope=active": return .events(scope: "active")
         case "/events?scope=past": return .events(scope: "past")
+        case "/administracion": return .administracion()
         default: return .web(path: module.path, title: module.label)
         }
     }
@@ -476,8 +477,8 @@ struct WebModule: Identifiable, Hashable {
     /// Inicio, Chat y Tareas no están: son pestañas nativas.
     static let catalog: [WebModule] = [
         // Mismos nombres, grupos y orden que el menú del panel (`NAV_ITEMS`).
-        WebModule(path: "/finanzas", label: "Finanzas", icon: "chart.line.uptrend.xyaxis", group: "Hoy",
-                  permissions: ["finanzas.view", "everything"]),
+        // 30-12-2026 (Adam): solo contabilidad y dirección general (`canSee` lo repite para que nadie más entre por permiso).
+        WebModule(path: "/administracion", label: "Administración", icon: "building.columns", group: "Dinero"),
         WebModule(path: "/events/new", label: "Nuevo evento", icon: "plus", group: "Eventos",
                   permissions: ["event.create", "everything"], requiresEventOps: true),
         WebModule(path: "/events?scope=active", label: "Eventos", icon: "star", group: "Eventos",
@@ -558,7 +559,7 @@ struct WebModule: Identifiable, Hashable {
         "convenios": "Convenios y patrocinios",
         "enlace_gobierno": "Enlace gobierno y pagos",
         "solo_carpetas": "Solo carpetas",
-        "contabilidad": "Contabilidad y comercial",
+        "contabilidad": "Contabilidad",
         "practicante": "Practicante (sitio y testigos)",
         "compras": "Compras",
         "produccion": "Producción",
@@ -598,7 +599,7 @@ struct WebModule: Identifiable, Hashable {
         var hoy = list.first(where: { $0.group == "Hoy" })?.modules ?? []
         hoy.insert(inicio, at: 0)
         if taskRoles.contains(roleKey) {
-            let at = (hoy.firstIndex(where: { $0.path == "/finanzas" }).map { $0 + 1 }) ?? 1
+            let at = (hoy.firstIndex(where: { $0.path == "/dashboard" }).map { $0 + 1 }) ?? 1
             hoy.insert(tareas, at: at)
         }
         hoy.append(chat)
@@ -620,8 +621,8 @@ struct WebModule: Identifiable, Hashable {
         let rest = all.filter {
             !tabBarPaths.contains($0.path) && !$0.path.hasPrefix("/events/new") && !$0.path.contains("scope=past")
         }
-        // Lo de todos los días primero, en el orden de la maqueta: Finanzas, Calendario, Órdenes, Ubicación.
-        let first = ["/finanzas", "/calendar", "/purchase-orders", "/ubicacion"]
+        // Lo de todos los días primero, en el orden de la maqueta: Administración, Calendario, Órdenes, Ubicación.
+        let first = ["/administracion", "/calendar", "/purchase-orders", "/ubicacion"]
         let ordered = rest.enumerated().sorted { a, b in
             let ra = first.firstIndex(of: a.element.path) ?? first.count
             let rb = first.firstIndex(of: b.element.path) ?? first.count
@@ -635,7 +636,7 @@ struct WebModule: Identifiable, Hashable {
     /// sitio; Admin y las vistas de portafolio se quedan al final como estaban.
     static func todoSections(_ sections: [WebModuleSection]) -> [WebModuleSection] {
         let regroup: [String: String] = [
-            "/finanzas": "Dinero", "/purchase-orders": "Dinero", "/advances": "Dinero",
+            "/administracion": "Dinero", "/purchase-orders": "Dinero", "/advances": "Dinero",
             "/calendar": "Eventos", "/events/new": "Eventos", "/events?scope=past": "Eventos",
             "/campaigns": "Eventos", "/ticketing": "Eventos", "/folders": "Eventos",
             "/checklists": "Eventos", "/hospitality": "Eventos",
@@ -688,9 +689,9 @@ struct WebModule: Identifiable, Hashable {
     }
 
     /// Minuta del 09-12-2026 (Arturo): fuera del menú, como en la web (`retired` de `NAV_ITEMS`). Las pantallas y sus
-    /// datos siguen; cada evento lleva sus órdenes, su campaña y sus adendums.
+    /// datos siguen; cada evento lleva sus órdenes, su campaña y sus addendums.
     static let retired: Set<String> = [
-        "/finanzas", "/purchase-orders", "/campaigns", "/ticketing", "/webhooks", "/digests", "/finance", "/advances", "/vendor",
+        "/purchase-orders", "/campaigns", "/ticketing", "/webhooks", "/digests", "/finance", "/advances", "/vendor",
         // Adam (12-12-2026): «literal eliminaras muchos módulos». Notificaciones ya es «Ajustes de avisos» de la app.
         "/hospitality", "/transport", "/catering", "/press", "/arts", "/pendones", "/risk", "/maintenance",
         "/settings", "/checklists", "/studio/practicantes",
@@ -701,6 +702,7 @@ struct WebModule: Identifiable, Hashable {
         let role = access.roleKey
         let isTop = role == "super_admin" || role == "dir_general"
         if !module.entities.isEmpty && !module.entities.contains(entity) { return false }
+        if module.path == "/administracion" && !Rbac.canSeeAdministracion(role) { return false }
         if module.path == "/folders" && !Rbac.canSeeGeneralFolders(role) { return false }
         if module.path == "/ubicacion" && !Rbac.canSeeTeamLocation(role) { return false }
         if module.requiresEventOps && !canAccessEventOps(role, entity: entity) { return false }
@@ -749,7 +751,7 @@ enum ModuleTint {
         let key = path.dropFirst().split(separator: "/").first.map { String($0.split(separator: "?").first ?? "") } ?? ""
         switch key {
         case "dashboard": return 0x1A73E8
-        case "finanzas": return 0x1E8E3E
+        case "administracion", "finanzas": return 0x1E8E3E
         case "finance": return 0x1E8E3E
         // Ronda 13 (defecto 7): Anticipos era #2E7D32, casi el verde de Finanzas (#1E8E3E; 9.5 de distancia CIELAB, en la misma tarjeta
         // «Dinero»). Pasaba a un verde bosque propio (#12541F, blanco 9:1). Sus avisos, su fila de Inicio y sus referencias del chat

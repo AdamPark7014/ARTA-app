@@ -1,7 +1,7 @@
 import { Controller, ForbiddenException, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { hasPermission, PERMISSIONS, type RoleKey } from '../common/rbac/roles';
+import { canSeeAdministracion, hasPermission, PERMISSIONS, type RoleKey } from '../common/rbac/roles';
 import { tenantIdOf } from '../common/tenant';
 import PDFDocument = require('pdfkit');
 import { createWriteStream, existsSync, mkdirSync } from 'fs';
@@ -35,6 +35,8 @@ export class AuditController {
       where: {
         ...(resource ? { resource } : {}),
         ...(resourceId ? { resourceId } : {}),
+        // Lo de Administración solo lo ven contabilidad y dirección general.
+        ...(canSeeAdministracion(req.user.roleKey) ? {} : { NOT: { action: { startsWith: 'admin.' } } }),
         ...(isSuper ? {} : { user: { organizationId: tenantIdOf(req.user) } }),
       },
       orderBy: { createdAt: 'desc' },

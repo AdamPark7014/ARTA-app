@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * «Nuevo adendum» y «A quién le paga la boletera» (Adam, 12-12-2026): las reglas que no son pantalla. Igual que la web
+ * «Nuevo addendum» y «A quién le paga la boletera» (Adam, 12-12-2026): las reglas que no son pantalla. Igual que la web
  * (`EventAdendumPanel.tsx`) y el API (`adendumData` de `purchase-orders.controller.ts`).
  */
 class AdendumsTest {
@@ -25,7 +25,7 @@ class AdendumsTest {
         person = "  María Fernanda López ",
         amount = "7,500.50",
         concept = "  Renta de planta de luz del foro ",
-        account = "0121 8000 1234 5678 90",
+        pay = PayRules.Value(PayRules.Method.TRANSFER, account = "0020 1007 7777 7777 71", bank = "Banamex"),
     )
 
     // ─── Monto ──────────────────────────────────────────────────────────────
@@ -71,7 +71,7 @@ class AdendumsTest {
         assertEquals("Escribe a quién se le paga", problems.person)
         assertEquals("Escribe el monto", problems.amount)
         assertEquals("Escribe por qué se le paga", problems.concept)
-        assertEquals("Escribe la cuenta o la CLABE", problems.account)
+        assertEquals("La CLABE lleva 18 dígitos", problems.pay?.text)
     }
 
     @Test
@@ -80,7 +80,7 @@ class AdendumsTest {
         assertEquals("Escribe el nombre completo (mínimo 3 letras)", problems.person)
         assertNull(problems.amount)
         assertNull(problems.concept)
-        assertNull(problems.account)
+        assertNull(problems.pay)
         assertFalse(Adendums.validate(Adendums.Form(), showEmpty = false).any)
     }
 
@@ -92,7 +92,10 @@ class AdendumsTest {
         assertEquals("El monto debe ser mayor a cero", Adendums.validate(validForm.copy(amount = "mil")).amount)
         assertTrue(Adendums.canSend(validForm))
         assertFalse(Adendums.canSend(validForm.copy(concept = "   ")))
-        assertFalse(Adendums.canSend(validForm.copy(account = " ")))
+        assertFalse(Adendums.canSend(validForm.copy(pay = PayRules.Value())))
+        // Con la carátula bancaria la cuenta puede ir en la imagen; en efectivo no hace falta.
+        assertTrue(Adendums.canSend(validForm.copy(pay = PayRules.Value(), hasFile = true)))
+        assertTrue(Adendums.canSend(validForm.copy(pay = PayRules.Value(PayRules.Method.CASH))))
     }
 
     // ─── Cuenta ─────────────────────────────────────────────────────────────
@@ -111,8 +114,6 @@ class AdendumsTest {
 
     @Test
     fun theAccountIsSavedWithoutTheViewGroups() {
-        assertEquals("012180001234567890", Adendums.cleanAccount(" 0121 8000 1234 5678 90 "))
-        assertEquals("Banco Azteca 12345", Adendums.cleanAccount("  Banco   Azteca 12345 "))
         assertEquals("012180001234567890", Adendums.normalizeAccountInput("0121 8000 1234 5678 90"))
         assertEquals("ab 12", Adendums.normalizeAccountInput("ab 12"))
         assertEquals(Adendums.ACCOUNT_MAX, Adendums.normalizeAccountInput("1".repeat(200)).length)
@@ -142,13 +143,6 @@ class AdendumsTest {
         assertFalse(Adendums.clabeControlOk("002010077777777772"))
         assertFalse(Adendums.clabeControlOk("00201007777777777"))
         assertFalse(Adendums.clabeControlOk("00201007777777777A"))
-        assertEquals(Adendums.AccountHint("CLABE de 18 dígitos"), Adendums.accountHint("0020 1007 7777 7777 71"))
-        assertTrue(Adendums.accountHint("002010077777777779")!!.warning)
-        assertTrue(Adendums.accountHint("0020100777777777712")!!.warning)
-        assertEquals("Tarjeta de 16 dígitos", Adendums.accountHint("4152313312345678")!!.text)
-        assertEquals("11 dígitos", Adendums.accountHint("12345678901")!!.text)
-        assertNull(Adendums.accountHint(""))
-        assertNull(Adendums.accountHint("BBVA 123"))
     }
 
     // ─── Cuerpo del pedido ──────────────────────────────────────────────────
@@ -164,13 +158,20 @@ class AdendumsTest {
                 "payeeType" to "OTRO",
                 "vendorName" to "María Fernanda López",
                 "adendumPerson" to "María Fernanda López",
-                "adendumAccount" to "012180001234567890",
+                "adendumMethod" to "TRANSFERENCIA",
+                "adendumAccount" to "002010077777777771",
+                "payBank" to "Banamex",
                 "description" to "Renta de planta de luz del foro",
                 "withIva" to false,
                 "lines" to listOf(mapOf("concept" to "Renta de planta de luz del foro", "qty" to 1, "unitPrice" to 7500.5)),
             ),
             body,
         )
+        // En efectivo no viaja ninguna cuenta, aunque se haya escrito antes de cambiar la forma de pago.
+        val cash = Adendums.requestBody("ev1", validForm.copy(pay = validForm.pay.copy(method = PayRules.Method.CASH)))!!
+        assertEquals("EFECTIVO", cash["adendumMethod"])
+        assertFalse(cash.containsKey("adendumAccount"))
+        assertFalse(cash.containsKey("payBank"))
         // Sin carta no viajan las llaves del archivo (el API las guardaría como cadena vacía).
         assertFalse(body!!.containsKey("adendumFileUrl"))
         assertFalse(body.containsKey("adendumFileName"))

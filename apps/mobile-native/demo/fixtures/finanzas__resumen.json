@@ -1,0 +1,67 @@
+{
+ "toPay": [
+  {
+   "id": "c1220cf608964b389106426c2",
+   "rubro": "Varios",
+   "vendorName": "Banquetes La Cazuela Azul",
+   "amount": 12800,
+   "currency": "MXN",
+   "status": "AUTHORIZED",
+   "paymentMethod": "TRANSFERENCIA",
+   "paymentLabel": "Transferencia",
+   "authorizedAt": "2026-12-04T23:30:00.000Z",
+   "paidAt": null,
+   "createdAt": "2026-12-04T23:30:00.000Z",
+   "requestedBy": "Mateo Ríos Calderón",
+   "event": {
+    "id": "c72e8945a29563ab6a5da1ece",
+    "name": "Festival Sabores del Valle"
+   },
+   "proofs": [],
+   "needsProof": true
+  },
+  {
+   "id": "cad3c902e4db6f3ac815a7d23",
+   "rubro": "Varios",
+   "vendorName": "Transportes Cholula Express",
+   "amount": 8600,
+   "currency": "MXN",
+   "status": "AUTHORIZED",
+   "paymentMethod": "TRANSFERENCIA",
+   "paymentLabel": "Transferencia",
+   "authorizedAt": "2026-12-04T20:00:00.000Z",
+   "paidAt": null,
+   "createdAt": "2026-12-04T20:00:00.000Z",
+   "requestedBy": "Mateo Ríos Calderón",
+   "event": {
+    "id": "cbf9b2784b0797342c1629b09",
+    "name": "Noche de Boleros"
+   },
+   "proofs": [],
+   "needsProof": true
+  }
+ ],
+ "paid": [
+  {
+   "id": "cadm0000000000000000000c1",
+   "rubro": "Varios",
+   "vendorName": "Estructuras del Sur",
+   "amount": 18900,
+   "currency": "MXN",
+   "status": "PAID",
+   "paymentMethod": "TRANSFERENCIA",
+   "paymentLabel": "Transferencia",
+   "authorizedAt": "2026-12-01T18:00:00.000Z",
+   "paidAt": "2026-12-03T18:00:00.000Z",
+   "createdAt": "2026-12-01T18:00:00.000Z",
+   "requestedBy": "Mateo Ríos Calderón",
+   "event": {
+    "id": "cfd4e7a9c1b3f5628d0a2c4e6",
+    "name": "Concierto de Año Nuevo"
+   },
+   "proofs": [],
+   "needsProof": true
+  }
+ ],
+ "advances": []
+}

@@ -72,7 +72,7 @@ enum EventSections {
         }
     }
 
-    /// Órdenes del evento sin los adendums (esos viven en su sección).
+    /// Órdenes del evento sin los addendums (esos viven en su sección).
     static func orders(_ event: ArtaEventDetail) -> [EventPurchaseOrderRef] {
         (event.purchaseOrders ?? []).filter { !$0.isAdendum }.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
     }

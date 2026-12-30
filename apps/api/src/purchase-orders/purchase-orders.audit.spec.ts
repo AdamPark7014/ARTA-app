@@ -22,6 +22,15 @@ import { PurchaseOrdersController } from './purchase-orders.controller';
  *    general y la paga contabilidad. El comprobante lo sube quien paga o quien
  *    la hizo.
  */
+/** Lo que pide una orden nueva desde la minuta del 14-12-2026: datos de la transferencia y firma de entregado. */
+const PAY = {
+  paymentMethod: 'TRANSFERENCIA',
+  payAccount: '032180000118359719',
+  payBank: 'BBVA',
+  payReference: 'Audio concierto',
+  signature: { signerName: 'Juan Pablo', imageDataUrl: 'data:image/png;base64,iVBORw0KGgo=' },
+};
+
 describe('PurchaseOrdersController · comprobante, días de cobro y auditoría', () => {
   type Audit = { action: string; resourceId?: string | null; metaJson?: Record<string, unknown> };
 
@@ -201,6 +210,7 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
         rubro: 'audio',
         vendorName: 'Audio Puebla',
         lines: [{ concept: 'Audio', qty: 1, unitPrice: 5000 }],
+        ...PAY,
       } as never);
       expect(created).toMatchObject({ amount: 5000, status: 'PENDING_AUTH' });
     });
@@ -246,6 +256,31 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
     });
   });
 
+  describe('candados del dinero (revisión 30-12-2026)', () => {
+    const move = (status: string) => controller.setStatus({ user: user('dir_general') } as never, 'po-1', { status: status as never });
+
+    it.each(['PENDING_AUTH', 'REJECTED', 'DRAFT', 'PAID'])('una orden en %s no se marca pagada', async (status) => {
+      order = makeOrder({ status, paymentMethod: 'EFECTIVO' });
+      await expect(pay('compras')).rejects.toThrow(/autorizada|ya está pagada/);
+      expect(updated).toBeNull();
+    });
+
+    it('con el dinero ya entregado en Administración no se regresa ni se rechaza', async () => {
+      order = makeOrder({ control: { deliveredAt: new Date() } });
+      await expect(move('PENDING_AUTH')).rejects.toThrow(/Administración/);
+      await expect(move('REJECTED')).rejects.toThrow(/Administración/);
+      expect(updated).toBeNull();
+    });
+
+    it('si la orden cambió de estado mientras se guardaba, lo dice y no la pisa', async () => {
+      order = makeOrder({ paymentMethod: 'EFECTIVO' });
+      (prisma.purchaseOrder as { update: unknown }).update = async () => {
+        throw Object.assign(new Error('not found'), { code: 'P2025' });
+      };
+      await expect(pay('compras')).rejects.toThrow(/acaba de cambiar/);
+    });
+  });
+
   describe('cambiar a efectivo al pagar no pasa callado', () => {
     it('deja pagar sin comprobante, porque el pago sí fue en efectivo', async () => {
       await pay('contabilidad', 'EFECTIVO');
@@ -283,6 +318,7 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
         rubro: 'audio',
         vendorName: 'Audio Puebla',
         lines,
+        ...PAY,
       } as never);
 
     it('no deja crear una orden de cero pesos', async () => {
@@ -315,6 +351,89 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
     });
   });
 
+  describe('forma de pago y firma (minuta 14-12-2026)', () => {
+    const create = (extra: Record<string, unknown>) =>
+      controller.create({ user: user('compras') } as never, {
+        eventId: 'ev-1',
+        rubro: 'audio',
+        vendorName: 'Audio Puebla',
+        lines: [{ concept: 'Audio', qty: 1, unitPrice: 5000 }],
+        ...PAY,
+        ...extra,
+      } as never);
+
+    it('guarda la CLABE limpia, el banco, el concepto y la firma', async () => {
+      await create({ payAccount: '0321 8000 0118 3597 19' });
+      expect(created).toMatchObject({ payAccount: '032180000118359719', payBank: 'BBVA', payReference: 'Audio concierto' });
+      expect((created as any).signature.create).toMatchObject({ signerName: 'Juan Pablo', signerUserId: 'u-compras' });
+      expect(JSON.stringify(audits)).not.toContain('032180000118359719');
+    });
+
+    it('en efectivo no se guarda cuenta; en depósito basta la cuenta', async () => {
+      await create({ paymentMethod: 'EFECTIVO' });
+      expect(created).toMatchObject({ payAccount: null, payBank: null, payReference: null });
+      await create({ paymentMethod: 'DEPOSITO', payAccount: '1234567890', payBank: undefined, payReference: undefined });
+      expect(created).toMatchObject({ paymentMethod: 'DEPOSITO', payAccount: '1234567890' });
+    });
+
+    it.each([
+      [{ paymentMethod: 'CHEQUE' }, /efectivo, transferencia o depósito/],
+      [{ payAccount: '032180000118359710' }, /CLABE/],
+      [{ payBank: ' ' }, /banco/],
+      [{ payReference: '' }, /concepto/],
+      [{ paymentMethod: 'DEPOSITO', payAccount: '' }, /número de cuenta/],
+      [{ signature: undefined }, /Firma de entregado/],
+    ])('rechaza %j', async (extra, message) => {
+      await expect(create(extra)).rejects.toThrow(message);
+      expect(created).toBeNull();
+    });
+
+    it('cambiar el monto de una orden firmada pide firmar otra vez', async () => {
+      order = makeOrder({ status: 'PENDING_AUTH', lines: [], signature: { contentHash: 'la-de-antes' } });
+      const lines = [{ concept: 'Audio', qty: 1, unitPrice: 9000 }];
+      const actor = { user: user('compras') } as never;
+      await expect(controller.update(actor, 'po-1', { lines })).rejects.toThrow(/vuelve a firmar/);
+      expect(updated).toBeNull();
+      await controller.update(actor, 'po-1', { lines, signature: PAY.signature });
+      expect(updated).toMatchObject({ amount: 9000 });
+    });
+
+    it('una orden vieja con cheque se edita sin perder su forma de pago', async () => {
+      order = makeOrder({ status: 'PENDING_AUTH', paymentMethod: 'CHEQUE' });
+      await controller.update({ user: user('compras') } as never, 'po-1', { rubro: 'luces' });
+      expect(updated).toMatchObject({ rubro: 'luces' });
+      expect(updated).not.toHaveProperty('payAccount');
+    });
+
+    it('una orden no se vuelve addendum', async () => {
+      order = makeOrder({ status: 'PENDING_AUTH' });
+      await expect(
+        controller.update({ user: user('compras') } as never, 'po-1', { paymentMethod: 'ADENDUM' as never }),
+      ).rejects.toThrow(/distintos/);
+    });
+
+    it('addendum: sin firma; efectivo sin cuenta, transferencia con CLABE o carátula', async () => {
+      const add = (extra: Record<string, unknown>) =>
+        create({ paymentMethod: 'ADENDUM', signature: undefined, adendumPerson: 'María López', ...extra });
+      await add({ adendumMethod: 'EFECTIVO' });
+      expect(created).toMatchObject({ paymentMethod: 'ADENDUM', adendumMethod: 'EFECTIVO', adendumAccount: null, signature: undefined });
+      await add({ adendumMethod: 'TRANSFERENCIA', adendumAccount: '032180000118359719' });
+      expect(created).toMatchObject({ adendumMethod: 'TRANSFERENCIA', adendumAccount: '032180000118359719', payBank: 'BBVA' });
+      await add({ adendumMethod: 'DEPOSITO', adendumFileUrl: '/uploads/caratula.jpg' });
+      expect(created).toMatchObject({ adendumMethod: 'DEPOSITO', adendumFileUrl: '/uploads/caratula.jpg' });
+      await expect(add({ adendumMethod: 'TRANSFERENCIA', adendumAccount: '123' })).rejects.toThrow(/CLABE/);
+      // Las apps 1.1.0 no mandan la forma de pago: siguen entrando.
+      await add({ adendumAccount: '0123 4567 89' });
+      expect(created).toMatchObject({ adendumMethod: null, adendumAccount: '0123 4567 89' });
+    });
+
+    it('un addendum en efectivo se paga sin comprobante y sigue siendo addendum', async () => {
+      order = makeOrder({ paymentMethod: 'ADENDUM', adendumMethod: 'EFECTIVO' });
+      await pay('dir_general');
+      expect(updated).toMatchObject({ status: 'PAID', paymentMethod: 'ADENDUM' });
+    });
+  });
+
   describe('machote: IVA y beneficiario', () => {
     const createWith = (extra: Record<string, unknown>) =>
       controller.create({ user: user('compras') } as never, {
@@ -322,6 +441,7 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
         rubro: 'audio',
         vendorName: 'Audio Puebla',
         lines: [{ concept: 'Audio', qty: 2, unitPrice: 9000 }],
+        ...PAY,
         ...extra,
       } as never);
 
@@ -408,7 +528,7 @@ describe('PurchaseOrdersController · comprobante, días de cobro y auditoría',
 
     const auditorio = { id: 'ev-1', entity: 'EXPLANADA', status: 'ACTIVE', organizationId: ORG };
     const both = ['ARTA', 'EXPLANADA'];
-    const poBody = { eventId: 'ev-1', rubro: 'audio', vendorName: 'Audio Puebla', lines: [{ concept: 'Audio', qty: 1, unitPrice: 5000 }] };
+    const poBody = { eventId: 'ev-1', rubro: 'audio', vendorName: 'Audio Puebla', lines: [{ concept: 'Audio', qty: 1, unitPrice: 5000 }], ...PAY };
 
     // 01-11-2026: la gerencia ya no autoriza; la barrera de entidad queda para quien traiga el permiso extra.
     it('la gerencia de Arta no autoriza OC, ni de Arta ni del Auditorio', async () => {

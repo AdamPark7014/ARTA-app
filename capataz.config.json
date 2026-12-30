@@ -15,11 +15,13 @@
         "/events/cbf9b2784b0797342c1629b09",
         "/events/cbf9b2784b0797342c1629b09?tab=tasks",
         "/events/cbf9b2784b0797342c1629b09?tab=ocs",
+        "/events/cbf9b2784b0797342c1629b09?tab=adendum",
         "/events/cbf9b2784b0797342c1629b09?tab=files",
         "/tasks",
         "/calendar",
         "/chat",
         "/purchase-orders",
+        "/administracion",
         "/advances",
         "/notifications",
         "/settings"

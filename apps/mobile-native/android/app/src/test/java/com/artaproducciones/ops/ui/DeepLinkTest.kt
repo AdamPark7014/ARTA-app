@@ -98,10 +98,13 @@ class DeepLinkTest {
     @Test
     fun whatLivesInTheWebStaysInTheWeb() {
         assertEquals(DeepLink.Web("/calendar?date=2026-11-07"), link("/calendar?date=2026-11-07"))
-        assertEquals(DeepLink.Web("/finanzas"), link("/finanzas"))
+        assertEquals(DeepLink.Administracion("comprobantes"), link("/finanzas"))
+        assertEquals(DeepLink.Administracion(), link("/administracion"))
+        assertEquals(DeepLink.Administracion("adendums", "e1"), link("/administracion?vista=adendums&evento=e1"))
+        assertEquals(DeepLink.Web("/audit"), link("/audit"))
         // El fragmento no viaja; los espacios de los extremos tampoco.
-        assertEquals(DeepLink.Web("/finanzas"), link(" /finanzas#arriba "))
-        assertTrue(link("/finanzas") is DeepLink.Web)
+        assertEquals(DeepLink.Web("/audit"), link(" /audit#arriba "))
+        assertTrue(link("/audit") is DeepLink.Web)
         assertTrue(link("/events/e1").isNative)
     }
 

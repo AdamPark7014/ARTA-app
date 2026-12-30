@@ -31,10 +31,42 @@ const FOTO = Buffer.from(
 const SOLO = process.env.CAP_SOLO ? new Set(process.env.CAP_SOLO.split(',')) : null;
 
 type Estado = (page: import('@playwright/test').Page, phone: boolean) => Promise<void>;
-export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANADA'; sinSesion?: boolean; estado?: Estado }[] = [
+export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANADA'; sinSesion?: boolean; rol?: string; estado?: Estado }[] = [
   { clave: 'inicio', ruta: '/dashboard' },
   { clave: 'inicio-auditorio', ruta: '/dashboard', entidad: 'EXPLANADA' },
-  { clave: 'finanzas', ruta: '/finanzas' },
+  { clave: 'administracion', ruta: '/administracion', rol: 'contabilidad' },
+  { clave: 'adm-eventos', ruta: '/administracion?vista=eventos', rol: 'contabilidad' },
+  { clave: 'adm-adendums', ruta: '/administracion?vista=adendums&evento=evt-rich-1', rol: 'contabilidad' },
+  { clave: 'adm-comprobantes', ruta: '/administracion?vista=comprobantes', rol: 'contabilidad' },
+  { clave: 'adm-excel', ruta: '/administracion?vista=excel', rol: 'contabilidad' },
+  {
+    clave: 'adm-pago',
+    ruta: '/administracion',
+    rol: 'contabilidad',
+    estado: async (page) => {
+      await page.getByRole('button', { name: 'Registrar pago' }).click();
+      await page.waitForTimeout(300);
+    },
+  },
+  { clave: 'ev-addendums', ruta: '/events/evt-rich-1?tab=adendum' },
+  { clave: 'ev-contabilidad', ruta: '/events/evt-rich-1', rol: 'contabilidad' },
+  { clave: 'inicio-contabilidad', ruta: '/dashboard', rol: 'contabilidad' },
+  {
+    clave: 'oc-nueva',
+    ruta: '/events/evt-rich-1?tab=ocs',
+    estado: async (page) => {
+      await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    clave: 'addendum-nuevo',
+    ruta: '/events/evt-rich-1?tab=adendum',
+    estado: async (page) => {
+      await page.getByRole('button', { name: 'Nuevo addendum' }).first().click();
+      await page.waitForTimeout(300);
+    },
+  },
   { clave: 'nuevo-evento', ruta: '/events/new' },
   { clave: 'eventos', ruta: '/events' },
   { clave: 'evento', ruta: '/events/evt-rich-1' },
@@ -439,7 +471,7 @@ for (const mod of MODULOS) {
         { name: 'arta_session', value: '1', domain: host, path: '/' },
         { name: 'arta_csrf', value: 'e2e-csrf-token', domain: host, path: '/' },
       ]);
-      await mockApi(page, mod.sinSesion ? {} : { ...RICH_STUBS, '/auth/me': { user: RICH_USER } });
+      await mockApi(page, mod.sinSesion ? {} : { ...RICH_STUBS, '/auth/me': { user: mod.rol ? { ...RICH_USER, roleKey: mod.rol, permissions: [] } : RICH_USER } });
       // Sin la API no hay fotos subidas: una foto oscura de relleno, como la portada real de un evento.
       await page.route('**/uploads/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: FOTO }));
       await page.goto(`http://${host}:${PORT}${mod.ruta}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });

@@ -1,4 +1,6 @@
 import {
+  ADMINISTRACION_ROLES,
+  canSeeAdministracion,
   hasPermission,
   canAccessEntity,
   canAccessEventOps,
@@ -203,23 +205,39 @@ describe('rbac/roles', () => {
     });
   });
 
-  describe('contabilidad (Paula Farfán, junta 23-10-2026)', () => {
+  describe('contabilidad (Paula Farfán, 30-12-2026: solo lo financiero)', () => {
     const both: EntityKey[] = ['ARTA', 'EXPLANADA'];
 
-    it('paga y lleva el dinero: Finanzas, ve OC y las paga, campaña, convenios y boletera', () => {
+    it('paga y lleva el dinero: ve OC y las paga', () => {
       for (const p of [
         PERMISSIONS.FINANZAS_VIEW,
         PERMISSIONS.FINANCE_VIEW,
         PERMISSIONS.PO_VIEW,
         PERMISSIONS.PO_MARK_PAID,
-        PERMISSIONS.CAMPAIGN_VIEW,
-        PERMISSIONS.CAMPAIGN_EDIT,
-        PERMISSIONS.CONVENIOS_VIEW,
-        PERMISSIONS.CONVENIOS_EDIT,
-        PERMISSIONS.TICKETING_VIEW,
-        PERMISSIONS.TICKETING_EDIT,
       ]) {
         expect(hasPermission('contabilidad', [], p)).toBe(true);
+      }
+    });
+
+    it('de cada evento, solo órdenes y addendums, aunque traiga permisos extra', () => {
+      const paula = { roleKey: 'contabilidad', entities: both, permissions: [PERMISSIONS.CAMPAIGN_VIEW, PERMISSIONS.TICKETING_VIEW] };
+      for (const m of ['po', 'adendum'] as const) expect(canSeeModule(paula, 'ARTA', m)).toBe(true);
+      for (const m of ['campaign', 'convenios', 'ticketing', 'corrida', 'testigos'] as const) {
+        expect(canSeeModule(paula, 'ARTA', m)).toBe(false);
+      }
+      expect(canSeeFormat(paula, 'ARTA', 'PRODUCCION')).toBe(false);
+    });
+
+    it('un permiso suelto no le abre lo que no es dinero', () => {
+      const extra = [PERMISSIONS.CORRIDA_VIEW, PERMISSIONS.CONVENIOS_EDIT, PERMISSIONS.VENDOR_PIN, PERMISSIONS.CAMPAIGN_VIEW];
+      for (const p of extra) expect(hasPermission('contabilidad', extra, p)).toBe(false);
+      expect(hasPermission('produccion', [PERMISSIONS.CORRIDA_VIEW], PERMISSIONS.CORRIDA_VIEW)).toBe(true);
+    });
+
+    it('Administración: solo contabilidad y dirección general; ni gerencia, ni la plataforma', () => {
+      expect(ADMINISTRACION_ROLES.filter((r) => canSeeAdministracion(r)).sort()).toEqual(['contabilidad', 'dir_general']);
+      for (const r of ['gerente_arta', 'dir_adjunta', 'dir_auditorio', 'compras', 'super_admin', '', undefined]) {
+        expect(canSeeAdministracion(r)).toBe(false);
       }
     });
 
@@ -261,7 +279,7 @@ describe('rbac/roles', () => {
     });
 
     it('edita convenios por convenios.edit; verlos no basta', () => {
-      expect(canEditSponsors('contabilidad', [])).toBe(true);
+      expect(canEditSponsors('contabilidad', [])).toBe(false);
       expect(canEditSponsors('solo_carpetas', [])).toBe(false);
       // Los que ya editaban convenios siguen igual.
       expect(canEditSponsors('convenios', [])).toBe(true);
@@ -326,7 +344,7 @@ describe('rbac/roles', () => {
       expect(ROLE_HINTS[role]).toBeTruthy();
       expect(ROLE_DEFAULT_ENTITIES[role].length).toBeGreaterThan(0);
     }
-    expect(ROLE_LABELS.contabilidad).toBe('Contabilidad y comercial');
+    expect(ROLE_LABELS.contabilidad).toBe('Contabilidad');
     expect(ROLE_LABELS.practicante).toBe('Practicante (sitio y testigos)');
     expect(ROLE_LABELS.compras).toBe('Compras');
     expect(ROLE_LABELS.produccion).toBe('Producción');

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Body,
   Controller,
   Delete,
@@ -48,7 +49,17 @@ import { join } from 'path';
 import { existsSync, readFileSync, unlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import { poNotice, type PoNoticeKind } from '../notifications/notification-text';
+import { AdendumPdfService } from './adendum-pdf.service';
 import { payDayOf, payWindowFor, withPoState } from './po-state';
+import {
+  adendumData,
+  effectiveMethod,
+  isPayMethod,
+  needsProof as poNeedsProof,
+  payData,
+  signatureData,
+  signedHash,
+} from './pay-data';
 import {
   DEFAULT_PO_WINDOW,
   describeSchedule,
@@ -65,37 +76,28 @@ export type PoPayeeType = (typeof PO_PAYEE_TYPES)[number];
 /** IVA que se suma al subtotal cuando la orden lo lleva. */
 export const PO_IVA_RATE = 0.16;
 
-type AdendumFields = {
-  adendumPerson?: string | null;
-  adendumAccount?: string | null;
-  adendumFileUrl?: string | null;
-  adendumFileName?: string | null;
-};
-
-/** Los datos del adendum, limpios; en otra forma de pago no se guardan. */
-function adendumData(method: string | null | undefined, body: AdendumFields) {
-  if (method !== 'ADENDUM') {
-    return { adendumPerson: null, adendumAccount: null, adendumFileUrl: null, adendumFileName: null };
-  }
-  const person = body.adendumPerson?.trim();
-  const account = body.adendumAccount?.trim();
-  if (!person || !account) {
-    throw new BadRequestException('El adendum necesita el nombre de la persona y su cuenta');
-  }
-  const fileUrl = body.adendumFileUrl?.trim() || null;
-  if (fileUrl && !/^\/uploads\/[\w./-]+$/.test(fileUrl)) {
-    throw new BadRequestException('Archivo del adendum no válido');
-  }
-  return {
-    adendumPerson: person.slice(0, 160),
-    adendumAccount: account.slice(0, 80),
-    adendumFileUrl: fileUrl,
-    adendumFileName: body.adendumFileName?.trim().slice(0, 200) || null,
-  };
-}
-
 function round2(n: number) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+/** El addendum tiene su propio apartado en el evento; el aviso abre ese, no Órdenes de compra. */
+function tabOf(order: { paymentMethod?: string | null }) {
+  return order.paymentMethod === 'ADENDUM' ? 'adendum' : 'ocs';
+}
+function poLink(eventId: string, order: { id: string; paymentMethod?: string | null }) {
+  return `/events/${eventId}?tab=${tabOf(order)}&po=${order.id}`;
+}
+
+/** Lo que dice la orden que se paga, en una línea: entra a la huella de la firma. */
+/** Sin partidas, el concepto es la descripción: así también queda cubierta por la firma. */
+function conceptOf(lines?: Array<{ concept: string }> | null, description?: string | null): string {
+  return (lines ?? []).map((l) => l.concept.trim()).join(' · ') || description?.trim() || '';
+}
+
+/** La orden cambió de estado entre leerla y guardarla. */
+function movedOn(e: unknown): never {
+  if ((e as { code?: string })?.code === 'P2025') throw new ConflictException('La orden acaba de cambiar: ábrela de nuevo y revísala');
+  throw e;
 }
 
 class PoLineDto {
@@ -103,6 +105,14 @@ class PoLineDto {
   @IsNumber() qty!: number;
   @IsNumber() unitPrice!: number;
 }
+
+class PoSignatureDto {
+  @IsString() signerName!: string;
+  @IsString() imageDataUrl!: string;
+}
+
+/** Lo único de la firma que viaja en listas: la imagen solo sale en la orden abierta. */
+const SIGNED_BY = { select: { signerName: true, signedAt: true } } as const;
 
 class CreatePoDto {
   @IsString() eventId!: string;
@@ -117,6 +127,13 @@ class CreatePoDto {
   @IsOptional() @IsString() adendumAccount?: string;
   @IsOptional() @IsString() adendumFileUrl?: string;
   @IsOptional() @IsString() adendumFileName?: string;
+  /** Cómo se paga el addendum: efectivo, transferencia o depósito. */
+  @IsOptional() @IsString() adendumMethod?: string;
+  @IsOptional() @IsString() payAccount?: string;
+  @IsOptional() @IsString() payBank?: string;
+  @IsOptional() @IsString() payReference?: string;
+  /** Firma de entregado; un addendum no la lleva. */
+  @IsOptional() @ValidateNested() @Type(() => PoSignatureDto) signature?: PoSignatureDto;
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
@@ -142,6 +159,8 @@ export class PurchaseOrdersController {
     @Optional() private refs?: ChatRefsService,
   ) {}
 
+  private readonly adendumPdf = new AdendumPdfService();
+
   /**
    * Una OC nueva le llega a quien la puede autorizar en esa entidad. Antes se
    * quedaba «Por autorizar» hasta que dirección entrara a la torre de OC.
@@ -150,7 +169,7 @@ export class PurchaseOrdersController {
   private async notifyAuthorizers(
     user: { id: string; fullName?: string },
     event: { id: string; name: string; entity: string; organizationId: string | null; startsAt?: Date | null },
-    order: { id: string; vendorName: string | null; amount: Prisma.Decimal | number },
+    order: { id: string; vendorName: string | null; amount: Prisma.Decimal | number; paymentMethod?: string | null },
     kind: 'po.requested' | 'po.updated' | 'po.deleted' = 'po.requested',
     previousAmount?: Prisma.Decimal | number | null,
   ) {
@@ -174,7 +193,7 @@ export class PurchaseOrdersController {
         title: text.title,
         body: text.body,
         // Con acción pendiente, la app abre Aprobaciones nativas.
-        linkUrl: kind === 'po.deleted' ? `/events/${event.id}?tab=ocs` : `/events/${event.id}?tab=ocs&po=${order.id}`,
+        linkUrl: kind === 'po.deleted' ? `/events/${event.id}?tab=${tabOf(order)}` : poLink(event.id, order),
         entity: event.entity as EntityKey,
       })),
     );
@@ -212,6 +231,7 @@ export class PurchaseOrdersController {
       vendorName: string | null;
       amount: Prisma.Decimal | number;
       paymentMethod?: string | null;
+      adendumMethod?: string | null;
       proofs?: unknown[] | null;
     },
     status: PoStatus,
@@ -220,7 +240,7 @@ export class PurchaseOrdersController {
     void this.notifications.resolve?.('po', order.id, status);
     const organizationId = event.organizationId ?? null;
     // Esa OC abierta dentro de su evento: quien la pidió puede no ver la torre de OC.
-    const linkUrl = `/events/${event.id}?tab=ocs&po=${order.id}`;
+    const linkUrl = poLink(event.id, order);
     const entity = event.entity as EntityKey;
     const kinds: Partial<Record<PoStatus, { type: string; kind: PoNoticeKind }>> = {
       AUTHORIZED: { type: 'po.authorized', kind: 'authorized' },
@@ -240,6 +260,7 @@ export class PurchaseOrdersController {
         vendorName: order.vendorName,
         amount: order.amount,
         paymentMethod: order.paymentMethod,
+        adendumMethod: order.adendumMethod,
         proofCount: order.proofs?.length ?? 0,
       },
       event,
@@ -255,9 +276,9 @@ export class PurchaseOrdersController {
         where: { active: true, ...(organizationId ? { organizationId } : {}) },
         select: { id: true, roleKey: true, entities: true, permissions: true },
       });
-      // Transferencia o adendum: le toca a contabilidad pagar y subir el comprobante (01-11-2026).
+      // Transferencia o depósito (también en un addendum): le toca a contabilidad pagar y subir el comprobante (01-11-2026).
       // Dirección también puede pagar, pero no le suena cada OC que acaba de autorizar.
-      const wired = order.paymentMethod === 'TRANSFERENCIA' || order.paymentMethod === 'ADENDUM';
+      const wired = ['TRANSFERENCIA', 'DEPOSITO'].includes(effectiveMethod(order));
       // Si contabilidad no lleva este negocio, el aviso sigue a quien puede pagar: que no se pierda.
       const accounting = people.filter(
         (p) =>
@@ -498,6 +519,7 @@ export class PurchaseOrdersController {
           authorizedBy: { select: { fullName: true } },
           lines: true,
           proofs: true,
+          signature: SIGNED_BY,
         },
       }),
       this.stateWindow(event.organizationId),
@@ -553,6 +575,7 @@ export class PurchaseOrdersController {
         authorizedBy: { select: { fullName: true } },
         lines: true,
         proofs: true,
+        signature: { select: { signerName: true, signedAt: true, imageDataUrl: true } },
       },
     });
     if (!order) throw new NotFoundException('OC no encontrada');
@@ -611,22 +634,39 @@ export class PurchaseOrdersController {
       );
     }
     this.assertVendorName(dto.vendorName, dto.paymentMethod);
+    const paymentMethod = dto.paymentMethod || 'TRANSFERENCIA';
+    const isAdendum = paymentMethod === 'ADENDUM';
+    if (!isAdendum && !isPayMethod(paymentMethod)) {
+      throw new BadRequestException('La orden se paga en efectivo, transferencia o depósito');
+    }
+    const pay = isAdendum ? adendumData(paymentMethod, dto) : payData(paymentMethod as never, dto);
+    // Minuta del 14-12-2026: ya llena, se firma de entregado y con eso se manda a autorizar.
+    const signature = isAdendum ? null : signatureData(dto.signature);
     const created = await this.prisma.purchaseOrder.create({
       data: {
         eventId: dto.eventId,
         rubro: dto.rubro,
         vendorName: dto.vendorName,
         description: dto.description,
-        paymentMethod: dto.paymentMethod || 'TRANSFERENCIA',
-        ...adendumData(dto.paymentMethod, dto),
+        paymentMethod,
+        ...pay,
         payeeType,
         withIva,
         amount,
         status: 'PENDING_AUTH',
         createdById: req.user.id,
         lines: lines ? { create: this.lineCreates(lines) } : undefined,
+        signature: signature
+          ? {
+              create: {
+                ...signature,
+                signerUserId: req.user.id,
+                contentHash: signedHash({ ...pay, eventId: dto.eventId, vendorName: dto.vendorName, amount, concept: conceptOf(lines, dto.description), paymentMethod }),
+              },
+            }
+          : undefined,
       },
-      include: { lines: true, proofs: true },
+      include: { lines: true, proofs: true, signature: SIGNED_BY },
     });
     await this.audit(req.user, event.organizationId, 'po.create', created.id, {
       eventId: dto.eventId,
@@ -637,6 +677,8 @@ export class PurchaseOrdersController {
       withIva,
       payeeType,
       paymentMethod: created.paymentMethod,
+      ...(pay && 'adendumMethod' in pay && pay.adendumMethod ? { adendumMethod: pay.adendumMethod } : {}),
+      ...(signature ? { signedBy: signature.signerName } : {}),
     });
     // Un aviso que falla no deshace la orden.
     await this.notifyAuthorizers(req.user, event, created).catch(() => undefined);
@@ -660,6 +702,11 @@ export class PurchaseOrdersController {
       adendumAccount?: string;
       adendumFileUrl?: string;
       adendumFileName?: string;
+      adendumMethod?: string;
+      payAccount?: string;
+      payBank?: string;
+      payReference?: string;
+      signature?: PoSignatureDto;
     },
   ) {
     if (
@@ -673,7 +720,7 @@ export class PurchaseOrdersController {
     }
     const order = await this.prisma.purchaseOrder.findUnique({
       where: { id },
-      include: { lines: true },
+      include: { lines: true, signature: { select: { contentHash: true } } },
     });
     if (!order) throw new NotFoundException('OC no encontrada');
     const event = await this.assertEventOpsOpen(req.user, order.eventId);
@@ -684,6 +731,36 @@ export class PurchaseOrdersController {
     if (body.vendorName !== undefined) {
       this.assertVendorName(body.vendorName, body.paymentMethod ?? order.paymentMethod);
     }
+
+    const method = body.paymentMethod ?? order.paymentMethod;
+    if ((method === 'ADENDUM') !== (order.paymentMethod === 'ADENDUM')) {
+      throw new BadRequestException('Un addendum y una orden de compra son distintos: crea el que necesitas en su apartado');
+    }
+    if (method !== 'ADENDUM' && method !== order.paymentMethod && !isPayMethod(method)) {
+      throw new BadRequestException('La orden se paga en efectivo, transferencia o depósito');
+    }
+    const payTouched =
+      body.paymentMethod !== undefined || body.payAccount !== undefined || body.payBank !== undefined || body.payReference !== undefined;
+    // Cheque, tarjeta y «otro» de órdenes viejas se conservan como están.
+    const pay =
+      method === 'ADENDUM'
+        ? body.adendumPerson !== undefined || body.adendumAccount !== undefined || body.adendumMethod !== undefined || payTouched
+          ? adendumData(method, {
+              adendumPerson: body.adendumPerson ?? order.adendumPerson,
+              adendumAccount: body.adendumAccount ?? order.adendumAccount,
+              adendumFileUrl: body.adendumFileUrl ?? order.adendumFileUrl,
+              adendumFileName: body.adendumFileName ?? order.adendumFileName,
+              adendumMethod: body.adendumMethod ?? order.adendumMethod,
+              payBank: body.payBank ?? order.payBank,
+            })
+          : {}
+        : isPayMethod(method) && payTouched
+          ? payData(method, {
+              payAccount: body.payAccount ?? order.payAccount,
+              payBank: body.payBank ?? order.payBank,
+              payReference: body.payReference ?? order.payReference,
+            })
+          : {};
 
     const wasWithIva = !!order.withIva;
     const withIva = typeof body.withIva === 'boolean' ? body.withIva : wasWithIva;
@@ -696,14 +773,7 @@ export class PurchaseOrdersController {
       vendorName: body.vendorName,
       description: body.description,
       paymentMethod: body.paymentMethod,
-      ...(body.paymentMethod !== undefined || body.adendumPerson !== undefined || body.adendumAccount !== undefined
-        ? adendumData(body.paymentMethod ?? order.paymentMethod, {
-            adendumPerson: body.adendumPerson ?? order.adendumPerson,
-            adendumAccount: body.adendumAccount ?? order.adendumAccount,
-            adendumFileUrl: body.adendumFileUrl ?? order.adendumFileUrl,
-            adendumFileName: body.adendumFileName ?? order.adendumFileName,
-          })
-        : {}),
+      ...pay,
       ...(payeeType ? { payeeType } : {}),
       ...(typeof body.withIva === 'boolean' ? { withIva } : {}),
     };
@@ -715,9 +785,9 @@ export class PurchaseOrdersController {
           'La orden necesita un monto: captura al menos una partida con cantidad y precio',
         );
       }
-      await this.prisma.purchaseOrderLine.deleteMany({ where: { orderId: id } });
       data.amount = amount;
-      data.lines = { create: this.lineCreates(body.lines) };
+      // Quitar las viejas y poner las nuevas va en el mismo guardado: un rechazo no deja la orden vacía.
+      data.lines = { deleteMany: {}, create: this.lineCreates(body.lines) };
     } else if (withIvaChanged) {
       // Solo cambió el IVA: el subtotal sale de las partidas guardadas o, en
       // órdenes viejas sin partidas, del monto sin el IVA que ya traía.
@@ -728,11 +798,33 @@ export class PurchaseOrdersController {
       data.amount = this.amountFor(subtotal, withIva);
     }
 
-    const updated = await this.prisma.purchaseOrder.update({
-      where: { id },
-      data,
-      include: { lines: true, proofs: true },
-    });
+    if (method !== 'ADENDUM') {
+      const contentHash = signedHash({
+        payAccount: order.payAccount,
+        payBank: order.payBank,
+        payReference: order.payReference,
+        ...pay,
+        eventId: order.eventId,
+        vendorName: body.vendorName ?? order.vendorName,
+        amount: data.amount ?? order.amount,
+        concept: conceptOf(body.lines ?? order.lines, body.description ?? order.description),
+        paymentMethod: method,
+      });
+      if (body.signature) {
+        const signed = { ...signatureData(body.signature), signerUserId: req.user.id, contentHash, signedAt: new Date() };
+        data.signature = { upsert: { create: signed, update: signed } };
+      } else if (order.signature && order.signature.contentHash !== contentHash) {
+        throw new BadRequestException('Cambiaste lo que ya estaba firmado: vuelve a firmar de entregado');
+      }
+    }
+    // Con el estado en la condición: si dirección la autorizó mientras tanto, no se cambia lo ya autorizado.
+    const updated = await this.prisma.purchaseOrder
+      .update({
+        where: { id, status: order.status },
+        data,
+        include: { lines: true, proofs: true, signature: SIGNED_BY },
+      })
+      .catch(movedOn);
     await this.audit(req.user, event.organizationId, 'po.update', id, {
       amountBefore: Number(order.amount),
       amountAfter: Number(updated.amount),
@@ -794,7 +886,7 @@ export class PurchaseOrdersController {
     ) {
       throw new ForbiddenException('El comprobante lo sube quien paga');
     }
-    if (order.paymentMethod === 'EFECTIVO') {
+    if (!poNeedsProof(order)) {
       throw new BadRequestException(
         'Esta OC es en efectivo: no se adjuntan comprobantes',
       );
@@ -829,7 +921,7 @@ export class PurchaseOrdersController {
         type: 'po.proof',
         title: text.title,
         body: text.body,
-        linkUrl: `/events/${order.eventId}?tab=ocs&po=${order.id}`,
+        linkUrl: poLink(order.eventId, order),
         entity: order.event.entity as EntityKey,
       });
     }
@@ -854,7 +946,7 @@ export class PurchaseOrdersController {
     const role = req.user.roleKey as RoleKey;
     const order = await this.prisma.purchaseOrder.findUnique({
       where: { id },
-      include: { event: true, proofs: true },
+      include: { event: true, proofs: true, control: { select: { deliveredAt: true } } },
     });
     if (!order) throw new NotFoundException('OC no encontrada');
     if (!canAccessEventOps(req.user.entities as EntityKey[], role, order.event.entity as EntityKey)) {
@@ -862,6 +954,22 @@ export class PurchaseOrdersController {
     }
     assertSameTenant(req.user, order.event.organizationId);
     assertEventNotClosed(order.event.status);
+    if (body.paymentMethod && body.paymentMethod !== order.paymentMethod && !isPayMethod(body.paymentMethod)) {
+      throw new BadRequestException('Se paga en efectivo, transferencia o depósito');
+    }
+    // La forma de pago va firmada: aquí solo se anota que al final se pagó en efectivo. Lo demás se corrige en la orden.
+    if (body.paymentMethod && body.paymentMethod !== effectiveMethod(order) && !(body.status === 'PAID' && body.paymentMethod === 'EFECTIVO')) {
+      throw new BadRequestException('La forma de pago se cambia editando la orden, y se vuelve a firmar');
+    }
+    // En un addendum la forma de pago va en su propio dato: `paymentMethod` es lo que lo hace addendum.
+    const isAdendum = order.paymentMethod === 'ADENDUM';
+    const methodPatch =
+      body.paymentMethod && body.paymentMethod !== order.paymentMethod
+        ? isAdendum
+          ? { adendumMethod: body.paymentMethod }
+          : { paymentMethod: body.paymentMethod }
+        : {};
+    const nextMethod = { paymentMethod: order.paymentMethod, adendumMethod: order.adendumMethod, ...methodPatch };
 
     if (body.status === 'AUTHORIZED') {
       if (!hasPermission(role, req.user.permissions, PERMISSIONS.PO_AUTHORIZE)) {
@@ -879,7 +987,7 @@ export class PurchaseOrdersController {
           status: 'AUTHORIZED',
           authorizedById: req.user.id,
           authorizedAt: new Date(),
-          ...(body.paymentMethod ? { paymentMethod: body.paymentMethod } : {}),
+          ...methodPatch,
         },
         include: { lines: true, proofs: true },
       });
@@ -890,7 +998,7 @@ export class PurchaseOrdersController {
         amount: Number(order.amount),
         paymentMethod: authorized.paymentMethod,
       });
-      await this.notifyStatusChange(req.user, order.event, { ...order, paymentMethod: authorized.paymentMethod }, 'AUTHORIZED').catch(
+      await this.notifyStatusChange(req.user, order.event, { ...order, ...nextMethod }, 'AUTHORIZED').catch(
         () => undefined,
       );
       void this.refs?.touched('po', id);
@@ -900,12 +1008,15 @@ export class PurchaseOrdersController {
       if (!hasPermission(role, req.user.permissions, PERMISSIONS.PO_MARK_PAID)) {
         throw new ForbiddenException('No puedes marcar pagado');
       }
-      const method = body.paymentMethod || order.paymentMethod;
-      const needsProof = method !== 'EFECTIVO';
+      if (order.status !== 'AUTHORIZED') {
+        throw new BadRequestException(order.status === 'PAID' ? 'Esta orden ya está pagada' : 'Primero tiene que estar autorizada');
+      }
+      const method = effectiveMethod(nextMethod);
+      const needsProof = poNeedsProof(nextMethod);
       const proofCount = order.proofs?.length ?? 0;
       if (needsProof && proofCount === 0) {
         throw new BadRequestException(
-          'Para transferencias, cheques y otros pagos no en efectivo, adjunta el comprobante antes de marcar pagado',
+          'Para transferencias, depósitos y otros pagos no en efectivo, adjunta el comprobante antes de marcar pagado',
         );
       }
       // El comprobante se puede subir cualquier día; el pago, solo en día de cobro.
@@ -922,8 +1033,8 @@ export class PurchaseOrdersController {
        */
       const switchedToCash =
         !!body.paymentMethod &&
-        body.paymentMethod !== order.paymentMethod &&
-        body.paymentMethod === 'EFECTIVO';
+        effectiveMethod(order) !== 'EFECTIVO' &&
+        method === 'EFECTIVO';
       if (switchedToCash && proofCount === 0) {
         await this.audit(
           req.user,
@@ -939,15 +1050,18 @@ export class PurchaseOrdersController {
         );
       }
 
-      const paid = await this.prisma.purchaseOrder.update({
-        where: { id },
-        data: {
-          status: 'PAID',
-          paidAt: new Date(),
-          paymentMethod: method,
-        },
-        include: { lines: true, proofs: true },
-      });
+      const paid = await this.prisma.purchaseOrder
+        .update({
+          where: { id, status: 'AUTHORIZED' },
+          data: {
+            status: 'PAID',
+            paidAt: new Date(),
+            paymentMethod: order.paymentMethod,
+            ...methodPatch,
+          },
+          include: { lines: true, proofs: true },
+        })
+        .catch(movedOn);
       await this.audit(req.user, order.event.organizationId, 'po.pay', id, {
         eventId: order.eventId,
         rubro: order.rubro,
@@ -957,7 +1071,7 @@ export class PurchaseOrdersController {
         paymentMethod: method,
         proofCount,
       });
-      await this.notifyStatusChange(req.user, order.event, { ...order, paymentMethod: method }, 'PAID').catch(() => undefined);
+      await this.notifyStatusChange(req.user, order.event, { ...order, ...nextMethod }, 'PAID').catch(() => undefined);
       void this.refs?.touched('po', id);
       return withPoState(paid, await this.stateWindow(order.event.organizationId), order.event.status);
     }
@@ -966,11 +1080,14 @@ export class PurchaseOrdersController {
     if (!hasPermission(role, req.user.permissions, PERMISSIONS.PO_AUTHORIZE)) {
       throw new ForbiddenException('No puedes cambiar el estatus de esta OC');
     }
+    if (order.control?.deliveredAt) {
+      throw new BadRequestException('Administración ya registró la entrega de este dinero: primero hay que desmarcarla ahí');
+    }
     const moved = await this.prisma.purchaseOrder.update({
       where: { id },
       data: {
         status: body.status,
-        ...(body.paymentMethod ? { paymentMethod: body.paymentMethod } : {}),
+        ...methodPatch,
       },
       include: { lines: true, proofs: true },
     });
@@ -1094,10 +1211,17 @@ export class PurchaseOrdersController {
         createdBy: { select: { fullName: true } },
         authorizedBy: { select: { fullName: true } },
         lines: true,
+        signature: { select: { signerName: true, signedAt: true, imageDataUrl: true } },
       },
     });
     if (!order) throw new NotFoundException('OC no encontrada');
     await this.assertPoView(req.user, order.eventId);
+    // Un addendum no es una orden: sale su carta instrucción, no el machote de OC.
+    if (order.paymentMethod === 'ADENDUM') {
+      const { url } = await this.adendumPdf.generate(order as never, order.event.name);
+      await this.audit(req.user, order.event.organizationId, 'po.export', id, { pdfUrl: url });
+      return { url, fileId: null, excelUrl: null };
+    }
     // Ver el PDF de una OC no cambia el evento: también sale con el evento
     // cerrado (antes el botón «PDF» daba 403 ahí). Lo que no se hace con el
     // evento cerrado es tocar sus archivos.

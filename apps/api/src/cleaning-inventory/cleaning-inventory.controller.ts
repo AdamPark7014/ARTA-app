@@ -22,6 +22,7 @@ import { assertSameTenant, tenantIdOf } from '../common/tenant';
 import {
   PERMISSIONS,
   canAccessEventOps,
+  seesOnlyMoney,
   hasPermission,
   isDirectionRole,
   type EntityKey,
@@ -113,6 +114,7 @@ export class CleaningInventoryController {
     if (!canAccessEventOps(user.entities as EntityKey[], user.roleKey as RoleKey, entity)) {
       throw new ForbiddenException('Sin acceso al Auditorio');
     }
+    if (seesOnlyMoney(user.roleKey)) throw new ForbiddenException('Contabilidad ve solo el dinero de los eventos');
   }
 
   private canEdit(user: AuthUser): boolean {

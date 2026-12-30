@@ -54,7 +54,7 @@ import com.artaproducciones.ops.ui.theme.TABULAR
 
 /*
  * Checklist, Campaña y Órdenes del evento como paneles nativos (Adam, 12-12-2026: «todo debe ser nativo», «de la forma más
- * profesional»). Mismo estilo que Adendums: una tarjeta de resumen arriba y debajo las filas en tarjetas. Todo lo que decide qué se
+ * profesional»). Mismo estilo que Addendums: una tarjeta de resumen arriba y debajo las filas en tarjetas. Todo lo que decide qué se
  * ve, cuánto suma y a dónde lleva cada toque vive en `EventSections.kt` (probado en la JVM); aquí solo se pinta. Llenar un formato,
  * armar la campaña y pedir o decidir una orden siguen en su lugar de siempre (la web y Aprobaciones).
  */
@@ -412,9 +412,9 @@ private fun ConvenioCard(convenio: Campaigns.Convenio, modifier: Modifier = Modi
 // ─── Órdenes de compra ──────────────────────────────────────────────────────
 
 /**
- * Tres cifras (por autorizar, por pagar, pagadas) y las órdenes del evento sin los adendums (esos tienen su pestaña). Quien puede
+ * Tres cifras (por autorizar, por pagar, pagadas) y las órdenes del evento sin los addendums (esos tienen su pestaña). Quien puede
  * decidir una orden la abre en Aprobaciones ([openApproval]); los demás, en la orden de la web. «Solicitar orden de compra» se llena
- * en la web, solo para quien pide órdenes y con el evento abierto.
+ * y se firma aquí mismo ([NuevaOrdenSheet]), solo para quien pide órdenes y con el evento abierto.
  */
 internal fun LazyListScope.ordersPaneItems(
     ev: EventDetailDto,
@@ -422,12 +422,12 @@ internal fun LazyListScope.ordersPaneItems(
     canMakePo: Boolean,
     canAuthorize: Boolean,
     canMarkPaid: Boolean,
+    request: () -> Unit,
     openApproval: (poId: String) -> Unit,
     openWeb: (path: String, title: String) -> Unit,
 ) {
     val orders = OrdersSection.regular(ev.purchaseOrders)
     val canRequest = OrdersSection.canRequest(canMakePo, closed)
-    val request = { openWeb(OrdersSection.newPath(ev.id), "Nueva orden de compra") }
     item(key = "oc-titulo") { SectionTitle("Órdenes de compra", count = orders.size.takeIf { it > 0 }) }
     if (orders.isEmpty()) {
         item(key = "oc-vacio") {

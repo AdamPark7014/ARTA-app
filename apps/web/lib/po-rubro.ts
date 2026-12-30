@@ -59,3 +59,22 @@ export function resolvePoRubro(key: string, other: string): string | null {
   if (!t || t.toLowerCase() === 'otro') return null;
   return t;
 }
+
+/** El cierre agrupa por rubro: sale del concepto del pago para no preguntarlo dos veces. */
+const RUBRO_BY_WORD: Array<[RegExp, PoRubroKey]> = [
+  [/transport|flete|vuelo|avion|camioneta|gasolina|casetas/, 'transporte'],
+  [/hospedaje|hotel/, 'hospedaje'],
+  [/planta/, 'planta_luz'],
+  [/audio|sonido|bocina|microfon/, 'audio'],
+  [/\bluz\b|luces|ilumina/, 'luces'],
+  [/catering|comida|aliment|camerino/, 'catering'],
+  [/public|campan|espectacular|radio|redes|volante|pendon/, 'publicidad'],
+  [/artista|honorario|liquidacion|musico/, 'artes'],
+];
+
+export function rubroOfConcept(concept: string): string {
+  const text = concept.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const hit = RUBRO_BY_WORD.find(([re]) => re.test(text));
+  if (hit) return hit[1];
+  return /\brider\b/.test(text) ? 'Rider' : 'Varios';
+}

@@ -77,7 +77,8 @@ export class AnalyticsService {
     return riskRulesOf(org?.settingsJson);
   }
 
-  async overview(entity: EntityKey, organizationId: string) {
+  /** `moneyOnly` (contabilidad): eventos, órdenes y anticipos; sin formatos, tareas, corrida ni actividad. */
+  async overview(entity: EntityKey, organizationId: string, moneyOnly = false) {
     const now = new Date();
     const rules = await this.riskRules(organizationId);
     const in14 = new Date(now.getTime() + 14 * 86_400_000);
@@ -98,7 +99,7 @@ export class AnalyticsService {
           updatedAt: true,
         },
       }),
-      this.prisma.checklistInstance.findMany({
+      moneyOnly ? [] : this.prisma.checklistInstance.findMany({
         // Los formatos vacíos de plantillas retiradas no bajan el avance medio.
         where: { event: { entity, organizationId }, AND: [VISIBLE_CHECKLIST_WHERE] },
         select: {
@@ -128,18 +129,19 @@ export class AnalyticsService {
           rubro: true,
           vendorName: true,
           paymentMethod: true,
+          adendumMethod: true,
           _count: { select: { proofs: true } },
         },
       }),
-      this.prisma.taskAssignment.findMany({
+      moneyOnly ? [] : this.prisma.taskAssignment.findMany({
         where: { event: { entity, organizationId } },
         select: { id: true, status: true, assigneeId: true, dueAt: true },
       }),
-      this.prisma.financeRun.findMany({
+      moneyOnly ? [] : this.prisma.financeRun.findMany({
         where: { event: { entity, organizationId } },
         select: { eventId: true, locked: true, dataJson: true, updatedAt: true },
       }),
-      this.prisma.auditLog.findMany({
+      moneyOnly ? [] : this.prisma.auditLog.findMany({
         where: {
           createdAt: { gte: day30 },
           user: { organizationId },
@@ -298,6 +300,7 @@ export class AnalyticsService {
         {
           status: po.status,
           paymentMethod: po.paymentMethod,
+          adendumMethod: po.adendumMethod,
           proofCount: po._count?.proofs ?? 0,
           eventStatus: eventStatusById.get(po.eventId) ?? null,
         },
@@ -637,13 +640,14 @@ export class AnalyticsService {
         rubro: o.rubro,
         vendorName: o.vendorName,
         paymentMethod: o.paymentMethod,
+        adendumMethod: o.adendumMethod,
         payeeType: o.payeeType,
         withIva: o.withIva,
         proofCount: o._count.proofs,
         status: o.status,
         // Qué le falta, con el mismo texto que el detalle y las apps.
         state: poStateOf(
-          { status: o.status, paymentMethod: o.paymentMethod, proofCount: o._count.proofs, eventStatus: o.event.status },
+          { status: o.status, paymentMethod: o.paymentMethod, adendumMethod: o.adendumMethod, proofCount: o._count.proofs, eventStatus: o.event.status },
           payWindow,
         ),
         amount,
@@ -966,7 +970,7 @@ export class AnalyticsService {
     };
   }
 
-  async auditIntel(take = 200, organizationId?: string) {
+  async auditIntel(take = 200, organizationId?: string, hideAdmin = true) {
     const day30 = new Date(Date.now() - 30 * 86_400_000);
     const logs = await this.prisma.auditLog.findMany({
       where: {
@@ -974,6 +978,8 @@ export class AnalyticsService {
         // La revisión automática corre cada hora: en producción eran >1,000 filas
         // que tapaban lo que hizo el equipo. No es un movimiento de nadie.
         action: { not: 'automation.scan' },
+        // Lo de Administración solo lo ven contabilidad y dirección general.
+        ...(hideAdmin ? { NOT: { action: { startsWith: 'admin.' } } } : {}),
         // Solo logs de usuarios del tenant — no mezclar system logs (userId null) cross-tenant
         ...(organizationId ? { user: { organizationId } } : {}),
       },

@@ -5,6 +5,7 @@ import { tenantIdOf } from '../common/tenant';
 import { canSeeEntity, entityScope } from '../common/entity-scope';
 import {
   canSeeModule,
+  seesOnlyMoney,
   canSeeFormat,
   canAccessEventOps,
   canJoinEventChannels,
@@ -277,7 +278,8 @@ export class ChatRefsService {
     const put = (kind: RefKind, id: string, value: ChatRefDto) => out.set(refKey({ kind, id }), value);
 
     for (const t of tasks) {
-      const open = t.eventId ? canSeeEvent(viewer, t.event) : sameTenant(viewer, t.organizationId) && canSeeEntity(viewer, t.entity);
+      const mine = isTaskAssignee(viewer.id, t) || t.createdById === viewer.id;
+      const open = t.eventId ? canSeeEvent(viewer, t.event) && (mine || !seesOnlyMoney(viewer.roleKey)) : sameTenant(viewer, t.organizationId) && canSeeEntity(viewer, t.entity);
       put('task', t.id, open ? this.taskCard(t, viewer, now) : this.lockedCard('task', t.id, refLabel(t.title, 'Tarea')));
     }
     for (const e of events) {
@@ -610,6 +612,7 @@ export class ChatRefsService {
                 rows
                   .filter((t) => {
                     const mine = isTaskAssignee(user.id, t) || t.createdById === user.id;
+                    if (t.eventId && !mine && seesOnlyMoney(user.roleKey)) return false;
                     if (q) return matchesQuery(q, t.title, t.event?.name);
                     return t.status !== 'DONE' && (mine || (!!context && t.eventId === context));
                   })
@@ -682,7 +685,7 @@ export class ChatRefsService {
               ),
             )
         : [],
-      kinds.has('format') && ops.length
+      kinds.has('format') && ops.length && !seesOnlyMoney(user.roleKey)
         ? this.prisma.checklistInstance
             .findMany({
               where: { event: eventScope },
@@ -702,7 +705,7 @@ export class ChatRefsService {
               ),
             )
         : [],
-      kinds.has('doc') && ops.length
+      kinds.has('doc') && ops.length && !seesOnlyMoney(user.roleKey)
         ? this.prisma.eventDocument
             .findMany({
               where: { event: eventScope },

@@ -97,5 +97,8 @@
   "users/c56ea4d06e6e4b57237532cd4/profile": "users__c56ea4d06e6e4b57237532cd4__profile.json",
   "users/c7c0ae50aaa46fda9060d0947/profile": "users__c7c0ae50aaa46fda9060d0947__profile.json",
   "users/ce08d1dd4a18c703877519be3/profile": "users__ce08d1dd4a18c703877519be3__profile.json",
-  "users/cff66a001f339cdbbe0796ce0/profile": "users__cff66a001f339cdbbe0796ce0__profile.json"
+  "users/cff66a001f339cdbbe0796ce0/profile": "users__cff66a001f339cdbbe0796ce0__profile.json",
+  "administracion/pagos": "administracion__pagos.json",
+  "administracion/archivos": "administracion__archivos.json",
+  "finanzas/resumen": "finanzas__resumen.json"
 }

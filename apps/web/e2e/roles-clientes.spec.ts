@@ -104,7 +104,7 @@ test.describe('Pestañas del evento', () => {
     const groups = (await page.locator('.event-tabs__desktop .tab-bar__btn').allInnerTexts()).map((t) =>
       t.replace(/\s*\d+\s*$/, '').trim(),
     );
-    expect(groups).toEqual(['Resumen', 'Checklist', 'Campaña publicitaria', 'Órdenes de compra', 'Adendums']);
+    expect(groups).toEqual(['Resumen', 'Checklist', 'Campaña publicitaria', 'Órdenes de compra', 'Addendums']);
     await page.locator('.event-tabs__desktop .tab-bar__btn', { hasText: 'Checklist' }).click();
     await expect(page.locator('.event-subtabs')).toHaveCount(0);
   });
@@ -123,12 +123,12 @@ test.describe('Pestañas del evento', () => {
   // Minuta 09-12-2026: Corrida, Convenios, Boletera, Tareas, Documentos y Testigos ya no salen en la barra de nadie.
   const GONE = ['Corrida', 'Convenios', 'Boletera', 'Tareas', 'Documentos', 'Testigos'];
   const CASES: Array<[string, ReturnType<typeof person>, string[], string[]]> = [
-    ['Juan Pablo ve todo menos la corrida', JP, ['Campaña publicitaria', 'Checklist', 'Órdenes de compra', 'Adendums'], GONE],
-    ['Paula ve todo menos la corrida', PAULA, ['Órdenes de compra', 'Adendums'], GONE],
+    ['Juan Pablo ve todo menos la corrida', JP, ['Campaña publicitaria', 'Checklist', 'Órdenes de compra', 'Addendums'], GONE],
+    ['Paula ve todo menos la corrida', PAULA, ['Órdenes de compra', 'Addendums'], GONE],
     ['Leida ve las órdenes', LEIDA, ['Órdenes de compra'], GONE],
-    ['Williams no ve OC', WILLIAMS, ['Campaña publicitaria', 'Checklist'], ['Órdenes de compra', 'Adendums', ...GONE]],
-    ['Monse ve formatos y campaña, nada de dinero', MONSE, ['Campaña publicitaria', 'Checklist'], ['Órdenes de compra', 'Adendums', ...GONE]],
-    ['Iliana solo ve formatos', ILIANA, ['Checklist'], ['Campaña publicitaria', 'Órdenes de compra', 'Adendums', ...GONE]],
+    ['Williams no ve OC', WILLIAMS, ['Campaña publicitaria', 'Checklist'], ['Órdenes de compra', 'Addendums', ...GONE]],
+    ['Monse ve formatos y campaña, nada de dinero', MONSE, ['Campaña publicitaria', 'Checklist'], ['Órdenes de compra', 'Addendums', ...GONE]],
+    ['Iliana solo ve formatos', ILIANA, ['Checklist'], ['Campaña publicitaria', 'Órdenes de compra', 'Addendums', ...GONE]],
     ['Rodrigo en Arta solo llega a formatos', RODRIGO, ['Checklist'], ['Campaña publicitaria', 'Órdenes de compra', ...GONE]],
   ];
   for (const [name, user, visible, hidden] of CASES) {
@@ -228,42 +228,22 @@ test.describe('Órdenes de compra', () => {
     await expect(page.getByRole('button', { name: /Solicitar orden|Crear orden/ })).toHaveCount(0);
   });
 
-  test('adenda: persona y cuenta son obligatorias y viajan en la orden', async ({ page, baseURL }) => {
-    await openEvent(page, baseURL!, JP, {}, '?tab=ocs');
-    await page.getByRole('button', { name: /Solicitar orden|Crear orden/ }).first().click();
-    await page.getByRole('radio', { name: 'Adendum' }).click();
-
-    const posted: Array<Record<string, unknown>> = [];
-    await page.route('**/api/purchase-orders', async (route: Route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      posted.push(route.request().postDataJSON());
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"po-new"}' });
-    });
-
-    await page.getByRole('combobox', { name: 'Descripción, partida 1' }).fill('Adendum de producción');
-    await page.getByRole('spinbutton', { name: 'Precio, partida 1' }).fill('15000');
-    await expect(page.getByText('Falta la persona o la cuenta del adendum')).toBeVisible();
-    // El botón no se apaga para validar: al enviar sin persona ni cuenta se marca el error y no se manda nada.
-    const submit = page.getByRole('button', { name: /^Crear (orden|adendum)/ });
-    await submit.click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Falta la persona o la cuenta del adendum' })).toBeVisible();
-    await expect(page.getByPlaceholder('Nombre de quien recibe')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByPlaceholder('Nombre de quien recibe')).toBeFocused();
-    expect(posted).toHaveLength(0);
-
-    await page.getByPlaceholder('Nombre de quien recibe').fill('Sofía Méndez');
-    await page.getByPlaceholder('Cuenta o CLABE').fill('012180001234567890');
-    await submit.click();
-
-    await expect.poll(() => posted.length).toBe(1);
-    expect(posted[0]).toMatchObject({
-      paymentMethod: 'ADENDUM',
-      adendumPerson: 'Sofía Méndez',
-      adendumAccount: '012180001234567890',
-    });
+  test('los addendums no salen en órdenes de compra ni como forma de pago', async ({ page, baseURL }) => {
+    const base = { rubro: 'audio', status: 'AUTHORIZED', amount: 15000, lines: [], proofs: [], createdAt: '2026-11-01T00:00:00.000Z' };
+    await openEvent(page, baseURL!, JP, {
+      purchaseOrders: [
+        { ...base, id: 'po-a', vendorName: 'Sofía Méndez', paymentMethod: 'ADENDUM', adendumPerson: 'Sofía Méndez' },
+        { ...base, id: 'po-b', vendorName: 'Audio Puebla', paymentMethod: 'TRANSFERENCIA' },
+      ],
+    }, '?tab=ocs');
+    await expect(page.locator('.oc-table')).toContainText('Audio Puebla');
+    await expect(page.locator('.oc-table')).not.toContainText('Sofía Méndez');
+    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
+    const pay = page.getByRole('radiogroup', { name: 'Forma de pago' }).getByRole('radio');
+    await expect(pay).toHaveText(['Transferencia', 'Depósito', 'Efectivo']);
   });
 
-  test('la pestaña Adendums junta los de ese evento y suma a quién se pidió pagar', async ({ page, baseURL }) => {
+  test('la pestaña Addendums junta los de ese evento y suma a quién se pidió pagar', async ({ page, baseURL }) => {
     const po = {
       id: 'po-a',
       rubro: 'audio',
@@ -288,14 +268,14 @@ test.describe('Órdenes de compra', () => {
     await expect(byPerson.locator('.ad-bars__row', { hasText: 'Sofía Méndez' })).toContainText('$15,000');
     await expect(byPerson.locator('.ad-bars__total')).toHaveText('$15,000.00');
     // La CLABE se lee en grupos de cuatro y se copia completa.
-    await expect(table.getByRole('cell', { name: /^0121 8000 1234 5678 90/ })).toBeVisible();
+    await expect(table.getByRole('cell', { name: /0121 8000 1234 5678 90/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Copiar la cuenta de Sofía Méndez' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'adendum.pdf' })).toBeVisible();
     // Paula paga; no los crea.
-    await expect(page.getByRole('button', { name: 'Nuevo adendum' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Nuevo addendum' })).toHaveCount(0);
   });
 
-  test('un adendum se crea en su propia ventana: a quién, cuánto, por qué y la cuenta', async ({ page, baseURL }) => {
+  test('un addendum se crea en su propia ventana: a quién, cuánto, por qué y la cuenta', async ({ page, baseURL }) => {
     await openEvent(page, baseURL!, JP, {}, '?tab=adendum');
     const posted: Array<Record<string, unknown>> = [];
     await page.route('**/api/purchase-orders', async (route: Route) => {
@@ -303,32 +283,40 @@ test.describe('Órdenes de compra', () => {
       posted.push(route.request().postDataJSON());
       await route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"po-new"}' });
     });
-    await page.getByRole('button', { name: 'Nuevo adendum' }).first().click();
-    const dlg = page.getByRole('dialog', { name: 'Nuevo adendum' });
-    await dlg.getByRole('button', { name: 'Crear adendum' }).click();
+    await page.getByRole('button', { name: 'Nuevo addendum' }).first().click();
+    const dlg = page.getByRole('dialog', { name: 'Nuevo addendum' });
+    await dlg.getByRole('button', { name: 'Mandar a autorizar' }).click();
     await expect(dlg.getByText('Escribe a quién se le paga.')).toBeVisible();
     expect(posted).toHaveLength(0);
     await dlg.getByLabel('A quién se le paga').fill('Representante del artista');
     await dlg.getByLabel('Monto').fill('500000');
     await dlg.getByLabel('Por qué').fill('Honorarios, segundo pago');
-    await dlg.getByLabel('Cuenta o CLABE').fill('012180001234567890');
-    await dlg.getByRole('button', { name: 'Crear adendum' }).click();
+    // Un dígito mal copiado no pasa: la CLABE lleva dígito de control.
+    await dlg.getByLabel('CLABE').fill('012180001234567890');
+    await dlg.getByRole('button', { name: 'Mandar a autorizar' }).click();
+    await expect(dlg.getByText('Un dígito de la CLABE no cuadra: revísala')).toBeVisible();
+    expect(posted).toHaveLength(0);
+    await dlg.getByLabel('CLABE').fill('012180001234567899');
+    await expect(dlg.getByLabel('Banco')).toHaveValue('BBVA');
+    await dlg.getByRole('button', { name: 'Mandar a autorizar' }).click();
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0]).toMatchObject({
       paymentMethod: 'ADENDUM',
       adendumPerson: 'Representante del artista',
-      adendumAccount: '012180001234567890',
+      adendumMethod: 'TRANSFERENCIA',
+      adendumAccount: '012180001234567899',
+      payBank: 'BBVA',
       lines: [{ concept: 'Honorarios, segundo pago', qty: 1, unitPrice: 500000 }],
     });
-    // Se queda en Adendums: no salta a Órdenes de compra.
+    // Se queda en Addendums: no salta a Órdenes de compra.
     await expect(page).toHaveURL(/tab=adendum/);
   });
 
-  // Adam (12-12-2026): en el perfil de dirección faltaba con qué meter datos. OC y adendums: JP, Chacho y Arturo.
+  // Adam (12-12-2026): en el perfil de dirección faltaba con qué meter datos. OC y addendums: JP, Chacho y Arturo.
   for (const who of [CHACHO, JP]) {
-    test(`${who.fullName} levanta adendums y órdenes de compra`, async ({ page, baseURL }) => {
+    test(`${who.fullName} levanta addendums y órdenes de compra`, async ({ page, baseURL }) => {
       await openEvent(page, baseURL!, who, {}, '?tab=adendum');
-      await expect(page.getByRole('button', { name: 'Nuevo adendum' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Nuevo addendum' })).toBeVisible();
       await openEvent(page, baseURL!, who, {}, '?tab=ocs');
       await expect(page.getByRole('button', { name: 'Solicitar orden de compra' }).first()).toBeVisible();
       // Sin módulo aparte de anticipos: todo vive en la pestaña.
@@ -439,7 +427,7 @@ test.describe('Testigos de publicidad', () => {
   });
 });
 
-test.describe('Finanzas', () => {
+test.describe('Administración', () => {
   const SUMMARY = {
     period: { from: '2026-11-01', to: '2026-11-30' },
     kpis: {
@@ -472,23 +460,85 @@ test.describe('Finanzas', () => {
     byEvent: [],
   };
 
-  test('Paula ve lo que falta pagar y llega a la orden', async ({ page, baseURL }) => {
+  const PAGOS = {
+    cashBoxes: [
+      { key: 'VENTA', label: 'Venta' },
+      { key: 'CAJA_CHICA', label: 'Caja chica' },
+    ],
+    events: [{ id: 'evt-1', name: 'Noche de Bandas', entity: 'ARTA', status: 'ACTIVE' }],
+    totals: { pending: { amount: 15000, count: 1 }, delivered: { amount: 0, count: 0 }, byBox: [] },
+    rows: [
+      {
+        id: 'po-1',
+        source: 'ADDENDUM',
+        purchaseOrderId: 'po-1',
+        entity: 'ARTA',
+        event: { id: 'evt-1', name: 'Noche de Bandas' },
+        concept: 'Honorarios',
+        amount: 15000,
+        paid: false,
+        owedTo: 'Sofía Méndez',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      },
+    ],
+  };
+
+  test('Paula registra de qué caja salió un pago del evento', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
-    await mockApi(page, { '/auth/me': { user: PAULA }, '/finanzas/resumen': SUMMARY } as never);
+    await mockApi(page, { '/auth/me': { user: PAULA }, '/administracion/pagos': PAGOS } as never);
+    const sent: Array<Record<string, unknown>> = [];
+    await page.route('**/api/administracion/pagos/orden/po-1', async (route: Route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await page.goto('/administracion');
+    await page.getByRole('button', { name: 'Honorarios' }).click();
+    const dlg = page.getByRole('dialog', { name: 'Honorarios' });
+    await dlg.getByRole('checkbox', { name: 'Ya se entregó el dinero' }).check();
+    await dlg.getByRole('button', { name: 'Guardar' }).click();
+    await expect(dlg.getByText('Elige de qué caja salió')).toBeVisible();
+    expect(sent).toHaveLength(0);
+    await dlg.getByRole('radio', { name: 'Caja chica' }).click();
+    await dlg.getByRole('button', { name: 'Guardar' }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ cashBox: 'CAJA_CHICA', owedTo: 'Sofía Méndez', deliveredBy: PAULA.fullName });
+  });
+
+  test('un Excel se baja, se modifica y se vuelve a subir en su lugar', async ({ page, baseURL }) => {
+    const file = { id: 'x1', name: 'Contabilidad.xlsx', sizeBytes: 9000, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' };
+    await seedSession(page, baseURL!);
+    await mockApi(page, { '/auth/me': { user: PAULA }, '/administracion/pagos': PAGOS, '/administracion/archivos': [file] } as never);
+    const sent: string[] = [];
+    await page.route('**/api/administracion/archivos/x1/contenido', async (route: Route) => {
+      sent.push(route.request().method());
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(file) });
+    });
+    await page.goto('/administracion?vista=excel');
+    await expect(page.getByRole('link', { name: 'Descargar Contabilidad.xlsx' })).toHaveAttribute('href', '/api/administracion/archivos/x1/descargar');
+    const pick = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Subir cambios de Contabilidad.xlsx' }).click();
+    await (await pick).setFiles({ name: 'Contabilidad.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK') });
+    await expect(page.getByText('«Contabilidad.xlsx» actualizado.')).toBeVisible();
+    expect(sent).toEqual(['PUT']);
+  });
+
+  test('la liga vieja de Finanzas abre los comprobantes y llega a la orden', async ({ page, baseURL }) => {
+    await seedSession(page, baseURL!);
+    await mockApi(page, { '/auth/me': { user: PAULA }, '/administracion/pagos': PAGOS, '/finanzas/resumen': SUMMARY } as never);
     await page.goto('/finanzas');
     await expect(page.getByRole('link', { name: 'Audio Puebla' })).toHaveAttribute('href', '/purchase-orders/po-1');
     await expect(page.getByText('Falta', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Exportar pagos' })).toHaveAttribute('href', /\/api\/finanzas\/pagos\.csv/);
   });
 
-  test('Juan Pablo no tiene Finanzas', async ({ page, baseURL }) => {
+  test('Juan Pablo no tiene Administración', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
     await mockApi(page, { '/auth/me': { user: JP } } as never);
     await page.goto('/finanzas');
     // El aviso común de «sin permiso» (NoAccess): dice qué no ve, quién sí y cómo regresar.
-    const aviso = page.getByRole('status').filter({ hasText: 'No tienes acceso a Finanzas' });
+    const aviso = page.getByRole('status').filter({ hasText: 'No tienes acceso a Administración' });
     await expect(aviso).toBeVisible();
-    await expect(aviso).toContainText('La ven Paula, Chacho y Arturo.');
+    await expect(aviso).toContainText('La ven solo contabilidad y dirección general.');
     await expect(aviso.getByRole('link', { name: 'Volver a Inicio' })).toHaveAttribute('href', '/dashboard');
   });
 });

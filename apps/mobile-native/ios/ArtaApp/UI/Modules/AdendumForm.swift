@@ -2,70 +2,14 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Adendums nativos (Adam, 12-12-2026: «mejora el tema de adendums que sea rápido, eficiente y bien hecho»).
+// Addendums nativos (Adam, 12-12-2026: «mejora el tema de adendums que sea rápido, eficiente y bien hecho»).
 //
-// Un adendum es la solicitud a la boletera para que pague a un tercero (artista, proveedor del show…) con lo recaudado en
+// Un addendum es la solicitud a la boletera para que pague a un tercero (artista, proveedor del show…) con lo recaudado en
 // taquilla, en lugar de que salga de ARTA; se descuenta en la liquidación del evento. En el API es una orden de compra con
-// forma de pago ADENDUM (rubro «artes», beneficiario «OTRO», una partida), igual que la ventana «Nuevo adendum» de la web:
+// forma de pago ADENDUM (rubro «artes», beneficiario «OTRO», una partida), igual que la ventana «Nuevo addendum» de la web:
 // se crea «por autorizar» y Arturo la autoriza como cualquier OC.
 
-/// Cuerpo de `POST purchase-orders` para un adendum.
-struct AdendumCreateBody: Encodable, Equatable {
-    struct Line: Encodable, Equatable {
-        let concept: String
-        let qty: Double
-        let unitPrice: Double
-    }
-
-    let eventId: String
-    let rubro = "artes"
-    let paymentMethod = "ADENDUM"
-    let payeeType = "OTRO"
-    let vendorName: String
-    let adendumPerson: String
-    let adendumAccount: String
-    let description: String
-    let withIva = false
-    let lines: [Line]
-    var adendumFileUrl: String?
-    var adendumFileName: String?
-
-    init(eventId: String, person: String, account: String, concept: String, amount: Double, fileUrl: String?, fileName: String?) {
-        let who = person.trimmingCharacters(in: .whitespacesAndNewlines)
-        let why = concept.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.eventId = eventId
-        vendorName = who
-        adendumPerson = who
-        adendumAccount = account.filter { !$0.isWhitespace }
-        description = why
-        lines = [Line(concept: why, qty: 1, unitPrice: amount)]
-        adendumFileUrl = fileUrl
-        adendumFileName = fileName
-    }
-}
-
-enum Adendums {
-    /// «0121 8000 1234 5678 90»: una CLABE o cuenta en grupos de 4, como la web (`groupAccount`).
-    static func groupAccount(_ value: String?) -> String {
-        guard let value else { return "" }
-        let digits = value.filter { !$0.isWhitespace }
-        guard digits.count >= 10, digits.allSatisfy(\.isNumber) else { return value }
-        var out = ""
-        for (i, ch) in digits.enumerated() {
-            if i > 0 && i % 4 == 0 { out.append(" ") }
-            out.append(ch)
-        }
-        return out
-    }
-
-    /// Monto escrito a mano («12,500.50», «$ 3000») → número; `nil` si no es un monto válido.
-    static func parseAmount(_ text: String) -> Double? {
-        let clean = text.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "$", with: "")
-            .trimmingCharacters(in: .whitespaces)
-        guard let value = Double(clean), value > 0, value.isFinite else { return nil }
-        return (value * 100).rounded() / 100
-    }
-
+extension Adendums {
     /// Lo que cuenta para el cierre: todo menos lo no autorizado y lo cancelado.
     static func live(_ rows: [EventPurchaseOrderRef]) -> [EventPurchaseOrderRef] {
         rows.filter { $0.isAdendum && $0.status != "REJECTED" && $0.status != "CANCELLED" }
@@ -134,18 +78,18 @@ struct AdendumSummaryCard: View {
     }
 }
 
-// MARK: - Nuevo adendum
+// MARK: - Nuevo addendum
 
-/// Hoja nativa (formulario del sistema) para pedir un adendum: a quién, cuánto, por qué, la cuenta y la carta opcional.
+/// Hoja nativa (formulario del sistema) para pedir un addendum: a quién, cuánto, por qué, cómo se paga y su archivo opcional. Las
+/// reglas y el cuerpo del pedido viven en `NewAdendum`.
 struct AdendumFormSheet: View {
     let eventId: String
     let onCreated: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var person = ""
-    @State private var amountText = ""
-    @State private var concept = ""
-    @State private var account = ""
+    @State private var form = NewAdendum.Form()
+    @State private var submitted = false
+    @State private var askDiscard = false
     @State private var fileURL: URL?
     @State private var fileName: String?
     @State private var photoItem: PhotosPickerItem?
@@ -154,58 +98,47 @@ struct AdendumFormSheet: View {
     @State private var error: String?
     @FocusState private var focus: Field?
 
-    private enum Field { case person, amount, concept, account }
+    private enum Field { case person, amount, concept }
 
-    private var amount: Double? { Adendums.parseAmount(amountText) }
-    private var accountDigits: String { account.filter { !$0.isWhitespace } }
-    private var ready: Bool {
-        person.trimmingCharacters(in: .whitespaces).count >= 3 && amount != nil
-            && !concept.trimmingCharacters(in: .whitespaces).isEmpty && accountDigits.count >= 4
-    }
+    private var problems: NewAdendum.Problems { submitted ? NewAdendum.validate(form) : .init() }
+    private var dirty: Bool { form != NewAdendum.Form() }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Persona o empresa", text: $person)
+                    TextField("Persona o empresa", text: $form.person)
                         .textContentType(.name)
                         .focused($focus, equals: .person)
                         .submitLabel(.next)
                         .onSubmit { focus = .amount }
                         .accessibilityIdentifier("adendum-person")
+                    FieldProblem(problems.person)
                 } header: {
                     Text("A quién se le paga")
                 }
                 Section {
-                    TextField("$0.00", text: $amountText)
+                    TextField("$0.00", text: $form.amount)
                         .keyboardType(.decimalPad)
                         .monospacedDigit()
                         .focused($focus, equals: .amount)
                         .accessibilityIdentifier("adendum-amount")
+                    FieldProblem(problems.amount)
                 } header: {
                     Text("Monto")
                 } footer: {
-                    if let amount { Text(Money.mxn(amount)) }
+                    if let amount = Adendums.parseAmount(form.amount) { Text(Money.mxn(amount)) }
                 }
                 Section {
-                    TextField("Ej. pago del artista, hospedaje, transporte", text: $concept, axis: .vertical)
+                    TextField("Ej. pago del artista, hospedaje, transporte", text: $form.concept, axis: .vertical)
                         .lineLimit(1...3)
                         .focused($focus, equals: .concept)
                         .accessibilityIdentifier("adendum-concept")
+                    FieldProblem(problems.concept)
                 } header: {
                     Text("Por qué")
                 }
-                Section {
-                    TextField("CLABE o número de cuenta", text: $account)
-                        .keyboardType(.numberPad)
-                        .monospacedDigit()
-                        .focused($focus, equals: .account)
-                        .accessibilityIdentifier("adendum-account")
-                } header: {
-                    Text("Cuenta")
-                } footer: {
-                    if accountDigits.count >= 10 { Text(Adendums.groupAccount(accountDigits)).monospacedDigit() }
-                }
+                PayFieldsSection(value: $form.pay, problem: problems.pay)
                 Section {
                     if let fileName {
                         Label(fileName, systemImage: "doc.fill")
@@ -213,10 +146,11 @@ struct AdendumFormSheet: View {
                         Button("Quitar archivo", role: .destructive) {
                             fileURL = nil
                             self.fileName = nil
+                            form.hasFile = false
                         }
                     } else {
                         PhotosPicker(selection: $photoItem, matching: .images) {
-                            Label("Foto de la carta", systemImage: "camera")
+                            Label("Foto de la carátula o la carta", systemImage: "camera")
                         }
                         Button {
                             showFiles = true
@@ -225,9 +159,9 @@ struct AdendumFormSheet: View {
                         }
                     }
                 } header: {
-                    Text("Carta para la boletera (opcional)")
+                    Text("Carátula bancaria o carta (opcional)")
                 } footer: {
-                    Text("Se envía a autorizar como orden de compra. La boletera paga con lo recaudado y se descuenta en el cierre.")
+                    Text("Se manda a autorizar. La boletera paga con lo recaudado y se descuenta en el cierre.")
                 }
                 if let error {
                     Section {
@@ -236,11 +170,11 @@ struct AdendumFormSheet: View {
                     }
                 }
             }
-            .navigationTitle("Nuevo adendum")
+            .navigationTitle("Nuevo addendum")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }.disabled(sending)
+                    Button("Cancelar") { if dirty { askDiscard = true } else { dismiss() } }.disabled(sending)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if sending {
@@ -248,7 +182,6 @@ struct AdendumFormSheet: View {
                     } else {
                         Button("Enviar") { Task { await submit() } }
                             .fontWeight(.semibold)
-                            .disabled(!ready)
                             .accessibilityIdentifier("adendum-submit")
                     }
                 }
@@ -260,7 +193,13 @@ struct AdendumFormSheet: View {
                 guard let item else { return }
                 Task { await pickPhoto(item) }
             }
-            .interactiveDismissDisabled(sending)
+            .confirmationDialog("¿Descartar este addendum?", isPresented: $askDiscard, titleVisibility: .visible) {
+                Button("Descartar", role: .destructive) { dismiss() }
+                Button("Seguir", role: .cancel) {}
+            } message: {
+                Text("Lo que capturaste se pierde.")
+            }
+            .interactiveDismissDisabled(sending || dirty)
             .onAppear { focus = .person }
         }
     }
@@ -272,6 +211,7 @@ struct AdendumFormSheet: View {
         do {
             try FileManager.default.copyItem(at: url, to: copy)
             fileURL = copy
+            form.hasFile = true
             fileName = url.lastPathComponent
         } catch {
             self.error = "No se pudo leer el archivo. Intenta con otro."
@@ -288,7 +228,8 @@ struct AdendumFormSheet: View {
         do {
             try data.write(to: copy)
             fileURL = copy
-            fileName = "Carta del adendum.jpg"
+            form.hasFile = true
+            fileName = "Foto del addendum.jpg"
         } catch {
             self.error = "No se pudo leer la foto. Intenta con otra."
         }
@@ -303,7 +244,12 @@ struct AdendumFormSheet: View {
     }
 
     private func submit() async {
-        guard ready, let amount, !sending else { return }
+        guard !sending else { return }
+        submitted = true
+        guard !NewAdendum.validate(form).any else {
+            Haptics.error()
+            return
+        }
         sending = true
         error = nil
         defer { sending = false }
@@ -316,16 +262,13 @@ struct AdendumFormSheet: View {
                 )
                 uploadedUrl = up.url
             }
-            let body = AdendumCreateBody(
-                eventId: eventId, person: person, account: account, concept: concept, amount: amount,
-                fileUrl: uploadedUrl, fileName: uploadedUrl == nil ? nil : fileName
-            )
+            guard let body = NewAdendum.requestBody(eventId: eventId, form: form, fileUrl: uploadedUrl, fileName: fileName) else { return }
             try await ApiClient.shared.send("POST", "purchase-orders", body: body)
             Haptics.success()
             onCreated()
             dismiss()
         } catch {
-            self.error = (error as? ApiError)?.message ?? "No se pudo enviar el adendum. Revisa tu conexión e intenta de nuevo."
+            self.error = (error as? ApiError)?.message ?? "No se pudo enviar el addendum. Revisa tu conexión e intenta de nuevo."
         }
     }
 }

@@ -66,7 +66,7 @@ $paper: '.fsheet, .fsheet-wrap, .sheet, .sheet--excel, .sheet-editor, .sheet-rib
 // Un mapa: ruta → color. Lo usan el menú (por href) y la pantalla abierta (por data-mod).
 $mods: (
   'dashboard': var(--c-blue),
-  'finanzas': var(--c-green),
+  'administracion': var(--c-green),
   'chat': var(--c-mint),
   'ubicacion': var(--c-teal),
   'events': var(--c-purple),
@@ -87,7 +87,7 @@ $mods: (
   'checklists': var(--c-orange),
   'folders': var(--c-blue),
   'finance': var(--c-green),
-  'advances': var(--c-green),
+  'advances': var(--c-teal),
   'hospitality': var(--c-indigo),
   'transport': var(--c-cyan),
   'catering': var(--c-orange),

@@ -715,17 +715,25 @@ private fun PoSheet(
                 d == null && error != null -> ErrorState(error!!, onRetry = { tick++ })
                 d == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { repeat(4) { SkeletonBlock(height = 18) } }
                 else -> {
+                    val payMethod = PayRules.effective(d.paymentMethod, d.adendumMethod)
                     InfoLine("Rubro", poRubroLabel(d.rubro))
                     (d.createdBy?.fullName ?: row.createdBy)?.takeIf { it.isNotBlank() }?.let { InfoLine("Solicitó", it) }
                     d.createdAt?.let { InfoLine("Pedida", stampLabel(it)) }
-                    InfoLine("Forma de pago", poPaymentLabel(d.paymentMethod))
-                    if (d.paymentMethod == "ADENDUM") {
+                    InfoLine("Forma de pago", poPaymentLabel(payMethod))
+                    if (d.paymentMethod != "ADENDUM") {
+                        d.payAccount?.takeIf { it.isNotBlank() }?.let { InfoLine(accountLabel(payMethod), Adendums.groupAccount(it)) }
+                        d.payBank?.takeIf { it.isNotBlank() }?.let { InfoLine("Banco", it) }
+                        d.payReference?.takeIf { it.isNotBlank() }?.let { InfoLine("Concepto", it) }
+                        d.signature?.let { InfoLine("Firmó de entregado", it.signerName + (it.signedAt?.let { at -> " · ${stampLabel(at)}" } ?: "")) }
+                    } else {
+                        InfoLine("Tipo", "Addendum")
                         d.adendumPerson?.takeIf { it.isNotBlank() }?.let { InfoLine("Persona", it) }
-                        d.adendumAccount?.takeIf { it.isNotBlank() }?.let { InfoLine("Cuenta", it) }
+                        d.adendumAccount?.takeIf { it.isNotBlank() }?.let { InfoLine(accountLabel(payMethod), Adendums.groupAccount(it)) }
+                        d.payBank?.takeIf { it.isNotBlank() }?.let { InfoLine("Banco", it) }
                         InfoLine("Monto", moneyShort(d.amount?.toDoubleOrNull() ?: row.amount))
                         d.adendumFileUrl?.takeIf { it.isNotBlank() }?.let { file ->
                             Row(
-                                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Abrir el archivo del adendum") {
+                                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Abrir el archivo del addendum") {
                                     openRemoteFile(context, scope, file, d.adendumFileName)
                                 }.heightIn(min = 48.dp).padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -798,9 +806,9 @@ private fun PoSheet(
                             Button(onClick = { setStatus("AUTHORIZED") }, enabled = !busy, modifier = Modifier.weight(1f)) { BusyLabel(busy, "Autorizar") }
                         }
                         d.status == "AUTHORIZED" && perms.canMarkPaid -> when {
-                            poNeedsProof(d.paymentMethod) && d.proofs.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            poNeedsProof(payMethod) && d.proofs.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "Pago por ${poPaymentLabel(d.paymentMethod).lowercase(ES_MX)}: falta subir el comprobante para poder marcarla pagada.",
+                                    "Pago por ${poPaymentLabel(payMethod).lowercase(ES_MX)}: falta subir el comprobante para poder marcarla pagada.",
                                     color = ArtaColors.Muted,
                                 )
                                 OutlinedButton(onClick = { onOpenWeb(ocsPath, "Órdenes de compra") }) { Text("Subir comprobante") }
@@ -835,13 +843,15 @@ private fun PoSheet(
         )
         "PAID" -> ConfirmDialog(
             title = "¿Marcar pagada?",
-            text = "${row.vendorName ?: "Sin proveedor"} · ${moneyShort(row.amount)} · ${poPaymentLabel(po?.paymentMethod ?: row.paymentMethod)}",
+            text = "${row.vendorName ?: "Sin proveedor"} · ${moneyShort(row.amount)} · ${poPaymentLabel(po?.let { PayRules.effective(it.paymentMethod, it.adendumMethod) } ?: row.paymentMethod)}",
             confirmLabel = "Marcar pagada",
             onConfirm = { setStatus("PAID") },
             onDismiss = { confirm = null },
         )
     }
 }
+
+private fun accountLabel(method: String?): String = if (method == "TRANSFERENCIA") "CLABE" else "Cuenta"
 
 /** Etiqueta de sección dentro de una hoja: MAYÚSCULAS espaciadas, como las de las listas. */
 @Composable

@@ -10,13 +10,15 @@ import { TasksController } from '../../tasks/tasks.controller';
 import { UsersController } from '../../users/users.controller';
 import { PracticantesController } from '../../practicantes/practicantes.controller';
 import { ChatService, type ChatUser } from '../../chat/chat.service';
+import { ChecklistsController } from '../../checklists/checklists.controller';
+import { DocumentsController } from '../../documents/documents.controller';
 import { CampaignsController } from '../../campaigns/campaigns.controller';
 
 /**
  * Junta 23-10-2026: los dos roles nuevos, probados contra los controladores reales.
  *
- *  - `contabilidad` (Paula Farfán): paga OC y anticipos, sube comprobantes, lleva campaña, convenios y
- *    boletera. Desde el 01-11-2026 no ve ni edita la corrida. NO autoriza OC ni anticipos, no edita
+ *  - `contabilidad` (Paula Farfán): paga OC y anticipos y sube comprobantes. Desde el 30-12-2026 de cada
+ *    evento ve solo el dinero (ni campaña, ni convenios, ni boletera, ni formatos, ni documentos). NO autoriza OC ni anticipos, no edita
  *    formatos ni el evento, no toca usuarios y no entra sola a los canales de chat de los eventos.
  *  - `practicante` (practicantes de Montse): Studio y calendario en solo lectura; nada más.
  */
@@ -231,7 +233,7 @@ describe('contabilidad · anticipos y corrida', () => {
 });
 
 describe('contabilidad · campaña, convenios, evento y documentos', () => {
-  it('manda la campaña a revisión y la marca pagada, pero no la autoriza', async () => {
+  it('la campaña ya no es suya: ni la ve ni la mueve', async () => {
     let campaign: Record<string, any> = { id: 'c-1', eventId: 'ev-1', status: 'DRAFT', convenioStatus: 'DRAFT', authorized: false };
     const prisma = {
       event: { findUnique: async () => event },
@@ -243,17 +245,15 @@ describe('contabilidad · campaña, convenios, evento y documentos', () => {
       user: { findMany: async () => [] },
     };
     const controller = new CampaignsController(prisma as never, { notifyMany: async () => [], notify: async () => null } as never);
-    await controller.setStatus({ user: paula } as never, 'ev-1', { status: 'REVIEW' });
-    expect(campaign.status).toBe('REVIEW');
-    await expect(controller.setStatus({ user: paula } as never, 'ev-1', { status: 'AUTHORIZED' })).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
-    campaign.status = 'AUTHORIZED';
-    await controller.setStatus({ user: paula } as never, 'ev-1', { status: 'PAID' });
-    expect(campaign.status).toBe('PAID');
+    for (const status of ['REVIEW', 'AUTHORIZED', 'PAID']) {
+      await expect(controller.setStatus({ user: paula } as never, 'ev-1', { status } as never)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    }
+    expect(campaign.status).toBe('DRAFT');
   });
 
-  it('edita los montos de un convenio (patrocinio)', async () => {
+  it('no edita convenios (patrocinios)', async () => {
     let saved: Record<string, unknown> | null = null;
     const prisma = {
       sponsor: {
@@ -262,8 +262,8 @@ describe('contabilidad · campaña, convenios, evento y documentos', () => {
       },
     };
     const controller = new SponsorsController(prisma as never);
-    await controller.update({ user: paula } as never, 's-1', { amount: 150000, paymentTerms: '50 % al firmar' });
-    expect(saved).toMatchObject({ amount: 150000, paymentTerms: '50 % al firmar' });
+    await expect(controller.update({ user: paula } as never, 's-1', { amount: 150000 })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(saved).toBeNull();
   });
 
   it('no edita los datos del show', async () => {
@@ -275,9 +275,24 @@ describe('contabilidad · campaña, convenios, evento y documentos', () => {
     expect(prisma.event.update).not.toHaveBeenCalled();
   });
 
-  it('reemplaza campaña o boletera por un documento externo; corrida, formato y OC no', () => {
-    expect(canReplaceSlot(paula, 'CAMPAIGN')).toBe(true);
-    expect(canReplaceSlot(paula, 'BOLETERA')).toBe(true);
+  it('no abre documentos, formatos ni tareas del evento', async () => {
+    const prisma = {
+      event: { findUnique: async () => event },
+      eventDocument: { findMany: jest.fn() },
+      taskAssignment: { findMany: jest.fn() },
+      checklistInstance: { findMany: jest.fn() },
+    };
+    const docs = new DocumentsController(prisma as never, {} as never, {} as never);
+    const tasks = new TasksController(prisma as never, {} as never);
+    const lists = new ChecklistsController(prisma as never, {} as never, {} as never);
+    await expect(docs.byEvent({ user: paula } as never, 'ev-1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(tasks.byEvent({ user: paula } as never, 'ev-1')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(lists.byEvent({ user: paula } as never, 'ev-1')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('no reemplaza ningún documento del evento', () => {
+    expect(canReplaceSlot(paula, 'CAMPAIGN')).toBe(false);
+    expect(canReplaceSlot(paula, 'BOLETERA')).toBe(false);
     expect(canReplaceSlot(paula, 'CORRIDA')).toBe(false);
     expect(canReplaceSlot(paula, 'CHECKLIST')).toBe(false);
     expect(canReplaceSlot(paula, 'PENDONES')).toBe(false);

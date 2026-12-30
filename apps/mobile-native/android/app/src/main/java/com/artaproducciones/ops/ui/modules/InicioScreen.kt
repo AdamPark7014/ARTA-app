@@ -221,7 +221,7 @@ fun InicioScreen(user: UserDto, nav: ModuleNav, noticeUnread: Int = 0, openNotic
                         // Minuta 09-12-2026: solo tres accesos (Crear evento, Eventos actuales, Eventos pasados).
                         item(key = "accesos") {
                             Box(Modifier.animateItem()) {
-                                InicioAccesos(canCreate = p.opsEntity != null && p.has("event.create"), nav = nav)
+                                InicioAccesos(canCreate = p.opsEntity != null && p.has("event.create"), nav = nav, canSeeMoney = p.canSeeAdministracion)
                             }
                         }
                     }

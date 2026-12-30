@@ -20,6 +20,10 @@ export type SimpleOrder = {
   amount: Num;
   adendumPerson?: string | null;
   adendumAccount?: string | null;
+  payAccount?: string | null;
+  payBank?: string | null;
+  payReference?: string | null;
+  signature?: { signerName: string; signedAt: Date; imageDataUrl?: string | null } | null;
   createdAt: Date | null;
   createdBy?: { fullName?: string | null } | null;
   authorizedBy?: { fullName?: string | null } | null;
@@ -41,10 +45,11 @@ const MONEY_FMT = '"$"#,##0.00';
 const PAYMENT_LABEL: Record<string, string> = {
   EFECTIVO: 'EFECTIVO',
   TRANSFERENCIA: 'TRANSFERENCIA',
+  DEPOSITO: 'DEPÓSITO',
   CHEQUE: 'CHEQUE',
   TARJETA: 'TARJETA',
   OTRO: 'OTRO',
-  ADENDUM: 'ADENDUM',
+  ADENDUM: 'ADDENDUM',
 };
 
 function num(n: Num): number | null {
@@ -208,7 +213,7 @@ export function orderFingerprint(order: SimpleOrder, event: SimpleEvent): string
   const { rows, subtotal, iva, total } = orderRows(order);
   const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
   const data = {
-    v: 2,
+    v: 4,
     event: event.name,
     vendor: order.vendorName ?? null,
     description: order.description ?? null,
@@ -216,6 +221,8 @@ export function orderFingerprint(order: SimpleOrder, event: SimpleEvent): string
     payee: order.payeeType ?? null,
     withIva: !!order.withIva,
     adendum: [order.adendumPerson ?? null, order.adendumAccount ?? null],
+    pay: [order.payAccount ?? null, order.payBank ?? null, order.payReference ?? null],
+    signed: [order.signature?.signerName ?? null, iso(order.signature?.signedAt)],
     createdAt: iso(order.createdAt),
     createdBy: order.createdBy?.fullName ?? null,
     authorizedBy: order.authorizedBy?.fullName ?? null,
@@ -281,9 +288,14 @@ export class PurchaseOrderExcelService {
     if (method === 'ADENDUM') {
       const who = (order.adendumPerson || '').trim();
       const account = (order.adendumAccount || '').trim();
-      lines.push(`FORMA DE PAGO: ADENDUM${who ? ` · A NOMBRE DE ${who.toUpperCase()}` : ''}${account ? ` · CUENTA ${account}` : ''}`);
+      lines.push(`FORMA DE PAGO: ADDENDUM${who ? ` · A NOMBRE DE ${who.toUpperCase()}` : ''}${account ? ` · CUENTA ${account}` : ''}`);
     } else if (method === 'TARJETA' || method === 'OTRO') {
       lines.push(`FORMA DE PAGO: ${PAYMENT_LABEL[method]}`);
+    } else if (order.payAccount) {
+      const parts = [`${method === 'DEPOSITO' ? 'CUENTA' : 'CLABE'}: ${order.payAccount}`];
+      if (order.payBank) parts.push(order.payBank.toUpperCase());
+      if (order.payReference) parts.push(`CONCEPTO: ${order.payReference.toUpperCase()}`);
+      lines.push(parts.join(' · '));
     }
     return lines;
   }
@@ -426,8 +438,11 @@ export class PurchaseOrderExcelService {
 
     // 5) Forma de pago: una X en su casilla.
     const method = (order.paymentMethod || '').toUpperCase();
-    for (const key of ['EFECTIVO', 'TRANSFERENCIA', 'CHEQUE']) {
-      const l = find(new RegExp(`^${key}$`, 'i'));
+    // Ya no se usan cheques: esa casilla del machote ahora es la de depósito, salvo en una orden vieja con cheque.
+    const third = find(/^cheque$/i);
+    if (third && method !== 'CHEQUE') ws.getCell(third.row, third.col).value = PAYMENT_LABEL.DEPOSITO;
+    for (const key of ['EFECTIVO', 'TRANSFERENCIA', method === 'CHEQUE' ? 'CHEQUE' : 'DEPOSITO']) {
+      const l = key === 'DEPOSITO' ? third : find(new RegExp(`^${key}$`, 'i'));
       if (!l) continue;
       const box = ws.getCell(l.row, l.right + 1);
       clear(box);
@@ -459,6 +474,18 @@ export class PurchaseOrderExcelService {
         c.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true };
         c.font = { ...fontOf(ws.getCell(authLabel.row, authLabel.col), 14), bold: true };
       }
+    }
+    const givenLabel = find(/firma de quien entrega/i);
+    if (givenLabel && order.signature) {
+      const c = ws.getCell(givenLabel.bottom + 1, givenLabel.col);
+      clear(c);
+      c.value = `${order.signature.signerName.toUpperCase()}\nFIRMÓ EL ${shortDateEs(order.signature.signedAt)}`;
+      c.alignment = { horizontal: 'center', vertical: 'bottom', wrapText: true };
+      c.font = { ...fontOf(ws.getCell(givenLabel.row, givenLabel.col), 14), bold: true };
+      // El trazo va encima del nombre: ese cuadro del machote es bajito y se le da alto para que quepa.
+      const box = ws.getRow(givenLabel.bottom + 1);
+      box.height = Math.max(box.height || 0, 150);
+      this.drawSignature(ws, order.signature.imageDataUrl, givenLabel.bottom + 1, givenLabel.col, { x: 70, y: 8, height: 110 });
     }
     return true;
   }
@@ -504,5 +531,33 @@ export class PurchaseOrderExcelService {
     ws.getCell(r, 1).value = `FORMA DE PAGO: ${PAYMENT_LABEL[method] || method || '—'}`;
     if (order.authorizedBy?.fullName) ws.getCell(r + 1, 1).value = `AUTORIZÓ: ${order.authorizedBy.fullName.toUpperCase()}`;
     if (order.paidAt) ws.getCell(r + 2, 1).value = `FECHA DE PAGO: ${longDateEs(order.paidAt)}`;
+    if (order.signature) {
+      const row = r + 4;
+      ws.getCell(row, 1).value = 'NOMBRE Y FIRMA DE QUIEN ENTREGA';
+      ws.getCell(row, 1).font = { bold: true };
+      this.drawSignature(ws, order.signature.imageDataUrl, row + 1, 1, { x: 0, y: 4, height: 64 });
+      ws.getCell(row + 5, 1).value = `${order.signature.signerName.toUpperCase()} · FIRMÓ EL ${shortDateEs(order.signature.signedAt)}`;
+    }
+  }
+
+  /** La firma dibujada (PNG) dentro de la hoja, con su proporción; medidas en pixeles desde la esquina de la celda. */
+  private drawSignature(
+    ws: ExcelJS.Worksheet,
+    dataUrl: string | null | undefined,
+    row: number,
+    col: number,
+    at: { x: number; y: number; height: number },
+  ) {
+    const png = dataUrl?.startsWith('data:image/png;base64,') ? Buffer.from(dataUrl.slice(22), 'base64') : null;
+    // Ancho y alto van en la cabecera del PNG (IHDR).
+    if (!png || png.length < 24 || png.toString('latin1', 12, 16) !== 'IHDR') return;
+    const ratio = png.readUInt32BE(16) / Math.max(1, png.readUInt32BE(20));
+    const width = Math.min(400, Math.round(at.height * ratio));
+    const imageId = ws.workbook.addImage({ buffer: png as unknown as ExcelJS.Buffer, extension: 'png' });
+    const tl = { nativeCol: col - 1, nativeColOff: at.x * 9525, nativeRow: row - 1, nativeRowOff: at.y * 9525 };
+    ws.addImage(imageId, {
+      tl: tl as unknown as ExcelJS.Anchor,
+      ext: { width, height: Math.round(width / ratio) },
+    });
   }
 }

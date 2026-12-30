@@ -295,6 +295,9 @@ final class StoreScreenshotsUITests: XCTestCase {
         // Estados de pantalla: sin datos, con error y cargando (ronda 9, defecto 17). Relanzan la app con `-ArtaDemoEstado`.
         recorrerEstados()
 
+        // Administración, con la persona de contabilidad (30-12-2026).
+        capturarAdministracion()
+
         // Relanzando la app: letra grande (XXL y tamaños de accesibilidad), la hoja de ubicación y la pantalla de entrada.
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryXXL", prefijo: "xxl", completo: true)
         recorrerLetraGrande(categoria: "UICTContentSizeCategoryAccessibilityM", prefijo: "ax1", completo: true)
@@ -1095,11 +1098,11 @@ final class StoreScreenshotsUITests: XCTestCase {
         revisar("arta-28-evento-produccion")
     }
 
-    // MARK: - Secciones del evento y adendums (12-12-2026)
+    // MARK: - Secciones del evento y addendums (12-12-2026)
 
     /// `arta-30…34` (revisión, no tienda): las cinco secciones del evento abierto (Resumen, Checklist, Campaña, Órdenes de compra y
-    /// Adendums) y `arta-35-nuevo-adendum`, la hoja nativa con sus cuatro campos llenos (Adam: «si adendums enséñamelo»). La hoja se
-    /// cierra con «Cancelar»: no se envía nada.
+    /// Addendums), `arta-35-nuevo-adendum` y `arta-36-nueva-orden`, las hojas nativas ya llenas. Se cierran con «Cancelar» y
+    /// «Descartar»: no se envía nada.
     private func capturarSeccionesDelEvento() {
         for _ in 0..<2 { app.swipeDown(); pausa(0.4) }
         let secciones: [(String, String)] = [
@@ -1124,25 +1127,78 @@ final class StoreScreenshotsUITests: XCTestCase {
             }
         }
         guard tocarSiExiste([porId("adendum-new")], timeout: 5) else {
-            omitir("nuevo-adendum: no salió el botón «Nuevo adendum» (¿po.edit en la demo?)")
+            omitir("nuevo-adendum: no salió el botón «Nuevo addendum» (¿po.edit en la demo?)")
             adjuntarJerarquia("dbg-sin-nuevo-adendum")
             return
         }
         let campos: [(String, String)] = [
             ("adendum-person", "Trío Luna de Plata"), ("adendum-amount", "15000"),
-            ("adendum-concept", "Hospedaje del trío, dos noches"), ("adendum-account", "012180001234567891")
+            ("adendum-concept", "Hospedaje del trío, dos noches"), ("pay-account", "012180001234567899")
         ]
+        llenar(campos)
+        pausa(1.0)
+        revisar("arta-35-nuevo-adendum")
+        descartarHoja()
+        guard tocarSiExiste([porId("event-group-ordenes")], timeout: 5), tocarSiExiste([porId("orders-new")], timeout: 5) else {
+            omitir("nueva-orden: no salió «Solicitar orden de compra»")
+            return
+        }
+        llenar([
+            ("order-vendor", "Audio Profesional Demo"), ("order-amount", "28500"),
+            ("order-concept", "Renta de audio"), ("pay-account", "012180001234567899")
+        ])
+        app.swipeUp()
+        pausa(0.6)
+        _ = tocarSiExiste([porId("order-sign-name")], timeout: 4)
+        pausa(1.0)
+        revisar("arta-36-nueva-orden")
+        descartarHoja()
+    }
+
+    private func llenar(_ campos: [(String, String)]) {
         for (id, texto) in campos {
             let campo = app.textFields[id].exists ? app.textFields[id] : app.textViews[id]
+            if !campo.waitForExistence(timeout: 2) { app.swipeUp() }
             if campo.waitForExistence(timeout: 4) {
                 campo.tap()
                 campo.typeText(texto)
             }
         }
-        pausa(1.0)
-        revisar("arta-35-nuevo-adendum")
+    }
+
+    private func descartarHoja() {
         _ = tocarSiExiste([app.buttons["Cancelar"]], timeout: 4)
+        _ = tocarSiExiste([app.buttons["Descartar"]], timeout: 3)
         pausa(1.0)
+    }
+
+    /// Administración con la persona de contabilidad (`-ArtaDemoRol contabilidad`): sus cinco secciones y el cuadro de un pago.
+    private func capturarAdministracion() {
+        app.terminate()
+        app.launchArguments = [
+            "-ArtaDemo", "YES", "-ArtaDemoRol", "contabilidad", "-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"
+        ]
+        app.launch()
+        guard tocarSiExiste([porId("inicio-administracion")], timeout: 40) else {
+            omitir("administración: no salió su acceso en Inicio")
+            return
+        }
+        for seccion in ["pagos", "eventos", "adendums", "comprobantes", "excel"] {
+            guard tocarSiExiste([porId("admin-\(seccion)")], timeout: 6) else {
+                omitir("administración: no se encontró la sección \(seccion)")
+                continue
+            }
+            pausa(1.2)
+            revisar("adm-\(seccion)")
+        }
+        app.swipeDown()
+        if tocarSiExiste([porId("admin-pagos")], timeout: 4), tocarSiExiste([porId("admin-nuevo-pago")], timeout: 4) {
+            pausa(1.0)
+            revisar("adm-pago")
+            _ = tocarSiExiste([app.buttons["Cancelar"]], timeout: 4)
+        }
+        app.terminate()
+        app.launchArguments = ["-ArtaDemo", "YES", "-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"]
     }
 
     // MARK: - Cortes limpios (ronda 8)

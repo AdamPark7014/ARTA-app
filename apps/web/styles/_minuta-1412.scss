@@ -1,0 +1,301 @@
+// Minuta del 14-12-2026: solicitud de pago firmada, addendums aparte y Administración. Va al último.
+
+/* ── Forma de pago (orden y addendum) ────────────────────────────────────── */
+.payf {
+  display: grid;
+  gap: 16px;
+}
+.payf__data {
+  grid-template-columns: 1.4fr 1fr;
+}
+.payf__ref {
+  grid-column: 1 / -1;
+}
+.po-lines {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.po-lines__list {
+  width: 100%;
+  margin: 0;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    font-size: var(--fs-14);
+  }
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+.po-sign {
+  display: grid;
+  justify-items: stretch;
+  gap: 8px;
+
+  > .btn-quiet {
+    justify-self: start;
+  }
+  &.is-bad .sig-card {
+    border-color: var(--danger, #c22);
+  }
+}
+.po-signed {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 0;
+
+  img {
+    max-width: 240px;
+    max-height: 90px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+}
+.ad-pay {
+  display: block;
+}
+
+// El nombre del addendum es una liga: que se atine con el ratón y con el dedo.
+.ad-panel .ad-who {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* ── Administración ──────────────────────────────────────────────────────── */
+.adm-filters select {
+  width: min(100%, 360px);
+  height: 40px;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--line-field, var(--line));
+  border-radius: var(--radius-field);
+  background-color: var(--card-bg);
+  color: var(--text);
+  font-size: var(--fs-14);
+}
+.adm-row {
+  cursor: pointer;
+}
+.adm-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.adm-when {
+  display: grid;
+  min-width: 0;
+}
+.adm-pays {
+  th:nth-child(1) {
+    width: 34%;
+  }
+  th:nth-child(3) {
+    width: 120px;
+  }
+  th:nth-child(4) {
+    width: 160px;
+  }
+  th:nth-child(5) {
+    width: 140px;
+  }
+}
+@media (max-width: 1100px) {
+  .adm-pays {
+    th:nth-child(1) {
+      width: 32%;
+    }
+    th:nth-child(3) {
+      width: 88px;
+    }
+    th:nth-child(4) {
+      width: 128px;
+    }
+    th:nth-child(5) {
+      width: 112px;
+    }
+  }
+}
+.adm-events th:not(:first-child) {
+  width: 170px;
+}
+.adm-adendums {
+  th:nth-child(2) {
+    width: 34%;
+  }
+  th:nth-child(3) {
+    width: 170px;
+  }
+  th:nth-child(4) {
+    width: 140px;
+  }
+}
+.adm-cell-who {
+  overflow-wrap: anywhere;
+}
+// Resumen del evento para contabilidad: sin la columna de venta en línea y chat, los datos ocupan todo el ancho.
+.ev-detail .ev-ov__cols > .ev-ov__col--main:only-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 768px) {
+  html[data-entity] .shell.shell--side.shell--side:not(.x) .ev-detail .ev-ov .ev-facts--short .ev-facts__row {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+// La firma y el adjunto llevan la misma esquina que las tarjetas.
+.po-sign .sig-card,
+.adf .adf__file {
+  border-radius: 14px;
+}
+.adm-proofs__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.adm-boxes {
+  flex-wrap: wrap;
+}
+.adm-check {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap, 44px);
+  cursor: pointer;
+
+  // La casilla de verdad cubre todo el renglón (se toca donde sea, 44 px de alto); el cuadro de 24 lo pinta el texto.
+  input[type='checkbox'] {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  span::before {
+    content: '';
+    display: grid;
+    place-items: center;
+    flex: 0 0 24px;
+    height: 24px;
+    border: 1.5px solid var(--line-strong, currentcolor);
+    border-radius: 6px;
+    background: var(--surface, transparent);
+    color: var(--bg);
+    font-size: var(--fs-16);
+    font-weight: 700;
+    line-height: 1;
+  }
+  input:checked + span::before {
+    content: '✓';
+    border-color: var(--text);
+    background: var(--text);
+  }
+  input:focus-visible + span::before {
+    outline: 3px solid var(--focus, #2563eb);
+    outline-offset: 2px;
+  }
+}
+.adm-modal__del {
+  margin-right: auto;
+  color: var(--t-red, var(--danger));
+}
+.adm-xl {
+  padding: 16px;
+}
+.adm-xl__new {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.adm-xl__list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-xl__row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+
+  & + & {
+    border-top: 1px solid var(--line);
+  }
+}
+.adm-xl__ico {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #1d7044;
+  color: #fff;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-600);
+}
+.adm-xl__act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .payf .choice__opt,
+  .adm-boxes .choice__opt,
+  .ad-panel .ad-who {
+    min-height: var(--tap, 44px);
+  }
+  // La cifra del panel mide lo mismo que el título del evento: una escala menos en el teléfono.
+  .ev-detail :is(.tile__value, .fstrip__item:first-child .fstrip__value) {
+    font-size: 26px !important;
+  }
+}
+@media (max-width: 700px) {
+  .payf__data {
+    grid-template-columns: 1fr;
+  }
+  .adm-filters select {
+    width: 100%;
+    height: var(--tap, 44px);
+  }
+  .adm-xl__row {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .adm-xl__act {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+
+    .btn {
+      padding-inline: 12px;
+    }
+  }
+}

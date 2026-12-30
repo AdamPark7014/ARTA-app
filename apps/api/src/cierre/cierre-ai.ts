@@ -77,7 +77,7 @@ ${JSON.stringify(
   2,
 )}
 
-Reglas de la empresa: inversión = órdenes de compra autorizadas o pagadas; adendums = lo que paga la boletera a terceros;
+Reglas de la empresa: inversión = órdenes de compra autorizadas o pagadas; addendums = lo que paga la boletera a terceros;
 si viene «liquidacion», manda ella: taquilla por localidad, deducciones (IVA, impuesto sobre espectáculos, comisiones de boletera y banco,
 derechos de autor), ingreso neto, patrocinios, gastos por rubro, resultado, reparto a socios y lo que la boletera debe depositar;
 sin liquidación, resultado = venta − inversión; nivel alta/media/baja = ganancia ≥ 10 %, en medio, pérdida ≥ 10 % sobre la inversión.`;

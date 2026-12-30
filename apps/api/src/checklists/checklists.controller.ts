@@ -45,6 +45,7 @@ import {
   formatRuleKey,
   TOP_APPROVAL_FORMATS,
   canAccessEventOps,
+  seesOnlyMoney,
   hasPermission,
   isDirectionRole,
   PERMISSIONS,
@@ -86,6 +87,7 @@ export class ChecklistsController {
     if (!canAccessEventOps(user.entities as EntityKey[], user.roleKey as RoleKey, event.entity as EntityKey)) {
       throw new ForbiddenException();
     }
+    if (seesOnlyMoney(user.roleKey)) throw new ForbiddenException('Contabilidad ve solo el dinero de los eventos');
     assertSameTenant(user, event.organizationId);
   }
 

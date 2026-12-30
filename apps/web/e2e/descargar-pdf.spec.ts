@@ -6,11 +6,11 @@ import { mockAuthenticatedApi, seedSession } from './support/mock-api';
  * «Descargar PDF» de una orden de compra, en todas partes (07-12-2026).
  *
  * Adam, literal: «le puse descargar pdf y no se descargó, esas cosas no deberían
- * pasar». Fue en la app del iPhone: el PDF se arma en el navegador y se bajaba
+ * pasar». Fue en la app del iPhone: el PDF se armaba en el navegador y se bajaba
  * con un enlace `blob:`, que WKWebView (iPhone) y el WebView de Android no
- * saben bajar. En el navegador sigue igual; dentro de las apps el PDF se sube a
- * `POST /api/files/handoff` y se abre la URL que devuelve, que las dos apps ya
- * muestran con su vista previa del sistema.
+ * saben bajar. Desde el 30-12-2026 lo arma el servidor (`POST /purchase-orders/:id/export`,
+ * con la firma de entregado) y se abre su URL: en el navegador, en otra pestaña; en las apps, en la
+ * misma vista, que ya muestran con su vista previa del sistema.
  */
 
 const EVENT = { id: 'evt-e2e-1', name: 'Pasaje Siniestro', entity: 'ARTA', status: 'ACTIVE' };
@@ -43,6 +43,8 @@ const APP_UA_IOS =
 const APP_UA_ANDROID =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36 ArtaApp/1.0.7 (Android 14; test)';
 
+const PDF_URL = '/uploads/oc-e2e.pdf';
+
 async function setup(page: Page, baseURL: string) {
   await seedSession(page, baseURL);
   await mockAuthenticatedApi(page, {
@@ -53,24 +55,41 @@ async function setup(page: Page, baseURL: string) {
   });
 }
 
-test.describe('Descargar PDF de la orden · navegador', () => {
-  test('baja el PDF directo, con nombre de la orden, sin pasar por el servidor', async ({ page, baseURL }) => {
-    await setup(page, baseURL!);
-    let uploaded = false;
-    await page.route('**/api/files/handoff', (route) => {
-      uploaded = true;
-      return route.abort();
+/** El servidor entrega la liga del PDF; se cuenta qué se le pidió y qué se abrió. */
+async function servePdf(page: Page) {
+  const asked: string[] = [];
+  const opened: string[] = [];
+  await page.route(`**/api/purchase-orders/${PO.id}/export`, async (route) => {
+    asked.push(route.request().method());
+    await route.fulfill({ json: { url: PDF_URL, fileId: 'f-1', excelUrl: null } });
+  });
+  await page.context().route(`**${PDF_URL}`, async (route) => {
+    opened.push(new URL(route.request().url()).pathname);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/pdf',
+      headers: { 'Content-Disposition': 'attachment; filename="OC-Pasaje-Siniestro.pdf"' },
+      body: '%PDF-1.7\n%%EOF',
     });
+  });
+  return { asked, opened };
+}
+
+test.describe('Descargar PDF de la orden · navegador', () => {
+  test('pide el PDF al servidor y lo abre en otra pestaña; la orden se queda donde está', async ({ page, baseURL }) => {
+    await setup(page, baseURL!);
+    const { asked, opened } = await servePdf(page);
     await page.goto(`/purchase-orders/${PO.id}`);
     await expect(page.getByRole('heading', { name: 'Sin proveedor', level: 1 })).toBeVisible();
 
-    const download = page.waitForEvent('download');
+    const popup = page.waitForEvent('popup');
     await page.getByRole('button', { name: 'Descargar PDF' }).click();
-    const file = await download;
-    expect(file.suggestedFilename()).toBe('OC-Pasaje-Siniestro-proveedor.pdf');
-    const bytes = await streamBytes(file);
+    const tab = await popup;
+    const bytes = await streamBytes(await tab.waitForEvent('download'));
     expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
-    expect(uploaded).toBe(false);
+    expect(asked).toEqual(['POST']);
+    expect(opened).toEqual([PDF_URL]);
+    await expect(page).toHaveURL(new RegExp(`/purchase-orders/${PO.id}$`));
     await expect(page.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
   });
 });
@@ -82,26 +101,11 @@ for (const [platform, ua] of [
   test.describe(`Descargar PDF de la orden · app de ${platform}`, () => {
     test.use({ userAgent: ua, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-    test('sube el PDF y abre su URL del mismo dominio, que la app muestra', async ({ page, baseURL }) => {
+    test('abre la URL del PDF en la misma vista, que la app muestra', async ({ page, baseURL }) => {
       await setup(page, baseURL!);
-      const sent: { body: Buffer; csrf: string | undefined; type: string | undefined }[] = [];
-      const url = '/api/files/handoff/tok-e2e/OC-Pasaje-Siniestro-proveedor.pdf';
-      await page.route('**/api/files/handoff', async (route) => {
-        const req = route.request();
-        sent.push({ body: req.postDataBuffer() ?? Buffer.alloc(0), csrf: req.headers()['x-csrf-token'], type: req.headers()['content-type'] });
-        await route.fulfill({ json: { url, fileName: 'OC-Pasaje-Siniestro-proveedor.pdf' } });
-      });
-      const opened: string[] = [];
-      await page.route('**/api/files/handoff/*/*', async (route) => {
-        opened.push(new URL(route.request().url()).pathname);
-        // Lo que hace el API de verdad: adjunto. En la app, la vista web lo intercepta.
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/pdf',
-          headers: { 'Content-Disposition': 'attachment; filename="OC-Pasaje-Siniestro-proveedor.pdf"' },
-          body: '%PDF-1.7\n%%EOF',
-        });
-      });
+      const { asked, opened } = await servePdf(page);
+      let popups = 0;
+      page.on('popup', () => (popups += 1));
 
       await page.goto(`/purchase-orders/${PO.id}`);
       await expect(page.locator('html')).toHaveAttribute('data-shell', 'app');
@@ -109,11 +113,9 @@ for (const [platform, ua] of [
       await page.getByRole('button', { name: 'Descargar PDF' }).click();
       await download;
 
-      expect(sent).toHaveLength(1);
-      expect(sent[0].type).toMatch(/^multipart\/form-data/);
-      expect(sent[0].body.includes('%PDF-')).toBe(true);
-      expect(sent[0].body.toString('latin1')).toContain('OC-Pasaje-Siniestro-proveedor.pdf');
-      expect(opened).toEqual([url]);
+      expect(asked).toEqual(['POST']);
+      expect(opened).toEqual([PDF_URL]);
+      expect(popups).toBe(0);
       // La página no se movió: sigue la orden, sin aviso de error.
       await expect(page).toHaveURL(new RegExp(`/purchase-orders/${PO.id}$`));
       await expect(page.getByRole('heading', { name: 'Sin proveedor', level: 1 })).toBeVisible();
@@ -122,7 +124,7 @@ for (const [platform, ua] of [
 
     test('si el servidor falla lo dice, en vez de quedarse callado', async ({ page, baseURL }) => {
       await setup(page, baseURL!);
-      await page.route('**/api/files/handoff', (route) => route.fulfill({ status: 503, json: { message: 'caído' } }));
+      await page.route(`**/api/purchase-orders/${PO.id}/export`, (route) => route.fulfill({ status: 503, json: { message: 'caído' } }));
       await page.goto(`/purchase-orders/${PO.id}`);
       await page.getByRole('button', { name: 'Descargar PDF' }).click();
       await expect(page.getByText(/descargar el PDF/i)).toBeVisible();

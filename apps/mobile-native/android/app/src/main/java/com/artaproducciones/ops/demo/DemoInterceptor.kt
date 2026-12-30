@@ -118,6 +118,7 @@ internal class DemoInterceptor(context: Context) : Interceptor {
 
     private fun read(path: String, url: HttpUrl): String? {
         if (path == "chat/presence") return demoPresence()
+        if (path == "auth/me") DemoMode.launchRole?.let { return meAs(it) }
         val entity = url.queryParameter("entity")?.takeIf { it.isNotBlank() }
         if (entity != null) entityCount(path, entity)?.let { return it }
         for (key in DemoKeys.candidates(path, url)) {
@@ -136,12 +137,17 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             s.size == 4 && s[0] == "chat" && s[1] == "channels" && s[3] == "messages" -> EMPTY_PAGE
             s.size == 4 && s[0] == "chat" && s[1] == "channels" && s[3] == "pins" -> """{"messages":[]}"""
             path == "analytics/purchase-orders" -> """{"orders":[]}"""
+            s.size == 3 && s[0] == "purchase-orders" && s[1] == "event" -> (store.obj("events/${s[2]}")?.optJSONArray("purchaseOrders") ?: JSONArray()).toString()
             path == DemoNotices.PREFS_KEY -> DemoNotices.DEFAULT_PREFS
             path == DemoNotices.SENT_PATH -> DemoNotices.sent(artaNow(), entity)
             path in LISTS || path.startsWith("tasks/event/") -> "[]"
             else -> null
         }
     }
+
+    /** La persona de la demo con otro rol y sin permisos extra (capturas de Administración, variante debug). */
+    private fun meAs(role: String): String =
+        JSONObject().put("user", JSONObject(me().toString()).put("roleKey", role).put("permissions", JSONArray())).toString()
 
     private fun thread(rootId: String): String? {
         val root = findMessage(rootId) ?: return null
@@ -235,7 +241,7 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             }
             s.size == 3 && s[0] == "tasks" -> taskAction(s[1], s[2], body, request)
             // Órdenes de compra y anticipos
-            // «Nuevo adendum» (12-12-2026): la carta sube a `/uploads` y la orden nace «Por autorizar» dentro del evento.
+            // «Nuevo addendum» (12-12-2026): la carátula sube a `/uploads` y la orden nace «Por autorizar» dentro del evento.
             path == "uploads" && method == "POST" -> uploadedEventFile(request)
             path == "purchase-orders" && method == "POST" -> createPurchaseOrder(body)
             s.size == 3 && s[0] == "purchase-orders" && s[2] == "status" -> {
@@ -729,6 +735,11 @@ internal class DemoInterceptor(context: Context) : Interceptor {
             .put("adendumAccount", body.opt("adendumAccount") ?: JSONObject.NULL)
             .put("adendumFileUrl", body.opt("adendumFileUrl") ?: JSONObject.NULL)
             .put("adendumFileName", body.opt("adendumFileName") ?: JSONObject.NULL)
+            .put("adendumMethod", body.opt("adendumMethod") ?: JSONObject.NULL)
+            .put("payAccount", body.opt("payAccount") ?: JSONObject.NULL)
+            .put("payBank", body.opt("payBank") ?: JSONObject.NULL)
+            .put("payReference", body.opt("payReference") ?: JSONObject.NULL)
+            .put("signature", body.optJSONObject("signature")?.let { JSONObject().put("signerName", it.opt("signerName")).put("signedAt", at) } ?: JSONObject.NULL)
             .put("createdById", meId())
             .put("createdAt", at)
             .put("updatedAt", at)

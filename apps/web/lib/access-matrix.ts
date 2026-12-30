@@ -7,6 +7,7 @@ import {
   ROLE_PERMISSIONS,
   hasPermission,
   canEditEventInfo,
+  canSeeAdministracion,
   canSeeGeneralFolders,
   canAccessEventOps as rbacCanAccessEventOps,
   canSeeEventCalendar as rbacCanSeeEventCalendar,
@@ -90,14 +91,12 @@ export const NAV_ITEMS: NavItem[] = [
   // solo los grupos y el orden: permisos, roles y entidades quedan igual. Las apps (Más) siguen el mismo orden.
   // ── Hoy ──
   { href: '/dashboard', label: 'Inicio', group: 'Hoy', exact: true },
-  // 01-11-2026: Finanzas arriba, junto a Inicio (Paula, Chacho y Arturo); es lo de todos los días de quien la ve.
+  // 30-12-2026: Administración (antes Finanzas), solo contabilidad y dirección general (`canSeeNavItem`).
   {
-    href: '/finanzas',
-    label: 'Finanzas',
-    retired: true,
-    permissions: ['finanzas.view', 'everything'],
+    href: '/administracion',
+    label: 'Administración',
     group: 'Hoy',
-    keywords: 'contabilidad pagos transferencias comprobantes adendum adenda',
+    keywords: 'finanzas contabilidad pagos caja chica transferencias depósitos comprobantes addendum adendum excel',
   },
   {
     href: '/tasks',
@@ -566,6 +565,7 @@ export function canSeeNavItem(
   entity: EntityKey,
 ): boolean {
   if (item.entities?.length && !item.entities.includes(entity)) return false;
+  if (item.href === '/administracion' && !canSeeAdministracion(user.roleKey as RbacRole)) return false;
   if (item.href === '/folders' && !canSeeGeneralFolders(user.roleKey)) return false;
   if (item.href === '/events/new' && !canEditEventInfo(user, entity)) return false;
   if (item.requiresEventOps && !canAccessEventOps(user.roleKey, entity)) return false;
@@ -579,7 +579,7 @@ export function canSeeNavItem(
 /** Alcance operacional por rol (texto UI) */
 export const ROLE_SCOPE: Record<string, string> = {
   super_admin: 'Acceso total de sistemas',
-  dir_general: 'Todo Arta y Auditorio · autoriza OC · usuarios · corrida · Finanzas',
+  dir_general: 'Todo Arta y Auditorio · autoriza OC · usuarios · corrida · Administración',
   dir_adjunta: 'Todo Arta · aprueba formatos salvo Evento General, Artes y Pendones · sube la corrida',
   gerente_arta: 'Todo Arta · aprueba formatos salvo Evento General, Artes y Pendones · sube la corrida',
   dir_auditorio: 'Todo Auditorio menos OC · en Arta: transporte, hospedaje y catering',
@@ -587,7 +587,7 @@ export const ROLE_SCOPE: Record<string, string> = {
   convenios: 'Carpetas · patrocinios · checklists',
   enlace_gobierno: 'Carpetas · pagos · marcar OC pagado',
   solo_carpetas: 'Solo carpetas generales · Arta y Auditorio',
-  contabilidad: 'Arta y Auditorio sin corrida · Finanzas · pagos de OC y anticipos · comprobantes',
+  contabilidad: 'Lo financiero de todos los eventos · Administración · pagos · comprobantes',
   practicante: 'Por temporada: Studio · testigos de publicidad · calendario de shows',
   compras: 'Hace las OC · ve todo sin corrida · barra y merch',
   produccion: 'Edita todo Auditorio · en Arta: campaña, producción, transporte y hospedaje',

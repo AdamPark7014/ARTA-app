@@ -261,9 +261,16 @@ export type Po = {
   description?: string | null;
   amount: string | number;
   status: string;
-  /** EFECTIVO | TRANSFERENCIA | CHEQUE | TARJETA | OTRO — efectivo no pide comprobante. */
+  /** EFECTIVO | TRANSFERENCIA | DEPOSITO; ADENDUM marca un addendum. Cheque, tarjeta y otro, solo en órdenes viejas. */
   paymentMethod?: string | null;
-  /** Forma de pago ADENDUM: a quién, a qué cuenta y su imagen o PDF. El monto es el total de la orden. */
+  /** CLABE o número de cuenta, banco y concepto de la transferencia. */
+  payAccount?: string | null;
+  payBank?: string | null;
+  payReference?: string | null;
+  /** Firma de entregado; la imagen solo viene al abrir una orden. */
+  signature?: { signerName: string; signedAt: string; imageDataUrl?: string } | null;
+  /** Addendum: cómo se paga, a quién, a qué cuenta y su imagen o PDF. El monto es el total de la orden. */
+  adendumMethod?: string | null;
   adendumPerson?: string | null;
   adendumAccount?: string | null;
   adendumFileUrl?: string | null;

@@ -67,17 +67,18 @@ enum Rbac {
         "enlace_gobierno": ["checklist.edit", "po.view", "po.mark_paid", "event.create", "folders.edit", "advance.request"],
         "solo_carpetas": [],
         "contabilidad": [
-            "finanzas.view", "finance.view", "po.view", "po.mark_paid", "campaign.view", "campaign.edit",
-            "convenios.view", "convenios.edit", "ticketing.view", "ticketing.edit",
+            "finanzas.view", "finance.view", "po.view", "po.mark_paid",
         ],
         "practicante": ["studio.edit", "testigos.edit"],
     ]
 
-    /// Dirección general puede todo: OC y adendums los hacen JP, Chacho y Arturo (Adam, 12-12-2026).
+    /// Dirección general puede todo: OC y addendums los hacen JP, Chacho y Arturo (Adam, 12-12-2026).
     static func hasPermission(_ roleKey: String, _ extra: [String]?, _ needed: String) -> Bool {
         if roleKey == "super_admin" { return true }
         if roleKey == "dir_general" { return true }
         if (ROLE_PERMISSIONS[roleKey] ?? []).contains(needed) { return true }
+        // Contabilidad ve solo el dinero: un permiso suelto no le abre lo demás.
+        if seesOnlyMoney(roleKey) { return false }
         return (extra ?? []).contains(needed)
     }
 
@@ -85,6 +86,16 @@ enum Rbac {
     static func isDirectionRole(_ roleKey: String?) -> Bool {
         roleKey == "super_admin" || roleKey == "dir_general" || roleKey == "dir_adjunta"
     }
+
+    // MARK: Administración (Adam, 30-12-2026)
+
+    /// Contabilidad y los dos directores. Va por rol: no se abre con permisos extra ni con la cuenta de plataforma.
+    static func canSeeAdministracion(_ roleKey: String?) -> Bool {
+        roleKey == "contabilidad" || roleKey == "dir_general"
+    }
+
+    /// De los eventos solo ve el dinero: ni formatos, ni documentos, ni tareas, ni inventario del evento.
+    static func seesOnlyMoney(_ roleKey: String?) -> Bool { roleKey == "contabilidad" }
 
     // MARK: Ubicación en las apps, de 10:00 a 18:00 (docs/UBICACION.md)
 
@@ -165,6 +176,8 @@ enum Rbac {
     /// Pestaña del evento: ¿la ve esta persona en este negocio?
     static func canSeeModule(_ user: AccessUser, _ entity: String, _ module: EventModule) -> Bool {
         if !entityHasModule(entity, module) { return false }
+        // Contabilidad: de cada evento, solo el dinero; ni con permisos extra ve lo demás.
+        if seesOnlyMoney(user.roleKey) && module != .po && module != .adendum { return false }
         if module == .testigos {
             if user.roleKey == "catering" { return false }
             if user.roleKey == "dir_auditorio" && entity == "ARTA" { return false }
@@ -209,7 +222,7 @@ enum Rbac {
         return !(user.roleKey == "produccion" && entity == "ARTA")
     }
 
-    /// Campaña: de dirección, gerencia, Williams y contabilidad; solo existe en Arta.
+    /// Campaña: de dirección, gerencia y Williams; solo existe en Arta.
     static func canEditCampaign(_ user: AccessUser, _ entity: String) -> Bool {
         canSeeModule(user, entity, .campaign) && can(user, "campaign.edit")
     }
@@ -235,7 +248,7 @@ enum Rbac {
         if role == "dir_auditorio" && entity == "ARTA" { return RODRIGO_ARTA_FORMATS.contains(key) }
         if role == "catering" { return key == "CATERING" }
         if role == "contenido" { return GENERAL_FORMATS.contains(key) }
-        return true
+        return !seesOnlyMoney(role)
     }
 
     static func canEditFormat(_ user: AccessUser, _ entity: String, _ key: String) -> Bool {

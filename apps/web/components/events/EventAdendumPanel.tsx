@@ -1,13 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { AdendumForm } from './AdendumForm';
+import { askConfirm } from '@/components/ui/AskDialog';
+import { TaskMenu, type TaskMenuItem } from '@/components/tasks/TaskMenu';
+import { api, userMessage } from '@/lib/api';
+import { openGeneratedTab } from '@/lib/open-tab';
 import { EmptyLite, Pill, SectionHead, Tile } from '@/components/ui/Lite';
 import { moneyKpi } from '@/lib/format';
 import { mxn } from '@/lib/price-list';
-import { poDateShort, poIsPending, poNeedsProof, poStatePill, poStateView } from '@/lib/po-payment';
-import type { EventPanelProps } from './event-detail.types';
+import { isAdendum, poDateShort, poIsPending, poMethod, poNeedsProof, poPaymentLabel, poStatePill, poStateView } from '@/lib/po-payment';
+import type { EventPanelProps, Po } from './event-detail.types';
 
 /** CLABE en grupos de 4 («0121 8000 1234 5678 90»): se lee y se dicta sin partirse a media cifra. */
 export function groupAccount(v?: string | null): string {
@@ -32,13 +37,11 @@ function IconCopy() {
 }
 
 /**
- * Minuta del 09-12-2026 (Arturo): el adendum es la solicitud a la boletera para que pague a un artista u
+ * Minuta del 09-12-2026 (Arturo): el addendum es la solicitud a la boletera para que pague a un artista u
  * otro tercero con lo recaudado, en lugar de que salga de ARTA. Para el cierre hay que saber cuánto se pidió
- * pagar y a quién: por eso arriba va la suma por persona. PROPUESTA de formato (falta el visto bueno de Adam
- * y Arturo): persona o empresa, cuenta/CLABE, monto, concepto y la carta firmada (imagen o PDF).
+ * pagar y a quién: por eso va la suma por persona. Formato confirmado el 30-12-2026: la «Carta instrucción».
  *
- * Los adendums del evento en un solo lugar: a quién, a qué cuenta, cuánto y su archivo. Un adendum es
- * una orden de compra con esa forma de pago, así que se crea y se autoriza como cualquier OC.
+ * Aquí y solo aquí viven los addendums del evento: no salen entre las órdenes de compra (Adam, 30-12-2026).
  *
  * «Por pagar» aquí es lo mismo que en Órdenes de compra y en Finanzas: autorizado y aún sin pagar. Lo que
  * espera autorización se dice aparte.
@@ -51,10 +54,13 @@ export function EventAdendumPanel({
   flash,
 }: EventPanelProps & { canCreate: boolean; onCreate?: () => void }) {
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const rows = useMemo(
     () =>
       (event.purchaseOrders ?? [])
-        .filter((p) => p.paymentMethod === 'ADENDUM')
+        .filter((p) => isAdendum(p))
         .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')),
     [event.purchaseOrders],
   );
@@ -72,13 +78,60 @@ export function EventAdendumPanel({
   const toPay = live.filter((p) => p.status === 'AUTHORIZED');
   const toAuth = live.filter((p) => poIsPending(p.status));
   const paid = live.filter((p) => p.status === 'PAID');
-  const noProofList = toPay.filter((p) => poNeedsProof('ADENDUM') && !p.proofs?.length);
+  const noProofList = toPay.filter((p) => poNeedsProof(poMethod(p)) && !p.proofs?.length);
   const noProof = noProofList.length;
   const canAdd = canCreate && !closed;
 
-  // Adam (12-12-2026): el adendum se crea aquí mismo, en su ventana, sin pasar por Órdenes de compra.
+  // El aviso de un addendum (`?po=`) abre su página, con lo que toca hacer arriba; `editar=1` lo corrige aquí.
+  const focusId = searchParams?.get('tab') === 'adendum' ? searchParams.get('po') : null;
+  const wantsEdit = searchParams?.get('editar') === '1';
+  const focus = focusId ? rows.find((p) => p.id === focusId) : undefined;
+  const focusEditable = !!focus && canAdd && poIsPending(focus.status);
+  useEffect(() => {
+    if (!focus) return;
+    if (wantsEdit && focusEditable) {
+      setEditingId(focus.id);
+      router.replace(`/events/${event.id}?tab=adendum`, { scroll: false });
+    } else router.replace(`/purchase-orders/${focus.id}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.id, wantsEdit, focusEditable]);
+  const editing = editingId ? rows.find((p) => p.id === editingId && poIsPending(p.status)) : undefined;
+
+  // Adam (12-12-2026): el addendum se crea aquí mismo, en su ventana, sin pasar por Órdenes de compra.
   function start() {
     setCreating(true);
+  }
+
+  async function openLetter(po: Po) {
+    try {
+      await openGeneratedTab(
+        async () =>
+          (await api<{ url: string }>(`/purchase-orders/${po.id}/export`, { method: 'POST', body: JSON.stringify({}) })).url,
+      );
+    } catch (e) {
+      flash(userMessage(e, 'generar la carta'), 'error');
+    }
+  }
+
+  async function remove(po: Po) {
+    const who = po.adendumPerson || po.vendorName || 'esta persona';
+    if (!(await askConfirm({ title: `¿Eliminar el addendum de ${who}?`, body: 'No se puede deshacer.', danger: true }))) return;
+    try {
+      await api(`/purchase-orders/${po.id}`, { method: 'DELETE' });
+      flash(`Addendum de ${who} eliminado`, 'success');
+      await onChanged();
+    } catch (e) {
+      flash(userMessage(e, 'eliminar el addendum'), 'error');
+    }
+  }
+
+  function menuOf(po: Po): TaskMenuItem[] {
+    const items: TaskMenuItem[] = [{ label: 'Ver carta en PDF', onSelect: () => void openLetter(po) }];
+    if (canAdd && poIsPending(po.status)) {
+      items.push({ label: 'Editar', onSelect: () => setEditingId(po.id) });
+      items.push({ label: 'Eliminar', danger: true, onSelect: () => void remove(po) });
+    }
+    return items;
   }
 
   async function copy(value: string) {
@@ -93,10 +146,10 @@ export function EventAdendumPanel({
   /** El dato que manda: lo que falta pagar; si ya no falta nada, lo pagado. */
   const ink = toPay.length
     ? {
-        label: 'Por pagar en adendums',
+        label: 'Por pagar en addendums',
         value: moneyKpi(sum(toPay)),
         sub: [
-          `${toPay.length} ${toPay.length === 1 ? 'adendum autorizado' : 'adendums autorizados'}`,
+          `${toPay.length} ${toPay.length === 1 ? 'addendum autorizado' : 'addendums autorizados'}`,
           noProof ? `${noProof} sin comprobante` : null,
         ]
           .filter(Boolean)
@@ -106,9 +159,9 @@ export function EventAdendumPanel({
       ? {
           label: 'Por autorizar',
           value: moneyKpi(sum(toAuth)),
-          sub: `${toAuth.length} ${toAuth.length === 1 ? 'adendum espera' : 'adendums esperan'} autorización`,
+          sub: `${toAuth.length} ${toAuth.length === 1 ? 'addendum espera' : 'addendums esperan'} autorización`,
         }
-      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todos los adendums están pagados' : 'Sin adendums vigentes' };
+      : { label: 'Pagado', value: moneyKpi(sum(paid)), sub: paid.length ? 'Todos los addendums están pagados' : 'Sin addendums vigentes' };
 
   const rest = [
     toPay.length && toAuth.length ? `${moneyKpi(sum(toAuth))} por autorizar` : null,
@@ -117,25 +170,31 @@ export function EventAdendumPanel({
 
   return (
     <div className="sx-stack ad-panel">
-      {creating ? (
+      {creating || editing ? (
         <AdendumForm
+          key={editing?.id ?? 'nuevo'}
           eventId={event.id}
           eventName={event.name}
-          onClose={() => setCreating(false)}
+          initial={editing}
+          onClose={() => {
+            setCreating(false);
+            setEditingId(null);
+          }}
           onCreated={(text) => {
             setCreating(false);
+            setEditingId(null);
             flash(text, 'success');
             void onChanged();
           }}
         />
       ) : null}
       <SectionHead
-        title="Adendums"
-        sub="Lo que se le pide a la boletera que pague a un tercero con lo recaudado. Se autoriza como orden de compra."
+        title="Addendums"
+        sub="Lo que se le pide a la boletera que pague a un tercero con lo recaudado. Dirección los autoriza."
       >
         {canAdd && rows.length ? (
           <button className="btn btn-sm" type="button" onClick={start}>
-            Nuevo adendum
+            Nuevo addendum
           </button>
         ) : null}
       </SectionHead>
@@ -144,16 +203,16 @@ export function EventAdendumPanel({
         <div className="surface">
           <EmptyLite
             icon="$"
-            title="Sin adendums"
+            title="Sin addendums"
             text={
               canAdd
-                ? 'Un adendum lleva a quién se le paga, su cuenta, el monto y la carta para la boletera (imagen o PDF).'
+                ? 'Captura a quién se le paga, cuánto y cómo; la carta para la boletera sale lista en PDF.'
                 : 'Cuando se haga uno, aparecerá aquí.'
             }
           >
             {canAdd ? (
               <button className="btn" type="button" onClick={start}>
-                Nuevo adendum
+                Nuevo addendum
               </button>
             ) : null}
           </EmptyLite>
@@ -173,7 +232,7 @@ export function EventAdendumPanel({
             />
             {noProof && !closed ? (
               // La tarea que sigue, dentro de la tinta: abre la orden con el bloque de comprobantes.
-              <Link className="ad-ink__act" href={`/events/${event.id}?tab=ocs&po=${noProofList[0].id}`}>
+              <Link className="ad-ink__act" href={`/purchase-orders/${noProofList[0].id}`}>
                 {noProof === 1 ? 'Subir comprobante' : `Subir comprobantes (${noProof})`}
               </Link>
             ) : null}
@@ -213,10 +272,13 @@ export function EventAdendumPanel({
                 <thead>
                   <tr>
                     <th>Persona</th>
-                    <th>Cuenta</th>
+                    <th>Pago</th>
                     <th className="num">Monto</th>
                     <th>Estado</th>
                     <th>Archivo</th>
+                    <th className="col-act">
+                      <span className="sr-only">Acciones</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -224,6 +286,7 @@ export function EventAdendumPanel({
                     const state = poStateView(po);
                     const pill = poStatePill(state);
                     const tone = state.key === 'rejected' || state.key === 'cancelled' ? 'quiet' : pill.tone;
+                    const method = poMethod(po);
                     const acct = groupAccount(po.adendumAccount);
                     const who = po.adendumPerson || po.vendorName || 'Sin nombre';
                     return (
@@ -234,7 +297,8 @@ export function EventAdendumPanel({
                           </Link>
                           {po.createdAt ? <span className="ad-who__sub">Pedido {poDateShort(po.createdAt)}</span> : null}
                         </td>
-                        <td className="ad-cell-acct" data-label="Cuenta">
+                        <td className="ad-cell-acct" data-label="Pago">
+                          <span className="ad-pay">{poPaymentLabel(method)}{po.payBank ? `, ${po.payBank}` : ''}</span>
                           {acct ? (
                             <span className="ad-acct">
                               <span className="ad-acct__num">{acct}</span>
@@ -248,9 +312,7 @@ export function EventAdendumPanel({
                                 <IconCopy />
                               </button>
                             </span>
-                          ) : (
-                            <span className="t-muted">Sin cuenta</span>
-                          )}
+                          ) : null}
                         </td>
                         <td data-label="Monto" className="num ad-cell-amount">
                           {mxn(Number(po.amount || 0))}
@@ -266,6 +328,9 @@ export function EventAdendumPanel({
                           ) : (
                             <span className="t-muted">Sin archivo</span>
                           )}
+                        </td>
+                        <td className="col-act">
+                          <TaskMenu label={`Más acciones del addendum de ${who}`} items={menuOf(po)} />
                         </td>
                       </tr>
                     );

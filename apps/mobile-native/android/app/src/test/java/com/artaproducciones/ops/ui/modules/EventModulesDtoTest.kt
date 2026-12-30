@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Adendum, boletera y testigos: los campos nuevos son opcionales y un API viejo no tumba la pantalla. */
+/** Addendum, boletera y testigos: los campos nuevos son opcionales y un API viejo no tumba la pantalla. */
 class EventModulesDtoTest {
     private val moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
 
@@ -82,7 +82,13 @@ class EventModulesDtoTest {
 
     @Test
     fun adendumIsAPaymentMethodThatNeedsProof() {
-        assertEquals("Adendum", poPaymentLabel("ADENDUM"))
+        assertEquals("Addendum", poPaymentLabel("ADENDUM"))
+        assertEquals("Depósito", poPaymentLabel("DEPOSITO"))
+        // Órdenes de antes: cheque se sigue leyendo aunque ya no se pueda elegir.
+        assertEquals("Cheque", poPaymentLabel("CHEQUE"))
+        assertEquals("TRANSFERENCIA", PayRules.effective("ADENDUM", null))
+        assertEquals("EFECTIVO", PayRules.effective("ADENDUM", "EFECTIVO"))
+        assertFalse(poNeedsProof(PayRules.effective("ADENDUM", "EFECTIVO")))
         assertEquals("Transferencia", poPaymentLabel(null))
         assertTrue(poNeedsProof("ADENDUM"))
     }

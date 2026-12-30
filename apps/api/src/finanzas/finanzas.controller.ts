@@ -3,8 +3,9 @@ import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { entityScope } from '../common/entity-scope';
-import { hasPermission, PERMISSIONS, type EntityKey, type RoleKey } from '../common/rbac/roles';
+import { canSeeAdministracion, type EntityKey } from '../common/rbac/roles';
 import { tenantIdOf } from '../common/tenant';
+import { effectiveMethod, needsProof } from '../purchase-orders/pay-data';
 
 type AuthUser = {
   id: string;
@@ -17,13 +18,20 @@ type AuthUser = {
 const PAYMENT_LABEL: Record<string, string> = {
   EFECTIVO: 'Efectivo',
   TRANSFERENCIA: 'Transferencia',
+  DEPOSITO: 'Depósito',
   CHEQUE: 'Cheque',
-  ADENDUM: 'Adendum',
+  TARJETA: 'Tarjeta',
+  OTRO: 'Otro',
 };
 
 function parseDay(raw: string | undefined, fallback: Date) {
   const date = raw ? new Date(raw) : fallback;
   return Number.isNaN(date.getTime()) ? fallback : date;
+}
+
+/** Excel redondea una CLABE de 18 dígitos si la lee como número: con el espacio se queda como texto. */
+function digitsAsText(v: string | null) {
+  return v && /^\d{12,}$/.test(v) ? v.replace(/(\d{4})(?=\d)/g, '$1 ') : v;
 }
 
 function csvCell(value: unknown) {
@@ -34,8 +42,8 @@ function csvCell(value: unknown) {
 }
 
 /**
- * Finanzas: lo contable de Arta y Auditorio en un solo lugar. Lo ven Paula, Chacho y Arturo; Paula
- * les rinde cuentas (01-11-2026). Junta lo que ya existe: OC, comprobantes, anticipos y adendums.
+ * El dinero de los eventos dentro de Administración: lo contable de Arta y Auditorio en un solo lugar. Solo
+ * Paula, Arturo y José Luis (30-12-2026). Junta lo que ya existe: OC, comprobantes, anticipos y addendums.
  * La corrida no entra: esa es de dirección, Leida y Sol.
  */
 @Controller('finanzas')
@@ -44,8 +52,8 @@ export class FinanzasController {
   constructor(private readonly prisma: PrismaService) {}
 
   private assertAccess(user: AuthUser) {
-    if (!hasPermission(user.roleKey as RoleKey, user.permissions, PERMISSIONS.FINANZAS_VIEW)) {
-      throw new ForbiddenException('Finanzas no está a tu alcance');
+    if (!canSeeAdministracion(user.roleKey)) {
+      throw new ForbiddenException('Administración no está a tu alcance');
     }
   }
 
@@ -71,6 +79,10 @@ export class FinanzasController {
         authorizedAt: true,
         paidAt: true,
         createdAt: true,
+        adendumMethod: true,
+        payAccount: true,
+        payBank: true,
+        payReference: true,
         adendumPerson: true,
         adendumAccount: true,
         adendumFileUrl: true,
@@ -82,8 +94,15 @@ export class FinanzasController {
       orderBy: { updatedAt: 'desc' },
       take: 1000,
     });
+    // `PaymentProof` no guarda organización: la da su evento o, sin evento, quien lo pidió.
+    const own = await this.prisma.event.findMany({ where: { organizationId, entity: { in: scope } }, select: { id: true, name: true } });
     const advances = await this.prisma.paymentProof.findMany({
-      where: { purchaseOrderId: null, advanceStatus: { in: ['APPROVED', 'PAID'] }, entity: { in: scope } },
+      where: {
+        purchaseOrderId: null,
+        advanceStatus: { in: ['APPROVED', 'PAID'] },
+        entity: { in: scope },
+        OR: [{ eventId: { in: own.map((e) => e.id) } }, { eventId: null, uploadedBy: { organizationId } }],
+      },
       select: {
         id: true,
         label: true,
@@ -101,11 +120,7 @@ export class FinanzasController {
       orderBy: { createdAt: 'desc' },
       take: 500,
     });
-    const eventIds = [...new Set(advances.map((a) => a.eventId).filter((id): id is string => !!id))];
-    const events = eventIds.length
-      ? await this.prisma.event.findMany({ where: { id: { in: eventIds } }, select: { id: true, name: true } })
-      : [];
-    return { orders, advances, eventName: new Map(events.map((e) => [e.id, e.name])), start, end };
+    return { orders, advances, eventName: new Map(own.map((e) => [e.id, e.name])), start, end };
   }
 
   @Get('resumen')
@@ -126,14 +141,17 @@ export class FinanzasController {
       currency: o.currency,
       status: o.status,
       paymentMethod: o.paymentMethod,
-      paymentLabel: PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod,
+      paymentLabel: PAYMENT_LABEL[effectiveMethod(o)] ?? o.paymentMethod,
+      payAccount: o.payAccount,
+      payBank: o.payBank,
+      payReference: o.payReference,
       authorizedAt: o.authorizedAt,
       paidAt: o.paidAt,
       createdAt: o.createdAt,
       requestedBy: o.createdBy?.fullName ?? null,
       event: o.event,
       proofs: o.proofs,
-      needsProof: o.paymentMethod !== 'EFECTIVO' && o.proofs.length === 0,
+      needsProof: needsProof(o) && o.proofs.length === 0,
       adendum:
         o.paymentMethod === 'ADENDUM'
           ? { person: o.adendumPerson, account: o.adendumAccount, fileUrl: o.adendumFileUrl, fileName: o.adendumFileName }
@@ -162,11 +180,11 @@ export class FinanzasController {
       period: { from: start, to: end },
       kpis: {
         toPay: { amount: sum(toPay), count: toPay.length },
-        transfers: { count: toPay.filter((o) => o.paymentMethod !== 'EFECTIVO').length },
+        transfers: { count: toPay.filter(needsProof).length },
         paid: { amount: sum(paid), count: paid.length },
         pendingAuth: { amount: sum(pendingAuth), count: pendingAuth.length },
         advancesToPay: { amount: sum(advancesToPay), count: advancesToPay.length },
-        missingProof: { count: orders.filter((o) => o.status === 'PAID' && o.paymentMethod !== 'EFECTIVO' && o.proofs.length === 0).length },
+        missingProof: { count: orders.filter((o) => o.status === 'PAID' && needsProof(o) && o.proofs.length === 0).length },
       },
       toPay: toPay.map(order),
       paid: paid.map(order),
@@ -198,15 +216,17 @@ export class FinanzasController {
     const { orders, start, end } = await this.load(req.user, entity, from, to);
     const rows = orders.filter((o) => o.status === 'PAID' && !!o.paidAt && o.paidAt >= start && o.paidAt <= end);
     const lines = [
-      ['Fecha de pago', 'Negocio', 'Evento', 'Proveedor o persona', 'Rubro', 'Forma de pago', 'Cuenta', 'Monto', 'Moneda', 'Comprobantes', 'Pidió'],
+      ['Fecha de pago', 'Negocio', 'Evento', 'Proveedor o persona', 'Rubro', 'Tipo', 'Forma de pago', 'Banco', 'Cuenta', 'Monto', 'Moneda', 'Comprobantes', 'Pidió'],
       ...rows.map((o) => [
         o.paidAt?.toISOString().slice(0, 10),
         o.event.entity === 'ARTA' ? 'Arta' : 'Auditorio',
         o.event.name,
         o.paymentMethod === 'ADENDUM' ? o.adendumPerson : o.vendorName,
         o.rubro,
-        PAYMENT_LABEL[o.paymentMethod] ?? o.paymentMethod,
-        o.adendumAccount,
+        o.paymentMethod === 'ADENDUM' ? 'Addendum' : 'Orden de compra',
+        PAYMENT_LABEL[effectiveMethod(o)] ?? o.paymentMethod,
+        o.payBank,
+        digitsAsText(o.adendumAccount ?? o.payAccount),
         Number(o.amount).toFixed(2),
         o.currency,
         o.proofs.length,

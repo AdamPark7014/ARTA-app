@@ -9,11 +9,13 @@ import okhttp3.MultipartBody
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
 import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -192,6 +194,11 @@ data class EventPoRef(
     val adendumAccount: String? = null,
     val adendumFileUrl: String? = null,
     val adendumFileName: String? = null,
+    /** 30-12-2026: cómo se paga el addendum (null = de antes, transferencia) y los datos de pago de la orden. */
+    val adendumMethod: String? = null,
+    val payAccount: String? = null,
+    val payBank: String? = null,
+    val payReference: String? = null,
     /** Rubro, descripción y partidas de la orden (la lista de Órdenes del evento, 12-12-2026). Faltan en el API viejo. */
     val rubro: String? = null,
     val description: String? = null,
@@ -394,12 +401,95 @@ data class PoDetailDto(
     val adendumAccount: String? = null,
     val adendumFileUrl: String? = null,
     val adendumFileName: String? = null,
+    /** 30-12-2026: cómo se paga el addendum (null = de antes, transferencia), datos de pago y firma de entregado. */
+    val adendumMethod: String? = null,
+    val payAccount: String? = null,
+    val payBank: String? = null,
+    val payReference: String? = null,
+    val signature: PoSignatureDto? = null,
 )
+
+/** Firma de entregado de la orden: quién y cuándo (la imagen, si viene, solo en el detalle). */
+data class PoSignatureDto(val signerName: String = "", val signedAt: String? = null, val imageDataUrl: String? = null)
 
 data class PoWindowDto(
     val open: Boolean = false,
     val canPayNow: Boolean = false,
     val bypass: Boolean = false,
+)
+
+// ─── Administración (30-12-2026; `finanzas/administracion.controller.ts`) ──
+
+data class AdminEventRef(val id: String, val name: String = "")
+
+/** Un pago: de un evento (`ORDEN` o `ADDENDUM`: concepto y monto vienen de ahí) o capturado aquí (`MANUAL`). */
+data class AdminPaymentDto(
+    val id: String,
+    val source: String = "MANUAL",
+    val purchaseOrderId: String? = null,
+    val entity: String = "",
+    val event: AdminEventRef? = null,
+    val concept: String = "",
+    val amount: Double = 0.0,
+    val paymentMethod: String? = null,
+    val paid: Boolean = false,
+    val cashBox: String? = null,
+    val owedTo: String? = null,
+    val deliveredBy: String? = null,
+    val deliveredAt: String? = null,
+    val createdAt: String? = null,
+)
+
+data class AdminCashBox(val key: String, val label: String)
+
+data class AdminPaymentsDto(
+    val cashBoxes: List<AdminCashBox> = emptyList(),
+    val events: List<AdminEventRef> = emptyList(),
+    val rows: List<AdminPaymentDto> = emptyList(),
+)
+
+/** Un Excel de contabilidad: se baja, se trabaja y se vuelve a subir; el nuevo reemplaza al anterior. */
+data class AdminFileDto(
+    val id: String,
+    val name: String = "",
+    val sizeBytes: Long = 0,
+    val updatedAt: String? = null,
+    val updatedBy: NameRef? = null,
+)
+
+data class FinanceProofRef(val id: String, val fileUrl: String, val label: String? = null)
+
+data class FinanceOrderDto(
+    val id: String,
+    val vendorName: String? = null,
+    val rubro: String? = null,
+    val amount: Double = 0.0,
+    val status: String = "",
+    val paymentMethod: String? = null,
+    val paymentLabel: String = "",
+    val authorizedAt: String? = null,
+    val paidAt: String? = null,
+    val requestedBy: String? = null,
+    val event: AdminEventRef? = null,
+    val proofs: List<FinanceProofRef> = emptyList(),
+    val needsProof: Boolean = false,
+)
+
+data class FinanceAdvanceDto(
+    val id: String,
+    val label: String = "",
+    val amount: Double = 0.0,
+    val status: String = "",
+    val event: AdminEventRef? = null,
+    val requestedBy: String? = null,
+    val paidAt: String? = null,
+    val proofUrl: String? = null,
+)
+
+data class FinanceSummaryDto(
+    val toPay: List<FinanceOrderDto> = emptyList(),
+    val paid: List<FinanceOrderDto> = emptyList(),
+    val advances: List<FinanceAdvanceDto> = emptyList(),
 )
 
 // ─── Anticipos (docs/ANTICIPOS-CONTRATO.md) ────────────────────────────────
@@ -473,7 +563,7 @@ interface ArtaModulesApi {
     suspend fun addEvidence(@Path("id") id: String, @Part file: MultipartBody.Part): TaskEvidenceDto
 
     /**
-     * `POST /uploads`: sube un archivo a un evento (la carta de un adendum: `module = oc`). Los campos de texto van antes del
+     * `POST /uploads`: sube un archivo a un evento (la carátula de un addendum: `module = oc`). Los campos de texto van antes del
      * archivo (el orden de los parámetros es el de las partes): el API los lee ya con el archivo en disco, pero así el servidor
      * no depende de que lleguen después. Pide `po.edit` y que el evento siga abierto.
      */
@@ -485,7 +575,7 @@ interface ArtaModulesApi {
         @Part file: MultipartBody.Part,
     ): UploadedFileDto
 
-    /** `POST /purchase-orders`: una orden nueva (un adendum es una con `paymentMethod = ADENDUM`); nace «Por autorizar». */
+    /** `POST /purchase-orders`: una orden nueva (un addendum es una con `paymentMethod = ADENDUM`); nace «Por autorizar». */
     @POST("purchase-orders")
     suspend fun createPurchaseOrder(@Body body: JsonBody): CreatedPoDto
 
@@ -539,6 +629,52 @@ interface ArtaModulesApi {
 
     @PATCH("purchase-orders/{id}/status")
     suspend fun setPoStatus(@Path("id") id: String, @Body body: JsonBody)
+
+    @GET("purchase-orders/event/{eventId}")
+    suspend fun eventOrders(@Path("eventId") eventId: String): List<EventPoRef>
+
+    /** `{ fileUrl, amount }`: el archivo se sube antes con [uploadEventFile]. */
+    @POST("purchase-orders/{id}/proofs")
+    suspend fun addPoProof(@Path("id") id: String, @Body body: JsonBody)
+
+    // Administración: solo contabilidad y dirección general (el API responde 403 a los demás)
+    @GET("administracion/pagos")
+    suspend fun adminPayments(@Query("entity") entity: String): AdminPaymentsDto
+
+    @PUT("administracion/pagos/orden/{orderId}")
+    suspend fun saveOrderPayment(@Path("orderId") orderId: String, @Body body: JsonBody)
+
+    @POST("administracion/pagos")
+    suspend fun createPayment(@Body body: JsonBody)
+
+    @PATCH("administracion/pagos/{id}")
+    suspend fun updatePayment(@Path("id") id: String, @Body body: JsonBody)
+
+    @DELETE("administracion/pagos/{id}")
+    suspend fun deletePayment(@Path("id") id: String)
+
+    @GET("administracion/archivos")
+    suspend fun adminFiles(): List<AdminFileDto>
+
+    @POST("administracion/archivos")
+    suspend fun createAdminFile(@Body body: JsonBody): AdminFileDto
+
+    @Multipart
+    @POST("administracion/archivos/subir")
+    suspend fun uploadAdminFile(@Part name: MultipartBody.Part, @Part file: MultipartBody.Part): AdminFileDto
+
+    @Multipart
+    @PUT("administracion/archivos/{id}/contenido")
+    suspend fun replaceAdminFile(@Path("id") id: String, @Part file: MultipartBody.Part): AdminFileDto
+
+    @PATCH("administracion/archivos/{id}")
+    suspend fun renameAdminFile(@Path("id") id: String, @Body body: JsonBody)
+
+    @DELETE("administracion/archivos/{id}")
+    suspend fun deleteAdminFile(@Path("id") id: String)
+
+    @GET("finanzas/resumen")
+    suspend fun financeSummary(@Query("entity") entity: String, @Query("from") from: String, @Query("to") to: String): FinanceSummaryDto
 
     // Anticipos: lo que yo puedo resolver (PENDING si apruebo, APPROVED si pago)
     @GET("finance/advances/pending")

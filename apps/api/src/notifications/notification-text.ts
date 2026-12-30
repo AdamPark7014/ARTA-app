@@ -15,6 +15,7 @@
  * push no cambian: solo el texto.
  */
 import { shortName } from './notification-push-meta';
+import { effectiveMethod } from '../purchase-orders/pay-data';
 
 /** Lo que cabe en la línea de título de iOS y Android sin cortarse. */
 export const TITLE_MAX = 65;
@@ -192,8 +193,9 @@ export function poRef(id: string | null | undefined): string {
 const PAYMENT_WORDS: Record<string, string> = {
   EFECTIVO: 'efectivo',
   TRANSFERENCIA: 'transferencia',
+  DEPOSITO: 'depósito',
   CHEQUE: 'cheque',
-  ADENDUM: 'adendum',
+  ADENDUM: 'addendum',
   TARJETA: 'tarjeta',
   OTRO: 'otro medio',
 };
@@ -236,6 +238,7 @@ export type PoNoticeInput = {
     vendorName?: string | null;
     amount: unknown;
     paymentMethod?: string | null;
+    adendumMethod?: string | null;
     status?: string | null;
     proofCount?: number | null;
   };
@@ -256,8 +259,9 @@ export function poNotice(kind: PoNoticeKind, input: PoNoticeInput): Notice {
   const ref = poRef(order.id);
   const vendor = order.vendorName?.trim() || 'Sin proveedor';
   const total = money(order.amount);
-  const method = paymentWord(order.paymentMethod);
-  const cash = (order.paymentMethod || 'TRANSFERENCIA') === 'EFECTIVO';
+  const paidBy = effectiveMethod(order);
+  const method = paymentWord(paidBy);
+  const cash = paidBy === 'EFECTIVO';
   const when = payWhen(input.payDay ?? null);
   const base = facts(vendor, total, event.name);
   const eventDay = (daysFromToday(event.startsAt, now) ?? -1) >= 0 ? dayLabel(event.startsAt, now) : '';
@@ -292,7 +296,7 @@ export function poNotice(kind: PoNoticeKind, input: PoNoticeInput): Notice {
       );
     case 'to_transfer':
       return notice(
-        `${actor} autorizó la ${ref}: falta ${order.paymentMethod === 'ADENDUM' ? 'el adendum' : 'la transferencia'}`,
+        `${actor} autorizó la ${ref}: falta ${order.paymentMethod === 'ADENDUM' ? 'el addendum' : paidBy === 'DEPOSITO' ? 'el depósito' : 'la transferencia'}`,
         facts(vendor, total, event.name),
         `Haz el pago y sube el comprobante${when ? ` ${when}` : ''}.`,
       );

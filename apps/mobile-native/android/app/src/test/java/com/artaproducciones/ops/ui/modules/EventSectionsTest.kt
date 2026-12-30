@@ -580,7 +580,6 @@ class EventSectionsTest {
         assertTrue(OrdersSection.canRequest(canMakePo = true, closed = false))
         assertFalse(OrdersSection.canRequest(canMakePo = true, closed = true))
         assertFalse(OrdersSection.canRequest(canMakePo = false, closed = false))
-        assertEquals("/events/e1?tab=ocs&nueva=1", OrdersSection.newPath("e1"))
         assertEquals("/events/e1?tab=ocs&po=p1", OrdersSection.orderPath("e1", "p1"))
         assertTrue(OrdersSection.emptyText(true).startsWith("Pide aquí"))
         assertEquals("Cuando se pida una, aparecerá aquí.", OrdersSection.emptyText(false))

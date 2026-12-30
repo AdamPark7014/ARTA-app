@@ -41,7 +41,7 @@ export const ROLE_LABELS: Record<RoleKey, string> = {
   convenios: 'Convenios y patrocinios',
   enlace_gobierno: 'Enlace gobierno y pagos',
   solo_carpetas: 'Solo carpetas',
-  contabilidad: 'Contabilidad y comercial',
+  contabilidad: 'Contabilidad',
   practicante: 'Practicante (sitio y testigos)',
   compras: 'Compras',
   produccion: 'Producción',
@@ -71,7 +71,7 @@ export const ROLE_HINTS: Record<RoleKey, string> = {
   enlace_gobierno: 'Formatos y marcar OC pagadas.',
   solo_carpetas: 'Ve las carpetas generales de sus entidades; no edita.',
   contabilidad:
-    'Paula: ve Arta y Auditorio sin la corrida, entra a Finanzas, paga OC y anticipos y sube comprobantes. Le llega cada transferencia.',
+    'Paula: entra a Administración y de cada evento de Arta y Auditorio ve solo el dinero: órdenes de compra y addendums. Paga y sube comprobantes.',
   practicante: 'Por temporada: edita el sitio en Studio y sube testigos de publicidad. Nada más.',
   compras: 'Juan Pablo: ve todo sin la corrida y sin editar; hace OC (con dirección), paga lo autorizado y lleva barra y merch.',
   produccion: 'Williams: en Auditorio ve y edita todo; en Arta ve todo y edita campaña, producción, transporte y hospedaje.',
@@ -91,7 +91,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'corrida.view': 'Ver la corrida financiera',
   'corrida.upload': 'Subir la corrida financiera',
   'corrida.edit': 'Modificar la corrida financiera',
-  'finanzas.view': 'Entrar a Finanzas',
+  'finanzas.view': 'Ver cierres y dinero de los eventos',
   'convenios.view': 'Ver convenios',
   'convenios.edit': 'Editar convenios',
   'ticketing.view': 'Ver boletera',
@@ -161,7 +161,7 @@ export const PERMISSIONS = {
   CORRIDA_VIEW: 'corrida.view',
   CORRIDA_UPLOAD: 'corrida.upload',
   CORRIDA_EDIT: 'corrida.edit',
-  /** Módulo Finanzas: Paula, Chacho y Arturo. */
+  /** Dinero de los eventos (cierre). La entrada a Administración es `canSeeAdministracion`, no este permiso. */
   FINANZAS_VIEW: 'finanzas.view',
   CONVENIOS_VIEW: 'convenios.view',
   CONVENIOS_EDIT: 'convenios.edit',
@@ -304,20 +304,15 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Permission[]> = {
   /** Junta 11-09-2026: entra únicamente a las carpetas generales, a ver. */
   solo_carpetas: [],
   /**
-   * Paula Farfán: ve Arta y Auditorio menos la corrida, entra a Finanzas y paga (OC y anticipos, con
-   * comprobante). Junta 23-10-2026: edita campañas, convenios y boletera. No autoriza OC ni toca usuarios.
+   * Paula Farfán lleva lo contable, financiero y fiscal. Adam (30-12-2026): ve todos los eventos, pero de cada
+   * uno «el tema financiero nada más»: órdenes de compra y addendums (`canSeeModule`), y Administración. Ya no
+   * lleva campaña, convenios ni boletera (eso era de la junta 23-10-2026). No autoriza OC ni toca usuarios.
    */
   contabilidad: [
     PERMISSIONS.FINANZAS_VIEW,
     PERMISSIONS.FINANCE_VIEW,
     PERMISSIONS.PO_VIEW,
     PERMISSIONS.PO_MARK_PAID,
-    PERMISSIONS.CAMPAIGN_VIEW,
-    PERMISSIONS.CAMPAIGN_EDIT,
-    PERMISSIONS.CONVENIOS_VIEW,
-    PERMISSIONS.CONVENIOS_EDIT,
-    PERMISSIONS.TICKETING_VIEW,
-    PERMISSIONS.TICKETING_EDIT,
   ],
   /**
    * Perfil por temporada que se genera desde Studio (`User.accessExpiresAt`). Edita el sitio y sube
@@ -335,6 +330,8 @@ export function hasPermission(
   // Adam (12-12-2026): las OC y los adendums los hacen solo JP (compras), Chacho y Arturo.
   if (roleKey === ROLES.DIR_GENERAL) return true;
   if ((ROLE_PERMISSIONS[roleKey] ?? []).includes(needed)) return true;
+  // Contabilidad ve solo el dinero: un permiso suelto no le abre lo demás.
+  if (seesOnlyMoney(roleKey)) return false;
   return (extra ?? []).includes(needed);
 }
 
@@ -396,7 +393,23 @@ export function canPublishStudio(roleKey: RoleKey, extra: string[]): boolean {
   return roleKey !== ROLES.PRACTICANTE && hasPermission(roleKey, extra, PERMISSIONS.STUDIO_EDIT);
 }
 
-/** Patrocinios (convenios) de un evento: dirección, Leida, Sol y contabilidad. */
+/**
+ * Administración (control de pagos, addendums y Excel). Adam, 30-12-2026: «esos son los únicos que pueden entrar
+ * ahí»: contabilidad (`contabilidad`) y los dos directores (`dir_general`). Va por rol y a propósito no
+ * se abre con permisos extra ni con la cuenta de plataforma.
+ */
+export const ADMINISTRACION_ROLES: readonly string[] = [ROLES.CONTABILIDAD, ROLES.DIR_GENERAL];
+
+export function canSeeAdministracion(roleKey: string | null | undefined): boolean {
+  return !!roleKey && ADMINISTRACION_ROLES.includes(roleKey);
+}
+
+/** De los eventos solo ve el dinero: ni formatos, ni documentos, ni tareas, ni inventario del evento. */
+export function seesOnlyMoney(roleKey: string | null | undefined): boolean {
+  return roleKey === ROLES.CONTABILIDAD;
+}
+
+/** Patrocinios (convenios) de un evento: dirección, Leida y Sol. */
 export function canEditSponsors(roleKey: RoleKey, extra: string[]): boolean {
   return hasPermission(roleKey, extra, PERMISSIONS.CONVENIOS_EDIT);
 }
@@ -480,6 +493,8 @@ function onlyFormatsIn(user: AccessUser, entity: EntityKey | string): boolean {
 /** Pestaña del evento: ¿la ve esta persona en este negocio? */
 export function canSeeModule(user: AccessUser, entity: EntityKey | string, module: EventModule): boolean {
   if (!entityHasModule(entity, module)) return false;
+  // Contabilidad (Adam, 30-12-2026): de cada evento, solo el dinero; ni con permisos extra ve lo demás.
+  if (seesOnlyMoney(user.roleKey) && module !== 'po' && module !== 'adendum') return false;
   if (module === 'testigos') {
     if (user.roleKey === ROLES.CATERING) return false;
     if (user.roleKey === ROLES.DIR_AUDITORIO && entity === 'ARTA') return false;
@@ -536,7 +551,7 @@ export function canEditTicketing(user: AccessUser, entity: EntityKey | string): 
   return !(user.roleKey === ROLES.PRODUCCION && entity === 'ARTA');
 }
 
-/** Campaña: de dirección, gerencia, Williams y contabilidad; solo existe en Arta. */
+/** Campaña: de dirección, gerencia y Williams; solo existe en Arta. */
 export function canEditCampaign(user: AccessUser, entity: EntityKey | string): boolean {
   return canSeeModule(user, entity, 'campaign') && can(user, PERMISSIONS.CAMPAIGN_EDIT);
 }
@@ -573,7 +588,7 @@ export function canSeeFormat(user: AccessUser, entity: EntityKey | string, key: 
   if (role === ROLES.DIR_AUDITORIO && entity === 'ARTA') return RODRIGO_ARTA_FORMATS.includes(key);
   if (role === ROLES.CATERING) return key === 'CATERING';
   if (role === ROLES.CONTENIDO) return GENERAL_FORMATS.includes(key);
-  return true;
+  return !seesOnlyMoney(role);
 }
 
 export function canEditFormat(user: AccessUser, entity: EntityKey | string, key: string): boolean {

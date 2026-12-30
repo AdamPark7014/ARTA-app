@@ -74,6 +74,16 @@ class WebModulesTest {
         assertTrue(menu("dir_general").first { it.path == "/testigos" }.hidden)
     }
 
+    /** Adam (30-12-2026): Administración es solo de contabilidad y de los dos directores; nadie más, ni con permisos extra. */
+    @Test
+    fun onlyAccountingAndTheDirectorsSeeAdministracion() {
+        for (role in listOf("contabilidad", "dir_general")) for (entity in both) assertTrue(role, "/administracion" in paths(role, entity))
+        assertEquals("Administración", menu("contabilidad").first { it.path == "/administracion" }.label)
+        for (role in listOf("super_admin", "dir_adjunta", "gerente_arta", "dir_auditorio", "logistica", "compras", "enlace_gobierno", "practicante")) {
+            assertFalse(role, "/administracion" in paths(role, extra = listOf("everything", "finanzas.view")))
+        }
+    }
+
     @Test
     fun onlyChachoAndArturoSeeTheTeamLocation() {
         assertTrue("/ubicacion" in paths("dir_general"))

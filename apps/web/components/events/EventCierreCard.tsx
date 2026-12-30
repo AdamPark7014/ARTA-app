@@ -75,7 +75,7 @@ export function EventCierreCard({ eventId, flash }: { eventId: string; flash: (t
           sub={liq && liq.deducciones.total ? `${moneyKpi(liq.deducciones.total)} en deducciones` : undefined}
           noDataSub="Falta la venta"
         />
-        <Tile label="Gastos" value={moneyKpi(liq?.gastos.total ?? row.inversion)} sub={row.adendums ? `${moneyKpi(row.adendums)} en adendums` : undefined} />
+        <Tile label="Gastos" value={moneyKpi(liq?.gastos.total ?? row.inversion)} sub={row.adendums ? `${moneyKpi(row.adendums)} en addendums` : undefined} />
         <Tile
           label="Resultado"
           value={row.resultado == null ? null : moneyKpi(row.resultado)}
@@ -148,7 +148,7 @@ function Cascada({ liq }: { liq: Liquidacion }) {
     { label: 'Derechos de autor', amount: d.authors, kind: 'minus' },
     { label: 'Patrocinios', amount: liq.ingresos.sponsorship, kind: 'plus' },
     { label: 'Otros ingresos', amount: liq.ingresos.other, kind: 'plus' },
-    { label: 'Gastos (órdenes y adendums)', amount: liq.gastos.total, kind: 'minus' },
+    { label: 'Gastos (órdenes y addendums)', amount: liq.gastos.total, kind: 'minus' },
   ].filter((s) => s.kind === 'total' || s.amount > 0) as { label: string; amount: number; kind: 'total' | 'minus' | 'plus' }[];
   const top = Math.max(liq.taquilla.gross + liq.ingresos.sponsorship + liq.ingresos.other, liq.gastos.total, 1);
   let level = 0;
@@ -274,7 +274,7 @@ function Boletera({ liq }: { liq: Liquidacion }) {
           <dd>−{moneyExact(b.retained)}</dd>
         </div>
         <div>
-          <dt>Adendums que paga por ARTA</dt>
+          <dt>Addendums que paga por ARTA</dt>
           <dd>−{moneyExact(b.adendums)}</dd>
         </div>
         {b.advances ? (
@@ -326,7 +326,7 @@ function Gastos({ liq }: { liq: Liquidacion }) {
       <ul className="cierre-socios">
         {liq.gastos.rubros.map((r) => (
           <li key={r.rubro}>
-            <span>{r.rubro === 'adendums' ? 'Adendums (paga la boletera)' : poRubroLabel(r.rubro)}</span>
+            <span>{r.rubro === 'adendums' ? 'Addendums (paga la boletera)' : poRubroLabel(r.rubro)}</span>
             <span className="cierre-socios__track is-cost" aria-hidden>
               <span style={{ width: `${(r.amount / top) * 100}%` }} />
             </span>
@@ -531,7 +531,7 @@ function LiquidacionForm({
             <Money label="Otros (alimentos, mercancía)" value={f.otherIncome} onChange={(v) => setF({ ...f, otherIncome: v })} />
             <Money label="Anticipos que ya dio la boletera" value={f.advances} onChange={(v) => setF({ ...f, advances: v })} />
           </div>
-          <p className="muted">Los gastos y los adendums salen solos de las órdenes de compra autorizadas o pagadas.</p>
+          <p className="muted">Los gastos y los addendums salen solos de las órdenes de compra autorizadas o pagadas.</p>
         </fieldset>
 
         <fieldset className="liq__group">

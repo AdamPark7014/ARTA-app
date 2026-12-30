@@ -1,7 +1,7 @@
 import QuickLook
 import SwiftUI
 
-/// Hub del evento: Resumen, Tareas, Adendum y Testigos nativos; el resto de pestañas de la web
+/// Hub del evento: Resumen, Tareas, Addendums y Testigos nativos; el resto de pestañas de la web
 /// (`apps/web/app/(app)/events/[id]/page.tsx`) se abren en la vista web.
 struct EventDetailView: View {
     let eventId: String
@@ -27,9 +27,12 @@ struct EventDetailView: View {
     @State private var openingChat = false
     @State private var chatError: String?
     @State private var showNewTask = false
-    /// «Nuevo adendum» nativo (12-12-2026).
+    /// «Nuevo addendum» nativo (12-12-2026).
     @State private var showNewAdendum = false
     @State private var adendumSent = false
+    /// «Solicitar orden de compra» nativo (30-12-2026).
+    @State private var showNewOrder = false
+    @State private var orderSent = false
     @State private var showDone = false
     /// «Mencionado en el chat» (docs/CHAT-V2-CONTRATO.md §9). Sin ninguno, la sección no aparece.
     @State private var backlinks: [ChatBacklink] = []
@@ -39,7 +42,7 @@ struct EventDetailView: View {
     @State private var witnesses: [EventWitness]?
     @State private var witnessesError: String?
     @State private var previewURL: URL?
-    /// Adendum o testigo cuyo archivo se está bajando para abrirlo.
+    /// Addendum o testigo cuyo archivo se está bajando para abrirlo.
     @State private var openingFileId: String?
     /// «Abrir en la web»: pidiendo el acceso de un solo uso.
     @State private var openingWeb = false
@@ -64,13 +67,13 @@ struct EventDetailView: View {
     }
 
     /// `TAB_GROUPS` de la web (EventTabBar). Minuta del 09-12-2026: cinco secciones al mismo nivel y sin pantallas
-    /// anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Adendums. 12-12-2026: en la barra van cortas
+    /// anidadas: Resumen, Checklist, Campaña publicitaria, Órdenes de compra y Addendums. 12-12-2026: en la barra van cortas
     /// («Campaña», «Órdenes»): las cinco caben sin «Campaña…»; la pantalla que abren conserva el nombre completo.
     private static let tabGroups: [(key: String, label: String, tabs: [String])] = [
         ("checklist", "Checklist", ["checklists"]),
         ("campana", "Campaña", ["campaign"]),
         ("ordenes", "Órdenes", ["ocs"]),
-        ("adendums", "Adendums", ["adendum"]),
+        ("adendums", "Addendums", ["adendum"]),
     ]
 
     private static func initialPane(for tab: String?) -> Pane {
@@ -141,7 +144,18 @@ struct EventDetailView: View {
                 Task { await load() }
             }
         }
-        .alert("Adendum enviado a autorizar", isPresented: $adendumSent) {
+        .sheet(isPresented: $showNewOrder) {
+            NewOrderSheet(eventId: eventId, eventName: event?.name ?? "", signerName: profile?.fullName ?? "") {
+                orderSent = true
+                Task { await load() }
+            }
+        }
+        .alert("Orden enviada a autorizar", isPresented: $orderSent) {
+            Button("Listo", role: .cancel) {}
+        } message: {
+            Text("Quien autoriza la verá en sus órdenes por autorizar.")
+        }
+        .alert("Addendum enviado a autorizar", isPresented: $adendumSent) {
             Button("Listo", role: .cancel) {}
         } message: {
             Text("Arturo lo verá en sus órdenes por autorizar.")
@@ -210,7 +224,7 @@ struct EventDetailView: View {
                         open: { po in openOrder(event, po) },
                         request: {
                             Haptics.tap()
-                            router.open(AppRoute.web(path: "/events/\(event.id)?tab=ocs&nueva=1", title: "Solicitar orden de compra"))
+                            showNewOrder = true
                         }
                     )
                     .transition(.opacity)
@@ -285,7 +299,9 @@ struct EventDetailView: View {
         let fmtLimit = behind.count > 2 ? 3 : 2
         let fmtList = Array((behind.isEmpty ? checklists : behind).prefix(fmtLimit))
         let createsFormats = profile.map { Rbac.canCreateFormats($0.access, entityOf(event)) } ?? false
-        let next = EventNextSteps.build(
+        // Contabilidad (Adam, 30-12-2026): del evento, solo su dinero; ni formatos, ni venta en línea, ni chat.
+        let moneyOnly = !sees(.formats, event)
+        let next = moneyOnly ? nil : EventNextSteps.build(
             event: event,
             openTasks: openTasks,
             canAddFormats: createsFormats,
@@ -316,6 +332,8 @@ struct EventDetailView: View {
             ("Recinto", [event.venue, event.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty ?? "—"),
             ("Promotor", event.promoter?.moduleTrimmed.nilIfEmpty ?? "—"),
         ]
+        // Contabilidad no necesita horario ni funciones; la fecha ya está en la cabecera.
+        if moneyOnly { facts.removeAll { ["Fecha del evento", "Horario", "Funciones"].contains($0.0) } }
         if let artist = event.artist, !artist.isEmpty, artist != event.name { facts.insert(("Artista", artist), at: 0) }
         return VStack(alignment: .leading, spacing: 12) {
             if let next {
@@ -324,7 +342,7 @@ struct EventDetailView: View {
 
             if anyFigure {
                 HStack(spacing: 12) {
-                    if !checklists.isEmpty {
+                    if !checklists.isEmpty && !moneyOnly {
                         EventWebTile(label: "Formatos", value: "\(ready) de \(checklists.count)",
                                      sub: todo > 0 ? "\(todo) por terminar" : review > 0 ? "\(review) por autorizar" : "Todos terminados") {
                             Haptics.selection()
@@ -334,6 +352,7 @@ struct EventDetailView: View {
                     if showPo {
                         poTile(event, orders: orders, pendingOrders: pendingOrders, pendingAmount: pendingAmount, toPay: toPay)
                     }
+                    if moneyOnly { paidTile(orders.filter { $0.status == "PAID" }) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -362,7 +381,7 @@ struct EventDetailView: View {
 
             EventWebSurface(title: "Datos del evento") {
                 EventFactsList(facts: facts)
-                if let description = event.description?.moduleTrimmed, !description.isEmpty {
+                if let description = event.description?.moduleTrimmed, !description.isEmpty, !moneyOnly {
                     Text(description)
                         .font(.arta(17, .regular))
                         .foregroundStyle(ArtaColor.text)
@@ -373,7 +392,7 @@ struct EventDetailView: View {
             }
 
             // La venta en línea se abre aparte: algunas boleteras no se dejan embeber (igual que la web).
-            if let boletera = event.boleteraUrl?.moduleTrimmed, !boletera.isEmpty {
+            if let boletera = event.boleteraUrl?.moduleTrimmed, !boletera.isEmpty, !moneyOnly {
                 EventWebSurface(title: "Venta en línea") {
                     Button("Abrir aparte") { openExternal(boletera) }
                         .font(.arta(15, .semibold))
@@ -391,7 +410,7 @@ struct EventDetailView: View {
                 }
             }
 
-            if !backlinks.isEmpty {
+            if !backlinks.isEmpty && !moneyOnly {
                 ChatBacklinksCard(links: backlinks)
             }
         }
@@ -410,7 +429,11 @@ struct EventDetailView: View {
             if orders.isEmpty && advances == 0 { return "Sin órdenes todavía" }
             if waiting > 0 {
                 var parts: [String] = []
-                if pendingOrders > 0 { parts.append(pendingOrders == 1 ? "1 orden" : "\(pendingOrders) órdenes") }
+                // La cifra junta órdenes y addendums: se dice cuántos hay de cada uno.
+                let adendums = orders.filter { $0.status == "PENDING_AUTH" && $0.paymentMethod == "ADENDUM" }.count
+                let plain = pendingOrders - adendums
+                if plain > 0 { parts.append(plain == 1 ? "1 orden" : "\(plain) órdenes") }
+                if adendums > 0 { parts.append(adendums == 1 ? "1 addendum" : "\(adendums) addendums") }
                 if advances > 0 { parts.append(advances == 1 ? "1 anticipo" : "\(advances) anticipos") }
                 return parts.joined(separator: " · ")
             }
@@ -418,6 +441,15 @@ struct EventDetailView: View {
             return "Nada por autorizar"
         }()
         EventWebTile(label: label, value: value, sub: sub, warn: waiting > 0) {
+            showOrders()
+        }
+    }
+
+    /// Lo ya pagado del evento, para contabilidad.
+    private func paidTile(_ paid: [EventPurchaseOrderRef]) -> some View {
+        let total = paid.reduce(0) { $0 + ($1.amount?.value ?? 0) }
+        return EventWebTile(label: "Pagado", value: paid.isEmpty ? nil : HomeText.money(total),
+                            sub: paid.isEmpty ? "Sin pagos todavía" : paid.count == 1 ? "1 pago" : "\(paid.count) pagos") {
             showOrders()
         }
     }
@@ -486,10 +518,10 @@ struct EventDetailView: View {
         }
     }
 
-    // MARK: Adendum
+    // MARK: Addendums
 
     /// Las órdenes con esa forma de pago: a quién, a qué cuenta, cuánto y su archivo. 12-12-2026: se piden aquí mismo con
-    /// «Nuevo adendum» (hoja nativa, quien puede hacer OC: JP, Chacho y Arturo) y arriba va «A quién le paga la boletera».
+    /// «Nuevo addendum» (hoja nativa, quien puede hacer OC: JP, Chacho y Arturo) y arriba va «A quién le paga la boletera».
     private func adendumPane(_ event: ArtaEventDetail) -> some View {
         let rows = (event.purchaseOrders ?? [])
             .filter(\.isAdendum)
@@ -500,7 +532,7 @@ struct EventDetailView: View {
                 Button {
                     showNewAdendum = true
                 } label: {
-                    Label("Nuevo adendum", systemImage: "plus")
+                    Label("Nuevo addendum", systemImage: "plus")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -511,9 +543,9 @@ struct EventDetailView: View {
             if rows.isEmpty {
                 ModuleEmptyView(
                     icon: "banknote",
-                    title: "Sin adendums",
+                    title: "Sin addendums",
                     message: canCreate
-                        ? "Un adendum le pide a la boletera que pague a alguien con lo recaudado. Lleva a quién, cuánto, por qué y su cuenta."
+                        ? "Un addendum le pide a la boletera que pague a alguien con lo recaudado. Lleva a quién, cuánto, por qué y cómo se paga."
                         : "Cuando se haga uno, aparecerá aquí."
                 )
                 .frame(minHeight: 240)
@@ -521,7 +553,7 @@ struct EventDetailView: View {
                 if !Adendums.byPerson(rows).isEmpty {
                     AdendumSummaryCard(rows: rows)
                 }
-                CardSection(title: "Adendums", count: rows.count, items: rows) { po in
+                CardSection(title: "Addendums", count: rows.count, items: rows) { po in
                     adendumRow(po)
                 }
             }
@@ -537,8 +569,11 @@ struct EventDetailView: View {
                         .foregroundStyle(ArtaColor.text)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let account = po.adendumAccount?.moduleTrimmed, !account.isEmpty {
-                        Text("Cuenta \(Adendums.groupAccount(account))")
+                    Text(POInfo.paymentLabel(PayRules.effective(po.paymentMethod, po.adendumMethod)))
+                        .font(.caption)
+                        .foregroundStyle(ArtaColor.muted)
+                    if let account = PayRules.accountLine(po.payBank, po.adendumAccount) {
+                        Text(account)
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(ArtaColor.muted)
@@ -568,9 +603,9 @@ struct EventDetailView: View {
                         openFile(file, name: po.adendumFileName, id: po.id)
                     }
                 }
-                // La orden completa (conceptos, comprobantes, quién la autorizó) vive en la web, seleccionada.
-                linkButton("Ver orden", icon: "arrow.up.right") {
-                    router.open(AppRoute.web(path: "/events/\(eventId)?tab=ocs&po=\(po.id)", title: "Orden de compra"))
+                // El addendum mismo: ahí se autoriza y se paga.
+                linkButton("Ver addendum", icon: "arrow.up.right") {
+                    if let event { openOrder(event, po) }
                 }
                 Spacer(minLength: 0)
             }
@@ -730,7 +765,7 @@ struct EventDetailView: View {
     }
 
     /// Mismo orden y mismas condiciones que `modules` en la página del evento de la web (01-11-2026):
-    /// Resumen, Corrida, Campaña, Formatos, OC, Convenios, Boletera, Tareas, Documentos, Adendum, Testigos.
+    /// Resumen, Corrida, Campaña, Formatos, OC, Convenios, Boletera, Tareas, Documentos, Addendums, Testigos.
     private func modules(_ event: ArtaEventDetail) -> [EventModuleTab] {
         let orders = event.purchaseOrders ?? []
         let pendingOrders = orders.filter { $0.status == "PENDING_AUTH" || $0.status == "AUTHORIZED" }.count
@@ -742,7 +777,7 @@ struct EventDetailView: View {
         if sees(.campaign, event) { tabs.append(EventModuleTab(key: "campaign", label: "Campaña publicitaria", count: 0, pane: .campaign)) }
         if sees(.po, event) { tabs.append(EventModuleTab(key: "ocs", label: "Órdenes de compra", count: pendingOrders, pane: .orders)) }
         if sees(.adendum, event) {
-            tabs.append(EventModuleTab(key: "adendum", label: "Adendums", count: orders.filter(\.isAdendum).count, pane: .adendum))
+            tabs.append(EventModuleTab(key: "adendum", label: "Addendums", count: orders.filter(\.isAdendum).count, pane: .adendum))
         }
         return tabs
     }
@@ -814,11 +849,12 @@ struct EventDetailView: View {
 
     /// Una orden por autorizar, para quien autoriza, se abre en Aprobaciones (nativa); las demás, en su ficha de la web.
     private func openOrder(_ event: ArtaEventDetail, _ po: EventPurchaseOrderRef) {
-        if po.status == "PENDING_AUTH", profile?.authorizesPO(entity: entityOf(event)) == true {
-            router.open(AppRoute.approvals(focus: po.id, web: "/purchase-orders?po=\(po.id)"))
-        } else {
-            router.open(AppRoute.web(path: "/events/\(event.id)?tab=ocs&po=\(po.id)", title: "Orden de compra"))
-        }
+        // Quien la autoriza o la paga la abre en Aprobaciones (nativa); los demás, en su página.
+        let path = "/purchase-orders/\(po.id)"
+        let mine = (po.status == "PENDING_AUTH" && profile?.authorizesPO(entity: entityOf(event)) == true)
+            || (po.status == "AUTHORIZED" && profile?.canMarkPaid == true)
+        router.open(mine ? AppRoute.approvals(focus: po.id, web: path)
+            : AppRoute.web(path: path, title: po.isAdendum ? "Addendum" : "Orden de compra"))
     }
 
     private func openWeb(_ event: ArtaEventDetail, tab: String, label: String) {

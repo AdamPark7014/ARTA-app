@@ -44,8 +44,10 @@ enum PoPaymentMethod {
   TARJETA
   OTRO
   CHEQUE
-  /// Pago a una persona: nombre, cuenta e identificación (01-11-2026).
+  /// Marca al addendum (01-11-2026); cómo se paga va en `adendumMethod`.
   ADENDUM
+  /// Depósito a un número de cuenta (minuta del 14-12-2026).
+  DEPOSITO
 }
 
 enum TaskStatus {
@@ -230,6 +232,8 @@ model User {
   cleaningInvEdited    CleaningInventory[]        @relation("CleaningInventoryEditor")
   auditLogs            AuditLog[]
   purchaseOrders       PurchaseOrder[]            @relation("PoCreator")
+  adminPayments        AdminPayment[]             @relation("AdminPaymentCreator")
+  adminFiles           AdminFile[]                @relation("AdminFileUpdater")
   poAuthorizations     PurchaseOrder[]            @relation("PoAuthorizer")
   paymentsUploaded     PaymentProof[]
   advancesDecided      PaymentProof[]             @relation("AdvanceDecider")
@@ -310,6 +314,7 @@ model Event {
   publicityProofs PublicityProof[]
   slots           EventDocumentSlot[]
   closing         EventClosing?
+  adminPayments   AdminPayment[]
 
   @@index([organizationId, entity])
   @@index([organizationId, status, startsAt])
@@ -479,40 +484,111 @@ model ChecklistVersion {
 
 // ─── Órdenes de compra ───────────────────────────────────────────────────────
 model PurchaseOrder {
-  id              String          @id @default(cuid())
+  id              String           @id @default(cuid())
   eventId         String
-  event           Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event           Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   rubro           String // audio, luces, hospedaje, catering…
   vendorName      String?
   description     String?
-  amount          Decimal         @db.Decimal(14, 2)
-  currency        String          @default("MXN")
-  status          PoStatus        @default(DRAFT)
+  amount          Decimal          @db.Decimal(14, 2)
+  currency        String           @default("MXN")
+  status          PoStatus         @default(DRAFT)
   /// Forma de pago. EFECTIVO no requiere comprobante; el resto sí.
-  paymentMethod   PoPaymentMethod @default(TRANSFERENCIA)
+  paymentMethod   PoPaymentMethod  @default(TRANSFERENCIA)
   /// Machote: a quién se paga — PROVEEDOR u OTRO.
-  payeeType       String          @default("PROVEEDOR")
+  payeeType       String           @default("PROVEEDOR")
   /// Si el total lleva IVA (16 %) encima del subtotal de partidas.
-  withIva         Boolean         @default(false)
+  withIva         Boolean          @default(false)
   /// Forma de pago ADENDUM: a quién, a qué cuenta y su identificación (imagen o PDF).
   adendumPerson   String?
   adendumAccount  String?
   adendumFileUrl  String?
   adendumFileName String?
+  /// Cómo se paga el addendum: EFECTIVO, TRANSFERENCIA o DEPOSITO. Los viejos quedan en null (transferencia).
+  adendumMethod   PoPaymentMethod?
+  /// Solicitud de pago (minuta del 14-12-2026): CLABE en transferencia, número de cuenta en depósito.
+  payAccount      String?
+  payBank         String?
+  /// Concepto que se escribe en la transferencia.
+  payReference    String?
   createdById     String?
-  createdBy       User?           @relation("PoCreator", fields: [createdById], references: [id])
+  createdBy       User?            @relation("PoCreator", fields: [createdById], references: [id])
   authorizedById  String?
-  authorizedBy    User?           @relation("PoAuthorizer", fields: [authorizedById], references: [id])
+  authorizedBy    User?            @relation("PoAuthorizer", fields: [authorizedById], references: [id])
   authorizedAt    DateTime?
   paidAt          DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
-  lines  PurchaseOrderLine[]
-  proofs PaymentProof[]
+  lines     PurchaseOrderLine[]
+  proofs    PaymentProof[]
+  signature PurchaseOrderSignature?
+  control   AdminPayment?
 
   @@index([eventId])
   @@index([eventId, status])
+}
+
+/// Firma de entregado de la solicitud de pago: se firma ya llena y con eso se manda a autorizar.
+model PurchaseOrderSignature {
+  id           String        @id @default(cuid())
+  orderId      String        @unique
+  order        PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  signerName   String
+  signerUserId String?
+  imageDataUrl String        @db.Text
+  /// Huella de lo que se firmó (monto, a quién, cuenta): si cambia, se vuelve a firmar.
+  contentHash  String
+  signedAt     DateTime      @default(now())
+}
+
+/// Control de pagos de Administración (minuta del 14-12-2026). Con `purchaseOrderId` completa una orden del
+/// evento (de qué caja salió, quién entregó y cuándo); sin él es un pago capturado ahí mismo.
+model AdminPayment {
+  id              String         @id @default(cuid())
+  organizationId  String?
+  entity          EntityKey
+  eventId         String?
+  event           Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  purchaseOrderId String?        @unique
+  /// Si la orden se borra, el dinero entregado queda registrado con su concepto y monto.
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  concept         String?
+  amount          Decimal?       @db.Decimal(14, 2)
+  /// VENTA | CAJA_CHICA | AUDITORIO | BARRA | OTRA
+  cashBox         String?
+  /// A quién se le debe.
+  owedTo          String?
+  /// Quién entregó el dinero.
+  deliveredBy     String?
+  /// Fecha de entrega: con ella el pago cuenta como entregado.
+  deliveredAt     DateTime?
+  createdById     String?
+  createdBy       User?          @relation("AdminPaymentCreator", fields: [createdById], references: [id])
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  @@index([organizationId, entity])
+  @@index([eventId])
+}
+
+/// Excel de Administración. El contenido vive aquí (no en `/uploads`): solo sale por la API con permiso y entra al
+/// respaldo de la base. Se reemplaza sin historial.
+model AdminFile {
+  id             String    @id @default(cuid())
+  organizationId String?
+  name           String
+  data           Bytes
+  sizeBytes      Int
+  createdById    String?
+  updatedById    String?
+  updatedBy      User?     @relation("AdminFileUpdater", fields: [updatedById], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([organizationId])
 }
 
 model PurchaseOrderLine {

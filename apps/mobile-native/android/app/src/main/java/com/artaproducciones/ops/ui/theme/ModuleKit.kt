@@ -101,7 +101,7 @@ object ModuleTint {
     val Tareas: Color get() = moduleColor("/tasks")
     val Chat: Color get() = moduleColor("/chat")
     val Ordenes: Color get() = moduleColor("/purchase-orders")
-    val Finanzas: Color get() = moduleColor("/finanzas")
+    val Finanzas: Color get() = moduleColor("/administracion")
     val Anticipos: Color get() = moduleColor("/advances")
     val Calendario: Color get() = moduleColor("/calendar")
     val Ubicacion: Color get() = moduleColor("/ubicacion")

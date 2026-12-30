@@ -10,11 +10,13 @@ import {
 import { ChecklistTemplateKey, EntityKey } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
+  canSeeAdministracion,
   canSeeModule,
   canAccessEventOps,
   eventOpsEntities,
   hasPermission,
   PERMISSIONS,
+  seesOnlyMoney,
   type EntityKey as EK,
   type RoleKey,
 } from '../common/rbac/roles';
@@ -48,10 +50,15 @@ export class AnalyticsController {
     return allowed[0] as EntityKey;
   }
 
+  /** Contabilidad (Adam, 30-12-2026): de cada evento, solo el dinero; estos tableros traen formatos, tareas y boletera. */
+  private assertNotMoneyOnly(user: AuthUser) {
+    if (seesOnlyMoney(user.roleKey)) throw new ForbiddenException('Contabilidad ve solo el dinero de los eventos');
+  }
+
   @Get('overview')
   async overview(@Req() req: { user: AuthUser }, @Query('entity') entity?: EntityKey) {
     const ent = this.resolveEntity(req.user, entity);
-    const data = await this.analytics.overview(ent, tenantIdOf(req.user));
+    const data = await this.analytics.overview(ent, tenantIdOf(req.user), seesOnlyMoney(req.user.roleKey));
     if (canSeeModule(req.user, ent, 'po')) return data;
     // Los montos de OC no salen de aquí para quien no las ve.
     return { ...data, poStates: [], kpis: { ...data.kpis, poPipelineAmount: 0 } };
@@ -82,6 +89,7 @@ export class AnalyticsController {
     @Query('keys') keys?: string,
   ) {
     const ent = this.resolveEntity(req.user, entity);
+    this.assertNotMoneyOnly(req.user);
     const list = (keys || '')
       .split(',')
       .map((k) => k.trim())
@@ -110,6 +118,7 @@ export class AnalyticsController {
   @Get('ticketing')
   async ticketing(@Req() req: { user: AuthUser }, @Query('entity') entity?: EntityKey) {
     const ent = this.resolveEntity(req.user, entity);
+    if (!canSeeModule(req.user, ent, 'ticketing')) throw new ForbiddenException('La boletera no está a tu alcance');
     return this.analytics.ticketing(ent, tenantIdOf(req.user));
   }
 
@@ -121,7 +130,7 @@ export class AnalyticsController {
     ) {
       throw new ForbiddenException('Solo dirección ve inteligencia de auditoría');
     }
-    return this.analytics.auditIntel(Number(take) || 200, tenantIdOf(req.user));
+    return this.analytics.auditIntel(Number(take) || 200, tenantIdOf(req.user), !canSeeAdministracion(req.user.roleKey));
   }
 
   /** Lightweight ACL probe for folders-only users */

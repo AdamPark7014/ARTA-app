@@ -293,12 +293,12 @@ function EventDetailInner() {
     // Resumen). Corrida, Convenios, Boletera, Tareas, Documentos y Testigos salen de la barra (`bar: false`), pero una
     // liga vieja o un aviso que los nombre todavía abre su panel: nada se borra.
     const all: Array<{ key: Tab; label: string; count: number; show: boolean; bar?: boolean }> = [
-      { key: 'checklists', label: 'Checklist', count: event.checklists.length, show: true },
+      { key: 'checklists', label: 'Checklist', count: event.checklists.length, show: see('formats') },
       { key: 'campaign', label: 'Campaña publicitaria', count: concepts, show: canSeeCampaign },
-      { key: 'ocs', label: 'Órdenes de compra', count: event.purchaseOrders.length, show: canPo },
+      { key: 'ocs', label: 'Órdenes de compra', count: event.purchaseOrders.filter((p) => p.paymentMethod !== 'ADENDUM').length, show: canPo },
       {
         key: 'adendum',
-        label: 'Adendums',
+        label: 'Addendums',
         count: event.purchaseOrders.filter((p) => p.paymentMethod === 'ADENDUM').length,
         show: see('adendum'),
       },

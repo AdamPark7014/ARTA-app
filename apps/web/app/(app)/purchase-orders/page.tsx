@@ -5,7 +5,7 @@ import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { FlashMessage, PageHeader } from '@/components/ui/PageChrome';
-import { EmptyLite, Pill } from '@/components/ui/Lite';
+import { EmptyLite, Pill, Seg } from '@/components/ui/Lite';
 import { FigureStrip } from '@/components/ui/FigureStrip';
 import { ErrorState, Skeleton } from '@/components/ui/LoadState';
 import { UploadButton } from '@/components/ui/UploadButton';
@@ -18,9 +18,12 @@ import { api, userMessage } from '@/lib/api';
 import { mxn } from '@/lib/price-list';
 import { payBlockedLabel, payDaysLabel, usePoWindow } from '@/lib/po-window';
 import {
+  isAdendum,
   isPoStateKey,
   poInSection,
   poIsPending,
+  poPaymentLabel,
+  poMethod,
   poNeedsProof,
   poSectionOfState,
   poSectionStats,
@@ -45,6 +48,7 @@ type PoRow = {
   rubro: string;
   vendorName?: string | null;
   paymentMethod?: string | null;
+  adendumMethod?: string | null;
   payeeType?: string | null;
   withIva?: boolean | null;
   proofCount?: number;
@@ -120,7 +124,15 @@ function PurchaseOrdersPageInner() {
   const win = safePoWindow(usePoWindow());
   const blocked = payBlockedLabel(win);
 
-  const [rows, setRows] = useState<PoRow[] | null>(null);
+  const [allRows, setRows] = useState<PoRow[] | null>(null);
+  /** Los addendums van aparte, al lado, nunca mezclados con las órdenes (Adam, 30-12-2026). */
+  const [kind, setKind] = useState<'ocs' | 'adendum'>('ocs');
+  const adendums = useMemo(() => (allRows ?? []).filter(isAdendum), [allRows]);
+  const rows = useMemo(
+    () => allRows?.filter((r) => isAdendum(r) === (kind === 'adendum')) ?? null,
+    [allRows, kind],
+  );
+  const thingOf = (r: PoRow) => (isAdendum(r) ? 'el addendum' : 'la orden');
   const [loadError, setLoadError] = useState<unknown>(null);
   const [section, setSection] = useState<PoSection | null>(null);
   /** Filtro por estado preciso (chips); `?estado=no_proof` lo trae puesto desde el inicio. */
@@ -276,7 +288,7 @@ function PurchaseOrdersPageInner() {
         text:
           status === 'PAID'
             ? `Registraste el pago de ${vendorOf(row)} por ${mxn(row.amount)}. Ya está en «Pagadas».`
-            : `Autorizaste la orden de ${vendorOf(row)}. Ya está en «Por pagar»${payDays ? `; se paga ${payDays}` : ''}.`,
+            : `Autorizaste ${thingOf(row)} de ${vendorOf(row)}. Ya está en «Por pagar»${payDays ? `; se paga ${payDays}` : ''}.`,
       });
       void load(true);
     } catch (e) {
@@ -353,7 +365,7 @@ function PurchaseOrdersPageInner() {
           type="button"
           className="btn ghost btn-sm"
           disabled={rowBusy}
-          aria-label={`Autorizar la orden de ${who}`}
+          aria-label={`Autorizar ${thingOf(row)} de ${who}`}
           onClick={() => setStatus(row, 'AUTHORIZED')}
         >
           {busy === row.id ? 'Autorizando…' : 'Autorizar'}
@@ -361,14 +373,14 @@ function PurchaseOrdersPageInner() {
       );
     }
     if (row.status === 'AUTHORIZED' && canMarkPaid) {
-      const method = row.paymentMethod || 'TRANSFERENCIA';
+      const method = poMethod(row);
       const proofs = row.proofCount ?? 0;
       if (poNeedsProof(method) && proofs === 0) {
         return (
           <UploadButton
             accept=".pdf,image/*"
             size="sm"
-            aria-label={`Subir comprobante de la orden de ${who}`}
+            aria-label={`Subir comprobante ${isAdendum(row) ? 'del addendum' : 'de la orden'} de ${who}`}
             onPick={([f]) => uploadProof(row, f)}
           >
             Subir comprobante
@@ -387,7 +399,7 @@ function PurchaseOrdersPageInner() {
           type="button"
           className="btn ghost btn-sm"
           disabled={rowBusy}
-          aria-label={`Marcar pagada la orden de ${who}`}
+          aria-label={`Marcar ${isAdendum(row) ? 'pagado el addendum' : 'pagada la orden'} de ${who}`}
           onClick={() => setStatus(row, 'PAID')}
         >
           {busy === row.id ? 'Guardando…' : 'Marcar pagada'}
@@ -445,7 +457,7 @@ function PurchaseOrdersPageInner() {
             ) : undefined
           }
         >
-          {canCreate ? (
+          {canCreate && kind === 'ocs' ? (
             // En el teléfono lo hace el «+» de arriba (lleva a `?nueva=1`): un solo botón relleno a la vista.
             <button type="button" className="btn btn-sm oc-new" onClick={() => setPicking(true)}>
               Nueva orden
@@ -462,6 +474,22 @@ function PurchaseOrdersPageInner() {
             <Skeleton shape="figs" count={3} label="Cargando cifras" />
             <Skeleton shape="table" label="Cargando órdenes" />
           </>
+        ) : null}
+
+        {adendums.length ? (
+          <Seg
+            label="Órdenes de compra o addendums"
+            value={kind}
+            options={[
+              { key: 'ocs', label: 'Órdenes de compra', count: (allRows?.length ?? 0) - adendums.length },
+              { key: 'adendum', label: 'Addendums', count: adendums.length },
+            ]}
+            onChange={(k) => {
+              setKind(k);
+              setSection(null);
+              setStateFilter(null);
+            }}
+          />
         ) : null}
 
         {rows && !rows.length ? (
@@ -539,7 +567,7 @@ function PurchaseOrdersPageInner() {
                           <div className="grp-row__in">
                             <Link
                               className="grp-row__name oc-event"
-                              href={`/events/${g.eventId}?tab=ocs${g.rows.length === 1 ? `&po=${g.rows[0].id}` : ''}`}
+                              href={`/events/${g.eventId}?tab=${kind}${g.rows.length === 1 ? `&po=${g.rows[0].id}` : ''}`}
                             >
                               {g.eventName}
                             </Link>
@@ -572,7 +600,7 @@ function PurchaseOrdersPageInner() {
                                     {row.vendorName || 'Sin proveedor'}
                                   </span>
                                   <span className="oc-vendor__sub">
-                                    <span>{poRubroLabel(row.rubro)}</span>
+                                    <span>{isAdendum(row) ? poPaymentLabel(poMethod(row)) : poRubroLabel(row.rubro)}</span>
                                     {waiting ? (
                                       <span className={`oc-vendor__age ${late ? 'is-late' : ''}`}>
                                         {row.ageDays === 0 ? 'pedida hoy' : `${days(row.ageDays)} en espera`}

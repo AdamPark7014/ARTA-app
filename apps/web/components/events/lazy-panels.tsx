@@ -91,7 +91,7 @@ export const EventFilesPanel = dynamic(
 
 export const EventAdendumPanel = dynamic(
   () => import('./EventAdendumPanel').then((m) => m.EventAdendumPanel),
-  { loading: () => <Cargando que="los adendums" /> },
+  { loading: () => <Cargando que="los addendums" /> },
 );
 
 export const EventWitnessPanel = dynamic(

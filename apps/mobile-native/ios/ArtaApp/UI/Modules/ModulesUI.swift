@@ -783,10 +783,11 @@ enum POInfo {
     static func paymentLabel(_ method: String?) -> String {
         switch method ?? "" {
         case "EFECTIVO": return "Efectivo"
+        case "DEPOSITO": return "Depósito"
         case "CHEQUE": return "Cheque"
         case "TARJETA": return "Tarjeta"
         case "OTRO": return "Otro"
-        case "ADENDUM": return "Adendum"
+        case "ADENDUM": return "Addendum"
         default: return "Transferencia"
         }
     }

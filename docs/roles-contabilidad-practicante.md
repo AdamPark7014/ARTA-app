@@ -7,19 +7,18 @@ Dos roles nuevos en `apps/api/src/common/rbac/roles.ts` (copia idéntica en `pac
 Pedido: «Paula Farfán: Auditorio y Arta en temas contables, que tenga accesos muy puntuales a temas
 comerciales y contables». Entidades por omisión: Arta y Auditorio.
 
+Desde el 30-12-2026 (pedido de Adam: «tiene todos los eventos, pero ves todo el tema financiero de cada uno nada más»)
+la cuenta queda en **solo lo financiero**, igual en API, web, Android e iPhone (`seesOnlyMoney` en `roles.ts`):
+
 | Puede | No puede |
 |---|---|
-| Ver eventos y la torre de OC; subir comprobantes o facturas y **marcar OC pagadas** (días de cobro) | Autorizar, rechazar, crear, editar o borrar OC |
-| Ver anticipos y **marcarlos pagados** con comprobante | Aprobar o rechazar anticipos; solicitarlos |
-| Ver y editar la **corrida** (finanzas); generar su Excel | Quitar el sello de una corrida (dirección) |
-| Editar **campañas**, mandarlas a revisión y marcarlas pagadas | Autorizarlas o reabrirlas |
-| Editar **convenios / patrocinios** (por `finance.edit`) | Editar formatos, checklists o datos del evento |
-| Editar **boletera** | Usuarios, organizaciones, auditoría, webhooks, configuración |
-| Reemplazar corrida, campaña o boletera por documento externo | Reemplazar un formato, pendones u OC |
-| Tareas, chat general y directos | Entrar sola a los canales de chat de un evento (sí si alguien la agrega) |
+| Administración completa: pagos, por evento, addendums, comprobantes y Excel | Autorizar, rechazar, crear, editar o borrar órdenes |
+| Ver todos los eventos y, dentro, órdenes de compra, addendums y cierre | Ver tareas, checklists, campaña, boletera, convenios, documentos ni corrida |
+| Subir comprobantes y **marcar pagadas** órdenes y addendums | Editar datos del evento |
+| Ver anticipos y **marcarlos pagados** con comprobante | Aprobar o rechazar anticipos |
+| Chat general y directos | Usuarios, organizaciones, auditoría, configuración |
 
-Permisos: `finance.view`, `finance.edit`, `po.mark_paid`, `campaign.view`, `campaign.edit`, `ticketing.edit`.
-En el menú le salen «Finanzas» y «Anticipos» en Control.
+Un permiso extra en su cuenta no le abre lo que no es dinero.
 
 ### Alta de Paula en producción
 

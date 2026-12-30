@@ -186,17 +186,17 @@ const CATERING: Access = {
   EXPLANADA: { modules: ['formats'], see: [], edit: [], approve: [], info: false, ticketing: false },
 };
 
-/** Paula: ve lo de los dos negocios sin la corrida y edita la boletera; los formatos, no. */
+/** Paula (Adam, 30-12-2026): de cada evento de los dos negocios, solo el dinero: órdenes de compra y addendums. */
 const CONTABILIDAD: Access = {
   ARTA: {
-    modules: ALL_MODULES.filter((m) => m !== 'corrida'),
-    see: ARTA_FORMATS,
+    modules: ['po', 'adendum'],
+    see: [],
     edit: [],
     approve: [],
     info: false,
-    ticketing: true,
+    ticketing: false,
   },
-  EXPLANADA: { modules: AUDITORIO_MODULES, see: AUDITORIO_FORMATS, edit: [], approve: [], info: false, ticketing: true },
+  EXPLANADA: { modules: ['po', 'adendum'], see: [], edit: [], approve: [], info: false, ticketing: false },
 };
 
 /** No opera eventos: solo testigos (y Studio y el calendario, fuera de esta matriz). */
@@ -478,9 +478,8 @@ describe('lo que el cliente pidió sobre todo', () => {
   });
 
   describe('campaña y testigos', () => {
-    it('la campaña de Arta la editan dirección, gerencia, Williams, Paula y logística', () => {
+    it('la campaña de Arta la editan dirección, gerencia, Williams y logística', () => {
       expect(rolesWhere((u) => canEditCampaign(u, 'ARTA'))).toEqual([
-        'contabilidad',
         'dir_adjunta',
         'dir_general',
         'gerente_arta',
@@ -605,7 +604,7 @@ describe('los endpoints cumplen la matriz', () => {
       expect(update).not.toHaveBeenCalled();
     });
 
-    it.each(['produccion', 'dir_auditorio', 'contabilidad'])('%s la edita en el Auditorio', async (role) => {
+    it.each(['produccion', 'dir_auditorio'])('%s la edita en el Auditorio', async (role) => {
       const { controller, update } = ticketing(auditorio);
       await controller.update(person(role) as never, 't-1', dto as never);
       expect(update).toHaveBeenCalledTimes(1);
@@ -667,9 +666,12 @@ describe('los endpoints cumplen la matriz', () => {
       await iliana.controller.replace(person('catering') as never, 'ev-1', replacing('CHECKLIST', 'tpl-1'));
       expect(iliana.upsert).toHaveBeenCalledTimes(1);
 
+      // Contabilidad ya no lleva campaña (Adam, 30-12-2026).
       const paula = slots(arta);
-      await paula.controller.replace(person('contabilidad') as never, 'ev-1', replacing('CAMPAIGN'));
-      expect(paula.upsert).toHaveBeenCalledTimes(1);
+      await expect(
+        paula.controller.replace(person('contabilidad') as never, 'ev-1', replacing('CAMPAIGN')),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(paula.upsert).not.toHaveBeenCalled();
     });
   });
 });

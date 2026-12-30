@@ -48,7 +48,7 @@ enum NoticeWeb {
             // Ronda 13 (defecto 7): los anticipos llevan el color de su módulo (verde bosque), no el de Finanzas.
             path = "/advances"
         } else if t.hasPrefix("finance.") || t.hasSuffix(".paid") {
-            path = "/finanzas"
+            path = "/administracion"
         } else if t.hasPrefix("task.") {
             path = "/tasks"
         } else if t.hasPrefix("chat.") {

@@ -7,7 +7,7 @@ import { checklistBucket, checklistState, dueLabel } from '@/components/events/C
 import { isEventDone } from '@/components/events/checklist-progress';
 import { EventVendorPins } from '@/components/events/EventVendorPins';
 import { NextStepsStrip } from '@/components/events/NextStepsStrip';
-import { eventNextSteps, shortTitle } from '@/components/events/next-steps';
+import { eventNextSteps, plural, shortTitle } from '@/components/events/next-steps';
 import { eventDateLabel } from '@/components/ui/EventHero';
 import { Tile } from '@/components/ui/Lite';
 import { Meter } from '@/components/ui/Meter';
@@ -90,7 +90,14 @@ export function EventOverviewPanel({
     const list = event.purchaseOrders || [];
     const pending = list.filter((p) => p.status === 'PENDING_AUTH');
     const toPay = list.filter((p) => p.status === 'AUTHORIZED');
+    const paid = list.filter((p) => p.status === 'PAID');
+    const adendums = pending.filter((p) => p.paymentMethod === 'ADENDUM').length;
+    const orders = pending.length - adendums;
     return {
+      pendingLabel: [orders && plural(orders, 'orden', 'órdenes'), adendums && plural(adendums, 'addendum', 'addendums')].filter(Boolean).join(' y '),
+      toPay: toPay.length,
+      paid: paid.length,
+      paidAmount: paid.reduce((s, p) => s + Number(p.amount || 0), 0),
       pending: pending.length,
       toPayAmount: toPay.reduce((s, p) => s + Number(p.amount || 0), 0),
       total: list.length,
@@ -119,7 +126,9 @@ export function EventOverviewPanel({
 
   const go = (tab: Tab, extra?: { ver?: string }) => (visibleTabs.has(tab) ? () => onGoModule(tab, extra) : undefined);
 
-  const next = closed
+  // Contabilidad (Adam, 30-12-2026): del evento, solo su dinero; ni formatos, ni venta en línea, ni chat.
+  const moneyOnly = !visibleTabs.has('checklists');
+  const next = closed || moneyOnly
     ? null
     : eventNextSteps(event, {
         done: eventDone,
@@ -138,9 +147,13 @@ export function EventOverviewPanel({
     (visibleTabs.has('campaign') && concepts > 0) ||
     (visibleTabs.has('ticketing') && !!boletera && capacity > 0);
   const facts: Array<[string, string]> = [
-    ['Fecha del evento', eventDateLabel(event.startsAt, event.endsAt)],
-    ['Horario', event.schedule || '—'],
-    ['Funciones', event.functions ? String(event.functions) : '—'],
+    ...(moneyOnly
+      ? []
+      : ([
+          ['Fecha del evento', eventDateLabel(event.startsAt, event.endsAt)],
+          ['Horario', event.schedule || '—'],
+          ['Funciones', event.functions ? String(event.functions) : '—'],
+        ] as Array<[string, string]>)),
     ['Recinto', [event.venue, event.city].filter(Boolean).join(', ') || '—'],
     ['Promotor', event.promoter || '—'],
   ];
@@ -161,7 +174,7 @@ export function EventOverviewPanel({
       {anyFigure ? (
         <div className={`tiles ev-ov__tiles${next ? ' has-ink' : ''}`}>
           {/* Sin formatos no hay avance que medir; el vacío ya lo explica la tinta. */}
-          {noFormats ? null : (
+          {noFormats || moneyOnly ? null : (
             <Tile
               label="Formatos"
               value={`${avg} %`}
@@ -171,13 +184,34 @@ export function EventOverviewPanel({
           )}
           {visibleTabs.has('ocs') ? (
             <Tile
-              label="Órdenes por autorizar"
+              label="Por autorizar"
               value={po.total ? po.pending : null}
               noDataSub="Sin órdenes todavía"
               tone={po.pending ? 'warn' : undefined}
-              sub={po.toPayAmount ? `${moneyKpi(po.toPayAmount)} autorizado por pagar` : `de ${po.total} en el evento`}
+              sub={
+                po.pendingLabel ||
+                (po.toPayAmount && !moneyOnly ? `${moneyKpi(po.toPayAmount)} autorizado por pagar` : `de ${po.total} en el evento`)
+              }
               onClick={go('ocs')}
             />
+          ) : null}
+          {moneyOnly ? (
+            <>
+              <Tile
+                label="Por pagar"
+                value={po.toPay ? moneyKpi(po.toPayAmount) : null}
+                noDataSub="Nada por pagar"
+                sub={po.toPay === 1 ? '1 pago autorizado' : `${po.toPay} pagos autorizados`}
+                onClick={go('ocs')}
+              />
+              <Tile
+                label="Pagado"
+                value={po.paid ? moneyKpi(po.paidAmount) : null}
+                noDataSub="Sin pagos todavía"
+                sub={po.paid === 1 ? '1 pago' : `${po.paid} pagos`}
+                onClick={go('ocs')}
+              />
+            </>
           ) : null}
           {visibleTabs.has('campaign') ? (
             <Tile
@@ -210,7 +244,7 @@ export function EventOverviewPanel({
               </h2>
             </div>
             <div className="surface__body">
-              <dl className="ev-facts">
+              <dl className={`ev-facts${moneyOnly ? ' ev-facts--short' : ''}`}>
                 {facts.map(([k, v]) => (
                   <div key={k} className="ev-facts__row">
                     <dt>{k}</dt>
@@ -218,7 +252,7 @@ export function EventOverviewPanel({
                   </div>
                 ))}
               </dl>
-              {event.description ? (
+              {moneyOnly ? null : event.description ? (
                 <p className="ev-description">{event.description}</p>
               ) : !closed && canEdit ? (
                 <button className="btn-quiet ev-facts__add" type="button" onClick={onEdit}>
@@ -229,6 +263,7 @@ export function EventOverviewPanel({
           </section>
         </div>
 
+        {moneyOnly ? null : (
         <div className="ev-ov__col">
           {/* Minuta 09-12-2026: se quitan las notas (nadie las usaba). El campo sigue en la base. */}
           {/* La venta en línea ya no se incrusta de entrada (critica-1-15, telefono-44): un renglón con
@@ -263,6 +298,7 @@ export function EventOverviewPanel({
             <RefBacklinks kind="event" id={event.id} />
           </div>
         </div>
+        )}
       </div>
     </div>
   );

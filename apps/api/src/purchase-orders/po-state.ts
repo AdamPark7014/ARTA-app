@@ -10,6 +10,7 @@
  * Solo lee: no cambia permisos ni reglas de pago (las sigue imponiendo el
  * controlador). El modelo no tiene facturas, así que no hay «sin factura».
  */
+import { effectiveMethod, needsProof as poNeedsProof } from './pay-data';
 import { evaluatePoWindow, readPoWindow, type PoWindowState } from './po-window';
 
 export type PoStateKey =
@@ -66,6 +67,7 @@ export const PO_STATE_LABELS: Record<PoStateKey, string> = {
 const METHOD_WORD: Record<string, string> = {
   EFECTIVO: 'efectivo',
   TRANSFERENCIA: 'transferencia',
+  DEPOSITO: 'depósito',
   CHEQUE: 'cheque',
   TARJETA: 'tarjeta',
   OTRO: 'otro medio',
@@ -76,6 +78,8 @@ const CLOSED_EVENT = new Set(['CLOSED', 'CANCELLED']);
 export type PoStateInput = {
   status: string;
   paymentMethod?: string | null;
+  /** Cómo se paga cuando es un addendum. */
+  adendumMethod?: string | null;
   /** Comprobantes adjuntos; si no viene, se cuentan `proofs`. */
   proofCount?: number | null;
   proofs?: unknown[] | null;
@@ -101,8 +105,8 @@ export function payDayOf(win: PoPayDayContext | null | undefined): { open: boole
 }
 
 export function poStateOf(po: PoStateInput, win?: PoPayDayContext | null): PoState {
-  const method = po.paymentMethod || 'TRANSFERENCIA';
-  const needsProof = method !== 'EFECTIVO';
+  const method = effectiveMethod(po);
+  const needsProof = poNeedsProof(po);
   const proofs = po.proofCount ?? po.proofs?.length ?? 0;
   const closed = !!po.eventStatus && CLOSED_EVENT.has(po.eventStatus);
   const word = METHOD_WORD[method] || 'transferencia';

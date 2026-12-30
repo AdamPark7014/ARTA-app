@@ -14,7 +14,7 @@ export const TAB_LABELS: Record<Tab, string> = {
   ticketing: 'Boletera',
   tasks: 'Tareas',
   files: 'Documentos',
-  adendum: 'Adendums',
+  adendum: 'Addendums',
   testigos: 'Testigos',
 };
 

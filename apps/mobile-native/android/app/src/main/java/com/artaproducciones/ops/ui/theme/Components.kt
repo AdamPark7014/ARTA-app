@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.outlined.Close
@@ -228,8 +229,7 @@ fun Modifier.fadingEdges(
 
 /** Fila de chips o filtros: margen de 16 dp en los dos extremos y bordes desvanecidos, nunca un chip cortado en seco. */
 @Composable
-fun ChipRow(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
-    val state = rememberLazyListState()
+fun ChipRow(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     LazyRow(
         // Ronda 5: el desvanecido de la orilla derecha es más largo (se nota que hay más chips) y al llegar al último
         // queda un margen de 24 dp, no pegado al borde.

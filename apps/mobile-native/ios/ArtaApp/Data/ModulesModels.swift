@@ -77,6 +77,9 @@ extension ModulesProfile {
 
     var canAuthorizePO: Bool { can("po.authorize") }
 
+    /// Administración: contabilidad y dirección general.
+    var canSeeAdministracion: Bool { Rbac.canSeeAdministracion(role) }
+
     /// Marca pagadas las órdenes autorizadas (`PATCH purchase-orders/:id/status` con `PAID`).
     var canMarkPaid: Bool { can("po.mark_paid") }
 
@@ -320,10 +323,16 @@ struct EventPurchaseOrderRef: Codable, Equatable, Identifiable {
     var createdAt: String?
     /// Forma de pago ADENDUM: a quién, a qué cuenta y su archivo. Faltan en el API viejo.
     var adendumPerson: String?
+    /// Cómo se paga el addendum (EFECTIVO, TRANSFERENCIA o DEPOSITO); los de antes no lo traen y eran transferencia.
+    var adendumMethod: String?
     var adendumAccount: String?
     var adendumFileUrl: String?
     var adendumFileName: String?
     var description: String?
+    /// Con qué se paga una orden: CLABE o número de cuenta, banco y concepto.
+    var payAccount: String?
+    var payBank: String?
+    var payReference: String?
 
     var isAdendum: Bool { paymentMethod == "ADENDUM" }
 }
@@ -610,13 +619,27 @@ struct PurchaseOrderDetail: Codable, Equatable, Identifiable {
     var proofs: [PurchaseOrderProof]?
     /// Forma de pago ADENDUM: a quién, a qué cuenta y su archivo. Faltan en el API viejo.
     var adendumPerson: String?
+    /// Cómo se paga el addendum (EFECTIVO, TRANSFERENCIA o DEPOSITO); los de antes no lo traen y eran transferencia.
+    var adendumMethod: String?
     var adendumAccount: String?
     var adendumFileUrl: String?
     var adendumFileName: String?
 
+    var payAccount: String?
+    var payBank: String?
+    var payReference: String?
+    /// La firma de entregado de quien pidió la orden.
+    var signature: PurchaseOrderSignature?
+
+    var isAdendum: Bool { paymentMethod == "ADENDUM" }
     var isPending: Bool { status == "PENDING_AUTH" }
     var isAwaitingPayment: Bool { status == "AUTHORIZED" }
     var isEventClosed: Bool { event?.status == "CLOSED" || event?.status == "CANCELLED" }
+}
+
+struct PurchaseOrderSignature: Codable, Equatable {
+    var signerName: String
+    var signedAt: String?
 }
 
 struct PurchaseOrderStatusBody: Encodable {

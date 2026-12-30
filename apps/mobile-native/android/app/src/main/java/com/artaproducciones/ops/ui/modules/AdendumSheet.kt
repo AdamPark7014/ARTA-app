@@ -70,8 +70,8 @@ import kotlinx.coroutines.launch
 import okhttp3.MultipartBody
 
 /**
- * Adam, 12-12-2026: «mejora el tema de adendums que sea rápido, eficiente y bien hecho». «Nuevo adendum» desde el evento: cuatro
- * datos (a quién, cuánto, por qué y su cuenta) y, si se tiene, la carta firmada para la boletera (foto o PDF). Al enviar nace una
+ * Adam, 12-12-2026: «mejora el tema de adendums que sea rápido, eficiente y bien hecho». «Nuevo addendum» desde el evento:
+ * a quién, cuánto, por qué y cómo se le paga (efectivo, transferencia o depósito, 30-12-2026) y, si se tiene, su carátula bancaria. Al enviar nace una
  * orden de compra «Por autorizar» (Arturo la autoriza). Las reglas del formulario y el cuerpo del pedido viven en [Adendums].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +83,9 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
     var person by rememberSaveable { mutableStateOf("") }
     var amount by rememberSaveable { mutableStateOf("") }
     var concept by rememberSaveable { mutableStateOf("") }
+    var method by rememberSaveable { mutableStateOf(PayRules.Method.TRANSFER) }
     var account by rememberSaveable { mutableStateOf("") }
+    var bank by rememberSaveable { mutableStateOf("") }
     // El permiso de lectura de la carta vive lo que dura la pantalla: no se guarda para después de un reinicio del proceso.
     var file by remember { mutableStateOf<Uri?>(null) }
     var fileName by remember { mutableStateOf<String?>(null) }
@@ -103,9 +105,8 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
     val confirmChange = remember { { target: SheetValue -> target != SheetValue.Hidden || !sendingNow.value } }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmChange)
 
-    val form = Adendums.Form(person, amount, concept, account)
+    val form = Adendums.Form(person, amount, concept, PayRules.Value(method, account, bank), hasFile = file != null)
     val problems = Adendums.validate(form, showEmpty = submitted)
-    val accountHint = Adendums.accountHint(account)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -119,7 +120,7 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
     fun send() {
         if (sending) return
         submitted = true
-        val current = Adendums.Form(person, amount, concept, account)
+        val current = form
         val found = Adendums.validate(current)
         if (found.any) {
             haptics.reject()
@@ -127,7 +128,7 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
                 found.person != null -> personFocus.requestFocus()
                 found.amount != null -> amountFocus.requestFocus()
                 found.concept != null -> conceptFocus.requestFocus()
-                else -> accountFocus.requestFocus()
+                found.pay?.field == PayRules.Field.ACCOUNT -> accountFocus.requestFocus()
             }
             return
         }
@@ -140,7 +141,7 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
                 if (uri != null && letter == null) {
                     val prepared = ChatMedia.prepare(context, uri)
                     try {
-                        check(prepared.size <= Adendums.FILE_MAX_BYTES) { "La carta pesa más de 40 MB: mándala en una foto más chica o un PDF más ligero" }
+                        check(prepared.size <= Adendums.FILE_MAX_BYTES) { "El archivo pesa más de 40 MB: manda una foto más chica o un PDF más ligero" }
                         letter = ModulesClient.api.uploadEventFile(
                             MultipartBody.Part.createFormData("eventId", eventId),
                             MultipartBody.Part.createFormData("module", "oc"),
@@ -151,7 +152,7 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
                         prepared.dispose()
                     }
                 }
-                val body = checkNotNull(Adendums.requestBody(eventId, current, letter?.url, letter?.fileName ?: fileName)) { "Revisa los datos del adendum" }
+                val body = checkNotNull(Adendums.requestBody(eventId, current, letter?.url, letter?.fileName ?: fileName)) { "Revisa los datos del addendum" }
                 ModulesClient.api.createPurchaseOrder(body)
                 haptics.confirm()
                 onSent()
@@ -180,9 +181,9 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Nuevo adendum", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Nuevo addendum", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "Pídele a la boletera que le pague a un tercero de lo que se vende en taquilla. Se descuenta en el corte y Arturo lo autoriza antes.",
+                "Pídele a la boletera que le pague a un tercero de lo que se vende en taquilla. Se descuenta en el corte y dirección lo autoriza antes.",
                 color = ArtaColors.Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -221,28 +222,22 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
                 enabled = !sending,
                 modifier = Modifier.fillMaxWidth().focusRequester(conceptFocus),
             )
-            OutlinedTextField(
-                value = account,
-                onValueChange = { account = Adendums.normalizeAccountInput(it) },
-                label = { Text("Cuenta o CLABE") },
-                singleLine = true,
-                isError = problems.account != null,
-                visualTransformation = AccountGrouping,
-                supportingText = (problems.account ?: accountHint?.text)?.let { msg ->
-                    {
-                        Text(
-                            msg,
-                            color = if (problems.account != null || accountHint?.warning == true) ArtaColors.Danger else ArtaColors.Muted,
-                        )
-                    }
+            PayFields(
+                value = form.pay,
+                onChange = { v ->
+                    method = v.method
+                    account = v.account
+                    bank = v.bank
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                problem = problems.pay,
+                withReference = false,
                 enabled = !sending,
-                modifier = Modifier.fillMaxWidth().focusRequester(accountFocus),
+                accent = ModuleTint.Ordenes,
+                accountFocus = accountFocus,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("CARTA PARA LA BOLETERA (OPCIONAL)", style = ArtaType.Cap, color = ArtaColors.Tertiary)
+                Text("CARÁTULA BANCARIA (OPCIONAL)", style = ArtaType.Cap, color = ArtaColors.Tertiary)
                 val name = fileName
                 if (file != null && name != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +250,10 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
                     OutlinedButton(onClick = { picker.launch(Adendums.FILE_TYPES) }, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Adjuntar la carta (foto o PDF)")
+                        Text("Adjuntar foto o PDF")
+                    }
+                    if (method != PayRules.Method.CASH) {
+                        Text("Con ella no hace falta escribir la cuenta.", color = ArtaColors.Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -264,7 +262,7 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
 
             // Siempre encendido salvo al enviar: tocarlo con algo vacío marca qué falta y lleva el cursor ahí (apagarlo no diría por qué).
             Button(onClick = { send() }, enabled = !sending, modifier = Modifier.fillMaxWidth()) {
-                BusyLabel(sending, "Enviar a autorizar")
+                BusyLabel(sending, "Mandar a autorizar")
             }
             Spacer(Modifier.size(8.dp))
         }
@@ -272,7 +270,7 @@ fun NuevoAdendumSheet(eventId: String, onDismiss: () -> Unit, onSent: () -> Unit
 }
 
 /** La cuenta en grupos de 4 mientras se escribe; el texto guardado sigue siendo de dígitos corridos ([Adendums.normalizeAccountInput]). */
-private object AccountGrouping : VisualTransformation {
+internal object AccountGrouping : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         if (raw.isEmpty() || !raw.all { it in '0'..'9' }) return TransformedText(text, OffsetMapping.Identity)

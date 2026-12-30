@@ -160,7 +160,9 @@ export class TicketingController {
 
   @Get()
   async list(@Req() req: { user: AuthUser }) {
-    const allowed = eventOpsEntities(req.user.entities as EntityKey[], req.user.roleKey as RoleKey);
+    const allowed = eventOpsEntities(req.user.entities as EntityKey[], req.user.roleKey as RoleKey).filter((e) =>
+      canSeeModule(req.user, e, 'ticketing'),
+    );
     if (!allowed.length) return [];
     return this.prisma.ticketingSetup.findMany({
       where: { event: { entity: { in: allowed }, organizationId: tenantIdOf(req.user) } },

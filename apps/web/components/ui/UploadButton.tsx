@@ -53,7 +53,7 @@ function UploadIcon() {
         d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1.875"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

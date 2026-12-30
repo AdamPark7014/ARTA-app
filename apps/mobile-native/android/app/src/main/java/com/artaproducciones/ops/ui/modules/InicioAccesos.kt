@@ -28,7 +28,7 @@ import com.artaproducciones.ops.ui.theme.LocalArtaTokens
  * actuales, Eventos pasados), igual que la web y el iPhone. Sin pendientes, tableros ni atajos.
  */
 @Composable
-fun InicioAccesos(canCreate: Boolean, nav: ModuleNav) {
+fun InicioAccesos(canCreate: Boolean, nav: ModuleNav, canSeeMoney: Boolean = false) {
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -37,6 +37,8 @@ fun InicioAccesos(canCreate: Boolean, nav: ModuleNav) {
             AccesoCard("Crear evento", "Da de alta un evento nuevo") { nav.openWeb("/events/new", "Crear evento") }
         }
         AccesoCard("Eventos actuales", "Los que vienen, con su arte") { nav.openWeb("/events?scope=active", "Eventos actuales") }
+        // 30-12-2026: contabilidad y los dos directores entran a Administración sin pasar por un evento.
+        if (canSeeMoney) AccesoCard("Administración", "El dinero de todos los eventos") { nav.openWeb("/administracion", "Administración") }
         AccesoCard("Eventos pasados", "Los que ya ocurrieron") { nav.openWeb("/events?scope=past", "Eventos pasados") }
     }
 }

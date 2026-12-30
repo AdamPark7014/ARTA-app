@@ -1,5 +1,19 @@
 # RELEVO
 
+- **2026-12-30 (claude-code, PC) — Minuta 14-12: órdenes, addendums y módulo Administración. En main, SIN desplegar.**
+  - Pedido (Adam, 30-12): en órdenes y addendums solo efectivo, transferencia o depósito; «Addendum» con doble D y fuera de órdenes; Administración
+    solo para contabilidad y dirección general; contabilidad ve todos los eventos, pero solo lo financiero; paridad con las apps.
+  - API: migración aditiva `20261230000000_solicitud_pago_administracion` (forma `DEPOSITO`, firma de entregado, `AdminPayment`, `AdminFile`).
+    `finanzas/administracion.controller.ts` (`canSeeAdministracion`), `purchase-orders/pay-data.ts` (qué pide cada forma), `seesOnlyMoney` en `roles.ts`
+    (contabilidad ignora permisos extra; boletera, análisis, formatos, tareas ajenas y chat de formatos cerrados). Pagar exige orden autorizada; dos
+    cambios a la vez dan 409. Las órdenes viejas con Cheque o Adendum se conservan y se leen.
+  - Web `/administracion` (Pagos, Por evento, Addendums, Comprobantes, Excel). Finanzas vive en Comprobantes. Android e iOS nativos con lo mismo.
+  - Claves internas que NO cambian: `paymentMethod='ADENDUM'`, `?tab=adendum`, `?vista=adendums`; `adendumMethod` null = transferencia (apps 1.1.0).
+  - Desplegar: API y web juntas (la web vieja no puede crear órdenes: falta la firma). Tras el primer depósito no se regresa a la imagen vieja (no lee
+    `DEPOSITO`). Apps siguientes: iOS 22 / Android 13.
+  - Límites sabidos: los Excel son comunes a ARTA y Auditorio (entran solo tres personas); Administración lee hasta 1,000 órdenes.
+  - Falta: OK de Adam para desplegar y para mandar apps; confirmar en producción (solo lectura) quién tiene `dir_general` y `contabilidad`.
+
 - **2026-12-13 01:25 México (claude-code, PC) — Producción `857c33f` (arte del evento al crear) y respaldos de ExperienceBT.** Adam: «si esta perfecto
   sube todo porfa incluyendo en las apps» y «pumkin ya no debe existir… experience reduce sus respaldos… solo… ficti, feria de puebla y experience el general».
   - `857c33f`: PosterDrop sin HEIC (Chrome/Android no lo pintan). Apps: sin versión nueva (abren `/events/new`; Android ya tiene `onShowFileChooser`,

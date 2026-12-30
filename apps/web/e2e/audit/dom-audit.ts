@@ -312,7 +312,7 @@ export function domAudit(): AuditResult {
    * avisos, cajón del menú en el teléfono): lo que tapan no es un choque.
    */
   const LAYER =
-    '.modal-backdrop, [role=dialog], [role=menu], [role=listbox], .notif-panel, .account__menu, .ev-more__menu, .shell-backdrop, .shell--nav-open > .sidebar, .topbar-search__results, .topbar-search.has-query';
+    '.modal-backdrop, .layer-backdrop, [role=dialog], [role=menu], [role=listbox], .notif-panel, .account__menu, .ev-more__menu, .shell-backdrop, .shell--nav-open > .sidebar, .topbar-search__results, .topbar-search.has-query';
   const layerOf = (el: Element) => el.closest(LAYER);
   const anyLayerOpen = !!document.querySelector(LAYER);
   for (let i = 0; i < inter.length; i++) {

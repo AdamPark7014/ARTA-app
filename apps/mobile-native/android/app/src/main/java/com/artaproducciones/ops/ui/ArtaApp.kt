@@ -113,6 +113,7 @@ import com.artaproducciones.ops.ui.demo.DemoBanner
 import com.artaproducciones.ops.ui.demo.DemoWebUnavailableScreen
 import com.artaproducciones.ops.ui.cartelera.CarteleraScreen
 import com.artaproducciones.ops.ui.login.LoginScreen
+import com.artaproducciones.ops.ui.modules.AdministracionScreen
 import com.artaproducciones.ops.ui.modules.ApprovalsScreen
 import com.artaproducciones.ops.ui.modules.EventDetailScreen
 import com.artaproducciones.ops.ui.modules.EventsScreen
@@ -147,6 +148,9 @@ import kotlinx.coroutines.flow.drop
 
 /** `navigate("approvals")` sigue valiendo: el argumento es opcional. */
 private const val APPROVALS_ROUTE = "approvals?advance={advance}&po={po}"
+
+/** Administración; `vista` es la sección con la que abre y `evento`, el filtro. */
+private const val ADMINISTRACION_ROUTE = "administracion?vista={vista}&evento={evento}"
 
 /** El hub del evento; `tab` es la pestaña nativa con la que abre (`/events/<id>?tab=tasks`). */
 private const val EVENT_ROUTE = "event/{id}?tab={tab}"
@@ -208,6 +212,8 @@ sealed interface DeepLink {
     data class Advance(val advanceId: String) : DeepLink
     /** Aprobaciones con el detalle de esa OC abierto (`/purchase-orders?po=<id>`). */
     data class Po(val poId: String) : DeepLink
+    /** Administración (`/administracion?vista=&evento=`, y `/finanzas`, que ahora vive ahí en Comprobantes). */
+    data class Administracion(val view: String? = null, val eventId: String? = null) : DeepLink
     data object Events : DeepLink
     data class Section(val tab: Tab) : DeepLink
 
@@ -309,6 +315,8 @@ sealed interface DeepLink {
                         else -> Web(clean)
                     }
                 }
+                "administracion" -> Administracion(q("vista"), q("evento"))
+                "finanzas" -> Administracion("comprobantes")
                 "purchase-orders", "advances" -> when {
                     !isPendingApproval(type) -> Web(clean)
                     segments.first() == "advances" -> q("advance")?.let(::Advance) ?: Approvals
@@ -493,6 +501,10 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             DeepLink.Approvals -> nav.navigate("approvals") { launchSingleTop = true }
             is DeepLink.Advance -> nav.navigate("approvals?advance=${Uri.encode(target.advanceId)}")
             is DeepLink.Po -> nav.navigate("approvals?po=${Uri.encode(target.poId)}")
+            is DeepLink.Administracion -> {
+                val query = listOfNotNull(target.view?.let { "vista=${Uri.encode(it)}" }, target.eventId?.let { "evento=${Uri.encode(it)}" })
+                nav.navigate("administracion" + if (query.isEmpty()) "" else query.joinToString("&", prefix = "?"))
+            }
             DeepLink.Events -> nav.navigate("events") { launchSingleTop = true }
             is DeepLink.Section -> {
                 nav.popBackStack("home", inclusive = false)
@@ -519,6 +531,7 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
             DeepLink.Approvals -> entry.destination.route == APPROVALS_ROUTE
             is DeepLink.Advance -> entry.destination.route == APPROVALS_ROUTE && args?.getString("advance") == target.advanceId
             is DeepLink.Po -> entry.destination.route == APPROVALS_ROUTE && args?.getString("po") == target.poId
+            is DeepLink.Administracion -> entry.destination.route == ADMINISTRACION_ROUTE
             DeepLink.Events -> entry.destination.route == "events"
             else -> false
         }
@@ -635,6 +648,19 @@ private fun SignedInNav(user: UserDto, pendingLink: StateFlow<DeepLink?>, onLink
                 nav = moduleNav,
                 focusAdvanceId = entry.arguments?.getString("advance"),
                 focusPoId = entry.arguments?.getString("po"),
+            )
+        }
+        screen(
+            route = ADMINISTRACION_ROUTE,
+            arguments = listOf(
+                navArgument("vista") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("evento") { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
+        ) { entry ->
+            AdministracionScreen(
+                nav = moduleNav,
+                initialView = entry.arguments?.getString("vista"),
+                initialEventId = entry.arguments?.getString("evento"),
             )
         }
         screen("events") { EventsScreen(nav = moduleNav) }

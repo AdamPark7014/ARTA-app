@@ -82,6 +82,7 @@ enum DemoBackend {
         guard method == "GET" || method == "HEAD" else {
             return mutation(path: path)
         }
+        if path == "auth/me", let me = DemoMode.meData() { return Reply(status: 200, data: DemoClock.shift(me)) }
         let key = DemoFixtures.key(path: path, queryItems: items)
         if let data = DemoFixtures.data(forKey: key) ?? DemoFixtures.data(forKey: path) {
             // Cada entidad ve lo suyo (revisión 05-12-2026: en Auditorio salían chats y tareas de Arta).
@@ -97,6 +98,13 @@ enum DemoBackend {
         }
         // Perfil (`users/:id/profile`, 04-12-2026): se arma con el directorio y mis tareas grabadas.
         let parts = path.split(separator: "/").map(String.init)
+        // Las órdenes y addendums de un evento salen del evento grabado, como en Android.
+        if parts.count == 3, parts[0] == "purchase-orders", parts[1] == "event" {
+            let event = DemoFixtures.data(forKey: "events/\(parts[2])")
+                .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+            let orders = event?["purchaseOrders"] as? [[String: Any]] ?? []
+            return Reply(status: 200, data: DemoClock.shift((try? JSONSerialization.data(withJSONObject: orders)) ?? Data("[]".utf8)))
+        }
         if parts.count == 3, parts[0] == "users", parts[2] == "profile", let reply = profile(parts[1]) {
             return reply
         }
@@ -121,6 +129,10 @@ enum DemoBackend {
         if parts.count == 4, parts[0] == "chat",
            (parts[1] == "messages" && parts[3] == "report") || (parts[1] == "users" && parts[3] == "block") {
             return json(200, #"{"ok":true}"#)
+        }
+        // Excel de Administración: crear, subir y reemplazar contestan el archivo; en la muestra nada se guarda.
+        if parts.count >= 2, parts[0] == "administracion", parts[1] == "archivos" {
+            return json(200, #"{"id":"demo-excel","name":"Excel de muestra.xlsx","sizeBytes":18432}"#)
         }
         if parts.count == 3, parts[0] == "chat", parts[1] == "event", let channelId = eventChannelId(parts[2]) {
             return json(200, "{\"id\":\"\(channelId)\"}")

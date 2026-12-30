@@ -271,7 +271,7 @@ function AdvancesPageInner() {
         setNotice({
           text: 'Ese anticipo ya no está en tus pendientes ni en tus solicitudes.',
           tone: 'error',
-          hint: { href: '/finanzas', label: 'Búscalo en Finanzas' },
+          hint: { href: '/administracion?vista=comprobantes', label: 'Búscalo en Administración' },
         }),
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps

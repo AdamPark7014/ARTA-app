@@ -816,7 +816,7 @@ struct PurchaseOrderSheet: View {
     /// «Proveedor · Transferencia. A quien la pidió le llega el aviso.»
     private var payConfirmMessage: String {
         let who = detail.map { payeeName($0) } ?? (row.vendorName ?? "Sin proveedor")
-        let method = POInfo.paymentLabel(detail?.paymentMethod ?? row.paymentMethod)
+        let method = POInfo.paymentLabel(detail.flatMap { payMethod($0) } ?? row.paymentMethod)
         return "\(who) · \(method). A quien la pidió le llega el aviso."
     }
 
@@ -874,7 +874,17 @@ struct PurchaseOrderSheet: View {
                         if let created = po.createdAt {
                             FactRow(label: "Fecha", value: MDate.stampText(created))
                         }
-                        FactRow(label: "Forma de pago", value: POInfo.paymentLabel(po.paymentMethod))
+                        FactRow(label: "Forma de pago", value: POInfo.paymentLabel(payMethod(po)))
+                        if !po.isAdendum {
+                            payFacts(po, account: po.payAccount)
+                            if let concept = po.payReference?.moduleTrimmed, !concept.isEmpty {
+                                FactRow(label: "Concepto", value: concept)
+                            }
+                            if let signature = po.signature {
+                                FactRow(label: "Firmó de entregado", value: [signature.signerName, MDate.stampText(signature.signedAt)]
+                                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                            }
+                        }
                         FactRow(label: "Beneficiario", value: POInfo.payeeLabel(po.payeeType))
                         if let entity = row.entity {
                             FactRow(label: "Entidad", value: EntityInfo.label(entity))
@@ -885,7 +895,7 @@ struct PurchaseOrderSheet: View {
                     }
                 }
 
-                if po.paymentMethod == "ADENDUM" {
+                if po.isAdendum {
                     adendumCard(po)
                 }
 
@@ -996,10 +1006,9 @@ struct PurchaseOrderSheet: View {
                     payBlock(po)
                 }
 
-                if let eventId = po.event?.id ?? row.eventId {
+                if !DemoMode.isActive {
                     Button {
-                        // La web abre el hub en Órdenes de compra con esta orden seleccionada.
-                        onOpen(AppRoute.web(path: "/events/\(eventId)?tab=ocs&po=\(row.id)", title: "Órdenes de compra"))
+                        onOpen(AppRoute.web(path: "/purchase-orders/\(row.id)", title: "Orden de compra"))
                     } label: {
                         HStack(spacing: ArtaSpace.xs) {
                             Text("Ver esta orden en la web")
@@ -1029,16 +1038,16 @@ struct PurchaseOrderSheet: View {
     /// efectivo, y solo en día de cobro; si se cumple, «Marcar pagada» con confirmación.
     @ViewBuilder
     private func payBlock(_ po: PurchaseOrderDetail) -> some View {
-        let method = po.paymentMethod ?? row.paymentMethod
+        let method = payMethod(po)
         if method != "EFECTIVO" && (po.proofs ?? []).isEmpty {
             VStack(alignment: .leading, spacing: ArtaSpace.s) {
                 Text("Pago por \(POInfo.paymentLabel(method).lowercased()): falta subir el comprobante para poder marcarla pagada.")
                     .font(.footnote)
                     .foregroundStyle(ArtaColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if let eventId = po.event?.id ?? row.eventId {
+                if !DemoMode.isActive {
                     Button {
-                        onOpen(AppRoute.web(path: "/events/\(eventId)?tab=ocs&po=\(row.id)", title: "Órdenes de compra"))
+                        onOpen(AppRoute.web(path: "/purchase-orders/\(row.id)", title: "Orden de compra"))
                     } label: {
                         Label("Subir comprobante", systemImage: "paperclip")
                     }
@@ -1066,14 +1075,12 @@ struct PurchaseOrderSheet: View {
 
     /// Forma de pago ADENDUM: a quién, a qué cuenta, cuánto y su archivo. Solo lectura.
     private func adendumCard(_ po: PurchaseOrderDetail) -> some View {
-        ModuleCard(title: "Adendum") {
+        ModuleCard(title: "Addendum") {
             VStack(alignment: .leading, spacing: ArtaSpace.s) {
                 if let person = po.adendumPerson?.moduleTrimmed, !person.isEmpty {
                     FactRow(label: "Persona", value: person)
                 }
-                if let account = po.adendumAccount?.moduleTrimmed, !account.isEmpty {
-                    FactRow(label: "Cuenta", value: account)
-                }
+                payFacts(po, account: po.adendumAccount)
                 FactRow(label: "Monto", value: amountText)
                 if let file = po.adendumFileUrl, !file.isEmpty {
                     Button {
@@ -1102,6 +1109,19 @@ struct PurchaseOrderSheet: View {
                 }
             }
         }
+    }
+
+    /// Cómo sale el dinero de verdad: en un addendum manda su propia forma de pago.
+    private func payMethod(_ po: PurchaseOrderDetail) -> String? {
+        PayRules.effective(po.paymentMethod ?? row.paymentMethod, po.adendumMethod)
+    }
+
+    @ViewBuilder
+    private func payFacts(_ po: PurchaseOrderDetail, account: String?) -> some View {
+        if let account = account?.moduleTrimmed, !account.isEmpty {
+            FactRow(label: payMethod(po) == "TRANSFERENCIA" ? "CLABE" : "Cuenta", value: Adendums.groupAccount(account))
+        }
+        if let bank = po.payBank?.moduleTrimmed, !bank.isEmpty { FactRow(label: "Banco", value: bank) }
     }
 
     private func adendumFileLabel(_ name: String?) -> String {

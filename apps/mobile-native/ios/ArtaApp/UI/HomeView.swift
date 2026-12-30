@@ -256,6 +256,7 @@ struct HomeView: View {
         case .task: return ModuleTint.style(tab: .tareas).ink
         case .event, .events: return ModuleTint.style(tab: .eventos).ink
         case .chat: return ModuleTint.style(tab: .chats).ink
+        case .administracion: return ModuleTint.style(for: "/administracion").ink
         default: return nil
         }
     }
@@ -282,6 +283,8 @@ struct HomeView: View {
             BlockedUsersView()
         case .notificationPreferences:
             NotificationPreferencesView()
+        case let .administracion(view, eventId):
+            AdministracionView(view: view, eventId: eventId)
         case .cartelera:
             CarteleraView()
         case .show(let show):

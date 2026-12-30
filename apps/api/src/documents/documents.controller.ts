@@ -29,6 +29,7 @@ import { assertSameTenant } from '../common/tenant';
 import { assertEventNotClosed } from '../common/event-guards';
 import {
   canAccessEventOps,
+  seesOnlyMoney,
   canEditEventInfo,
   hasPermission,
   isDirectionRole,
@@ -202,6 +203,7 @@ export class DocumentsController {
     ) {
       throw new ForbiddenException();
     }
+    if (seesOnlyMoney(user.roleKey)) throw new ForbiddenException('Contabilidad ve solo el dinero de los eventos');
     assertSameTenant(user, event.organizationId);
     return event;
   }

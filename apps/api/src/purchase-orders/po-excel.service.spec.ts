@@ -100,6 +100,41 @@ describe('PurchaseOrderExcelService', () => {
     expect(longDateEs(null)).toBe('');
   });
 
+  const PNG =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGNgYGD4DwUAC/8B/3zNPn0AAAAASUVORK5CYII=';
+  const signature = { signerName: 'Mateo Ríos', signedAt: new Date('2026-12-30T18:00:00Z'), imageDataUrl: PNG };
+  const deposito = { ...order, paymentMethod: 'DEPOSITO', payAccount: '1234567890', signature };
+
+  it('depósito ocupa la casilla del cheque y la firma de entregado va dibujada, con nombre y fecha', async () => {
+    const tpl = join(dir, 'format-firma.xlsx');
+    const base = new ExcelJS.Workbook();
+    await base.xlsx.readFile(await machote(dir));
+    base.worksheets[0].mergeCells('G50:H50');
+    base.worksheets[0].getCell('G50').value = 'NOMBRE Y FIRMA DE QUIEN ENTREGA';
+    await base.xlsx.writeFile(tpl);
+    const out = join(dir, 'firma.xlsx');
+    await new PurchaseOrderExcelService().buildFromTemplate(tpl, deposito, event, out);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(out);
+    const ws = wb.worksheets[0];
+    expect(cellText(ws.getCell('B33'))).toBe('DEPÓSITO');
+    expect(cellText(ws.getCell('C33'))).toBe('X');
+    expect(cellText(ws.getCell('B14')) + cellText(ws.getCell('B13'))).toContain('CUENTA: 1234567890');
+    expect(cellText(ws.getCell('G51'))).toBe('MATEO RÍOS\nFIRMÓ EL 30/12/2026');
+    expect(ws.getImages()).toHaveLength(1);
+  });
+
+  it('sin machote la firma tampoco se pierde', async () => {
+    const out = join(dir, 'firma-simple.xlsx');
+    await new PurchaseOrderExcelService().buildFromTemplate(join(dir, 'no-existe.xlsx'), deposito, event, out);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(out);
+    const texts: string[] = [];
+    wb.worksheets[0].eachRow((row) => row.eachCell((c) => texts.push(cellText(c))));
+    expect(texts).toContain('MATEO RÍOS · FIRMÓ EL 30/12/2026');
+    expect(wb.worksheets[0].getImages()).toHaveLength(1);
+  });
+
   it('orderRows cuadra el total autorizado: el IVA es la diferencia exacta', () => {
     const r = orderRows(order);
     expect(r.rows).toHaveLength(2);
@@ -150,7 +185,7 @@ describe('PurchaseOrderExcelService', () => {
     expect(text('I41')).toBe('JOSÉ LUIS ARISTA\nAUTORIZÓ EL 06/11/2026');
   });
 
-  it('OTRO + ADENDUM: la X va en OTRO y la forma de pago se explica en la cabecera', async () => {
+  it('OTRO + ADDENDUM: la X va en OTRO y la forma de pago se explica en la cabecera', async () => {
     const tpl = await machote(dir);
     const svc = new PurchaseOrderExcelService();
     const out = join(dir, 'out2.xlsx');
@@ -177,7 +212,7 @@ describe('PurchaseOrderExcelService', () => {
     const text = (a: string) => cellText(ws.getCell(a));
     expect(text('K10')).toBe('');
     expect(text('K11')).toBe('X');
-    expect(text('B14')).toBe('FORMA DE PAGO: ADENDUM · A NOMBRE DE MARÍA LÓPEZ · CUENTA 0123 4567');
+    expect(text('B14')).toBe('FORMA DE PAGO: ADDENDUM · A NOMBRE DE MARÍA LÓPEZ · CUENTA 0123 4567');
     expect(text('C31')).toBe('');
     expect(text('C32')).toBe('');
     expect(text('C33')).toBe('');

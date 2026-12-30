@@ -16,6 +16,8 @@ enum AppRoute: Hashable {
     case blockedUsers
     /// Qué llega al teléfono: Más › Preferencias de avisos y la barra de Avisos.
     case notificationPreferences
+    /// Administración (30-12-2026): el dinero de todos los eventos. `view` y `eventId` son su `?vista=` y `?evento=`.
+    case administracion(view: String? = nil, eventId: String? = nil)
     /// La cartelera pública de Arta: lo que viene y la temporada.
     case cartelera
     /// Un show de la cartelera (desde la tira «En cartelera» de Inicio).

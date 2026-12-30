@@ -255,60 +255,76 @@ test.describe('Órdenes de compra · crear', () => {
     return posted;
   }
 
-  test('el formulario vacío no crea una OC de $0, y dice qué falta', async ({ page, baseURL }) => {
+  const open = async (page: import('@playwright/test').Page) => {
+    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
+    return page.getByRole('dialog', { name: 'Solicitar orden de compra' });
+  };
+
+  test('vacía no se manda y dice qué falta', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
     const posted = await countCreates(page);
-    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
-
-    const crear = page.getByRole('button', { name: /^Crear orden/ });
-    await expect(page.getByText('Agrega una partida')).toBeVisible();
-    // Al enviar vacío se marca el error en la primera partida y no se manda la orden.
-    await crear.click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Agrega una partida' })).toBeVisible();
-    await expect(page.getByLabel('Descripción, partida 1')).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByLabel('Descripción, partida 1')).toBeFocused();
+    const dlg = await open(page);
+    await dlg.getByRole('button', { name: 'Mandar a autorizar' }).click();
+    await expect(dlg.getByText('Escribe a quién se le paga')).toBeVisible();
+    await expect(dlg.getByLabel('A quién se le paga')).toBeFocused();
     expect(posted).toHaveLength(0);
   });
 
-  test('con concepto e importe el botón dice cuánto, y sin proveedor no se manda', async ({ page, baseURL }) => {
+  test('transferencia: pide CLABE, banco y concepto, y no sale sin firma de entregado', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
     const posted = await countCreates(page);
-    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
-
-    // Por nombre accesible y no por `placeholder`: el texto de ayuda ya cambió
-    // una vez y dejó la prueba roja sin que nada se hubiera roto.
-    await page.getByLabel('Descripción, partida 1').fill('Consola');
-    await page.getByLabel('Cantidad, partida 1').fill('2');
-    await page.getByLabel('Precio, partida 1').fill('7500');
-
-    // Sin proveedor (o con dos letras) todavía no: así se colaban las órdenes «Sin proveedor».
-    const crear = page.getByRole('button', { name: /^Crear orden · \$/ });
-    const proveedor = page.getByLabel('Nombre de proveedor');
-    await expect(page.getByText('Escribe el nombre del proveedor')).toBeVisible();
-    await crear.click();
-    await expect(proveedor).toHaveAttribute('aria-invalid', 'true');
-    await expect(proveedor).toBeFocused();
-    await proveedor.fill('pa');
-    await crear.click();
-    await expect(proveedor).toHaveAttribute('aria-invalid', 'true');
+    const dlg = await open(page);
+    const send = dlg.getByRole('button', { name: 'Mandar a autorizar' });
+    await dlg.getByLabel('A quién se le paga').fill('Transportes Puebla');
+    await dlg.getByLabel('Cantidad').fill('7500');
+    await dlg.getByLabel('Concepto del pago').fill('Transportación');
+    await send.click();
+    await expect(dlg.getByText('La CLABE lleva 18 dígitos')).toBeVisible();
+    await dlg.getByLabel('CLABE').fill('0121 8000 1234 5678 99');
+    await expect(dlg.getByLabel('Banco')).toHaveValue('BBVA');
+    await expect(dlg.getByLabel('Concepto de la transferencia')).toHaveValue('Transportación');
+    await send.click();
+    await expect(dlg.getByText('Falta la firma de entregado')).toBeVisible();
     expect(posted).toHaveLength(0);
-
-    await proveedor.fill('Audio Puebla');
-    await expect(page.getByText('Escribe el nombre del proveedor')).toHaveCount(0);
-    await expect(proveedor).not.toHaveAttribute('aria-invalid', 'true');
-    await crear.click();
+    await dlg.getByRole('button', { name: 'Firmar con mi nombre' }).click();
+    await dlg.getByRole('button', { name: 'Firmar entregado' }).click();
+    await expect(dlg.getByText('Entregado, firmado')).toBeVisible();
+    await send.click();
     await expect.poll(() => posted.length).toBe(1);
-    expect(posted[0]).toMatchObject({ vendorName: 'Audio Puebla' });
+    expect(posted[0]).toMatchObject({
+      vendorName: 'Transportes Puebla',
+      rubro: 'transporte',
+      paymentMethod: 'TRANSFERENCIA',
+      payAccount: '012180001234567899',
+      payBank: 'BBVA',
+      payReference: 'Transportación',
+      lines: [{ concept: 'Transportación', qty: 1, unitPrice: 7500 }],
+    });
+    expect((posted[0].signature as { imageDataUrl: string }).imageDataUrl).toMatch(/^data:image\/png;base64,/);
   });
 
-  test('elegir efectivo avisa que no habrá comprobante', async ({ page, baseURL }) => {
+  test('depósito pide cuenta; efectivo no pide nada; cambiar algo quita la firma', async ({ page, baseURL }) => {
     await openOcs(page, baseURL!, []);
-    await page.getByRole('button', { name: 'Solicitar orden de compra' }).first().click();
-
-    await expect(page.getByText(/al liquidar se pedirá/i)).toBeVisible();
-
-    await page.getByRole('radiogroup', { name: 'Forma de pago' }).getByRole('radio', { name: 'Efectivo' }).click();
-    await expect(page.getByText(/no se pide comprobante/i).first()).toBeVisible();
+    const posted = await countCreates(page);
+    const dlg = await open(page);
+    await dlg.getByRole('radio', { name: 'Depósito' }).click();
+    await expect(dlg.getByLabel('Número de cuenta')).toBeVisible();
+    await dlg.getByRole('radio', { name: 'Efectivo' }).click();
+    await expect(dlg.getByLabel('Número de cuenta')).toHaveCount(0);
+    await expect(dlg.getByText(/no se pide cuenta ni comprobante/i)).toBeVisible();
+    await dlg.getByLabel('A quién se le paga').fill('Carga y descarga');
+    await dlg.getByLabel('Concepto del pago').fill('Rider');
+    await dlg.getByLabel('Cantidad').fill('1200');
+    await dlg.getByRole('button', { name: 'Firmar con mi nombre' }).click();
+    await dlg.getByRole('button', { name: 'Firmar entregado' }).click();
+    await dlg.getByLabel('Cantidad').fill('1300');
+    await expect(dlg.getByText('Entregado, firmado')).toHaveCount(0);
+    await dlg.getByRole('button', { name: 'Firmar con mi nombre' }).click();
+    await dlg.getByRole('button', { name: 'Firmar entregado' }).click();
+    await dlg.getByRole('button', { name: 'Mandar a autorizar' }).click();
+    await expect.poll(() => posted.length).toBe(1);
+    expect(posted[0]).toMatchObject({ paymentMethod: 'EFECTIVO', lines: [{ unitPrice: 1300 }] });
+    expect(posted[0]).not.toHaveProperty('payAccount');
   });
 });
 

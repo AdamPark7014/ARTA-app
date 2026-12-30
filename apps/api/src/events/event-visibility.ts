@@ -1,4 +1,4 @@
-import { canSeeFormat, canSeeModule, type AccessUser } from '../common/rbac/roles';
+import { canSeeFormat, canSeeModule, seesOnlyMoney, type AccessUser } from '../common/rbac/roles';
 
 /** Secciones de los archivos del evento y el módulo que manda en cada una. */
 const FILE_MODULE: Record<string, 'corrida' | 'campaign' | 'convenios' | 'po' | 'ticketing'> = {
@@ -67,6 +67,7 @@ export function redactEventFor<T extends RedactableEvent>(user: AccessUser, even
       if (s.kind === 'CAMPAIGN') return see('campaign');
       if (s.kind === 'OC') return see('po');
       if (s.kind === 'BOLETERA') return see('ticketing');
+      if (seesOnlyMoney(user.roleKey)) return false;
       return true;
     });
   }
