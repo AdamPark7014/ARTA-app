@@ -1192,6 +1192,11 @@ final class StoreScreenshotsUITests: XCTestCase {
             revisar("adm-\(seccion)")
         }
         app.swipeDown()
+        // La fila se recorre con la sección abierta: se regresa de una en una hasta que «Pagos» quede a la vista.
+        for seccion in ["adendums", "eventos"] {
+            _ = tocarSiExiste([porId("admin-\(seccion)")], timeout: 4)
+            pausa(0.6)
+        }
         if tocarSiExiste([porId("admin-pagos")], timeout: 4), tocarSiExiste([porId("admin-nuevo-pago")], timeout: 4) {
             pausa(1.0)
             revisar("adm-pago")
