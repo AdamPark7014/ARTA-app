@@ -1385,6 +1385,25 @@ html[data-entity] .shell a.mz-tile:active {
     gap: 2px;
   }
 }
+/* En el teléfono los datos van en dos columnas y las cifras miden lo del título: una letra menos por pantalla. */
+@media (max-width: 768px) {
+  #{$S} .ev-detail .ev-ov .ev-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+  }
+  #{$S} .ev-detail .ev-ov .ev-facts .ev-facts__row {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+  }
+  html[data-entity] .shell.shell.shell.shell.shell .ev-detail :is(.next-steps__num, .ink-sum__value, .wt-ink__value, .tile__value, .fstrip__value) {
+    font-size: 26px;
+    line-height: 32px;
+  }
+}
 
 /* Barra lateral angosta (tablet vertical o plegada): el grupo se marca con una raya, no con un botón de 1 px. */
 @media (min-width: 769px) and (max-width: 1099px) {

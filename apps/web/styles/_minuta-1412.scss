@@ -154,12 +154,6 @@
 .ev-detail .ev-ov__cols > .ev-ov__col--main:only-child {
   grid-column: 1 / -1;
 }
-@media (max-width: 768px) {
-  html[data-entity] .shell.shell--side.shell--side:not(.x) .ev-detail .ev-ov .ev-facts--short .ev-facts__row {
-    grid-template-columns: 88px minmax(0, 1fr);
-    gap: 12px;
-  }
-}
 // La firma y el adjunto llevan la misma esquina que las tarjetas.
 .po-sign .sig-card,
 .adf .adf__file {

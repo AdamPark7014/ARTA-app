@@ -244,7 +244,7 @@ export function EventOverviewPanel({
               </h2>
             </div>
             <div className="surface__body">
-              <dl className={`ev-facts${moneyOnly ? ' ev-facts--short' : ''}`}>
+              <dl className="ev-facts">
                 {facts.map(([k, v]) => (
                   <div key={k} className="ev-facts__row">
                     <dt>{k}</dt>

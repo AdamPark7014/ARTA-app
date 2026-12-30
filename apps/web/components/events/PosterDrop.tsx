@@ -72,7 +72,7 @@ export function PosterDrop({ file, onChange }: { file: File | null; onChange: (f
         {preview ? (
           <img src={preview} alt="Vista previa del arte" />
         ) : (
-          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
             <path
               fill="currentColor"
               d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 16H5V5h14v14Zm-5.04-6.71-2.75 3.54-1.96-2.36L6.5 17h11l-3.54-4.71ZM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"
