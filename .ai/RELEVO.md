@@ -1,6 +1,6 @@
 # RELEVO
 
-- **2026-12-30 (claude-code, PC) — Minuta 14-12: órdenes, addendums y módulo Administración. En main, SIN desplegar.**
+- **2026-12-30 (claude-code, PC) — Minuta 14-12: órdenes, addendums y módulo Administración. DESPLEGADO `2565ac9` el 30-12 17:57 UTC (OK de Adam: «si tienes mi ok»).**
   - Pedido (Adam, 30-12): en órdenes y addendums solo efectivo, transferencia o depósito; «Addendum» con doble D y fuera de órdenes; Administración
     solo para contabilidad y dirección general; contabilidad ve todos los eventos, pero solo lo financiero; paridad con las apps.
   - API: migración aditiva `20261230000000_solicitud_pago_administracion` (forma `DEPOSITO`, firma de entregado, `AdminPayment`, `AdminFile`).
@@ -12,7 +12,11 @@
   - Desplegar: API y web juntas (la web vieja no puede crear órdenes: falta la firma). Tras el primer depósito no se regresa a la imagen vieja (no lee
     `DEPOSITO`). Apps siguientes: iOS 22 / Android 13.
   - Límites sabidos: los Excel son comunes a ARTA y Auditorio (entran solo tres personas); Administración lee hasta 1,000 órdenes.
-  - Falta: OK de Adam para desplegar y para mandar apps; confirmar en producción (solo lectura) quién tiene `dir_general` y `contabilidad`.
+  - Verificado en producción: migración aplicada una vez y sin pendientes, API y web healthy, 0 reinicios, 0 errores 5xx; `/login`, `/api/ready`, `/p/arta` 200;
+    Administración responde 401 sin sesión. Falta verla con una sesión real. Entran solo los tres usuarios acordados. Respaldo previo completo:
+    `/root/arta-backups/20261230-1754.sql.gz`; imágenes `:prev` = las del 13-12 (sirven solo mientras no haya un pago con `DEPOSITO`).
+  - Disco del Hetzner: llegó a 95 % al construir y quedó en 89 % (8.5 GB). Liberar espacio antes del próximo despliegue.
+  - Safari de escritorio en GitHub: la máquina se cayó dos veces, sin resultado; Safari en tamaño iPhone pasa. Falta: OK de Adam para mandar las apps (iOS 22 / Android 13).
 
 - **2026-12-13 01:25 México (claude-code, PC) — Producción `857c33f` (arte del evento al crear) y respaldos de ExperienceBT.** Adam: «si esta perfecto
   sube todo porfa incluyendo en las apps» y «pumkin ya no debe existir… experience reduce sus respaldos… solo… ficti, feria de puebla y experience el general».
