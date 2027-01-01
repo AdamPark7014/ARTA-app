@@ -1132,10 +1132,10 @@ if PARTE in ('todo', 'c'):
     # «A quién le paga la boletera») y la hoja «Nuevo adendum». Son de revisión: si algo no aparece, se anota y la corrida sigue.
     try:
         al_inicio()
-        tocar(lambda n: n.get('text', '') == 'Adendums', 'pestaña Adendums del evento', intentos=10)
+        tocar(lambda n: n.get('text', '') == 'Addendums', 'pestaña Addendums del evento', intentos=10)
         time.sleep(2)
         captura('16c-evento-adendums')
-        tocar(por_texto('Nuevo adendum'), 'botón Nuevo adendum', intentos=10)
+        tocar(por_texto('Nuevo addendum'), 'botón Nuevo addendum', intentos=10)
         time.sleep(2)
         captura('16d-nuevo-adendum')
         shell('input', 'keyevent', 'KEYCODE_BACK', check=False)
