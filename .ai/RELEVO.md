@@ -1,5 +1,11 @@
 # RELEVO
 
+- **2027-01-01 (claude-code, PC) — Apps 1.2.0 enviadas a las dos tiendas.** Adam: «Sí, ya está completo, manda a revisión todo, por favor.»
+  - App Store: 1.2.0 (22) `WAITING_FOR_REVIEW` (ios-testflight 53132624294, ios-revision 53137928435), 9 capturas nuevas. Play: 1.2.0 (13) en producción
+    (android-play 53142932708), pendiente de la revisión de Google, 8 capturas nuevas. Las dos salen solas al aprobarse. Siguientes libres: iOS 23, Android 14.
+  - `android-capturas` termina en rojo por encuadres del script (15b, 20) y porque el emulador de GitHub se desconecta en la parte «e»; sin fallos de la
+    app en el registro. Sin probar: el build de tienda (R8) en un teléfono real. Los eventos de la cuenta de revisión ya pasaron (último, 11-12).
+  - Falta: confirmar la aprobación en las dos tiendas.
 - **2026-12-30 (claude-code, PC) — Minuta 14-12: órdenes, addendums y módulo Administración. DESPLEGADO `2565ac9` el 30-12 17:57 UTC (OK de Adam: «si tienes mi ok»).**
   - Pedido (Adam, 30-12): en órdenes y addendums solo efectivo, transferencia o depósito; «Addendum» con doble D y fuera de órdenes; Administración
     solo para contabilidad y dirección general; contabilidad ve todos los eventos, pero solo lo financiero; paridad con las apps.
