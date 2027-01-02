@@ -208,6 +208,9 @@
   overscroll-behavior: contain;
   font-size: var(--fs-14);
   line-height: 1.5;
+  /* Lo que sigue abajo se desvanece en vez de cortarse a la mitad; el relleno deja ver completo lo último. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
 
 .layer__foot {

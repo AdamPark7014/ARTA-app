@@ -372,7 +372,8 @@ function medir(): Omit<Medicion, 'audit' | 'foco'> {
       if (r.width < vw - 8) (telefono.margenes[String(left)] ||= []).length < 3 && telefono.margenes[String(left)].push(name);
       const pad = Math.max(px(cs.paddingLeft), px(cs.paddingRight));
       if (pad > 16) (telefono.rellenos[String(pad)] ||= []).length < 3 && telefono.rellenos[String(pad)].push(name);
-      const rows = el.querySelectorAll('li, tr, [role=row], a[href], button, input, select, textarea').length;
+      // Una ficha de datos (<dl>) también es lista: cada dato es un renglón, como en los ajustes de iOS.
+      const rows = el.querySelectorAll('li, tr, dt, [role=row], a[href], button, input, select, textarea').length;
       // Una tarjeta de foto (testigo, portada) mide lo que su foto: no es relleno de más.
       const photo = Array.from(el.querySelectorAll('img, picture, video')).some((m) => m.getBoundingClientRect().height > r.height * 0.4);
       if (r.height > vh * 0.3 && rows < 3 && !photo) telefono.enormes.push(`${name} ${Math.round(r.height)} px`);

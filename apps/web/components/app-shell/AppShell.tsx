@@ -57,6 +57,8 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [navOpen, setNavOpen] = useState(false);
+  /** Dónde se pinta el botón del chat: abajo del menú. */
+  const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
   // Escritorio: el menú lateral puede quedar como riel de iconos; se recuerda en este navegador.
   const [rail, setRail] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
@@ -294,6 +296,8 @@ export function AppShell({
           <SidebarNav items={nav} query="" chatUnread={chatUnread} rail={rail} />
         </Suspense>
 
+        <div className="sidebar-chat" ref={setChatSlot} />
+
         {/* Junta 11-09-2026: el pie del menú era un bloque de texto; ahora es la persona y un icono. */}
         <div className="sidebar-foot sidebar-foot--lite">
           <Link href="/perfil" className="sidebar-foot__me" title="Mi perfil">
@@ -373,7 +377,7 @@ export function AppShell({
         <RouteProgress />
       </Suspense>
       <Shortcuts items={nav} />
-      <FloatingChat unread={chatUnread} hidden={pathname === '/chat'} />
+      <FloatingChat unread={chatUnread} hidden={pathname === '/chat'} slot={chatSlot} />
     </div>
   );
 }

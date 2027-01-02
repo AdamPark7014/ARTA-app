@@ -253,7 +253,7 @@ export function EventOverviewPanel({
                 ))}
               </dl>
               {moneyOnly ? null : event.description ? (
-                <p className="ev-description">{event.description}</p>
+                <Description text={event.description} />
               ) : !closed && canEdit ? (
                 <button className="btn-quiet ev-facts__add" type="button" onClick={onEdit}>
                   Agregar descripción
@@ -310,4 +310,22 @@ function safeHost(url: string) {
   } catch {
     return 'Liga externa';
   }
+}
+
+/** En el teléfono una descripción larga va en tres renglones con «Ver más»; en pantallas anchas, completa. */
+function Description({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 140;
+  return (
+    <>
+      <p className={`ev-description${long && !open ? ' is-short' : ''}`} title={long && !open ? text : undefined}>
+        {text}
+      </p>
+      {long ? (
+        <button className="btn-quiet ev-description__more" type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Ver menos' : 'Ver más'}
+        </button>
+      ) : null}
+    </>
+  );
 }

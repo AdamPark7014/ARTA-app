@@ -363,3 +363,21 @@
     width: 100%;
   }
 }
+
+.ev-description__more {
+  display: none;
+}
+@media (max-width: 768px) {
+  .ev-detail .ev-ov .ev-description.is-short {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .ev-description__more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+}
