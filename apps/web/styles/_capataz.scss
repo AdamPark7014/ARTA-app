@@ -1611,13 +1611,3 @@ html[data-entity] .shell :is(.chat-ref, .ref-card__title) {
     padding-bottom: 16px;
   }
 }
-
-/* En tablet el buscador apretaba el nombre del módulo («Administra…»): el nombre va entero y el buscador cede. */
-@media (min-width: 769px) and (max-width: 1100px) {
-  html[data-entity] .shell .topbar-left {
-    flex-shrink: 0;
-  }
-  html[data-entity] .shell .topbar .topbar-title {
-    max-width: 14rem;
-  }
-}

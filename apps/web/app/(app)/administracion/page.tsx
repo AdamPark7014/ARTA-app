@@ -129,7 +129,8 @@ function Administracion() {
             pending={!denied && !data && load.status !== 'error'}
             description={event ? <CartelDate event={event} /> : null}
             lead={
-              data ? (
+              // En Pagos la cifra ya va en la tarjeta de abajo: aquí solo se dice donde esa tarjeta no está.
+              data && (event ? eventView : view) !== 'pagos' ? (
                 owed.length ? (
                   <>
                     <strong>{moneyKpi(sumOf(owed))} por entregar</strong> en {plural(owed.length)}.

@@ -33,7 +33,7 @@ object ModuleIcons {
         "/testigos" to "testigos",
         "/site" to "sitio",
         "/users" to "usuarios",
-        "/perfil" to "usuarios",
+        "/perfil" to "perfil",
         "/settings" to "ajustes",
         "/organizations" to "organizaciones",
         "/security" to "seguridad",
@@ -99,6 +99,7 @@ object ModuleIcons {
         "ordenes" -> if (dark) R.drawable.ico_ordenes_osc else R.drawable.ico_ordenes
         "organizaciones" -> if (dark) R.drawable.ico_organizaciones_osc else R.drawable.ico_organizaciones
         "pasados" -> if (dark) R.drawable.ico_pasados_osc else R.drawable.ico_pasados
+        "perfil" -> if (dark) R.drawable.ico_perfil_osc else R.drawable.ico_perfil
         "pendones" -> if (dark) R.drawable.ico_pendones_osc else R.drawable.ico_pendones
         "practicantes" -> if (dark) R.drawable.ico_practicantes_osc else R.drawable.ico_practicantes
         "prensa" -> if (dark) R.drawable.ico_prensa_osc else R.drawable.ico_prensa

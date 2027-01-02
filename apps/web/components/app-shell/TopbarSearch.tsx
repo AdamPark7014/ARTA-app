@@ -134,7 +134,7 @@ function eventResult(event: EventHit, section: Result['section']): Result {
     title: event.name,
     detail: [shortDay(event.startsAt), event.venue || event.city].filter(Boolean).join(' · '),
     href: `/events/${event.id}`,
-    icon: '/calendar',
+    icon: '/events',
   };
 }
 

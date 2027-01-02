@@ -25,7 +25,7 @@ const BY_ROUTE: Array<[string, string]> = [
   ['/testigos', 'testigos'],
   ['/site', 'sitio'],
   ['/users', 'usuarios'],
-  ['/perfil', 'usuarios'],
+  ['/perfil', 'perfil'],
   ['/settings', 'ajustes'],
   ['/organizations', 'organizaciones'],
   ['/security', 'seguridad'],
