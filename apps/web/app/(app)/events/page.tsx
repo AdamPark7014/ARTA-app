@@ -4,11 +4,11 @@ import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/app-shell/AppShell';
+import { CartelArt, CartelDate, isPastEvent, startOfToday } from '@/components/events/Cartel';
 import { EmptyLite } from '@/components/ui/Lite';
 import { ErrorState, Skeleton, useLoad } from '@/components/ui/LoadState';
 import { FieldSearch, PageHeader } from '@/components/ui/PageChrome';
 import { api } from '@/lib/api';
-import { eventWhen, hhmm } from '@/lib/format';
 import { canAccessEventOps, userHasPermission } from '@/lib/access-matrix';
 import { canEditEventInfo } from '@arta/rbac';
 import { useUser } from '@/lib/user-context';
@@ -37,39 +37,9 @@ const SCOPE_TITLE: Record<Scope, string> = {
   all: 'Todos los eventos',
 };
 
-function isPastEvent(e: EventRow, today: number) {
-  if (e.status === 'CLOSED' || e.status === 'CANCELLED') return true;
-  if (!e.startsAt) return false;
-  return new Date(e.endsAt || e.startsAt).getTime() < today;
-}
-
-/** En otro año, la fecha lleva el año («Dom 20 sep 2025»): en Eventos pasados se mezclan años. */
-function withYear(label: string, iso: string) {
-  const y = new Date(iso).getFullYear();
-  // Siempre con año (Adam, 12-12-2026).
-  return /\b\d{4}\b/.test(label) ? label : `${label} ${y}`;
-}
-
-/**
- * Hora de la función junto a la fecha (Adam, 12-12-2026: «que afuera de la imagen aparezca el horario… y así,
- * pero en todos»): dos funciones del mismo show el mismo día se distinguen sin abrirlas. Medianoche = sin hora.
- */
-function showTime(iso?: string | null) {
-  const t = hhmm(iso);
-  return !!t && t !== '00:00';
-}
-
 function twinKey(e: EventRow) {
   return `${e.name.trim().toLowerCase()}|${e.startsAt ? new Date(e.startsAt).toDateString() : ''}`;
 }
-
-function startOfToday() {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-const cap = (s: string) => (s ? `${s.charAt(0).toUpperCase()}${s.slice(1)}` : s);
 
 export default function EventsPage() {
   return (
@@ -183,27 +153,10 @@ function EventsPageInner() {
               className="cartel__item"
               href={revision ? `/events/${e.id}?tab=checklists&ver=revision` : `/events/${e.id}`}
             >
-              <span className="cartel__art">
-                {e.posterUrl ? (
-                  <img src={e.posterUrl} alt="" loading="lazy" decoding="async" />
-                ) : (
-                  <span className="cartel__noart" aria-hidden>
-                    <span className="cartel__q">?</span>
-                    <b>{e.name}</b>
-                  </span>
-                )}
-              </span>
+              <CartelArt event={e} />
               <span className="cartel__body">
                 <span className="cartel__name">{e.name}</span>
-                <span className="cartel__date">
-                  {e.status === 'CANCELLED' ? 'Cancelado · ' : ''}
-                  {e.startsAt ? withYear(cap(eventWhen(e.startsAt, e.endsAt).split(' · ')[0]), e.startsAt) : 'Sin fecha'}
-                  {showTime(e.startsAt) ? (
-                    <span className="cartel__time"> · {hhmm(e.startsAt)}</span>
-                  ) : e.startsAt && twins.has(twinKey(e)) ? (
-                    <span className="cartel__time"> · sin hora</span>
-                  ) : null}
-                </span>
+                <CartelDate event={e} twin={twins.has(twinKey(e))} />
               </span>
             </Link>
           </li>

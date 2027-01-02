@@ -25,6 +25,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { entityForNew, entityScope } from '../common/entity-scope';
 import { canSeeAdministracion, type EntityKey } from '../common/rbac/roles';
 import { tenantIdOf } from '../common/tenant';
+import { posterUrls } from '../events/event-poster';
 import { effectiveMethod } from '../purchase-orders/pay-data';
 import { assertExcel, blankWorkbook, excelName, MAX_ADMIN_FILE, uploadedName, XLSX_MIME } from './admin-files';
 import { CASH_BOXES, deliveryData, manualData, type PaymentInput } from './admin-payments';
@@ -104,11 +105,13 @@ export class AdministracionController {
       }),
       this.prisma.event.findMany({
         where: { organizationId, entity: { in: scope } },
-        select: { id: true, name: true, entity: true, startsAt: true, status: true },
+        select: { id: true, name: true, entity: true, startsAt: true, endsAt: true, status: true },
         orderBy: { startsAt: 'desc' },
         take: 500,
       }),
     ]);
+    // Administración abre con el arte de cada evento (Adam, 01-01-2027); sin arte se sigue viendo el dinero.
+    const posters = await posterUrls(this.prisma, events.map((e) => e.id)).catch(() => new Map<string, string>());
     const rows = [
       ...orders.map((o) => this.orderRow(o)),
       ...manual.map((p) => ({
@@ -138,7 +141,7 @@ export class AdministracionController {
     const delivered = rows.filter((r) => r.deliveredAt || r.paid);
     return {
       cashBoxes: Object.entries(CASH_BOXES).map(([key, label]) => ({ key, label })),
-      events,
+      events: events.map((e) => ({ ...e, posterUrl: posters.get(e.id) ?? null })),
       totals: {
         pending: { amount: sum(pending), count: pending.length },
         delivered: { amount: sum(delivered), count: delivered.length },

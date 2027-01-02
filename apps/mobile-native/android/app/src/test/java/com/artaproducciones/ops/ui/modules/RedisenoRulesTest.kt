@@ -338,6 +338,6 @@ class RedisenoRulesTest {
     @Test
     fun tilesHaveTwoSizes() {
         assertEquals(40f, com.artaproducciones.ops.ui.theme.ArtaTile.Row.value, 0f)
-        assertEquals(56f, com.artaproducciones.ops.ui.theme.ArtaTile.Grid.value, 0f)
+        assertEquals(60f, com.artaproducciones.ops.ui.theme.ArtaTile.Grid.value, 0f)
     }
 }

@@ -378,27 +378,6 @@ struct ArtaChip: View {
     }
 }
 
-/// Cuadro de color con el ícono blanco (módulos, avisos, tipo de pendiente).
-struct ModuleGlyph: View {
-    let symbol: String
-    let module: ModuleStyle
-    var size: CGFloat = 40
-
-    var body: some View {
-        // Ronda 13 (defecto 9): el volcado de accesibilidad de Avisos listaba el ícono como `Image 'Seleccionado', Selected`
-        // (`checkmark.square`), «banknote», «Documento De Texto Sin Formato»: la descripción automática del símbolo. Como en la
-        // pestaña de Tareas (ronda 11, defecto 10), se oculta el propio `Image` además del cuadro: el rótulo lo da el botón o el
-        // texto de la fila, nunca el glifo.
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundStyle(Color.white)
-            .accessibilityHidden(true)
-            .frame(width: size, height: size)
-            .background(module.color, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
-
 // MARK: - Segmentado y buscador
 
 /// Adam, 12-12-2026: «todo debe ser nativo». El segmentado es el `Picker` segmentado del sistema (`UISegmentedControl`, con el

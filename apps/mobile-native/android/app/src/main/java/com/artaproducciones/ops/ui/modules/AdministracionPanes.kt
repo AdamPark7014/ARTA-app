@@ -311,9 +311,9 @@ private fun NameDialog(title: String, initial: String, confirmLabel: String, onD
 
 private enum class ProofView(val label: String) { TO_PAY("Por pagar"), PAID("Pagado"), ADVANCES("Anticipos") }
 
-/** Lo autorizado que falta pagar, lo pagado con su comprobante y los anticipos. Subir un comprobante no sale de aquí. */
+/** Lo autorizado que falta pagar, lo pagado con su comprobante y los anticipos; con [eventId], solo los de ese evento. */
 @Composable
-internal fun AdminProofsPane(entity: String, tick: Int, nav: ModuleNav, say: (String) -> Unit) {
+internal fun AdminProofsPane(entity: String, tick: Int, nav: ModuleNav, eventId: String? = null, say: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
@@ -377,7 +377,8 @@ internal fun AdminProofsPane(entity: String, tick: Int, nav: ModuleNav, say: (St
             ListPhase.Loading -> SkeletonList()
             ListPhase.Ready -> {
                 val d = data ?: return@PhaseSwap
-                val orders = if (view == ProofView.TO_PAY) d.toPay else d.paid
+                val orders = (if (view == ProofView.TO_PAY) d.toPay else d.paid).filter { eventId == null || it.event?.id == eventId }
+                val advances = d.advances.filter { eventId == null || it.event?.id == eventId }
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                     error?.let { msg -> item(key = "aviso") { InlineError(msg) { reload++ } } }
                     item(key = "vista") {
@@ -396,10 +397,10 @@ internal fun AdminProofsPane(entity: String, tick: Int, nav: ModuleNav, say: (St
                         }
                     }
                     if (view == ProofView.ADVANCES) {
-                        if (d.advances.isEmpty()) {
+                        if (advances.isEmpty()) {
                             item(key = "vacio-a") { EmptyState("Sin anticipos en el periodo", "Aquí salen los aprobados por pagar y los pagados.", icon = ConceptIcon.Anticipo) }
                         }
-                        items(d.advances, key = { "a-${it.id}" }) { a ->
+                        items(advances, key = { "a-${it.id}" }) { a ->
                             AdvanceRow(a, onProof = { url -> openRemoteFile(context, scope, url, null) }, modifier = Modifier.animateItem())
                         }
                     } else {

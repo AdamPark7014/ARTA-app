@@ -3167,8 +3167,13 @@ const adminRow = (over: Record<string, unknown>) => ({
 const ADMIN_PAGOS = {
   cashBoxes: CAJAS,
   events: [
-    { id: EVT1_ID, name: EVT1_DETAIL.name, startsAt: EVT1_DETAIL.startsAt, status: 'ACTIVE' },
-    { id: EVT2_ID, name: 'Show del Auditorio', startsAt: DAY(20), status: 'ACTIVE' },
+    { id: EVT1_ID, name: EVT1_DETAIL.name, startsAt: EVT1_DETAIL.startsAt, status: 'ACTIVE', posterUrl: '/uploads/site/arte-rich-1.jpg' },
+    { id: EVT2_ID, name: 'Show del Auditorio', startsAt: DAY(20), status: 'ACTIVE', posterUrl: null },
+    { id: 'evt-rich-3', name: 'Noche de Rancheras', startsAt: DAY(34), status: 'ACTIVE', posterUrl: '/uploads/site/arte-rich-3.jpg' },
+    { id: 'evt-rich-4', name: 'Festival de Comedia', startsAt: DAY(41), status: 'ACTIVE', posterUrl: '/uploads/site/arte-rich-4.jpg' },
+    { id: 'evt-rich-5', name: 'Tributo Sinfónico', startsAt: DAY(-12), status: 'ACTIVE', posterUrl: '/uploads/site/arte-rich-5.jpg' },
+    { id: 'evt-rich-6', name: 'Carpa de Fin de Año con la Gran Orquesta Internacional', startsAt: DAY(-25), status: 'CLOSED', posterUrl: null },
+    { id: 'evt-rich-7', name: 'Concierto de Otoño', startsAt: DAY(-60), status: 'CLOSED', posterUrl: '/uploads/site/arte-rich-7.jpg' },
   ],
   totals: { pending: { amount: 158580, count: 3 }, delivered: { amount: 60700, count: 2 }, byBox: [] },
   rows: [

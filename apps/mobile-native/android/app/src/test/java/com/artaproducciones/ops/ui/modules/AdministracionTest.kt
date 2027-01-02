@@ -31,11 +31,34 @@ class AdministracionTest {
 
     @Test
     fun eachEventOwesItsOrdersAndItsAddendums() {
-        val totals = Administracion.byEvent(rows)
-        assertEquals(listOf("e2", "e1"), totals.map { it.id })
-        assertEquals(0.3, totals[1].owed, 0.0)
-        assertEquals(0.2, totals[1].adendums, 0.0)
-        assertEquals(40.0, totals[1].delivered, 0.0)
+        assertEquals(0.3, Administracion.owedOf("e1", rows)!!, 0.0)
+        assertEquals(500.0, Administracion.owedOf("e2", rows)!!, 0.0)
+        assertEquals(0.0, Administracion.owedOf("e1", rows.filter { it.id == "d" })!!, 0.0)
+        assertNull(Administracion.owedOf("e3", rows))
+    }
+
+    /** Adam, 01-01-2027: la entrada enseña todos los eventos, también los que no tienen pagos. */
+    @Test
+    fun theWallShowsEveryEventCurrentFirst() {
+        fun ev(id: String, starts: String?, ends: String? = null, status: String = "ACTIVE") = AdminEventRef(id, "Evento $id", status, starts, ends)
+        val wall = Administracion.wall(
+            listOf(
+                ev("lejos", "2027-03-01T02:00:00.000Z"),
+                ev("sinFecha", null),
+                ev("e1", "2026-12-20T02:00:00.000Z"),
+                // Anoche a las 20:00 de México ya es «hoy» en UTC: cuenta como pasado.
+                ev("anoche", "2026-12-30T02:00:00.000Z"),
+                ev("hoy", "2026-12-28T18:00:00.000Z", "2026-12-30T18:00:00.000Z"),
+                ev("cancelado", "2027-02-01T02:00:00.000Z", status = "CANCELLED"),
+            ),
+            rows,
+            today = today,
+        )
+        assertEquals(listOf("hoy", "lejos", "sinFecha"), wall.current.map { it.event.id })
+        assertEquals(listOf("cancelado", "anoche", "e1"), wall.past.map { it.event.id })
+        assertEquals(0.3, wall.past.last().owed!!, 0.0)
+        assertNull(wall.current.first().owed)
+        assertEquals(listOf("e1"), Administracion.wall(listOf(e1, e2), rows, " FESTI ", today).current.map { it.event.id })
     }
 
     @Test
@@ -77,8 +100,11 @@ class AdministracionTest {
     fun periodsAndSections() {
         assertEquals(LocalDate.of(2026, 11, 1) to LocalDate.of(2026, 11, 30), Administracion.rangeOf(Administracion.Period.PREVIOUS, today))
         assertEquals(LocalDate.of(2026, 12, 1) to today, Administracion.rangeOf(Administracion.Period.MONTH, today))
-        assertEquals(Administracion.Section.EXCEL, Administracion.Section.of("excel"))
-        assertEquals(Administracion.Section.PAYMENTS, Administracion.Section.of("otra"))
+        assertEquals(Administracion.Section.EXCEL, Administracion.Section.of("excel", inEvent = false))
+        assertEquals(Administracion.Section.EVENTS, Administracion.Section.of("otra", inEvent = false))
+        assertEquals(Administracion.Section.EVENTS, Administracion.Section.of("adendums", inEvent = false))
+        assertEquals(Administracion.Section.ADENDUMS, Administracion.Section.of("adendums", inEvent = true))
+        assertEquals(Administracion.Section.PAYMENTS, Administracion.Section.of("excel", inEvent = true))
     }
 
     @Test

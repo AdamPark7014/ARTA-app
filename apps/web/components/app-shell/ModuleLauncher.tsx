@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { NavItem } from '@/lib/access-matrix';
 import { navHref, navKey } from '@/lib/access-matrix';
 
-import { NavIcon } from './NavIcon';
+import { ModuleIcon } from './ModuleIcon';
 
 /** Clave del color de cada módulo (`$mods` en `_color.scss`): el primer tramo de la ruta. */
 export function modKey(item: Pick<NavItem, 'href' | 'query'>): string {
@@ -53,7 +53,7 @@ export function ModuleLauncher({
                 aria-label={n ? `${item.label}, ${n} pendientes` : item.label}
               >
                 <span className="launch__ico" aria-hidden>
-                  <NavIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} size={26} />
+                  <ModuleIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} size={60} />
                 </span>
                 <span className="launch__name" aria-hidden>
                   {name}

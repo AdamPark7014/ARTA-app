@@ -242,14 +242,14 @@ struct MoreView: View {
                 VStack(spacing: 0) {
                     // Qué llega al teléfono, horario silencioso, No molestar y el permiso de iOS.
                     NavigationLink(value: AppRoute.notificationPreferences) {
-                        settingsRow("Preferencias de avisos", symbol: "bell.badge", tint: 0xC62828, trailing: "chevron.right")
+                        settingsRow("Preferencias de avisos", icon: "avisos", trailing: "chevron.right")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("more-notification-prefs")
                     ArtaDivider(leading: 58)
                     // Apple (1.2): quien bloquea en el chat puede revisar y deshacer el bloqueo.
                     NavigationLink(value: AppRoute.blockedUsers) {
-                        settingsRow("Usuarios bloqueados", symbol: "person.crop.circle.badge.xmark", tint: 0x546E7A, trailing: "chevron.right")
+                        settingsRow("Usuarios bloqueados", icon: "bloqueados", trailing: "chevron.right")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("more-blocked-users")
@@ -260,7 +260,7 @@ struct MoreView: View {
                 sectionLabel("Sitio y app")
                 VStack(spacing: 0) {
                     NavigationLink(value: AppRoute.cartelera) {
-                        settingsRow("Cartelera", symbol: "ticket", tint: 0x6A1B9A, trailing: "chevron.right")
+                        settingsRow("Cartelera", icon: "boletera", trailing: "chevron.right")
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("more-cartelera")
@@ -276,7 +276,7 @@ struct MoreView: View {
                                 openingSafari = false
                             }
                         } label: {
-                            settingsRow("Abrir en Safari", symbol: "safari", tint: 0x0B57D0, trailing: "arrow.up.right", busy: openingSafari)
+                            settingsRow("Abrir en Safari", icon: "sitio", trailing: "arrow.up.right", busy: openingSafari)
                         }
                         .buttonStyle(.plain)
                         .disabled(openingSafari)
@@ -289,11 +289,11 @@ struct MoreView: View {
             VStack(alignment: .leading, spacing: ArtaSpace.s) {
                 sectionLabel("Legal y soporte")
                 VStack(spacing: 0) {
-                    legalRow("Aviso de privacidad", symbol: "hand.raised", tint: 0x3949AB, url: ArtaAppMeta.privacidadURL, id: "more-privacy")
+                    legalRow("Aviso de privacidad", icon: "seguridad", url: ArtaAppMeta.privacidadURL, id: "more-privacy")
                     ArtaDivider(leading: 58)
-                    legalRow("Términos de uso", symbol: "doc.text", tint: 0x00796B, url: ArtaAppMeta.terminosURL, id: "more-terms")
+                    legalRow("Términos de uso", icon: "terminos", url: ArtaAppMeta.terminosURL, id: "more-terms")
                     ArtaDivider(leading: 58)
-                    legalRow("Soporte", symbol: "questionmark.circle", tint: 0x00838F, url: ArtaAppMeta.soporteURL, id: "more-support")
+                    legalRow("Soporte", icon: "soporte", url: ArtaAppMeta.soporteURL, id: "more-support")
                 }
                 .moduleCard()
             }
@@ -363,11 +363,11 @@ struct MoreView: View {
         }
     }
 
-    /// La misma fila en todos los ajustes: ícono blanco en cuadro de color (nunca gris), título de 16 y, si navega,
+    /// La misma fila en todos los ajustes: ícono 3D, título de 16 y, si navega,
     /// su chevron; «arrow.up.right» si sale de la app.
-    private func settingsRow(_ title: String, symbol: String, tint: UInt32, trailing: String, busy: Bool = false) -> some View {
+    private func settingsRow(_ title: String, icon: String, trailing: String, busy: Bool = false) -> some View {
         HStack(spacing: 12) {
-            ModuleGlyph(symbol: symbol, module: ModuleStyle(base: tint), size: 30)
+            ModuleIcon(id: icon, size: 32)
             Text(title)
                 .font(.arta(16, .regular))
                 .foregroundStyle(ArtaColor.text)
@@ -385,11 +385,11 @@ struct MoreView: View {
         .contentShape(Rectangle())
     }
 
-    private func legalRow(_ title: String, symbol: String, tint: UInt32, url: URL, id: String) -> some View {
+    private func legalRow(_ title: String, icon: String, url: URL, id: String) -> some View {
         Button {
             legalPage = SafariPage(url: url)
         } label: {
-            settingsRow(title, symbol: symbol, tint: tint, trailing: "chevron.right")
+            settingsRow(title, icon: icon, trailing: "chevron.right")
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
@@ -828,7 +828,7 @@ struct ModuleLauncherGrid: View {
     ]
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Ronda 8 (defecto 19): el ícono y su recuadro crecen con la letra (hasta 1.6x) en vez de quedarse en 54 pt junto a texto de 40.
+    /// Ronda 8 (defecto 19): el ícono y su recuadro crecen con la letra (hasta 1.6x) en vez de quedarse en 60 pt junto a texto de 40.
     @ScaledMetric(relativeTo: .body) private var iconScale: CGFloat = 1
     private var glyphScale: CGFloat { min(iconScale, 1.6) }
 
@@ -872,19 +872,8 @@ struct ModuleLauncherGrid: View {
     }
 
     private func tile(_ module: WebModule) -> some View {
-        let color = ModuleTint.color(for: module.path)
         let n = count(for: module)
-        let icon = Image(systemName: module.icon)
-            .font(.system(size: 25 * glyphScale, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 54 * glyphScale, height: 54 * glyphScale)
-            .background {
-                ZStack {
-                    color
-                    LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .bottom)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-            }
+        let icon = ModuleIcon(id: ModuleIcons.id(for: module.path), size: 60 * glyphScale)
             .overlay(alignment: .topTrailing) {
                 if n > 0 { ArtaBadge(count: n).offset(x: 8, y: -6) }
             }
@@ -903,7 +892,7 @@ struct ModuleLauncherGrid: View {
                         .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(minHeight: 54 * glyphScale)
+                .frame(minHeight: 60 * glyphScale)
                 .padding(.horizontal, 6)
             } else {
                 VStack(spacing: 6) {

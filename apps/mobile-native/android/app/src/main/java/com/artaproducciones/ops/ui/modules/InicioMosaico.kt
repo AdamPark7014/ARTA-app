@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,14 +40,12 @@ import com.artaproducciones.ops.ui.theme.ArtaActionButton
 import com.artaproducciones.ops.ui.theme.ArtaDivider
 import com.artaproducciones.ops.ui.theme.ArtaTile
 import com.artaproducciones.ops.ui.theme.ArtaColors
-import com.artaproducciones.ops.ui.theme.ArtaIconTile
-import com.artaproducciones.ops.ui.theme.ConceptIcon
+import com.artaproducciones.ops.ui.theme.ModuleIcon
 import com.artaproducciones.ops.ui.theme.ArtaProgressBar
 import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.EventPoster
 import com.artaproducciones.ops.ui.theme.EventPosters
 import com.artaproducciones.ops.ui.theme.FlatCard
-import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TagTone
@@ -93,7 +84,8 @@ internal fun shortWho(full: String?): String? {
 /** Una fila de «Te toca a ti»: lo que es, su monto y sus botones. Sin [primary] la fila solo se toca. */
 internal class TurnRow(
     val key: String,
-    val icon: ImageVector,
+    /** Nombre del ícono 3D del módulo ([ModuleIcons]). */
+    val icon: String,
     val tint: Color,
     val title: String,
     val detail: String?,
@@ -121,7 +113,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val who = t.assigneePeople().firstOrNull()?.fullName?.let(::shortWho)
         add(
             TurnRow(
-                key = "review-${t.id}", icon = ConceptIcon.Tarea, tint = ModuleTint.Tareas,
+                key = "review-${t.id}", icon = "tareas", tint = ModuleTint.Tareas,
                 // R6 (defecto 8): el título es el dato (la tarea), el tipo va en el subtítulo.
                 title = t.title, detail = joinDetail("Entrega", who, t.event?.name),
                 onClick = { nav.openTask(t.id) }, primary = "Revisar",
@@ -132,7 +124,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val r = o.row
         add(
             TurnRow(
-                key = "po-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
+                key = "po-${r.id}", icon = "ordenes", tint = ModuleTint.Ordenes,
                 // R6: título = proveedor (nunca recortado por el importe); «Orden de compra» al subtítulo.
                 title = r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro),
                 detail = joinDetail("Orden de compra", r.eventName, r.createdBy?.let(::shortWho)?.let { "la pidió $it" }),
@@ -147,7 +139,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val toApprove = ad.advanceStatus == "PENDING"
         add(
             TurnRow(
-                key = "advance-${ad.id}", icon = ConceptIcon.Anticipo, tint = ModuleTint.Anticipos,
+                key = "advance-${ad.id}", icon = "anticipos", tint = ModuleTint.Anticipos,
                 title = advanceTitle(ad.conceptLabel()),
                 detail = joinDetail(ad.uploadedBy?.fullName?.let(::shortWho), ad.event?.name),
                 amount = advanceAmountOrNull(ad.amount)?.removeSuffix(".00"),
@@ -165,7 +157,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
             val line = taskLine(t, today, canReview = false)
             add(
                 TurnRow(
-                    key = "task-${t.id}", icon = ConceptIcon.Tarea, tint = ModuleTint.Tareas,
+                    key = "task-${t.id}", icon = "tareas", tint = ModuleTint.Tareas,
                     title = t.title, detail = line.plain.takeIf { it != "Sin evento" },
                     tag = line.tags.firstOrNull(),
                     onClick = { nav.openTask(t.id) }, approval = false,
@@ -176,7 +168,7 @@ internal fun turnRowsOf(a: ApprovalsData?, p: ModulesPerms, myTasks: List<TaskDt
         val r = o.row
         add(
             TurnRow(
-                key = "pay-${r.id}", icon = ConceptIcon.Orden, tint = ModuleTint.Ordenes,
+                key = "pay-${r.id}", icon = "ordenes", tint = ModuleTint.Ordenes,
                 title = r.vendorName?.takeIf { it.isNotBlank() } ?: poRubroLabel(r.rubro),
                 detail = joinDetail("Orden de compra", r.eventName, "por pagar"),
                 amount = moneyShort(r.amount),
@@ -261,7 +253,7 @@ internal fun TurnsCard(rows: List<TurnRow>, extras: List<Turn>, total: Int, onSe
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ArtaIconTile(r.icon, r.tint, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
+                ModuleIcon(r.icon, ArtaTile.Row)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     // R6 (defecto 8): el importe vive en la línea del título y el subtítulo usa todo el ancho (hasta 2 renglones),
                     // así el proveedor nunca se recorta por culpa del monto.

@@ -1,5 +1,6 @@
 package com.artaproducciones.ops.ui.modules
 
+import com.artaproducciones.ops.data.api.AdminEventRef
 import com.artaproducciones.ops.data.api.AdminPaymentDto
 import com.artaproducciones.ops.ui.common.todayInArta
 import java.math.BigDecimal
@@ -13,14 +14,24 @@ import java.time.LocalDate
 object Administracion {
     /** Las secciones y su `?vista=` de la web. */
     enum class Section(val key: String, val label: String) {
-        PAYMENTS("pagos", "Pagos"),
-        EVENTS("eventos", "Por evento"),
+        EVENTS("eventos", "Eventos"),
+        PAYMENTS("pagos", "Todos los pagos"),
         ADENDUMS("adendums", "Addendums"),
         PROOFS("comprobantes", "Comprobantes"),
         EXCEL("excel", "Excel");
 
         companion object {
-            fun of(key: String?): Section = entries.firstOrNull { it.key == key?.trim()?.lowercase() } ?: PAYMENTS
+            /** La entrada: el arte de todos los eventos y lo que no es de uno solo. */
+            val GENERAL = listOf(EVENTS, PAYMENTS, PROOFS, EXCEL)
+
+            /** Dentro de un evento, solo lo suyo. */
+            val OF_EVENT = listOf(PAYMENTS, ADENDUMS, PROOFS)
+
+            fun sections(inEvent: Boolean): List<Section> = if (inEvent) OF_EVENT else GENERAL
+
+            /** La sección de `?vista=`; la que no existe ahí (o ninguna) abre la primera. */
+            fun of(key: String?, inEvent: Boolean): Section =
+                sections(inEvent).let { all -> all.firstOrNull { it.key == key?.trim()?.lowercase() } ?: all.first() }
         }
     }
 
@@ -36,15 +47,32 @@ object Administracion {
 
     fun countLabel(n: Int): String = if (n == 1) "1 pago" else "$n pagos"
 
-    data class EventTotal(val id: String, val name: String, val owed: Double, val adendums: Double, val delivered: Double)
+    /** Un evento en la entrada: lo que debe; null = todavía no tiene pagos. */
+    data class WallEvent(val event: AdminEventRef, val owed: Double?)
 
-    /** Lo que debe cada evento (sus órdenes, sus addendums y lo capturado aquí), de más a menos. */
-    fun byEvent(rows: List<AdminPaymentDto>): List<EventTotal> = rows.filter { it.event != null }
-        .groupBy { it.event!!.id }
-        .map { (id, of) ->
-            EventTotal(id, of.first().event!!.name, sum(owed(of)), sum(of.filter { it.source == "ADDENDUM" }), sum(delivered(of)))
-        }
-        .sortedByDescending { it.owed }
+    data class Wall(val current: List<WallEvent>, val past: List<WallEvent>)
+
+    fun isPast(e: AdminEventRef, today: LocalDate = todayInArta()): Boolean {
+        if (e.status == "CLOSED" || e.status == "CANCELLED") return true
+        return localDateOf(e.endsAt ?: e.startsAt)?.isBefore(today) ?: false
+    }
+
+    /** Lo que debe un evento (órdenes, addendums y lo capturado aquí); null sin ningún pago. */
+    fun owedOf(eventId: String, rows: List<AdminPaymentDto>): Double? =
+        rows.filter { it.event?.id == eventId }.takeIf { it.isNotEmpty() }?.let { sum(owed(it)) }
+
+    /** Todos los eventos, tengan o no pagos: los que vienen del más próximo al más lejano y los pasados del más reciente al más viejo. */
+    fun wall(events: List<AdminEventRef>, rows: List<AdminPaymentDto>, query: String = "", today: LocalDate = todayInArta()): Wall {
+        val needle = query.trim()
+        val (past, current) = events
+            .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
+            .partition { isPast(it, today) }
+        fun build(list: List<AdminEventRef>) = list.map { WallEvent(it, owedOf(it.id, rows)) }
+        return Wall(
+            current = build(current.sortedBy { it.startsAt ?: "9999" }),
+            past = build(past.sortedByDescending { it.startsAt.orEmpty() }),
+        )
+    }
 
     /** Lo que se escribe en el cuadro de un pago. */
     data class Form(

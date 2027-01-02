@@ -1,8 +1,10 @@
 'use client';
 
+import { canSeeAdministracion } from '@arta/rbac';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ModuleIcon } from '@/components/app-shell/ModuleIcon';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { api } from '@/lib/api';
 import { canAccessEventOps, userHasPermission, visibleNavItems, navHref } from '@/lib/access-matrix';
@@ -53,27 +55,35 @@ export default function DashboardPage() {
         {ops ? (
           <nav className="home3__grid" aria-label="Accesos">
             {canCreate ? (
-              <Link href="/events/new" className="home3__card home3__card--new">
-                <HomeIcon entity={entity} sign="+" />
+              <Link href="/events/new" className="home3__card">
+                <ModuleIcon id="acc_crear" size={76} />
                 <span className="home3__title">Crear evento</span>
                 <span className="home3__sub">Abre el checklist de creación</span>
               </Link>
             ) : null}
-            <Link href="/events?scope=active" className="home3__card home3__card--now">
-              <HomeIcon entity={entity} />
+            <Link href="/events?scope=active" className="home3__card">
+              <ModuleIcon id="acc_eventos" size={76} />
               <span className="home3__title">Eventos actuales</span>
               <span className="home3__sub">{n(counts.now, 'evento', 'eventos') || 'Los que vienen'}</span>
             </Link>
-            <Link href="/events?scope=past" className="home3__card home3__card--past">
-              <HomeIcon entity={entity} sign="↺" />
+            <Link href="/events?scope=past" className="home3__card">
+              <ModuleIcon id="acc_pasados" size={76} />
               <span className="home3__title">Eventos pasados</span>
               <span className="home3__sub">{n(counts.past, 'evento', 'eventos') || 'Los que ya fueron'}</span>
             </Link>
+            {canSeeAdministracion((user?.roleKey || '') as never) ? (
+              <Link href="/administracion" className="home3__card">
+                <ModuleIcon id="acc_admin" size={76} />
+                <span className="home3__title">Administración</span>
+                <span className="home3__sub">El dinero de todos los eventos</span>
+              </Link>
+            ) : null}
           </nav>
         ) : (
           <nav className="home3__grid" aria-label="Accesos">
             {others.slice(0, 6).map((item) => (
               <Link key={navHref(item)} href={navHref(item)} className="home3__card">
+                <ModuleIcon href={item.href} size={76} />
                 <span className="home3__title">{item.label}</span>
               </Link>
             ))}
@@ -81,15 +91,5 @@ export default function DashboardPage() {
         )}
       </div>
     </AppShell>
-  );
-}
-
-/** El logo de ARTA en cada acceso (minuta: «tres íconos con el logo de ARTA»); el signo dice cuál es. */
-function HomeIcon({ entity, sign }: { entity: string; sign?: string }) {
-  return (
-    <span className="home3__icon" aria-hidden>
-      {entity === 'ARTA' ? <Image src="/brand/arta-motivo.svg" alt="" width={56} height={44} /> : <b>E</b>}
-      {sign ? <span className="home3__sign">{sign}</span> : null}
-    </span>
   );
 }

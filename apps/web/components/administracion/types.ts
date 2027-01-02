@@ -17,11 +17,14 @@ export type PaymentRow = {
   createdAt: string;
 };
 
+/** Con su arte: Administración abre con la cartelera de todos los eventos (Adam, 01-01-2027). */
+export type AdminEvent = { id: string; name: string; startsAt?: string | null; endsAt?: string | null; status: string; posterUrl?: string | null };
+
 export type CashBox = { key: string; label: string };
 
 export type PaymentsData = {
   cashBoxes: CashBox[];
-  events: Array<{ id: string; name: string; startsAt?: string | null; status: string }>;
+  events: AdminEvent[];
   totals: {
     pending: { amount: number; count: number };
     delivered: { amount: number; count: number };

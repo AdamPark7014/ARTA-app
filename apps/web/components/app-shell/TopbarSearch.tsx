@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { navHref, navItemMatches, navKey, type NavItem } from '@/lib/access-matrix';
 import { useUser } from '@/lib/user-context';
 import { REF_GROUPS, REF_ICON, type ChatRef } from '@/components/chat/chat-refs';
-import { NavIcon } from './NavIcon';
+import { ModuleIcon } from './ModuleIcon';
 
 type Props = {
   /** Items ya filtrados por rol / permisos / entidad (los mismos del menú). */
@@ -414,7 +414,7 @@ export function TopbarSearch({ items }: Props) {
                       <path d={result.path} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   ) : (
-                    <NavIcon href={result.icon} size={16} />
+                    <ModuleIcon href={result.icon} size={22} />
                   )}
                   <span className="topbar-search__copy" title={result.detail ? `${result.title}\n${result.detail}` : result.title}>
                     <span className="topbar-search__title">{result.title}</span>

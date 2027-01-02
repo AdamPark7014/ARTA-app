@@ -35,12 +35,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -87,7 +83,7 @@ import com.artaproducciones.ops.ui.modules.dueLabel
 import com.artaproducciones.ops.ui.modules.firstName
 import com.artaproducciones.ops.ui.modules.rememberHaptics
 import com.artaproducciones.ops.ui.modules.stampLabel
-import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ModuleIcon
 import com.artaproducciones.ops.ui.theme.ArtaTag
 import com.artaproducciones.ops.ui.theme.ArtaTile
 import com.artaproducciones.ops.ui.theme.TagTone
@@ -100,10 +96,8 @@ import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.LocalArtaTokens
 import com.artaproducciones.ops.ui.theme.OutlinedButton
-import com.artaproducciones.ops.ui.theme.StatusPill
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TextButton
-import com.artaproducciones.ops.ui.theme.Tone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -124,6 +118,17 @@ fun refIcon(kind: String): ImageVector = when (kind) {
     "doc" -> Icons.Outlined.Description
     "advance" -> ConceptIcon.Anticipo
     else -> Icons.Outlined.Link
+}
+
+/** El ícono 3D del módulo de la tarjeta: el mismo de «Todo» y de Avisos. */
+private fun refModule(kind: String): String = when (kind) {
+    "task" -> "tareas"
+    "event" -> "eventos"
+    "po" -> "ordenes"
+    "format" -> "formatos"
+    "doc" -> "carpetas"
+    "advance" -> "anticipos"
+    else -> "sitio"
 }
 
 private fun actionLabel(action: String): String? = when (action) {
@@ -211,7 +216,7 @@ private fun RefCard(r: ChatRefDto, busy: Boolean, enabled: Boolean, onOpen: () -
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            ArtaIconTile(refIcon(r.kind), accent, size = ArtaTile.Row, corner = 11.dp, iconSize = 22.dp)
+            ModuleIcon(refModule(r.kind), ArtaTile.Row)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

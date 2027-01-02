@@ -78,11 +78,6 @@ html[data-entity] :is(a, button, input, select, textarea, [role='button'], [role
   font-weight: 600;
 }
 
-/* El icono conserva el color de su módulo, como en Ajustes del Sistema. */
-#{$S} > .sidebar .nav a.active svg {
-  color: inherit;
-}
-
 #{$S} > .sidebar .nav a.active .nav-badge {
   box-shadow: none;
 }
@@ -265,13 +260,6 @@ html[data-entity] .btn.ghost:not(:disabled),
 html[data-entity] .seg__btn.is-on,
 html[data-entity] .seg :is(button, a).is-on {
   box-shadow: var(--cz-shadow-control);
-}
-
-/* Cuadros de color de los módulos (barra lateral y barra de arriba): un solo brillo interior. */
-#{$S} > .sidebar .nav a svg,
-#{$S} > .sidebar .nav a.active svg,
-html[data-entity] .shell .topbar-mod {
-  box-shadow: var(--cz-shadow-icon);
 }
 
 /* Mosaicos de tinta y tarjetas: la sombra de tarjeta. */
@@ -497,11 +485,7 @@ html[data-entity='EXPLANADA'] .shell.shell .topbar-search .topbar-search__kbd {
   color: #b4b4bb;
 }
 
-/* Cuadro de módulo de la barra de arriba y mosaicos de tinta: las sombras del sistema. */
-#{$S} .topbar-mod.topbar-mod {
-  box-shadow: var(--cz-shadow-icon);
-}
-
+/* Mosaicos de tinta: las sombras del sistema. */
 html[data-entity] :is(.mz-hero, .tiles > .tile:first-child, .fstrip .fstrip__item:first-child, .fstrip .fstrip__item.is-on, .next-steps:not(.next-steps--ok), .ev-lead, .tk-ink, .eq-ink, .ad-ink):not(.mz-skel):not(.x) {
   box-shadow: var(--cz-shadow-card);
 }
@@ -1625,5 +1609,15 @@ html[data-entity] .shell :is(.chat-ref, .ref-card__title) {
   html[data-entity] .shell.shell .eq-tile > .empty-lite {
     padding-top: 16px;
     padding-bottom: 16px;
+  }
+}
+
+/* En tablet el buscador apretaba el nombre del módulo («Administra…»): el nombre va entero y el buscador cede. */
+@media (min-width: 769px) and (max-width: 1100px) {
+  html[data-entity] .shell .topbar-left {
+    flex-shrink: 0;
+  }
+  html[data-entity] .shell .topbar .topbar-title {
+    max-width: 14rem;
   }
 }

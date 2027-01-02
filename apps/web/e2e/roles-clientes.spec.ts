@@ -483,6 +483,38 @@ test.describe('Administración', () => {
     ],
   };
 
+  test('abre con el arte de todos los eventos y cada uno despliega lo suyo', async ({ page, baseURL }) => {
+    const events = [
+      { ...PAGOS.events[0], startsAt: '2099-02-14T02:30:00.000Z', posterUrl: '/uploads/arte-noche.png' },
+      { id: 'evt-2', name: 'Feria sin movimientos', entity: 'ARTA', status: 'ACTIVE', startsAt: '2020-05-05T02:00:00.000Z', posterUrl: null },
+    ];
+    const otro = { ...PAGOS.rows[0], id: 'adm-9', source: 'MANUAL', purchaseOrderId: null, event: null, concept: 'Papelería', amount: 900 };
+    await seedSession(page, baseURL!);
+    await mockApi(page, {
+      '/auth/me': { user: PAULA },
+      '/administracion/pagos': { ...PAGOS, events, rows: [...PAGOS.rows, otro] },
+      '/purchase-orders/event/evt-1': [
+        { id: 'po-1', rubro: 'talento', amount: 15000, status: 'AUTHORIZED', paymentMethod: 'ADENDUM', adendumMethod: 'EFECTIVO', adendumPerson: 'Sofía Méndez' },
+      ],
+    } as never);
+    await page.goto('/administracion');
+    await expect(page.getByRole('heading', { name: 'Actuales' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pasados' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Feria sin movimientos.*Sin pagos/ })).toBeVisible();
+    const card = page.getByRole('link', { name: /Noche de Bandas.*Debe \$15,000/ });
+    await expect(card.locator('img')).toHaveAttribute('src', '/uploads/arte-noche.png');
+    await card.click();
+
+    await expect(page).toHaveURL(/\/administracion\?evento=evt-1/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Noche de Bandas' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Honorarios' })).toBeVisible();
+    await expect(page.getByText('Papelería')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Addendums' }).or(page.getByRole('tab', { name: 'Addendums' })).click();
+    await expect(page.getByRole('link', { name: 'Sofía Méndez' })).toHaveAttribute('href', '/purchase-orders/po-1');
+    await page.getByRole('link', { name: 'Todos los eventos' }).click();
+    await expect(page.getByRole('heading', { name: 'Actuales' })).toBeVisible();
+  });
+
   test('Paula registra de qué caja salió un pago del evento', async ({ page, baseURL }) => {
     await seedSession(page, baseURL!);
     await mockApi(page, { '/auth/me': { user: PAULA }, '/administracion/pagos': PAGOS } as never);
@@ -491,7 +523,7 @@ test.describe('Administración', () => {
       sent.push(route.request().postDataJSON());
       await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
-    await page.goto('/administracion');
+    await page.goto('/administracion?vista=pagos');
     await page.getByRole('button', { name: 'Honorarios' }).click();
     const dlg = page.getByRole('dialog', { name: 'Honorarios' });
     await dlg.getByRole('checkbox', { name: 'Ya se entregó el dinero' }).check();

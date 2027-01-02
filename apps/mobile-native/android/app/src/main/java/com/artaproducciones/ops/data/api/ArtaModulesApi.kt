@@ -420,7 +420,15 @@ data class PoWindowDto(
 
 // ─── Administración (30-12-2026; `finanzas/administracion.controller.ts`) ──
 
-data class AdminEventRef(val id: String, val name: String = "")
+/** Un evento de Administración. En una fila solo vienen [id] y [name]; en la lista, también su fecha y su arte. */
+data class AdminEventRef(
+    val id: String,
+    val name: String = "",
+    val status: String = "",
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val posterUrl: String? = null,
+)
 
 /** Un pago: de un evento (`ORDEN` o `ADDENDUM`: concepto y monto vienen de ahí) o capturado aquí (`MANUAL`). */
 data class AdminPaymentDto(

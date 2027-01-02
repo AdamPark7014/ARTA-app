@@ -3,13 +3,11 @@ package com.artaproducciones.ops.ui.more
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -35,26 +33,16 @@ import com.artaproducciones.ops.ui.theme.fadingEdges
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DirectionsBus
-import androidx.compose.material.icons.outlined.DoNotDisturbOn
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Group
@@ -63,24 +51,17 @@ import androidx.compose.material.icons.outlined.Hotel
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material.icons.outlined.RequestQuote
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Summarize
-import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Webhook
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -104,8 +85,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,13 +117,14 @@ import com.artaproducciones.ops.ui.modules.toast
 import com.artaproducciones.ops.ui.theme.ArtaColors
 import com.artaproducciones.ops.ui.theme.ArtaSectionLabel
 import com.artaproducciones.ops.ui.theme.ArtaTopBar
-import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.FlatCard
 import com.artaproducciones.ops.ui.modules.ModulesStore
 import androidx.compose.ui.semantics.contentDescription
-import com.artaproducciones.ops.ui.theme.LocalActiveEntity
 import com.artaproducciones.ops.ui.theme.TextButton
+import com.artaproducciones.ops.ui.theme.ArtaTile
+import com.artaproducciones.ops.ui.theme.ModuleIcon
+import com.artaproducciones.ops.ui.theme.ModuleIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -158,8 +138,6 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Módulo del panel web que se abre en la vista web de la app. */
 data class WebModule(
@@ -445,39 +423,34 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
         item(key = "app") {
             MoreCard {
                 MoreRow(
-                    icon = Icons.Outlined.NotificationsActive,
+                    icon = "avisos",
                     label = "Ajustes de avisos",
-                    tile = SysRed,
                     supporting = if (PushRegistration.available) "Qué te llega, horario silencioso y permisos" else "Esta compilación no tiene Firebase: no llegarán avisos push",
                     onClick = { nav.openNotificationPrefs() },
                 )
                 MoreRow(
-                    icon = Icons.Outlined.DoNotDisturbOn,
+                    icon = "nomolestar",
                     label = "No molestar",
-                    tile = SysIndigo,
                     divider = true,
                     supporting = dndLabel(dndUntil),
                     onClick = { dndDialog = true },
                 )
                 MoreRow(
-                    icon = Icons.Outlined.Block,
+                    icon = "bloqueados",
                     label = ModerationText.BLOCKED_USERS,
-                    tile = SysGray,
                     divider = true,
                     supporting = "Personas cuyos mensajes no ves en el chat",
                     onClick = { nav.openBlockedUsers() },
                 )
                 MoreRow(
-                    icon = Icons.Outlined.ConfirmationNumber,
+                    icon = "boletera",
                     label = "Cartelera",
-                    tile = SysPurple,
                     divider = true,
                     supporting = "Lo que viene y la temporada",
                     onClick = { nav.openCartelera() },
                 )
                 MoreRow(
-                    icon = Icons.AutoMirrored.Outlined.OpenInNew,
-                    tile = SysBlue,
+                    icon = "sitio",
                     divider = true,
                 label = if (openingBrowser) "Abriendo…" else "Abrir en el navegador",
                 supporting = "Con tu sesión, sin volver a entrar",
@@ -510,7 +483,7 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
             if (demo) {
                 // Sin sesión que cerrar: sale del modo demo de una vez, como «Salir» de la pastilla.
                 MoreRow(
-                    icon = Icons.AutoMirrored.Outlined.Logout,
+                    icon = "salir",
                     label = "Salir del modo demo",
                     supporting = "Vuelve a la pantalla de entrada",
                     chevron = false,
@@ -518,9 +491,8 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
                 )
             } else {
                 MoreRow(
-                    icon = Icons.AutoMirrored.Outlined.Logout,
+                    icon = "salir",
                     label = if (loggingOut) "Cerrando sesión…" else "Cerrar sesión",
-                    tile = SysRed,
                     textColor = ArtaColors.Danger,
                     chevron = false,
                     onClick = { if (!loggingOut) confirmLogout = true },
@@ -534,22 +506,19 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
         item(key = "h-legal") { SectionLabel("Legal y soporte") }
         item(key = "legal") { MoreCard {
             MoreRow(
-                icon = Icons.Outlined.PrivacyTip,
+                icon = "seguridad",
                 label = "Aviso de privacidad",
-                tile = SysGray,
                 onClick = { LegalLinks.open(context, LegalLinks.PRIVACY) },
             )
             MoreRow(
-                icon = Icons.Outlined.Description,
+                icon = "terminos",
                 label = "Términos de uso",
-                tile = SysGray,
                 divider = true,
                 onClick = { LegalLinks.open(context, LegalLinks.TERMS) },
             )
             MoreRow(
-                icon = Icons.Outlined.SupportAgent,
+                icon = "soporte",
                 label = "Soporte",
-                tile = SysBlue,
                 divider = true,
                 onClick = { LegalLinks.open(context, LegalLinks.SUPPORT) },
             )
@@ -557,9 +526,8 @@ fun MoreScreen(user: UserDto, nav: ModuleNav, chatUnread: Int = 0) {
             // la organización, así que la baja también se solicita, no se ejecuta aquí.
             // Baja = cuenta desactivada; lo que creó se queda en la organización.
             MoreRow(
-                icon = Icons.Outlined.PersonRemove,
+                icon = "bloqueados",
                 label = "Eliminar mi cuenta",
-                tile = SysRed,
                 divider = true,
                 supporting = "Solicita la baja; lo que creaste se queda en tu equipo",
                 onClick = { LegalLinks.open(context, LegalLinks.DELETE_ACCOUNT) },
@@ -712,7 +680,7 @@ private val SHORT_LABEL = mapOf(
 internal fun tileLabel(m: WebModule): String = SHORT_LABEL[m.label] ?: m.label
 
 /**
- * Rejilla de módulos: cuadro de color de 60 con ícono blanco y nombre abajo, cuatro por renglón, con su número en rojo
+ * Rejilla de módulos: ícono 3D de 60 y nombre abajo, cuatro por renglón, con su número en rojo
  * (`ModuleLauncher.tsx` de la web). La usan «Todo» e Inicio.
  */
 @Composable
@@ -724,7 +692,6 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
         items.chunked(cols).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { module ->
-                    val tile = moduleColor(module.path)
                     Column(
                         Modifier
                             .weight(1f)
@@ -739,17 +706,7 @@ fun LauncherGrid(items: List<WebModule>, badges: Map<String, Int> = emptyMap(), 
                     ) {
                         val n = badges[module.path.substringBefore('?')] ?: 0
                         Box {
-                            // Revisión 05-12-2026 (maqueta de Android): cuadro plano de 56 con esquinas de 18 y el color
-                            // pleno del módulo (antes 60 con degradado estilo iOS).
-                            Box(
-                                Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(tile),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(module.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-                            }
+                            ModuleIcon(ModuleIcons.idFor(module.path), ArtaTile.Grid)
                             if (n > 0) {
                                 Text(
                                     if (n > 99) "99+" else n.toString(),
@@ -840,19 +797,6 @@ private fun MoreCard(content: @Composable () -> Unit) {
 
 /** Colores del sistema de Apple, los mismos del mapa `$mods` de la web. */
 // R10 (defecto 9): el rojo claro de iOS (#FF3B30) daba 2.65:1 con el ícono blanco; este llega a 4.8:1.
-private val SysRed = Color(0xFFD93025)
-private val SysOrange = Color(0xFFFF9500)
-private val SysGreen = Color(0xFF34C759)
-private val SysMint = Color(0xFF00C7BE)
-private val SysTeal = Color(0xFF30B0C7)
-private val SysCyan = Color(0xFF32ADE6)
-private val SysBlue = Color(0xFF007AFF)
-private val SysIndigo = Color(0xFF5856D6)
-private val SysPurple = Color(0xFFAF52DE)
-private val SysPink = Color(0xFFFF2D55)
-private val SysBrown = Color(0xFFA2845E)
-private val SysGray = Color(0xFF8E8E93)
-private val SysGraphite = Color(0xFF636366)
 
 /**
  * Color del módulo por su ruta. Revisión rigurosa del 05-12-2026: cada módulo con un tono propio (antes Calendario =
@@ -909,11 +853,10 @@ internal fun moduleColor(path: String): Color {
 
 @Composable
 private fun MoreRow(
-    icon: ImageVector,
+    icon: String,
     label: String,
     onClick: () -> Unit,
     supporting: String? = null,
-    tile: Color = SysGray,
     textColor: Color = ArtaColors.Text,
     chevron: Boolean = true,
     divider: Boolean = false,
@@ -931,16 +874,7 @@ private fun MoreRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Icono blanco en cuadro de color con brillo, como Ajustes del Sistema.
-        Box(
-            Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Brush.verticalGradient(listOf(lerp(tile, Color.White, 0.28f), tile))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-        }
+        ModuleIcon(icon, 30.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, color = textColor, fontSize = 17.sp, lineHeight = 22.sp)
             supporting?.let { Text(it, color = ArtaColors.Tertiary, fontSize = 13.sp, lineHeight = 18.sp) }

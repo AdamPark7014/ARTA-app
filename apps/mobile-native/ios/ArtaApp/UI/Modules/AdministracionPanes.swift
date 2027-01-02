@@ -11,6 +11,8 @@ struct AdminProofsPane: View {
     let entity: String
     let tick: Int
     let canPay: Bool
+    /// Dentro de un evento, solo lo suyo.
+    var eventId: String?
     let say: (String) -> Void
 
     private enum Kind: String, CaseIterable { case toPay = "Por pagar", paid = "Pagado", advances = "Anticipos" }
@@ -39,7 +41,11 @@ struct AdminProofsPane: View {
             }
             if let data {
                 if let error { InlineErrorRow(message: error) { reload += 1 } }
-                if kind == .advances { advances(data.advances ?? []) } else { orders((kind == .toPay ? data.toPay : data.paid) ?? []) }
+                if kind == .advances {
+                    advances((data.advances ?? []).filter { eventId == nil || $0.event?.id == eventId })
+                } else {
+                    orders(((kind == .toPay ? data.toPay : data.paid) ?? []).filter { eventId == nil || $0.event?.id == eventId })
+                }
             } else if let error {
                 ModuleErrorView(message: error, module: AdministracionView.module) { reload += 1 }
             } else {

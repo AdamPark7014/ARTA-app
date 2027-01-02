@@ -438,23 +438,12 @@ fun ArtaTag(text: String, tone: TagTone, modifier: Modifier = Modifier, softWrap
 }
 
 /**
- * Los dos tamaños de mosaico de color de toda la app (revisión de la ronda 5): 40 en las filas (Te toca a ti, avisos,
- * canales del chat, tarjetas de referencia) y 56 en la rejilla de módulos.
+ * Los dos tamaños del ícono de módulo en toda la app: 40 en las filas (Te toca a ti, avisos, canales del chat, tarjetas de
+ * referencia) y 60 en la rejilla de módulos.
  */
 object ArtaTile {
     val Row = 40.dp
-    val Grid = 56.dp
-}
-
-/** Cuadro de color del módulo con su ícono blanco (filas de «Te toca a ti», avisos, canales del chat). */
-@Composable
-fun ArtaIconTile(icon: ImageVector, color: Color, modifier: Modifier = Modifier, size: Dp = ArtaTile.Row, corner: Dp = 11.dp, iconSize: Dp = size * 0.55f) {
-    Box(
-        modifier.size(size).clip(RoundedCornerShape(corner)).background(color),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(iconSize))
-    }
+    val Grid = 60.dp
 }
 
 /**

@@ -23,25 +23,49 @@
  ],
  "events": [
   {
-   "id": "c72e8945a29563ab6a5da1ece",
-   "name": "Festival Sabores del Valle",
-   "entity": "ARTA",
-   "startsAt": null,
-   "status": "ACTIVE"
-  },
-  {
    "id": "cbf9b2784b0797342c1629b09",
    "name": "Noche de Boleros",
    "entity": "ARTA",
-   "startsAt": null,
-   "status": "ACTIVE"
+   "startsAt": "2026-12-10T02:30:00.000Z",
+   "endsAt": "2026-12-10T05:30:00.000Z",
+   "status": "ACTIVE",
+   "posterUrl": "fixtures/posters/boleros.jpg"
+  },
+  {
+   "id": "c72e8945a29563ab6a5da1ece",
+   "name": "Festival Sabores del Valle",
+   "entity": "ARTA",
+   "startsAt": "2026-12-12T18:00:00.000Z",
+   "endsAt": "2026-12-13T04:00:00.000Z",
+   "status": "ACTIVE",
+   "posterUrl": "fixtures/posters/festival.jpg"
+  },
+  {
+   "id": "c3a7d51e90b24f68c1e0a5d72",
+   "name": "Rueda de prensa de la temporada",
+   "entity": "ARTA",
+   "startsAt": "2026-12-15T17:00:00.000Z",
+   "endsAt": "2026-12-15T18:30:00.000Z",
+   "status": "ACTIVE",
+   "posterUrl": "fixtures/posters/rueda.jpg"
+  },
+  {
+   "id": "cf5a7e1c0b2d4936a8f1e3d70",
+   "name": "Gala sinfónica de fin de año",
+   "entity": "ARTA",
+   "startsAt": "2026-12-20T02:00:00.000Z",
+   "endsAt": "2026-12-20T04:30:00.000Z",
+   "status": "ACTIVE",
+   "posterUrl": "fixtures/posters/sinfonico.jpg"
   },
   {
    "id": "cfd4e7a9c1b3f5628d0a2c4e6",
    "name": "Concierto de Año Nuevo",
    "entity": "ARTA",
-   "startsAt": null,
-   "status": "ACTIVE"
+   "startsAt": "2026-12-31T02:00:00.000Z",
+   "endsAt": "2026-12-31T04:30:00.000Z",
+   "status": "ACTIVE",
+   "posterUrl": "fixtures/posters/ano-nuevo.jpg"
   }
  ],
  "totals": {

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { test, type Page } from '@playwright/test';
@@ -28,6 +28,8 @@ const FOTO = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPQ1jbAihiGlgQAFkshgTEUHo0AAAAASUVORK5CYII=',
   'base64',
 );
+/** CAP_ARTE=<carpeta>: carteles de verdad en vez del relleno, para la revisión a ojo. */
+const ARTE = process.env.CAP_ARTE ? readdirSync(process.env.CAP_ARTE).filter((f) => f.endsWith('.jpg')).map((f) => readFileSync(join(process.env.CAP_ARTE!, f))) : [];
 const SOLO = process.env.CAP_SOLO ? new Set(process.env.CAP_SOLO.split(',')) : null;
 
 type Estado = (page: import('@playwright/test').Page, phone: boolean) => Promise<void>;
@@ -35,13 +37,14 @@ export const MODULOS: { clave: string; ruta: string; entidad?: 'ARTA' | 'EXPLANA
   { clave: 'inicio', ruta: '/dashboard' },
   { clave: 'inicio-auditorio', ruta: '/dashboard', entidad: 'EXPLANADA' },
   { clave: 'administracion', ruta: '/administracion', rol: 'contabilidad' },
-  { clave: 'adm-eventos', ruta: '/administracion?vista=eventos', rol: 'contabilidad' },
+  { clave: 'adm-evento', ruta: '/administracion?evento=evt-rich-1', rol: 'contabilidad' },
+  { clave: 'adm-pagos', ruta: '/administracion?vista=pagos', rol: 'contabilidad' },
   { clave: 'adm-adendums', ruta: '/administracion?vista=adendums&evento=evt-rich-1', rol: 'contabilidad' },
   { clave: 'adm-comprobantes', ruta: '/administracion?vista=comprobantes', rol: 'contabilidad' },
   { clave: 'adm-excel', ruta: '/administracion?vista=excel', rol: 'contabilidad' },
   {
     clave: 'adm-pago',
-    ruta: '/administracion',
+    ruta: '/administracion?vista=pagos',
     rol: 'contabilidad',
     estado: async (page) => {
       await page.getByRole('button', { name: 'Registrar pago' }).click();
@@ -473,7 +476,12 @@ for (const mod of MODULOS) {
       ]);
       await mockApi(page, mod.sinSesion ? {} : { ...RICH_STUBS, '/auth/me': { user: mod.rol ? { ...RICH_USER, roleKey: mod.rol, permissions: [] } : RICH_USER } });
       // Sin la API no hay fotos subidas: una foto oscura de relleno, como la portada real de un evento.
-      await page.route('**/uploads/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: FOTO }));
+      await page.route('**/uploads/**', (route) => {
+        const n = [...route.request().url()].reduce((t, c) => t + c.charCodeAt(0), 0);
+        return ARTE.length
+          ? route.fulfill({ status: 200, contentType: 'image/jpeg', body: ARTE[n % ARTE.length] })
+          : route.fulfill({ status: 200, contentType: 'image/png', body: FOTO });
+      });
       await page.goto(`http://${host}:${PORT}${mod.ruta}`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
       await settle(page);
       await hideDevBadge(page);

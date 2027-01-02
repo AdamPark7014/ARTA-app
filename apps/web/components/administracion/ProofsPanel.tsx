@@ -85,7 +85,8 @@ function dayLabel(iso?: string | null) {
  * Comprobantes: lo autorizado sin pagar (de cualquier fecha), lo pagado en el periodo y los anticipos, con su
  * comprobante y la exportación para el contador. Era la pantalla «Finanzas»; desde el 30-12-2026 vive aquí.
  */
-export function ProofsPanel({ entity, notify }: { entity: string; notify: Notify }) {
+/** Con `eventId`, solo los de ese evento. */
+export function ProofsPanel({ entity, notify, eventId }: { entity: string; notify: Notify; eventId?: string }) {
   const [preset, setPreset] = useState<Preset>('month');
   const [custom, setCustom] = useState(() => presetRange('month'));
   const range = preset === 'custom' ? custom : presetRange(preset);
@@ -93,7 +94,9 @@ export function ProofsPanel({ entity, notify }: { entity: string; notify: Notify
   const [view, setView] = useState<'pay' | 'paid' | 'advances'>('pay');
   const query = `entity=${entity}&from=${from}&to=${to}`;
   const load = useLoad(() => api<Summary>(`/finanzas/resumen?${query}`), [query]);
-  const data = load.data ?? null;
+  const all = load.data ?? null;
+  const mine = <T extends { event?: { id: string } | null }>(list: T[]) => list.filter((r) => !eventId || r.event?.id === eventId);
+  const data = all && { toPay: mine(all.toPay), paid: mine(all.paid), advances: mine(all.advances) };
 
   const presets = useMemo(
     () =>
@@ -135,9 +138,11 @@ export function ProofsPanel({ entity, notify }: { entity: string; notify: Notify
           <option value="custom">{preset === 'custom' ? `Otro periodo · ${rangeLabel(from, to)}` : 'Otro periodo…'}</option>
         </select>
       </label>
-      <a className="btn ghost btn-sm" href={`/api/finanzas/pagos.csv?${query}`} download={`pagos-${from}-a-${to}.csv`}>
-        Exportar pagos
-      </a>
+      {eventId ? null : (
+        <a className="btn ghost btn-sm" href={`/api/finanzas/pagos.csv?${query}`} download={`pagos-${from}-a-${to}.csv`}>
+          Exportar pagos
+        </a>
+      )}
     </div>
   );
 

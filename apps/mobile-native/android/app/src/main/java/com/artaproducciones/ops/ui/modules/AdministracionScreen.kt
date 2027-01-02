@@ -1,5 +1,7 @@
 package com.artaproducciones.ops.ui.modules
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,18 +19,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -43,10 +59,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.artaproducciones.ops.data.ActiveEntity
 import com.artaproducciones.ops.data.api.AdminEventRef
 import com.artaproducciones.ops.data.api.AdminPaymentDto
@@ -63,6 +88,8 @@ import com.artaproducciones.ops.ui.theme.ArtaType
 import com.artaproducciones.ops.ui.theme.Button
 import com.artaproducciones.ops.ui.theme.ChipRow
 import com.artaproducciones.ops.ui.theme.ConceptIcon
+import com.artaproducciones.ops.ui.theme.EventPosters
+import com.artaproducciones.ops.ui.theme.FlatCard
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.ui.theme.TABULAR
 import com.artaproducciones.ops.ui.theme.TextButton
@@ -73,9 +100,9 @@ import kotlinx.coroutines.launch
 internal val ADMIN_ROW = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
 
 /**
- * Administración (minuta del 14-12-2026 y Adam, 30-12-2026): el dinero de todos los eventos, sin entrar a ninguno. La abren solo
- * contabilidad y dirección general; el API responde lo mismo. Lo autorizado en cada evento llega solo: aquí se dice de qué caja salió,
- * quién lo entregó y cuándo.
+ * Administración (minuta del 14-12-2026 y Adam, 30-12-2026): el dinero de todos los eventos. Abre con el arte de todos y tocar uno
+ * despliega lo suyo: pagos, addendums y comprobantes (Adam, 01-01-2027). La abren solo contabilidad y dirección general; el API
+ * responde lo mismo. Lo autorizado en cada evento llega solo: aquí se dice de qué caja salió, quién lo entregó y cuándo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,14 +113,15 @@ fun AdministracionScreen(nav: ModuleNav, initialView: String? = null, initialEve
     var error by remember(entity) { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    var section by rememberSaveable { mutableStateOf(Administracion.Section.of(initialView)) }
-    var eventId by rememberSaveable { mutableStateOf(initialEventId) }
+    var eventId by rememberSaveable { mutableStateOf(initialEventId?.takeIf { it.isNotBlank() }) }
+    var section by rememberSaveable { mutableStateOf(Administracion.Section.of(initialView, inEvent = eventId != null)) }
+    var query by rememberSaveable { mutableStateOf("") }
     var showDelivered by rememberSaveable { mutableStateOf(false) }
-    var pickEvent by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<PaymentTarget?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    // Al volver de un evento, la entrada sigue donde estaba.
+    val wallState = rememberLazyGridState()
     val say: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
 
     LaunchedEffect(tick, entity) {
@@ -112,22 +140,41 @@ fun AdministracionScreen(nav: ModuleNav, initialView: String? = null, initialEve
         }
     }
 
+    val event = eventId?.let { id -> data?.events?.firstOrNull { it.id == id } }
+    // Al cambiar de negocio (o por una liga vieja) el evento puede no existir aquí: se regresa a la entrada.
+    LaunchedEffect(data, eventId) {
+        if (data != null && eventId != null && event == null) {
+            eventId = null
+            section = Administracion.Section.EVENTS
+        }
+    }
+    val toWall = {
+        eventId = null
+        showDelivered = false
+        section = Administracion.Section.EVENTS
+    }
+    BackHandler(enabled = eventId != null, onBack = toWall)
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            DetailTopBar("Administración", onBack = nav::back)
+            DetailTopBar("Administración", onBack = if (eventId != null) toWall else nav::back)
             if (perms?.canSeeAdministracion == false) {
                 EmptyState("No tienes acceso a Administración", "La ven solo contabilidad y dirección general.", icon = Icons.Outlined.Lock)
                 return@Column
             }
+            event?.let { EventHeader(it, data?.rows.orEmpty(), onOpen = { nav.openEvent(it.id) }) }
             // La sección abierta siempre queda a la vista, aunque se llegue por una liga.
+            val sections = Administracion.Section.sections(inEvent = eventId != null)
             val chips = rememberLazyListState()
-            LaunchedEffect(section) {
-                val visible = chips.layoutInfo.let { l -> l.visibleItemsInfo.any { it.index == section.ordinal && it.offset >= 0 && it.offset + it.size <= l.viewportEndOffset } }
-                if (!visible) chips.animateScrollToItem(section.ordinal)
+            LaunchedEffect(section, eventId) {
+                val at = sections.indexOf(section).coerceAtLeast(0)
+                val visible = chips.layoutInfo.let { l -> l.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= l.viewportEndOffset } }
+                if (!visible) chips.animateScrollToItem(at)
             }
             ChipRow(Modifier.padding(vertical = 8.dp), state = chips) {
-                items(Administracion.Section.entries) { s ->
-                    ArtaFilterChip(s.label, selected = section == s, color = ModuleTint.Finanzas, onClick = { section = s })
+                items(sections) { s ->
+                    val label = if (eventId != null && s == Administracion.Section.PAYMENTS) "Pagos" else s.label
+                    ArtaFilterChip(label, selected = section == s, color = ModuleTint.Finanzas, onClick = { section = s })
                 }
             }
             PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refreshing = true; tick++ }, modifier = Modifier.fillMaxSize()) {
@@ -137,37 +184,41 @@ fun AdministracionScreen(nav: ModuleNav, initialView: String? = null, initialEve
                         ListPhase.Loading -> SkeletonList()
                         ListPhase.Ready -> {
                             val d = data ?: return@PhaseSwap
-                            // Al cambiar de negocio, el evento elegido puede no existir en el otro.
-                            val event = d.events.firstOrNull { it.id == eventId }
                             when (section) {
-                                Administracion.Section.PROOFS -> AdminProofsPane(entity, tick, nav, say)
+                                Administracion.Section.EVENTS -> EventsWall(
+                                    data = d,
+                                    query = query,
+                                    onQuery = { query = it },
+                                    state = wallState,
+                                    error = error,
+                                    onRetry = { tick++ },
+                                    onPick = { id ->
+                                        eventId = id
+                                        showDelivered = false
+                                        section = Administracion.Section.PAYMENTS
+                                    },
+                                )
+                                Administracion.Section.PROOFS -> AdminProofsPane(entity, tick, nav, eventId, say)
                                 Administracion.Section.EXCEL -> AdminExcelPane(tick, say)
-                                Administracion.Section.ADENDUMS -> AdminAdendumsPane(event, d.rows, tick, onPickEvent = { pickEvent = true }) { po ->
-                                    if (po.status == "AUTHORIZED" && perms?.canMarkPaid == true) {
-                                        nav.openApproval(poId = po.id)
-                                    } else {
-                                        nav.openWeb("/purchase-orders/${android.net.Uri.encode(po.id)}", "Addendum")
+                                Administracion.Section.ADENDUMS -> event?.let { ev ->
+                                    AdminAdendumsPane(ev, d.rows, tick) { po ->
+                                        if (po.status == "AUTHORIZED" && perms?.canMarkPaid == true) {
+                                            nav.openApproval(poId = po.id)
+                                        } else {
+                                            nav.openWeb("/purchase-orders/${android.net.Uri.encode(po.id)}", "Addendum")
+                                        }
                                     }
                                 }
-                                else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
+                                Administracion.Section.PAYMENTS -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                                     error?.let { msg -> item(key = "aviso") { InlineError(msg) { tick++ } } }
-                                    if (section == Administracion.Section.EVENTS) {
-                                        eventItems(d.rows) { id ->
-                                            eventId = id
-                                            showDelivered = false
-                                            section = Administracion.Section.PAYMENTS
-                                        }
-                                    } else {
-                                        paymentItems(
-                                            data = d,
-                                            event = event,
-                                            showDelivered = showDelivered,
-                                            onShowDelivered = { showDelivered = it },
-                                            onPickEvent = { pickEvent = true },
-                                            onOpen = { editing = PaymentTarget(it) },
-                                            onNew = { editing = PaymentTarget(null) },
-                                        )
-                                    }
+                                    paymentItems(
+                                        data = d,
+                                        event = event,
+                                        showDelivered = showDelivered,
+                                        onShowDelivered = { showDelivered = it },
+                                        onOpen = { editing = PaymentTarget(it) },
+                                        onNew = { editing = PaymentTarget(null) },
+                                    )
                                 }
                             }
                         }
@@ -179,25 +230,13 @@ fun AdministracionScreen(nav: ModuleNav, initialView: String? = null, initialEve
     }
 
     val d = data
-    if (pickEvent && d != null) {
-        EventPicker(
-            events = d.events,
-            // En Addendums siempre va un evento; en Pagos se puede volver a todos.
-            allLabel = if (section == Administracion.Section.ADENDUMS) null else "Todos los eventos",
-            onPick = {
-                eventId = it
-                pickEvent = false
-            },
-            onDismiss = { pickEvent = false },
-        )
-    }
     editing?.let { target ->
         if (d != null) {
             PagoSheet(
                 row = target.row,
                 data = d,
                 entity = entity,
-                defaultEventId = d.events.firstOrNull { it.id == eventId }?.id,
+                defaultEventId = event?.id,
                 onDismiss = { editing = null },
                 onSaved = { text ->
                     editing = null
@@ -219,7 +258,6 @@ private fun LazyListScope.paymentItems(
     event: AdminEventRef?,
     showDelivered: Boolean,
     onShowDelivered: (Boolean) -> Unit,
-    onPickEvent: () -> Unit,
     onOpen: (AdminPaymentDto) -> Unit,
     onNew: () -> Unit,
 ) {
@@ -228,7 +266,6 @@ private fun LazyListScope.paymentItems(
     val delivered = Administracion.delivered(rows)
     val shown = if (showDelivered) delivered else owed
     val boxes = data.cashBoxes.associate { it.key to it.label }
-    item(key = "filtro") { EventFilter(event?.name ?: "Todos los eventos", onPickEvent) }
     item(key = "cifras") {
         Row(Modifier.fillMaxWidth().then(ADMIN_ROW), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FigureTile("Por entregar", Administracion.sum(owed), owed.size, selected = !showDelivered, modifier = Modifier.weight(1f)) { onShowDelivered(false) }
@@ -263,7 +300,7 @@ private fun LazyListScope.paymentItems(
         }
     }
     items(shown, key = { "${it.source}-${it.id}" }) { row ->
-        PaymentRow(row, row.cashBox?.let { boxes[it] }, onOpen = { onOpen(row) }, modifier = Modifier.animateItem())
+        PaymentRow(row, row.cashBox?.let { boxes[it] }, showEvent = event == null, onOpen = { onOpen(row) }, modifier = Modifier.animateItem())
     }
 }
 
@@ -288,11 +325,17 @@ private fun FigureTile(label: String, amount: Double, count: Int, selected: Bool
 
 /** Un pago: qué, de qué evento, a quién y de qué caja; tocarlo lo completa. */
 @Composable
-private fun PaymentRow(row: AdminPaymentDto, box: String?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun PaymentRow(row: AdminPaymentDto, box: String?, showEvent: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     ModuleCard(modifier.then(ADMIN_ROW), onClick = onOpen, onClickLabel = "Completar el pago") {
         TitleAmount(row.concept, row.amount)
-        val origin = (if (row.source == "ADDENDUM") "Addendum, " else "") + (row.event?.name ?: "Gasto general")
-        Text(origin, style = MaterialTheme.typography.bodyMedium, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Dentro del evento su nombre ya está arriba: aquí solo de dónde sale el pago.
+        val kind = when (row.source) {
+            "ADDENDUM" -> "Addendum"
+            "ORDEN" -> "Orden de compra"
+            else -> null
+        }
+        val origin = if (showEvent) listOfNotNull(kind.takeIf { row.source == "ADDENDUM" }, row.event?.name ?: "Gasto general").joinToString(", ") else kind
+        if (origin != null) Text(origin, style = MaterialTheme.typography.bodyMedium, color = ArtaColors.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
             listOfNotNull(row.owedTo?.takeIf { it.isNotBlank() }?.let { "A $it" }, box ?: "Sin caja").joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
@@ -311,22 +354,150 @@ private fun PaymentRow(row: AdminPaymentDto, box: String?, onOpen: () -> Unit, m
     }
 }
 
-// ─── Por evento ─────────────────────────────────────────────────────────────
+// ─── Eventos ────────────────────────────────────────────────────────────────
 
-private fun LazyListScope.eventItems(rows: List<AdminPaymentDto>, onPick: (String) -> Unit) {
-    val totals = Administracion.byEvent(rows)
-    if (totals.isEmpty()) {
-        item(key = "ev-vacio") {
-            EmptyState("Sin pagos de eventos", "Cuando un evento tenga órdenes o addendums autorizados, aquí ves cuánto debe.", icon = ConceptIcon.Evento)
+/** La entrada: el arte de todos los eventos, tengan o no pagos, con lo que debe cada uno. */
+@Composable
+private fun EventsWall(
+    data: AdminPaymentsDto,
+    query: String,
+    onQuery: (String) -> Unit,
+    state: LazyGridState,
+    error: String?,
+    onRetry: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val wall = remember(data, query) { Administracion.wall(data.events, data.rows, query) }
+    val full: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
+    // Con letra muy grande el nombre necesita todo el ancho.
+    val minWidth = if (LocalDensity.current.fontScale > 1.5f) 280.dp else 152.dp
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minWidth),
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        error?.let { msg -> item(key = "aviso", span = full) { InlineError(msg, onRetry) } }
+        if (data.events.isEmpty()) {
+            item(key = "sin", span = full) { EmptyState("Aún no hay eventos", "Cuando haya, aparecen aquí con su arte y lo que deben.", icon = ConceptIcon.Evento) }
+            return@LazyVerticalGrid
+        }
+        item(key = "total", span = full) {
+            val owed = Administracion.owed(data.rows)
+            Text(
+                if (owed.isEmpty()) "Nada por entregar." else "${moneyShort(Administracion.sum(owed))} por entregar en ${Administracion.countLabel(owed.size)}.",
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR),
+                color = ArtaColors.Muted,
+            )
+        }
+        if (data.events.size > SEARCH_EVENTS_FROM) {
+            item(key = "buscar", span = full) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQuery,
+                    placeholder = { Text("Buscar evento") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = if (query.isEmpty()) null else ({
+                        IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, contentDescription = "Borrar la búsqueda") }
+                    }),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        if (wall.current.isEmpty() && wall.past.isEmpty()) {
+            item(key = "nada", span = full) { EmptyState("Nada con esa búsqueda", "Prueba con otra parte del nombre.", icon = ConceptIcon.Evento) }
+        }
+        for ((title, list) in listOf("Actuales" to wall.current, "Pasados" to wall.past)) {
+            if (list.isEmpty()) continue
+            item(key = title, span = full) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ArtaColors.Text,
+                    modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+                )
+            }
+            items(list, key = { it.event.id }) { w -> WallCard(w, Modifier.animateItem()) { onPick(w.event.id) } }
         }
     }
-    items(totals, key = { "ev-${it.id}" }) { t ->
-        ModuleCard(Modifier.animateItem().then(ADMIN_ROW), onClick = { onPick(t.id) }, onClickLabel = "Ver los pagos del evento") {
-            Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            AmountLine("Debe", t.owed, strong = true)
-            if (t.adendums > 0) AmountLine("Addendums", t.adendums)
-            AmountLine("Entregado", t.delivered)
+}
+
+private const val SEARCH_EVENTS_FROM = 6
+
+private fun owedLabel(owed: Double?): String = when {
+    owed == null -> "Sin pagos"
+    owed > 0 -> "Debe ${moneyShort(owed)}"
+    else -> "Todo entregado"
+}
+
+@Composable
+private fun WallCard(w: Administracion.WallEvent, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val e = w.event
+    FlatCard(modifier, onClick = onClick) {
+        EventArt(e, Modifier.fillMaxWidth().aspectRatio(4f / 5f))
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Dos renglones por lo menos: así las tarjetas de una fila miden casi siempre lo mismo.
+            Text(e.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ArtaColors.Text, minLines = 2, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(eventStamp(e.startsAt, e.endsAt), style = MaterialTheme.typography.bodySmall, color = ArtaColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                owedLabel(w.owed),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR),
+                fontWeight = if ((w.owed ?: 0.0) > 0) FontWeight.SemiBold else FontWeight.Normal,
+                color = if ((w.owed ?: 0.0) > 0) ArtaColors.Text else ArtaColors.Muted,
+            )
         }
+    }
+}
+
+/** El arte del evento a lo que mida [modifier]; sin arte, el nombre con «?» (minuta del 09-12-2026). */
+@Composable
+private fun EventArt(e: AdminEventRef, modifier: Modifier, showName: Boolean = true) {
+    val url = EventPosters.modelFor(e.name, e.posterUrl)
+    if (url != null) {
+        AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.background(ArtaColors.Line))
+        return
+    }
+    Column(
+        modifier.background(Color(0xFF1F2937)).padding(8.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("?", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        if (showName) {
+            Text(e.name, color = Color.White, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Arriba de todo lo de un evento: su arte, su fecha y lo que debe. Tocarlo abre el evento. */
+@Composable
+private fun EventHeader(e: AdminEventRef, rows: List<AdminPaymentDto>, onOpen: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = "Abrir evento", onClick = onOpen)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EventArt(e, Modifier.size(72.dp, 90.dp).clip(RoundedCornerShape(12.dp)), showName = false)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(e.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = ArtaColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(eventStamp(e.startsAt, e.endsAt), style = MaterialTheme.typography.bodyMedium, color = ArtaColors.Muted)
+            Text(
+                owedLabel(Administracion.owedOf(e.id, rows)),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR),
+                fontWeight = FontWeight.SemiBold,
+                color = ArtaColors.Text,
+            )
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = ArtaColors.Tertiary)
     }
 }
 
@@ -334,19 +505,17 @@ private fun LazyListScope.eventItems(rows: List<AdminPaymentDto>, onPick: (Strin
 
 @Composable
 private fun AdminAdendumsPane(
-    event: AdminEventRef?,
+    event: AdminEventRef,
     rows: List<AdminPaymentDto>,
     tick: Int,
-    onPickEvent: () -> Unit,
     onOpen: (EventPoRef) -> Unit,
 ) {
-    var list by remember(event?.id) { mutableStateOf<List<EventPoRef>?>(null) }
-    var error by remember(event?.id) { mutableStateOf<String?>(null) }
+    var list by remember(event.id) { mutableStateOf<List<EventPoRef>?>(null) }
+    var error by remember(event.id) { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(event?.id, tick, retry) {
-        val id = event?.id ?: return@LaunchedEffect
+    LaunchedEffect(event.id, tick, retry) {
         try {
-            list = ModulesClient.api.eventOrders(id).filter { it.paymentMethod == "ADENDUM" }
+            list = ModulesClient.api.eventOrders(event.id).filter { it.paymentMethod == "ADENDUM" }
             error = null
         } catch (e: CancellationException) {
             throw e
@@ -355,12 +524,8 @@ private fun AdminAdendumsPane(
         }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item(key = "filtro") { EventFilter(event?.name ?: "Elige un evento", onPickEvent) }
         val found = list
         when {
-            event == null -> item(key = "elige") {
-                EmptyState("Elige un evento", "Aquí se consultan sus addendums y lo que suman a lo que debe.", actionLabel = "Elegir evento", onAction = onPickEvent, icon = ConceptIcon.Orden)
-            }
             found == null && error != null -> item(key = "error") { ErrorState(error.orEmpty(), onRetry = { error = null; retry++ }, accent = ModuleTint.Finanzas) }
             found == null -> item(key = "carga") { SkeletonList(rows = 3) }
             found.isEmpty() -> item(key = "vacio") { EmptyState("Sin addendums", "Este evento no tiene addendums.", icon = ConceptIcon.Orden) }
@@ -420,22 +585,6 @@ private fun AmountLine(label: String, amount: Double, strong: Boolean = false) {
             fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal,
             color = ArtaColors.Text,
         )
-    }
-}
-
-/** El evento por el que se filtra: un renglón que abre la lista. */
-@Composable
-internal fun EventFilter(value: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = "Elegir evento", onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = ArtaColors.Muted)
     }
 }
 

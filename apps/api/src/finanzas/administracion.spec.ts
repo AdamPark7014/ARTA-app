@@ -78,6 +78,25 @@ describe('Administración: control de pagos', () => {
     expect(res.totals.byBox.find((b) => b.key === 'CAJA_CHICA')?.amount).toBe(0);
   });
 
+  it('trae todos los eventos con su arte, también los que no tienen movimientos; si el arte falla, el dinero sigue', async () => {
+    const quiet = { id: 'ev-2', name: 'Sin movimientos', entity: 'ARTA' };
+    const eventFile = {
+      findMany: jest.fn().mockResolvedValue([{ eventId: 'ev-1', url: '/uploads/arte.jpg', module: 'poster', createdAt: new Date('2026-12-01') }]),
+    };
+    const prisma = {
+      purchaseOrder: { findMany: async () => [order()] },
+      adminPayment: { findMany: async () => [] },
+      event: { findMany: async () => [event, quiet] },
+      eventFile,
+    };
+    const call = () => new AdministracionController(prisma as never).payments({ user: who('contabilidad') } as never);
+    expect((await call()).events.map((e) => [e.id, e.posterUrl])).toEqual([['ev-1', '/uploads/arte.jpg'], ['ev-2', null]]);
+    eventFile.findMany.mockRejectedValue(new Error('sin disco'));
+    const res = await call();
+    expect(res.events.map((e) => e.posterUrl)).toEqual([null, null]);
+    expect(res.totals.pending.amount).toBe(5000);
+  });
+
   it('una orden de otra organización no existe; una sin autorizar no se completa', async () => {
     let row: any = { id: 'po-1', status: 'PENDING_AUTH', eventId: 'ev-1', event: { entity: 'ARTA', organizationId: 'otra' } };
     const c = new AdministracionController({ purchaseOrder: { findUnique: async () => row } } as never);

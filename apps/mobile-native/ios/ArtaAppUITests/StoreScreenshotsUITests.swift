@@ -1172,7 +1172,8 @@ final class StoreScreenshotsUITests: XCTestCase {
         pausa(1.0)
     }
 
-    /// Administración con la persona de contabilidad (`-ArtaDemoRol contabilidad`): sus cinco secciones y el cuadro de un pago.
+    /// Administración con la persona de contabilidad (`-ArtaDemoRol contabilidad`): el arte de todos los eventos, lo que no es de uno
+    /// solo y, al tocar un evento, lo suyo y el cuadro de un pago.
     private func capturarAdministracion() {
         app.terminate()
         app.launchArguments = [
@@ -1183,21 +1184,32 @@ final class StoreScreenshotsUITests: XCTestCase {
             omitir("administración: no salió su acceso en Inicio")
             return
         }
-        for seccion in ["pagos", "eventos", "adendums", "comprobantes", "excel"] {
-            guard tocarSiExiste([porId("admin-\(seccion)")], timeout: 6) else {
-                omitir("administración: no se encontró la sección \(seccion)")
-                continue
+        func secciones(_ claves: [String], prefijo: String) {
+            for seccion in claves {
+                guard tocarSiExiste([porId("admin-\(seccion)")], timeout: 6) else {
+                    omitir("administración: no se encontró la sección \(seccion)")
+                    continue
+                }
+                pausa(1.2)
+                revisar("\(prefijo)-\(seccion)")
             }
-            pausa(1.2)
-            revisar("adm-\(seccion)")
         }
-        app.swipeDown()
-        // La fila se recorre con la sección abierta: se regresa de una en una hasta que «Pagos» quede a la vista.
-        for seccion in ["adendums", "eventos"] {
+        pausa(1.5)
+        revisar("adm-eventos")
+        secciones(["pagos", "comprobantes", "excel"], prefijo: "adm")
+        // La fila se recorre con la sección abierta: se regresa de una en una hasta que «Eventos» quede a la vista.
+        for seccion in ["comprobantes", "pagos", "eventos"] {
             _ = tocarSiExiste([porId("admin-\(seccion)")], timeout: 4)
             pausa(0.6)
         }
-        if tocarSiExiste([porId("admin-pagos")], timeout: 4), tocarSiExiste([porId("admin-nuevo-pago")], timeout: 4) {
+        // «Noche de Boleros»: la que debe, con addendums.
+        guard tocarSiExiste([porId("admin-evento-cbf9b2784b0797342c1629b09")], timeout: 6) else {
+            omitir("administración: no abrió un evento")
+            return
+        }
+        pausa(1.2)
+        secciones(["adendums", "comprobantes", "pagos"], prefijo: "adm-evento")
+        if tocarSiExiste([porId("admin-nuevo-pago")], timeout: 4) {
             pausa(1.0)
             revisar("adm-pago")
             _ = tocarSiExiste([app.buttons["Cancelar"]], timeout: 4)

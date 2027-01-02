@@ -69,17 +69,19 @@ enum NoticeWeb {
     }
 
     /// El ícono del aviso: el propio del tipo (acuse de visto, ubicación) o el de su módulo.
-    static func symbol(for n: NotificationDto) -> String {
-        if let own = NoticeKinds.symbol(n.type) { return own }
+    static func icon(for n: NotificationDto) -> String {
         let t = n.type.lowercased()
-        if t.hasPrefix("po.") { return "doc.text" }
-        if t.hasPrefix("advance.") || t.hasPrefix("finance.") || t.hasSuffix(".paid") { return "banknote" }
-        if t.hasPrefix("task.") { return "checkmark.square" }
-        if t.hasPrefix("chat.") { return "bubble.left" }
-        if t.hasPrefix("event.") || t.hasPrefix("ticketing.") { return "calendar" }
-        if t.hasPrefix("campaign.") || t.hasPrefix("convenios.") { return "megaphone" }
-        if ["checklist.", "document.", "file.", "folder.", "slot."].contains(where: { t.hasPrefix($0) }) { return "doc" }
-        return "bell"
+        if t == NoticeKinds.locationReminder { return "ubicacion" }
+        if t.hasPrefix("po.") { return "ordenes" }
+        if t.hasPrefix("advance.") { return "anticipos" }
+        if t.hasPrefix("finance.") || t.hasSuffix(".paid") { return "administracion" }
+        if t.hasPrefix("task.") || t == "chat.ref.task" { return "tareas" }
+        if t.hasPrefix("chat.") { return "chat" }
+        if t.hasPrefix("event.") || t.hasPrefix("ticketing.") { return "eventos" }
+        if t.hasPrefix("checklist.") { return "formatos" }
+        if t.hasPrefix("campaign.") || t.hasPrefix("convenios.") { return "campanas" }
+        if ["document.", "file.", "folder.", "slot."].contains(where: { t.hasPrefix($0) }) { return "carpetas" }
+        return "avisos"
     }
 
     /// El verbo del botón: «Autorizar» una orden, «Aprobar» un anticipo o una entrega, «Abrir tarea», «Pagar»… `nil` si el
@@ -287,7 +289,7 @@ struct NoticeCardRow: View {
     var body: some View {
         let verb = NoticeWeb.cardVerb(item)
         HStack(alignment: .top, spacing: 12) {
-            ModuleGlyph(symbol: NoticeWeb.symbol(for: item), module: module, size: min(glyphSize, 48))
+            ModuleIcon(id: NoticeWeb.icon(for: item), size: min(glyphSize, 48))
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 Button(action: onOpen) {

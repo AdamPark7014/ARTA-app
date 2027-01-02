@@ -3,9 +3,14 @@ import Foundation
 // Administración (minuta del 14-12-2026 y Adam, 30-12-2026): el dinero de todos los eventos. Aquí lo que no es pantalla: los datos del
 // API (`finanzas/administracion.controller.ts`), sumar, juntar por evento, validar un pago y armar lo que se manda.
 
+/// Un evento de Administración. En una fila solo vienen `id` y `name`; en la lista, también su fecha y su arte.
 struct AdminEventRef: Codable, Equatable, Identifiable, Hashable {
     let id: String
     var name: String
+    var status: String?
+    var startsAt: String?
+    var endsAt: String?
+    var posterUrl: String?
 }
 
 /// Un pago: de un evento (`ORDEN` o `ADDENDUM`: concepto y monto vienen de ahí) o capturado aquí (`MANUAL`).
@@ -82,19 +87,26 @@ struct FinanceSummary: Codable {
 enum Administracion {
     /// Las secciones y su `?vista=` de la web.
     enum Section: String, CaseIterable, Hashable {
-        case payments = "pagos", events = "eventos", adendums, proofs = "comprobantes", excel
+        case events = "eventos", payments = "pagos", adendums, proofs = "comprobantes", excel
 
         var label: String {
             switch self {
-            case .payments: return "Pagos"
-            case .events: return "Por evento"
+            case .payments: return "Todos los pagos"
+            case .events: return "Eventos"
             case .adendums: return "Addendums"
             case .proofs: return "Comprobantes"
             case .excel: return "Excel"
             }
         }
 
-        static func of(_ key: String?) -> Section { Section(rawValue: (key ?? "").lowercased()) ?? .payments }
+        /// La entrada (el arte de todos los eventos y lo que no es de uno solo) o, dentro de un evento, solo lo suyo.
+        static func sections(inEvent: Bool) -> [Section] { inEvent ? [.payments, .adendums, .proofs] : [.events, .payments, .proofs, .excel] }
+
+        /// La sección de `?vista=`; la que no existe ahí (o ninguna) abre la primera.
+        static func of(_ key: String?, inEvent: Bool) -> Section {
+            let all = sections(inEvent: inEvent)
+            return all.first { $0.rawValue == (key ?? "").lowercased() } ?? all[0]
+        }
     }
 
     /// Suma en centavos enteros: sin los 0.1 + 0.2 de los decimales.
@@ -106,22 +118,43 @@ enum Administracion {
     static func delivered(_ rows: [AdminPayment]) -> [AdminPayment] { rows.filter { $0.isSettled } }
     static func countLabel(_ n: Int) -> String { n == 0 ? "Ninguno" : n == 1 ? "1 pago" : "\(n) pagos" }
 
-    struct EventTotal: Equatable, Identifiable {
-        let id: String
-        let name: String
-        let owed: Double
-        let adendums: Double
-        let delivered: Double
+    /// Un evento en la entrada: lo que debe; `nil` = todavía no tiene pagos.
+    struct WallEvent: Equatable, Identifiable {
+        let event: AdminEventRef
+        let owed: Double?
+        var id: String { event.id }
     }
 
-    /// Lo que debe cada evento (sus órdenes, sus addendums y lo capturado aquí), de más a menos.
-    static func byEvent(_ rows: [AdminPayment]) -> [EventTotal] {
-        var order: [AdminEventRef] = []
-        for row in rows { if let ev = row.event, !order.contains(where: { $0.id == ev.id }) { order.append(ev) } }
-        return order.map { ev in
-            let of = rows.filter { $0.event?.id == ev.id }
-            return EventTotal(id: ev.id, name: ev.name, owed: sum(owed(of)), adendums: sum(of.filter(\.isAddendum)), delivered: sum(delivered(of)))
-        }.sorted { $0.owed > $1.owed }
+    struct Wall: Equatable {
+        var current: [WallEvent]
+        var past: [WallEvent]
+    }
+
+    /// El API manda las fechas en UTC y con el mismo formato (`2026-12-31T02:00:00.000Z`): se comparan como texto contra el
+    /// inicio de hoy en México.
+    static func isPast(_ e: AdminEventRef, startOfToday: Date) -> Bool {
+        if e.status == "CLOSED" || e.status == "CANCELLED" { return true }
+        guard let last = e.endsAt ?? e.startsAt else { return false }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return last < iso.string(from: startOfToday)
+    }
+
+    /// Lo que debe un evento (órdenes, addendums y lo capturado aquí); `nil` sin ningún pago.
+    static func owed(of eventId: String, _ rows: [AdminPayment]) -> Double? {
+        let mine = rows.filter { $0.event?.id == eventId }
+        return mine.isEmpty ? nil : sum(owed(mine))
+    }
+
+    /// Todos los eventos, tengan o no pagos: los que vienen del más próximo al más lejano y los pasados del más reciente al más viejo.
+    static func wall(_ events: [AdminEventRef], _ rows: [AdminPayment], query: String = "", startOfToday: Date) -> Wall {
+        let needle = PayRules.trimmed(query)
+        let found = events.filter { needle.isEmpty || $0.name.range(of: needle, options: .caseInsensitive) != nil }
+        func build(_ list: [AdminEventRef]) -> [WallEvent] { list.map { WallEvent(event: $0, owed: owed(of: $0.id, rows)) } }
+        return Wall(
+            current: build(found.filter { !isPast($0, startOfToday: startOfToday) }.sorted { ($0.startsAt ?? "9999") < ($1.startsAt ?? "9999") }),
+            past: build(found.filter { isPast($0, startOfToday: startOfToday) }.sorted { ($0.startsAt ?? "") > ($1.startsAt ?? "") })
+        )
     }
 
     /// Lo que se escribe en el cuadro de un pago. `deliveredAt` es `AAAA-MM-DD`.

@@ -8,7 +8,7 @@ import { ErrorState, Skeleton, useLoad } from '@/components/ui/LoadState';
 import { api } from '@/lib/api';
 import { isAdendum, poDateShort, poMethod, poPaymentLabel, poStatePill, poStateView } from '@/lib/po-payment';
 import { mxn } from '@/lib/price-list';
-import { isSettled, sumOf, type PaymentRow, type PaymentsData } from './types';
+import { type PaymentRow, type PaymentsData } from './types';
 
 export function Empty({ title, text }: { title: string; text?: string }) {
   return (
@@ -19,7 +19,18 @@ export function Empty({ title, text }: { title: string; text?: string }) {
 }
 
 /** Pagos: qué, de qué evento, a quién, de qué caja y si ya se entregó. Tocar un renglón lo completa. */
-export function PaymentsTable({ rows, data, onOpen }: { rows: PaymentRow[]; data: PaymentsData; onOpen: (r: PaymentRow) => void }) {
+/** `ofEvent`: dentro de un evento no se repite su nombre en cada renglón. */
+export function PaymentsTable({
+  rows,
+  data,
+  onOpen,
+  ofEvent = false,
+}: {
+  rows: PaymentRow[];
+  data: PaymentsData;
+  onOpen: (r: PaymentRow) => void;
+  ofEvent?: boolean;
+}) {
   const boxes = new Map(data.cashBoxes.map((b) => [b.key, b.label]));
   return (
     <div className="surface fin-list">
@@ -51,8 +62,9 @@ export function PaymentsTable({ rows, data, onOpen }: { rows: PaymentRow[]; data
                       {r.concept}
                     </button>
                     <span className="fin-who__sub">
-                      {r.source === 'ADDENDUM' ? 'Addendum, ' : ''}
-                      {r.event?.name ?? 'Gasto general'}
+                      {ofEvent
+                        ? { ADDENDUM: 'Addendum', ORDEN: 'Orden de compra', MANUAL: 'Registrado en Administración' }[r.source]
+                        : `${r.source === 'ADDENDUM' ? 'Addendum, ' : ''}${r.event?.name ?? 'Gasto general'}`}
                     </span>
                   </div>
                 </td>
@@ -84,74 +96,9 @@ export function PaymentsTable({ rows, data, onOpen }: { rows: PaymentRow[]; data
   );
 }
 
-/** Lo que debe cada evento: sus órdenes, sus addendums y lo capturado aquí. */
-export function EventsTable({ rows, onPick }: { rows: PaymentRow[]; onPick: (eventId: string) => void }) {
-  const groups = new Map<string, { id: string; name: string; rows: PaymentRow[] }>();
-  for (const r of rows) {
-    if (!r.event) continue;
-    const g = groups.get(r.event.id) ?? { id: r.event.id, name: r.event.name, rows: [] };
-    g.rows.push(r);
-    groups.set(r.event.id, g);
-  }
-  const list = [...groups.values()]
-    .map((g) => ({
-      ...g,
-      owed: sumOf(g.rows.filter((r) => !isSettled(r))),
-      adendums: sumOf(g.rows.filter((r) => r.source === 'ADDENDUM')),
-      delivered: sumOf(g.rows.filter(isSettled)),
-    }))
-    .sort((a, b) => b.owed - a.owed);
-  if (!list.length) return <Empty title="Sin movimientos" text="Aquí sale lo que debe cada evento en cuanto se autoriza una orden." />;
-  return (
-    <div className="surface fin-list">
-      <div className="dtable-wrap">
-        <table className="dtable dtable--cards adm-table adm-events">
-          <thead>
-            <tr>
-              <th>Evento</th>
-              <th className="num">Se debe</th>
-              <th className="num">En addendums</th>
-              <th className="num">Entregado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((e) => (
-              <tr key={e.id} className="fin-row adm-row" onClick={() => onPick(e.id)}>
-                <td className="card-full fin-cell-who">
-                  <button
-                    type="button"
-                    className="fin-who__name adm-open"
-                    title={e.name}
-                    onClick={(ev) => {
-                      ev.stopPropagation();
-                      onPick(e.id);
-                    }}
-                  >
-                    {e.name}
-                  </button>
-                </td>
-                <td data-label="Se debe" className="num fin-cell-amount">
-                  {mxn(e.owed)}
-                </td>
-                <td data-label="Addendums" className="num">
-                  {mxn(e.adendums)}
-                </td>
-                <td data-label="Entregado" className="num">
-                  {mxn(e.delivered)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 /** Addendums de un evento, solo de consulta: se crean y se corrigen en el evento. */
 export function AdendumsTable({ eventId }: { eventId: string }) {
-  const load = useLoad(() => api<Po[]>(`/purchase-orders/event/${eventId}`), [eventId], { enabled: !!eventId });
-  if (!eventId) return <Empty title="Elige un evento" text="Arriba, en «Evento», y aquí salen sus addendums." />;
+  const load = useLoad(() => api<Po[]>(`/purchase-orders/event/${eventId}`), [eventId]);
   if (load.status === 'error') return <ErrorState title="No pudimos cargar los addendums" error={load.error} onRetry={load.reload} />;
   if (load.status === 'loading') return <Skeleton shape="table" label="Cargando addendums" />;
   const rows = (load.data ?? []).filter(isAdendum);

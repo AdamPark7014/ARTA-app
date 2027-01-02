@@ -163,7 +163,7 @@ struct InicioView: View {
             }
             // Minuta del 09-12-2026 (Arturo): solo tres accesos, como la web. Lo que espera a dirección (OC por autorizar)
             // le llega por la campana y por push; el tablero anterior queda en el historial de Git.
-            InicioAccesos(canCreate: canCreateEvents, isArta: isLight, canSeeMoney: profile?.canSeeAdministracion == true)
+            InicioAccesos(canCreate: canCreateEvents, canSeeMoney: profile?.canSeeAdministracion == true)
         }
     }
 
@@ -365,7 +365,7 @@ struct InicioView: View {
                 router.open(item.route)
             } label: {
                 HStack(alignment: stacked ? .top : .center, spacing: 12) {
-                    ModuleGlyph(symbol: item.symbol, module: item.module, size: 36)
+                    ModuleIcon(id: item.icon, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title)
                             .font(.arta(15, .semibold))
@@ -459,7 +459,7 @@ struct InicioView: View {
             router.open(AppRoute.task(task.id))
         } label: {
             HStack(alignment: .center, spacing: 12) {
-                ModuleGlyph(symbol: "checkmark.square", module: ModuleTint.style(for: "/tasks"), size: 36)
+                ModuleIcon(id: "tareas", size: 40)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(task.title)
                         .font(.arta(15, .semibold))
@@ -494,7 +494,7 @@ struct InicioView: View {
         let module = ModuleTint.style(for: turn.id == "formats" ? "/events" : "/purchase-orders")
         return Button(action: turn.open) {
             HStack(alignment: .center, spacing: 12) {
-                ModuleGlyph(symbol: turn.id == "formats" ? "list.clipboard" : "doc.text", module: module, size: 36)
+                ModuleIcon(id: turn.id == "formats" ? "formatos" : "ordenes", size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text((turn.count.map { "\($0) " } ?? "") + turn.title)
                         .font(.arta(15, .semibold))
@@ -928,7 +928,8 @@ struct InicioView: View {
         let title: String
         let detail: String
         let amount: String?
-        let symbol: String
+        /// Nombre del ícono 3D del módulo (`ModuleIcons`).
+        let icon: String
         let module: ModuleStyle
         /// «Autorizar», «Aprobar», «Pagar»; `nil` si todavía no toca (una orden por pagar fuera del día de cobro).
         let verb: String?
@@ -960,7 +961,7 @@ struct InicioView: View {
                 title: title,
                 detail: Self.joined([order.eventName, who]),
                 amount: order.amount.map { HomeText.money($0.value) },
-                symbol: "doc.text",
+                icon: "ordenes",
                 module: ordersStyle,
                 verb: verb,
                 route: .approvals(focus: order.id, web: "/purchase-orders?po=\(order.id)"),
@@ -976,7 +977,7 @@ struct InicioView: View {
                 title: title,
                 detail: Self.joined([advance.event?.name, advance.note]),
                 amount: advance.amount.map { HomeText.money($0.value) },
-                symbol: "banknote",
+                icon: "anticipos",
                 module: moneyStyle,
                 verb: verb,
                 route: .approvals(focus: advance.id, web: "/advances?advance=\(advance.id)"),
@@ -990,7 +991,7 @@ struct InicioView: View {
                 title: task.title,
                 detail: Self.joined(["Entrega de tarea", task.event?.name]),
                 amount: nil,
-                symbol: "checkmark.square",
+                icon: "tareas",
                 module: tasksStyle,
                 verb: "Aprobar",
                 route: .task(task.id),
@@ -1379,8 +1380,7 @@ struct InicioSearchSheet: View {
                         resultSection("Eventos") {
                             ForEach(eventResults) { event in
                                 resultRow(
-                                    symbol: "star",
-                                    module: ModuleTint.style(for: "/events"),
+                                    icon: "eventos",
                                     title: event.name,
                                     detail: EventWebText.shortLine(event)
                                 ) { onOpen(.event(event.id)) }
@@ -1391,8 +1391,7 @@ struct InicioSearchSheet: View {
                         resultSection("Tareas") {
                             ForEach(taskResults) { task in
                                 resultRow(
-                                    symbol: "checkmark.square",
-                                    module: ModuleTint.style(for: "/tasks"),
+                                    icon: "tareas",
                                     title: task.title,
                                     detail: task.event?.name?.nonEmpty ?? "Sin evento"
                                 ) { onOpen(.task(task.id)) }
@@ -1428,10 +1427,10 @@ struct InicioSearchSheet: View {
         }
     }
 
-    private func resultRow(symbol: String, module: ModuleStyle, title: String, detail: String, action: @escaping () -> Void) -> some View {
+    private func resultRow(icon: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                ModuleGlyph(symbol: symbol, module: module, size: 36)
+                ModuleIcon(id: icon, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.arta(15.5, .semibold))

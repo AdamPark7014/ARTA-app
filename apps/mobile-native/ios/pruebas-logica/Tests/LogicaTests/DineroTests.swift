@@ -144,11 +144,34 @@ final class AdministracionTests: XCTestCase {
     }
 
     func testCadaEventoDebeSusOrdenesYSusAddendums() {
-        let totals = Administracion.byEvent(rows)
-        XCTAssertEqual(totals.map(\.id), ["e2", "e1"])
-        XCTAssertEqual(totals[1].owed, 0.3)
-        XCTAssertEqual(totals[1].adendums, 0.2)
-        XCTAssertEqual(totals[1].delivered, 40)
+        XCTAssertEqual(Administracion.owed(of: "e1", rows), 0.3)
+        XCTAssertEqual(Administracion.owed(of: "e2", rows), 500)
+        XCTAssertEqual(Administracion.owed(of: "e1", rows.filter { $0.id == "d" }), 0)
+        XCTAssertNil(Administracion.owed(of: "e3", rows))
+    }
+
+    /// Adam, 01-01-2027: la entrada enseña todos los eventos, también los que no tienen pagos.
+    func testLaEntradaEnsenaTodosLosEventos() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Mexico_City")!
+        let hoy = cal.date(from: DateComponents(year: 2026, month: 12, day: 30))!
+        func ev(_ id: String, _ starts: String?, _ ends: String? = nil, _ status: String = "ACTIVE") -> AdminEventRef {
+            AdminEventRef(id: id, name: "Evento \(id)", status: status, startsAt: starts, endsAt: ends)
+        }
+        let wall = Administracion.wall([
+            ev("lejos", "2027-03-01T02:00:00.000Z"),
+            ev("sinFecha", nil),
+            ev("e1", "2026-12-20T02:00:00.000Z"),
+            // Anoche a las 20:00 de México ya es «hoy» en UTC: cuenta como pasado.
+            ev("anoche", "2026-12-30T02:00:00.000Z"),
+            ev("hoy", "2026-12-28T18:00:00.000Z", "2026-12-30T18:00:00.000Z"),
+            ev("cancelado", "2027-02-01T02:00:00.000Z", nil, "CANCELLED"),
+        ], rows, startOfToday: hoy)
+        XCTAssertEqual(wall.current.map(\.id), ["hoy", "lejos", "sinFecha"])
+        XCTAssertEqual(wall.past.map(\.id), ["cancelado", "anoche", "e1"])
+        XCTAssertEqual(wall.past.last?.owed, 0.3)
+        XCTAssertNil(wall.current.first?.owed)
+        XCTAssertEqual(Administracion.wall([e1, e2], rows, query: " FESTI ", startOfToday: hoy).current.map(\.id), ["e1"])
     }
 
     func testEntregarPideCajaYQuien() {
@@ -196,8 +219,11 @@ final class AdministracionTests: XCTestCase {
         XCTAssertEqual(previous.from, day(11, 1))
         XCTAssertEqual(previous.to, day(11, 30))
         XCTAssertEqual(Administracion.range(of: .month, today: day(12, 30), calendar: cal).from, day(12, 1))
-        XCTAssertEqual(Administracion.Section.of("excel"), .excel)
-        XCTAssertEqual(Administracion.Section.of("otra"), .payments)
+        XCTAssertEqual(Administracion.Section.of("excel", inEvent: false), .excel)
+        XCTAssertEqual(Administracion.Section.of("otra", inEvent: false), .events)
+        XCTAssertEqual(Administracion.Section.of("adendums", inEvent: false), .events)
+        XCTAssertEqual(Administracion.Section.of("adendums", inEvent: true), .adendums)
+        XCTAssertEqual(Administracion.Section.of("excel", inEvent: true), .payments)
     }
 
     func testSoloExcelHastaDiezMegas() {

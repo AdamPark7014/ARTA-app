@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { ModuleIcon } from '@/components/app-shell/ModuleIcon';
 import { AppShell } from '@/components/app-shell/AppShell';
 import { ErrorState, Skeleton, useLoad } from '@/components/ui/LoadState';
 import { initials } from '@/components/ui/UserChip';
@@ -159,9 +160,7 @@ export default function PerfilPage() {
                     {p.pending.map((t) => (
                       <li key={t.id}>
                         <Link href={`/tasks?task=${t.id}`} className="pf-row">
-                          <span className="pf-row__ico" data-mod="tasks" aria-hidden>
-                            <Ico d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" />
-                          </span>
+                          <ModuleIcon href="/tasks" size={32} />
                           <span className="pf-row__copy">
                             <strong>{t.title}</strong>
                             <span>

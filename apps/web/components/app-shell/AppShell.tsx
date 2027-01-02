@@ -25,7 +25,7 @@ import { useShellPolish } from './useShellPolish';
 import { useBarTitle } from './useBarTitle';
 import { useScrollLock } from '@/lib/useScrollLock';
 import { UserChip } from '@/components/ui/UserChip';
-import { NavIcon } from './NavIcon';
+import { ModuleIcon } from './ModuleIcon';
 import { useRowLinks } from '@/components/ui/useRowLinks';
 
 /** Nombre corto de cada entidad: el mismo en el conmutador, la pestaña y los textos (textos-13). */
@@ -332,7 +332,7 @@ export function AppShell({
               <span className="sr-only">Menú</span>
             </button>
             <span className="topbar-mod" aria-hidden>
-              <NavIcon href={`/${mod}`} />
+              <ModuleIcon href={`/${mod}`} size={26} />
             </span>
             <Link href="/dashboard" className="topbar-brand" title="Ir al inicio">
               {entity === 'ARTA' ? 'arta' : 'Explanada'}

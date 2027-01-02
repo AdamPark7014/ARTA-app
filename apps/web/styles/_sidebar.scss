@@ -258,13 +258,6 @@ html[data-entity='EXPLANADA'] .shell.shell--side > .sidebar {
   text-overflow: ellipsis;
 }
 
-#{$S} > .sidebar .nav a svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  opacity: 0.9;
-}
-
 #{$S} > .sidebar .nav a:hover {
   background: var(--sb-hover);
   color: var(--sb-text);
@@ -276,10 +269,6 @@ html[data-entity='EXPLANADA'] .shell.shell--side > .sidebar {
   background: var(--sb-on-bg);
   color: var(--sb-on-fg);
   font-weight: 600;
-}
-
-#{$S} > .sidebar .nav a.active svg {
-  opacity: 1;
 }
 
 #{$S} > .sidebar .nav-badge {
@@ -680,11 +669,6 @@ html[data-entity='EXPLANADA'] .shell.shell--side > .sidebar {
     min-height: 48px;
     gap: 16px;
     font-size: 15px;
-  }
-
-  #{$S} > .sidebar .nav a svg {
-    width: 20px;
-    height: 20px;
   }
 
   #{$S} > .sidebar .sidebar-foot {

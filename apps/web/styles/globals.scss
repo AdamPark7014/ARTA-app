@@ -444,12 +444,6 @@ time {
   transition: background 0.12s ease, color 0.12s ease;
 }
 
-.nav a svg {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-}
-
 .nav a:hover {
   background: var(--hover);
   color: var(--text);

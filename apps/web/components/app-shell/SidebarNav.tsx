@@ -10,7 +10,7 @@ import {
   navKey,
   type NavItem,
 } from '@/lib/access-matrix';
-import { NavIcon } from './NavIcon';
+import { ModuleIcon } from './ModuleIcon';
 
 const CLOSED_KEY = 'arta_nav_closed';
 
@@ -143,7 +143,7 @@ export function SidebarNav({ items, query, chatUnread = 0, rail = false }: Props
                     aria-current={key === activeKey ? 'page' : undefined}
                     title={rail ? item.label : undefined}
                   >
-                    <NavIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} />
+                    <ModuleIcon href={item.href === '/events' && item.query === 'scope=past' ? '/events?past' : item.href} />
                     <span>{item.label}</span>
                     {badge ? (
                       <span className="nav-badge">

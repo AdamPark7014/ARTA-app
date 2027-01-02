@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -43,9 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.artaproducciones.ops.ui.common.Avatar
 import com.artaproducciones.ops.ui.theme.ArtaColors
-import com.artaproducciones.ops.ui.theme.ArtaIconTile
+import com.artaproducciones.ops.ui.theme.ModuleIcon
 import com.artaproducciones.ops.ui.theme.ArtaTile
-import com.artaproducciones.ops.ui.theme.ConceptIcon
 import com.artaproducciones.ops.ui.theme.ModuleTint
 import com.artaproducciones.ops.data.api.ApiMessages
 import com.artaproducciones.ops.ui.theme.Button
@@ -147,17 +144,13 @@ fun ChannelIcon(
     modifier: Modifier = Modifier,
     size: Dp = ArtaTile.Row,
 ) {
-    val corner = 11.dp
     Box(modifier) {
         when {
             isGroupDm -> StackedAvatars(groupNames(name), size)
             kind == "DIRECT" -> PresenceAvatar(name, size, online)
-            hasEvent -> ArtaIconTile(ConceptIcon.Evento, ModuleTint.Eventos, size = size, corner = corner)
-            restricted -> ArtaIconTile(Icons.Outlined.Campaign, ModuleTint.Tareas, size = size, corner = corner)
-            else -> Box(
-                Modifier.size(size).background(ModuleTint.Chat, RoundedCornerShape(corner)),
-                contentAlignment = Alignment.Center,
-            ) { Text("#", color = Color.White, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp) }
+            hasEvent -> ModuleIcon("eventos", size)
+            restricted -> ModuleIcon("avisos", size)
+            else -> ModuleIcon("chat", size)
         }
     }
 }

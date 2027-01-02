@@ -5,7 +5,6 @@ import SwiftUI
 struct InicioAccesos: View {
     /// Puede crear eventos en la entidad activa (`event.create` y editar la información del evento).
     let canCreate: Bool
-    let isArta: Bool
     /// Contabilidad y los dos directores entran a Administración sin pasar por un evento (30-12-2026).
     var canSeeMoney = false
     @EnvironmentObject private var router: AppRouter
@@ -13,21 +12,21 @@ struct InicioAccesos: View {
     var body: some View {
         VStack(spacing: 14) {
             if canCreate {
-                card(title: "Crear evento", sub: "Abre el checklist de creación", sign: "plus", tint: Color(hex: 0xC2410C)) {
+                card(icon: "acc_crear", title: "Crear evento", sub: "Abre el checklist de creación") {
                     router.open(AppRoute.web(path: "/events/new", title: "Crear evento"))
                 }
                 .accessibilityIdentifier("inicio-crear-evento")
             }
-            card(title: "Eventos actuales", sub: "Los que vienen, con su arte", sign: nil, tint: Color(hex: 0x1D4ED8)) {
+            card(icon: "acc_eventos", title: "Eventos actuales", sub: "Los que vienen, con su arte") {
                 router.open(AppRoute.events(scope: "active"))
             }
             .accessibilityIdentifier("inicio-eventos-actuales")
-            card(title: "Eventos pasados", sub: "Los que ya fueron", sign: "arrow.counterclockwise", tint: Color(hex: 0x4B5563)) {
+            card(icon: "acc_pasados", title: "Eventos pasados", sub: "Los que ya fueron") {
                 router.open(AppRoute.events(scope: "past"))
             }
             .accessibilityIdentifier("inicio-eventos-pasados")
             if canSeeMoney {
-                card(title: "Administración", sub: "El dinero de todos los eventos", sign: "dollarsign", tint: ModuleTint.style(for: "/administracion").color) {
+                card(icon: "acc_admin", title: "Administración", sub: "El dinero de todos los eventos") {
                     router.open(AppRoute.administracion())
                 }
                 .accessibilityIdentifier("inicio-administracion")
@@ -35,38 +34,13 @@ struct InicioAccesos: View {
         }
     }
 
-    private func card(title: String, sub: String, sign: String?, tint: Color, action: @escaping () -> Void) -> some View {
+    private func card(icon: String, title: String, sub: String, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.tap()
             action()
         } label: {
             HStack(spacing: 16) {
-                ZStack(alignment: .bottomTrailing) {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(tint)
-                        .frame(width: 68, height: 68)
-                        .overlay {
-                            if isArta {
-                                Image("ArtaLogo")
-                                    .resizable()
-                                    .renderingMode(.template)
-                                    .scaledToFit()
-                                    .foregroundStyle(.white)
-                                    .padding(12)
-                            } else {
-                                Text("E").font(.arta(30, .bold)).foregroundStyle(.white)
-                            }
-                        }
-                    if let sign {
-                        Image(systemName: sign)
-                            .font(.system(size: 13, weight: .heavy))
-                            .foregroundStyle(tint)
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(Color.white))
-                            .overlay(Circle().stroke(tint, lineWidth: 2))
-                            .offset(x: 6, y: 6)
-                    }
-                }
+                ModuleIcon(id: icon, size: 72)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.arta(20, .bold))
