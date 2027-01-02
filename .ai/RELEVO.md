@@ -1,5 +1,18 @@
 # RELEVO
 
+- **2027-01-02 02:05 UTC (claude-code, PC) — Íconos 3D, Administración por evento y Chat en el menú. WEB DESPLEGADA `89a5c6d`; tiendas en curso.**
+  - Adam: «despliega en las tiendas… Y en web. Y mejora los iconos de todo… que sean premium como de las otras apps»; «que la administración abra un
+    panel con el arte de todos los eventos y le piques a cada uno»; «Si» a mover el botón de Chat abajo del menú izquierdo.
+  - Íconos: `docs/ICONOS.md`; fuentes de Blender en `C:\dev\datos\proyectos-claude\arta-producciones\iconos-2027-01`. 52 ids, claro y `_osc`, iguales en web,
+    Android (`ModuleIcons.kt`) e iOS (`ModuleIcon.swift`). Barras de pestañas: trazo del sistema.
+  - Administración: la API `administracion/pagos` manda `endsAt` y `posterUrl`; web `EventsWall`, Android e iOS con lo mismo. Chat: `FloatingChat` pinta el
+    botón en `.sidebar-chat`; prueba `e2e/chat-menu.spec.ts`.
+  - Verificado: API 1305 (una prueba de xlsx agotó 5 s con la PC cargada y pasa sola), web 351 (`real-stack-files` necesita la API local), Android unitarias, lógica iOS 20,
+    capataz 528/528 en 100 (`C:\dev\datos\capataz\arta-2027-01-01-iconos\full3`) y dos revisores. En la auditoría, una ficha `<dl>` cuenta como lista.
+    «?» en eventos sin arte se queda: es de la minuta 09-12.
+  - Despliegue: respaldo en `/root/arta-backups`, log `/root/arta-deploy-20270102a.log`, contenedores sanos, `/login`, `/api/ready`, `/p/arta` 200. Disco 84 % → 90 %.
+  - Falta: compilar iOS en GitHub (ios-build 53230115657), capturas nuevas de ambas apps, enseñarlas a Adam y enviar la siguiente versión (iOS 23, Android 14).
+    La 1.2.0 sigue WAITING_FOR_REVIEW en Apple y en Play está en producción.
 - **2027-01-01 (claude-code, PC) — Apps 1.2.0 enviadas a las dos tiendas.** Adam: «Sí, ya está completo, manda a revisión todo, por favor.»
   - App Store: 1.2.0 (22) `WAITING_FOR_REVIEW` (ios-testflight 53132624294, ios-revision 53137928435), 9 capturas nuevas. Play: 1.2.0 (13) en producción
     (android-play 53142932708), pendiente de la revisión de Google, 8 capturas nuevas. Las dos salen solas al aprobarse. Siguientes libres: iOS 23, Android 14.
