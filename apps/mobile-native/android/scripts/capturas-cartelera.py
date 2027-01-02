@@ -1365,6 +1365,26 @@ if PARTE in ('todo', 'd'):
                 captura(f'{clave}-{nombre}')
             except SystemExit as e:
                 print(e, flush=True)
+    # Administración con la persona de contabilidad (01-01-2027): el arte de todos los eventos, lo que no es de uno solo y lo de un evento.
+    EVENTO_ADM = 'cbf9b2784b0797342c1629b09'
+    for nombre, ruta, entidad in (('40-adm-eventos', '/administracion', None),
+                                  ('41-adm-pagos', '/administracion?vista=pagos', None),
+                                  ('42-adm-evento', f'/administracion?evento={EVENTO_ADM}', None),
+                                  ('43-adm-evento-adendums', f'/administracion?evento={EVENTO_ADM}&vista=adendums', None),
+                                  ('44-oscuro-adm-eventos', '/administracion', 'auditorio')):
+        print(f'── administración: {nombre}', flush=True)
+        try:
+            args = ['--ez', 'arta_demo', 'true', '--es', 'arta_demo_role', 'contabilidad', '--es', 'arta_demo_path', f"'{ruta}'"]
+            if entidad:
+                args += ['--es', 'arta_demo_entity', entidad]
+            shell('am', 'start', '-S', '-n', f'{APP}/.MainActivity', *args, check=False)
+            barra_demo()
+            time.sleep(22)
+            if entidad:
+                exigir_oscuro(nombre)
+            captura(nombre)
+        except SystemExit as e:
+            print(e, flush=True)
 if PARTE in ('todo', 'e'):
     # ── Matriz del capataz en las demás pantallas (R9, defecto 12) ───────────────────────────────────────────────────
     # La parte d solo cubre las cinco pestañas. Aquí, en las mismas variables (oscuro, letra 1.3 y 2.0, 360 dp, horizontal), van Avisos, el
